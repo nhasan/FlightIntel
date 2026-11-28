@@ -102,11 +102,6 @@ class TfrDetailFragment : FragmentBase() {
                 TimeUtils.formatDateTimeYear(activityBase, mTfr!!.modifyTime)
             )
         }
-        val tv = view.findViewById<TextView>(R.id.tfr_warning_text)
-        tv.text = ("Depicted TFR data may not be a complete listing. Pilots should not use "
-                + "the information for flight planning purposes. For the latest information, "
-                + "call your local Flight Service Station at 1-800-WX-BRIEF.")
-
         setFragmentContentShown(true)
     }
 

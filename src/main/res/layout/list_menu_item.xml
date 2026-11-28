@@ -3,7 +3,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -39,16 +39,16 @@
     <TextView android:id="@+id/item_title"
             style="@style/TextLabel"
             android:gravity="start|center_vertical"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
             android:layout_toEndOf="@id/item_icon"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
     <TextView android:id="@+id/item_summary"
             style="@style/TextSmall.Light"
             android:gravity="start|center_vertical"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
             android:layout_toEndOf="@id/item_icon"
             android:layout_below="@id/item_title"
             android:layout_width="match_parent"

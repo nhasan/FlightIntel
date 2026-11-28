@@ -161,7 +161,7 @@ open class NotamFragmentBase : FragmentBase() {
             while (reader.hasNext()) {
                 val notam = gson.fromJson<Notam>(reader, Notam::class.java)
                 val text = notam.text ?: ""
-                notam.category = text.substring(0, text.indexOf(" ")).trim { it <= ' ' }
+                notam.category = text.substring(0, text.indexOf(" ")).trim()
                 if (mCategories.isEmpty() || mCategories.contains(notam.category)) {
                     notams.add(notam)
                 }

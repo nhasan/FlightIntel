@@ -424,11 +424,11 @@ class RunwaysFragment : FragmentBase() {
                 if (offset.isNotEmpty()) {
                     val value = DataUtils.decodeControllingObjectOffset(offset)
                     val dir = DataUtils.decodeControllingObjectOffsetDirection(offset)
-                    sb.append(String.format(", %s %s OF CNTRLN",
+                    sb.append(String.format(Locale.US, ", %s %s OF CNTRLN",
                         FormatUtils.formatFeet(value.toFloat()), dir))
                 }
                 if (slope > 0) {
-                    sb.append(String.format(", %d:1 SLOPE TO CLEAR", slope))
+                    sb.append(String.format(Locale.US, ", %d:1 SLOPE TO CLEAR", slope))
                 }
             } else {
                 sb.append(obstruction)

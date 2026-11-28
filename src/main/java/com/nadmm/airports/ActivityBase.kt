@@ -56,6 +56,10 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.core.net.toUri
 import androidx.core.view.GravityCompat
 import androidx.core.view.MenuProvider
+import androidx.core.view.get
+import androidx.core.view.isGone
+import androidx.core.view.isVisible
+import androidx.core.view.size
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -270,8 +274,8 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         // top of the current screen in their own menu group, so without this
         // the one tapped stays checked alongside this screen's item on return.
         mNavigationView?.menu?.let { menu ->
-            for (i in 0 until menu.size()) {
-                val item = menu.getItem(i)
+            for (i in 0 until menu.size) {
+                val item = menu[i]
                 item.isChecked = item.itemId == selfNavDrawerItem
             }
         }
@@ -573,7 +577,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         content ?: return
 
         // Already in that state: fading again would only flash the content
-        val showing = content.visibility == View.VISIBLE && progress.visibility == View.GONE
+        val showing = content.isVisible && progress.isGone
         if (shown == showing) return
 
         if (shown) {

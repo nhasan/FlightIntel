@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2023 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -448,7 +448,7 @@ class CommunicationsFragment : FragmentBase() {
                     services = "$services, "
                 }
                 services += twr4.getString(
-                        twr4.getColumnIndexOrThrow(Tower4.MASTER_AIRPORT_SERVICES)).trim { it <= ' ' }
+                        twr4.getColumnIndexOrThrow(Tower4.MASTER_AIRPORT_SERVICES)).trim()
             } while (twr4.moveToNext())
             addBulletedRow(layout, "Services to satellite airports: $services")
         }
@@ -466,7 +466,7 @@ class CommunicationsFragment : FragmentBase() {
         if (list == null) {
             list = ArrayList()
         }
-        list.add(Pair.create(FormatUtils.formatFreq(freq.toFloat()), extra.trim { it <= ' ' }))
+        list.add(Pair.create(FormatUtils.formatFreq(freq.toFloat()), extra.trim()))
         map[key] = list
     }
 

@@ -3,7 +3,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2015 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,15 +19,18 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
  -->
-
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:paddingBottom="@dimen/padding_bottom"
-              android:fitsSystemWindows="true"
-              android:orientation="vertical">
-    <FrameLayout
-        android:id="@+id/fragment_container"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-</LinearLayout>
+<!-- Backup and device transfer rules for Android 12 and higher; backup_descriptor.xml
+     has the same rule for Android 11 -->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Exclude the shared preferences file that contains the GCM registrationId -->
+        <exclude
+            domain="sharedpref"
+            path="com.google.android.gms.appid.xml"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude
+            domain="sharedpref"
+            path="com.google.android.gms.appid.xml"/>
+    </device-transfer>
+</data-extraction-rules>

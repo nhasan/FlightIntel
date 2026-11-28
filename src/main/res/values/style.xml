@@ -3,7 +3,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -52,9 +52,6 @@
         <item name="android:gravity">center</item>
     </style>
 
-    <style name="TextSmall.Red">
-        <item name="android:textColor">?attr/colorError</item>
-    </style>
 
     <style name="TextSmall.Light">
         <item name="android:textColor">?android:attr/textColorHint</item>
@@ -79,9 +76,6 @@
         <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="TextMedium.White">
-        <item name="android:textColor">#ffffff</item>
-    </style>
 
     <!-- Smaller and lighter than the title, so it reads as secondary -->
     <style name="TextAppearance.FlightIntel.ToolbarSubtitle"
@@ -95,11 +89,7 @@
     <style name="TextTitle" parent="TextAppearance.Material3.TitleMedium">
     </style>
 
-    <style name="TextNormal" parent="@style/TextAppearance.Material3.BodySmall" />
 
-    <style name="TextNormal.Bold">
-        <item name="android:textStyle">bold</item>
-    </style>
 
     <style name="TextClock">
         <item name="android:textColor">?android:attr/textColorSecondary</item>
@@ -120,7 +110,4 @@
         <item name="android:textColor">?attr/colorOnTertiary</item>
     </style>
 
-    <style name="SearchViewStyle" parent="Widget.AppCompat.SearchView.ActionBar">
-        <item name="colorControlNormal">?colorControlNormal</item>
-    </style>
 </resources>

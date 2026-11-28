@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,6 +23,8 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.View
 import android.view.MotionEvent
+import androidx.core.content.withStyledAttributes
+import androidx.core.graphics.createBitmap
 import com.nadmm.airports.utils.UiUtils
 import android.graphics.*
 import com.nadmm.airports.R
@@ -132,10 +134,14 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
     }
 
     init {
-        val ta = context.obtainStyledAttributes(attrs, R.styleable.FreeHandDrawView)
-        mPenColor = ta.getColor(R.styleable.FreeHandDrawView_penColor, Color.WHITE)
-        mPaperColor = ta.getColor(R.styleable.FreeHandDrawView_paperColor, Color.DKGRAY)
-        ta.recycle()
+        var penColor = Color.WHITE
+        var paperColor = Color.DKGRAY
+        context.withStyledAttributes(attrs, R.styleable.FreeHandDrawView) {
+            penColor = getColor(R.styleable.FreeHandDrawView_penColor, penColor)
+            paperColor = getColor(R.styleable.FreeHandDrawView_paperColor, paperColor)
+        }
+        mPenColor = penColor
+        mPaperColor = paperColor
         mPath = Path()
         mBitmapPaint = Paint(Paint.DITHER_FLAG)
         mBlurFilter = BlurMaskFilter(8F, BlurMaskFilter.Blur.SOLID)
@@ -153,7 +159,7 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
         val w = dm.widthPixels
         val h = dm.heightPixels
         val size = w.coerceAtLeast(h)
-        mBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        mBitmap = createBitmap(size, size)
         mBitmap.eraseColor(mPaperColor)
         mCanvas = Canvas(mBitmap)
     }

@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -27,6 +27,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteQueryBuilder
 import android.net.Uri
 import android.provider.BaseColumns
+import androidx.core.net.toUri
 import com.nadmm.airports.afd.AirportsCursorHelper.query
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
@@ -50,7 +51,7 @@ class AirportsProvider : ContentProvider() {
         selectionArgs: Array<String>?, sortOrder: String?
     ): Cursor? {
         requireNotNull(selectionArgs) { "selectionArgs must be provided for the Uri: $uri" }
-        val query = selectionArgs[0].uppercase().trim { it <= ' ' }
+        val query = selectionArgs[0].uppercase().trim()
         return when (sUriMatcher.match(uri)) {
             SEARCH_SUGGEST -> suggestAirports(uri, query)
             SEARCH_AIRPORTS -> searchAirports(uri, query)
@@ -108,7 +109,7 @@ class AirportsProvider : ContentProvider() {
 
     companion object {
         private const val AUTHORITY = "com.nadmm.airports.providers.AirportsProvider"
-        val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/airport")
+        val CONTENT_URI: Uri = "content://$AUTHORITY/airport".toUri()
 
         // MIME types used for searching airports or looking up a single airport
         const val DIR_MIME_TYPE = (ContentResolver.CURSOR_DIR_BASE_TYPE

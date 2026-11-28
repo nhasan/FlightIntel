@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2023 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -125,7 +125,7 @@ object DataUtils {
         var start = 0
         while (start < fuelTypes.length) {
             val end = (start + 5).coerceAtMost(fuelTypes.length)
-            val type = fuelTypes.substring(start, end).trim { it <= ' ' }
+            val type = fuelTypes.substring(start, end).trim()
             if (decodedFuel.isNotEmpty()) {
                 decodedFuel.append(", ")
             }
@@ -161,7 +161,7 @@ object DataUtils {
             if (end == -1) {
                 end = s.length
             }
-            when (val type = s.substring(start, end).trim { it <= ' ' }) {
+            when (val type = s.substring(start, end).trim()) {
                 "BUOY" -> storages.add("Buoy")
                 "HGR" -> storages.add("Hangar")
                 "TIE" -> storages.add("Tiedown")
@@ -180,7 +180,7 @@ object DataUtils {
             if (end == -1) {
                 end = s.length
             }
-            when (val type = s.substring(start, end).trim { it <= ' ' }) {
+            when (val type = s.substring(start, end).trim()) {
                 "AFRT" -> services.add("Air freight")
                 "AGRI" -> services.add("Crop dusting")
                 "AMB" -> services.add("Air ambulance")
@@ -210,7 +210,7 @@ object DataUtils {
             if (end == -1) {
                 end = surfaceType.length
             }
-            val type = surfaceType.substring(start, end).trim { it <= ' ' }
+            val type = surfaceType.substring(start, end).trim()
             if (decodedSurfaceType.isNotEmpty()) {
                 decodedSurfaceType.append(", ")
             }

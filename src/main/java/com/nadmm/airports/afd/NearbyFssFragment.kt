@@ -155,7 +155,7 @@ class NearbyFssFragment : FragmentBase() {
                 var i = 0
                 while (i < freqs.length) {
                     val end = (i + 9).coerceAtMost(freqs.length)
-                    val freq = freqs.substring(i, end).trim { it <= ' ' }
+                    val freq = freqs.substring(i, end).trim()
                     addRow(layout, outletType, freq)
                     i = end
                 }

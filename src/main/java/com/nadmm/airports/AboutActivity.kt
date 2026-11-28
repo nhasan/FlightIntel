@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -24,7 +24,7 @@ import android.webkit.WebView
 import android.widget.Button
 import android.view.View
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import com.nadmm.airports.utils.UiUtils
 
 class AboutActivity : ActivityBase() {
@@ -43,7 +43,7 @@ class AboutActivity : ActivityBase() {
         btnRate.setOnClickListener { v: View? ->
             val urlIntent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("market://details?id=$packageName")
+                "market://details?id=$packageName".toUri()
             )
             startActivity(urlIntent)
         }

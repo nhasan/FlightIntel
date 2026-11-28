@@ -30,6 +30,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isGone
+import androidx.core.view.isVisible
 import androidx.core.view.marginTop
 import androidx.core.view.updateLayoutParams
 import androidx.core.widget.TextViewCompat
@@ -172,7 +174,7 @@ object OsmMaps {
             Gravity.TOP))
         // The map starts below the strip while it shows
         notice.addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
-            val height = if (v.visibility == View.VISIBLE) bottom - top else 0
+            val height = if (v.isVisible) bottom - top else 0
             if (map.marginTop != height) {
                 map.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = height }
             }
@@ -180,8 +182,8 @@ object OsmMaps {
 
         val cm = context.getSystemService(ConnectivityManager::class.java)
         fun show(online: Boolean) {
-            if (online == (notice.visibility == View.GONE)) return
-            notice.visibility = if (online) View.GONE else View.VISIBLE
+            if (online == notice.isGone) return
+            notice.isGone = online
             if (online) {
                 map.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = 0 }
                 // Missing tiles are requested again as the map draws

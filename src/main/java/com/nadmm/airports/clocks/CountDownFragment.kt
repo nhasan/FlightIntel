@@ -33,6 +33,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
+import androidx.core.view.isVisible
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
@@ -215,7 +216,7 @@ class CountDownFragment : FragmentBase(), CountDownService.OnTickHandler {
     private fun blink() {
         mHandler.postDelayed(mBlink, _blinkDelay.toLong())
         val visibility =
-            if (mTimeSeconds!!.visibility == View.VISIBLE) View.INVISIBLE else View.VISIBLE
+            if (mTimeSeconds!!.isVisible) View.INVISIBLE else View.VISIBLE
         setTimeVisibility(visibility)
     }
 
