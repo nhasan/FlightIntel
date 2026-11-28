@@ -1,5 +1,14 @@
-<vector android:height="40dp" android:tint="#000000"
-    android:viewportHeight="24" android:viewportWidth="24"
-    android:width="40dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="@android:color/white" android:pathData="M2.5,19h19v2h-19v-2zM22.07,9.64c-0.21,-0.8 -1.04,-1.28 -1.84,-1.06L14.92,10l-6.9,-6.43 -1.93,0.51 4.14,7.17 -4.97,1.33 -1.97,-1.54 -1.45,0.39 2.59,4.49L21,11.49c0.81,-0.23 1.28,-1.05 1.07,-1.85z"/>
+<!-- Material Symbols "flight_takeoff", outlined, optical size 40 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:tint="#000000">
+    <!-- The symbol is drawn from 0 up to -960 -->
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M120-120v-66.67h720V-120H120Zm67.33-206.67L42-568.67 126.67-592 242-495.33l156.67-42.34-211.67-282 104-27.66 306.33 257L776.67-639q30-7.67 55.83 7.83t34.17 45.5q8.33 29.34-6.17 55.17-14.5 25.83-43.17 34.17l-630 169.66Z" />
+    </group>
 </vector>
