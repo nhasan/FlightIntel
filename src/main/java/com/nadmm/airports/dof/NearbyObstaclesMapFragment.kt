@@ -190,8 +190,39 @@ class NearbyObstaclesMapFragment : FragmentBase() {
                 obstacle.accuracy,
                 obstacle.location
             ).joinToString("\n")
-            visibility = View.VISIBLE
+            // At the bottom, laid out unseen first: once its height for this
+            // obstacle is known, it moves to the top if it would cover it
+            updateLayoutParams<FrameLayout.LayoutParams> {
+                gravity = Gravity.BOTTOM
+                topMargin = 0
+            }
+            visibility = View.INVISIBLE
+            post { placeDetails(obstacle) }
         }
+    }
+
+    /**
+     * Shows the details panel at the bottom, or at the top of the map when at
+     * the bottom it would cover the selected obstacle. The map stays put.
+     */
+    private fun placeDetails(obstacle: DofListDataModel) {
+        val map = mapView ?: return
+        val panel = details?.takeIf { it.visibility == View.INVISIBLE } ?: return
+        val lat = obstacle.latitude
+        val lon = obstacle.longitude
+        if (lat != null && lon != null) {
+            val base = map.top + map.projection.toPixels(GeoPoint(lat, lon), null).y
+            // The symbol stands above its base, its tip about this far up
+            val clearance = SYMBOL_CLEARANCE_DP * resources.displayMetrics.density
+            if (base + clearance >= panel.top) {
+                panel.updateLayoutParams<FrameLayout.LayoutParams> {
+                    gravity = Gravity.TOP
+                    // Below the offline notice, when it shows
+                    topMargin = map.top + resources.getDimensionPixelSize(R.dimen.item_padding)
+                }
+            }
+        }
+        panel.visibility = View.VISIBLE
     }
 
     /**
@@ -243,6 +274,8 @@ class NearbyObstaclesMapFragment : FragmentBase() {
         private const val WAITING_TEXT =
             "Obstacles appear here once your location is known."
         private const val ZOOM_PADDING_DP = 16f
+        // Room the selected symbol needs below the panel, with a little to spare
+        private const val SYMBOL_CLEARANCE_DP = 40f
         // About 60 NM across a phone; the area held around the view is three
         // times that each way
         private const val MIN_ZOOM = 9.0
