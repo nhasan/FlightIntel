@@ -24,6 +24,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Point
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.MotionEvent
@@ -41,7 +42,8 @@ import kotlin.math.hypot
  * stands for a group. The search position shows as a dot. The
  * ten tallest over 100 ft AGL, and any 100 ft AGL or taller within 1 NM of
  * the search position, stand out in red with their heights, MSL with AGL in
- * parentheses as on a sectional chart. A name for the search position, such
+ * parentheses as on a sectional chart. The tallest of all stands out most:
+ * larger, on a red disc, its heights on a label of their own above the rest. A name for the search position, such
  * as an airport's, can be drawn above it. One overlay draws them all, as a
  * search can find over a thousand: only those on screen, and where symbols
  * would pile up, only the tallest in each spot, as on a chart, so zooming
@@ -59,6 +61,8 @@ class ObstacleOverlay(
     private val density = context.resources.displayMetrics.density
     private var items: List<Item> = emptyList()
     private var highlighted: List<Item> = emptyList()
+    // The tallest above ground of those drawn
+    private var top: Item? = null
     private var selected: Item? = null
     var center: GeoPoint? = null
     /** Drawn above the center dot, such as the airport searched around. */
@@ -112,6 +116,25 @@ class ObstacleOverlay(
         strokeJoin = Paint.Join.ROUND
         color = Color.WHITE
     }
+    // The tallest: a disc behind it, and its label larger, on a pale pill
+    private val topDisc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = TOP_DISC_COLOR
+    }
+    private val topRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = TOP_RING_DP * density
+        color = TOP_RING_COLOR
+    }
+    private val topLabelText = Paint(labelText).apply {
+        textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP, TOP_LABEL_SP, context.resources.displayMetrics)
+    }
+    private val topLabelBack = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = TOP_LABEL_BACK_COLOR
+    }
+    private val topLabelRect = RectF()
     private val centerText = Paint(labelText).apply { color = POSITION_LABEL_COLOR }
     private val centerHalo = Paint(labelHalo)
 
@@ -127,6 +150,7 @@ class ObstacleOverlay(
             .take(TALLEST_COUNT)
         val near = items.filter { isHighlightedNear(it.obstacle) }
         highlighted = (tallest + near).distinct()
+        top = items.maxByOrNull { it.obstacle.aglHeight }
         selected = selected?.let { old -> items.firstOrNull { it.obstacle == old.obstacle } }
         if (selected == null) onSelect(null)
     }
@@ -147,7 +171,7 @@ class ObstacleOverlay(
                 continue
             }
             // These always show, drawn on top below
-            if (item === selected || item in highlighted) {
+            if (item === selected || item === top || item in highlighted) {
                 drawn.add(item)
                 continue
             }
@@ -165,13 +189,24 @@ class ObstacleOverlay(
         // The highlighted ones and the selection on top, so they stay visible where
         // obstacles crowd
         for (item in highlighted) {
-            if (item !== selected) drawObstacle(canvas, projection, item, HIGHLIGHT_COLOR, HIGHLIGHT_SCALE)
+            if (item !== selected && item !== top) {
+                drawObstacle(canvas, projection, item, HIGHLIGHT_COLOR, HIGHLIGHT_SCALE)
+            }
+        }
+        top?.let {
+            drawTopDisc(canvas, projection, it)
+            if (it !== selected) drawObstacle(canvas, projection, it, HIGHLIGHT_COLOR, TOP_SCALE)
         }
         selected?.let {
-            drawObstacle(canvas, projection, it, SELECTED_COLOR,
-                if (it in highlighted) HIGHLIGHT_SCALE else SELECTED_SCALE)
+            drawObstacle(canvas, projection, it, SELECTED_COLOR, when {
+                it === top -> TOP_SCALE
+                it in highlighted -> HIGHLIGHT_SCALE
+                else -> SELECTED_SCALE
+            })
         }
-        for (item in highlighted) drawHeightLabel(canvas, projection, item)
+        for (item in highlighted) {
+            if (item !== top) drawHeightLabel(canvas, projection, item)
+        }
         center?.let {
             projection.toPixels(it, screen)
             fill.color = POSITION_COLOR
@@ -185,6 +220,8 @@ class ObstacleOverlay(
                 canvas.drawText(label, x, y, centerText)
             }
         }
+        // Last, so nothing covers it, not even the position
+        top?.let { drawTopLabel(canvas, projection, it) }
     }
 
     /** Adds a plain symbol at [x], [y] to the lines and dots drawn together. */
@@ -248,6 +285,35 @@ class ObstacleOverlay(
             fill.color = color
             canvas.drawCircle(x + dx, y, dot, fill)
         }
+    }
+
+    /** A disc around the tallest, wider than its symbol, so it stands out where obstacles crowd. */
+    private fun drawTopDisc(canvas: Canvas, projection: Projection, item: Item) {
+        projection.toPixels(item.point, screen)
+        val height = (if (item.isTall) TALL_HEIGHT_DP else HEIGHT_DP) * density * TOP_SCALE
+        val cx = screen.x.toFloat()
+        val cy = screen.y - height / 2
+        val radius = height * TOP_DISC_RATIO
+        canvas.drawCircle(cx, cy, radius, topDisc)
+        canvas.drawCircle(cx, cy, radius, topRing)
+    }
+
+    /** The tallest's heights, larger and on a pale rounded label, to the right of its disc. */
+    private fun drawTopLabel(canvas: Canvas, projection: Projection, item: Item) {
+        projection.toPixels(item.point, screen)
+        val text = String.format(Locale.US, "%,d' (%,d')",
+            item.obstacle.mslHeight, item.obstacle.aglHeight)
+        val height = (if (item.isTall) TALL_HEIGHT_DP else HEIGHT_DP) * density * TOP_SCALE
+        val padX = TOP_LABEL_PAD_X_DP * density
+        val padY = TOP_LABEL_PAD_Y_DP * density
+        val x = screen.x + height * TOP_DISC_RATIO + LABEL_GAP_DP * density + padX
+        val middle = screen.y - height / 2
+        val y = middle - (topLabelText.ascent() + topLabelText.descent()) / 2
+        topLabelRect.set(x - padX, middle + topLabelText.ascent() / 2 - padY,
+            x + topLabelText.measureText(text) + padX, middle - topLabelText.ascent() / 2 + padY)
+        val corner = TOP_LABEL_CORNER_DP * density
+        canvas.drawRoundRect(topLabelRect, corner, corner, topLabelBack)
+        canvas.drawText(text, x, y, topLabelText)
     }
 
     /** MSL with AGL in parentheses, to the right of the symbol, at its middle. */
@@ -335,6 +401,17 @@ class ObstacleOverlay(
         private const val RAY_GAP_DP = 2.5f
         private const val SELECTED_SCALE = 1.3f
         private const val HIGHLIGHT_SCALE = 1.3f
+        // The tallest: its symbol, a disc behind it, and its label
+        private const val TOP_SCALE = 1.6f
+        private const val TOP_DISC_RATIO = 0.85f
+        private const val TOP_DISC_COLOR = 0x33C62828
+        private const val TOP_RING_COLOR = 0xB3C62828.toInt()
+        private const val TOP_RING_DP = 1.5f
+        private const val TOP_LABEL_SP = 14f
+        private const val TOP_LABEL_BACK_COLOR = 0xE6FFFFFF.toInt()
+        private const val TOP_LABEL_PAD_X_DP = 6f
+        private const val TOP_LABEL_PAD_Y_DP = 3f
+        private const val TOP_LABEL_CORNER_DP = 6f
         private const val OUTLINE_DP = 1.5f
         private const val POSITION_DP = 6f
         private const val TAP_SLOP_DP = 24f
