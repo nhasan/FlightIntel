@@ -265,8 +265,8 @@ abstract class LocationFragmentBase : FragmentBase() {
     private fun updateLocation(location: Location?) {
         location?.let {
             onLocationUpdate(it)
-            if (lastLocation == null || it.distanceTo(lastLocation!!) > 500) {
-                // Preserve battery: only update once we have moved more than 500 meters
+            if (lastLocation == null || it.distanceTo(lastLocation!!) > refreshDistanceMeters) {
+                // Preserve battery: only update once we have moved some way
                 lastLocation = it
                 startLocationTask()
             }
@@ -300,6 +300,13 @@ abstract class LocationFragmentBase : FragmentBase() {
      * [startLocationTask] runs only once it has moved some way.
      */
     protected open fun onLocationUpdate(location: Location) {}
+
+    /**
+     * How far the location has to move, in meters, before [startLocationTask]
+     * runs again. Nearby lists refresh, and start again from the top, each
+     * time, so they wait for a good distance.
+     */
+    protected open val refreshDistanceMeters: Float = 500f
 
     companion object {
         private const val KEY_LOCATION_PERMISSION_REQUESTED = "location_permission_requested"

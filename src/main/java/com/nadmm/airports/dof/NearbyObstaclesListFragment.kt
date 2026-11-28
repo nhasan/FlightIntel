@@ -34,15 +34,18 @@ import kotlinx.coroutines.launch
  */
 class NearbyObstaclesListFragment : RecyclerViewFragment() {
     private val viewModel: NearbyObstaclesViewModel by activityViewModels()
+    // One adapter, given each new list, so the scroll position stays put
+    private val adapter = DofRecyclerViewAdapter()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        recyclerView.adapter = adapter
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.nearby.combine(viewModel.message) { nearby, message -> nearby to message }
                     .collect { (nearby, message) ->
                         val obstacles = nearby?.obstacles.orEmpty()
-                        recyclerView.adapter = DofRecyclerViewAdapter(obstacles)
+                        adapter.submit(obstacles)
                         setEmptyText(when {
                             message != null -> message
                             nearby == null -> WAITING_TEXT

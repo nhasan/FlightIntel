@@ -210,6 +210,9 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
         viewModel.setPosition(location)
     }
 
+    // Choosing from the area held is quick, and keeps the distances current
+    override val refreshDistanceMeters = 50f
+
     /**
      * Shows the tallest obstacles in the view, loading the area around it
      * first when the view has moved out of the one loaded.
