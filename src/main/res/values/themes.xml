@@ -25,7 +25,7 @@
     </style>
 
     <style name="Base.Theme.FlightIntel" parent="Platform.Theme.FlightIntel">
-        <item name="listview_margin_bottom">?actionBarSize</item>
+        <item name="listview_margin_bottom">0dip</item>
     </style>
 
     <style name="Theme.FlightIntel" parent="Base.Theme.FlightIntel">

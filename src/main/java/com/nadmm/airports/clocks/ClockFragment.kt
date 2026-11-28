@@ -23,6 +23,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteQueryBuilder
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -41,7 +42,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 class ClockFragment : FragmentBase() {
-    private val mHandler = Handler()
+    private val mHandler = Handler(Looper.getMainLooper())
     private val mTimeFormat: DateFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val mDateFormat: DateFormat = SimpleDateFormat("dd MMM yyyy", Locale.US)
     private var mRunnable: Runnable? = null

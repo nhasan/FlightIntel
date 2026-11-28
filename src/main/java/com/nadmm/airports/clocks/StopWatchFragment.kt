@@ -23,6 +23,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.text.format.DateUtils
 import android.view.LayoutInflater
@@ -49,7 +50,7 @@ class StopWatchFragment : FragmentBase(), StopWatchService.OnTickHandler {
     private var mLegsLayout: LinearLayout? = null
     private var mService: StopWatchService? = null
     private val mConnection = StopWatchConnection()
-    private val mHandler = Handler()
+    private val mHandler = Handler(Looper.getMainLooper())
     private val mBlink = Runnable { blink() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

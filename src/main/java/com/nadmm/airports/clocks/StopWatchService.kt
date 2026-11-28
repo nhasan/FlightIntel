@@ -22,6 +22,7 @@ import android.app.Service
 import android.content.Intent
 import android.os.Binder
 import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.os.SystemClock
 
@@ -31,7 +32,7 @@ class StopWatchService : Service() {
     enum class State { Paused, Running, Reset }
 
     private val mBinder: IBinder = StopWatchBinder()
-    private val mHandler = Handler()
+    private val mHandler = Handler(Looper.getMainLooper())
     private var mClient: OnTickHandler? = null
     private var mStartMillis: Long = 0
     private var mLastMillis: Long = 0

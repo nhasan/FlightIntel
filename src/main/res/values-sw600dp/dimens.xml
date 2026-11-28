@@ -25,5 +25,5 @@
     <dimen name="small_text_size">17sp</dimen>
     <dimen name="medium_text_size">19sp</dimen>
 
-    <dimen name="product_logo_bottom">24dp</dimen>
+    <dimen name="product_logo_bottom">72dp</dimen>
 </resources>
