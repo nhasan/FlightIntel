@@ -1,19 +1,15 @@
-<vector android:height="24dp" android:viewportHeight="250.71"
-    android:viewportWidth="250" android:width="23.932034dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#00000000"
-        android:pathData="M0.5,125.55L249.04,125.55"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="27.61"/>
-    <path android:fillColor="#00000000"
-        android:pathData="m0.89,58.9l95.9,0"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="27.61"/>
-    <path android:fillColor="#00000000"
-        android:pathData="M0.52,191.82L249.06,191.82"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="27.61"/>
-    <path android:fillColor="#00000000"
-        android:pathData="m152.85,58.9l96.65,0"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="27.61"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 44: Fog of ice fog, sky visible, no appreciable change during the preceding hour.
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 6.25,26.25 L 42.5,26.25 m 51.25,0 L 57.5,26.25 M 6.25,50 l 87.5,0 m -87.5,23.75 l 87.5,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.5" />
 </vector>

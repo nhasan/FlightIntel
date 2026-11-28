@@ -20,6 +20,8 @@ proguard.cfg
 .directory
 google-services.json
 tool/tfr_list.xml
+tool/wxsymbols/wmo_svg/
+__pycache__/
 release/
 .project
 /keystore.properties

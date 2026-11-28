@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -71,8 +71,8 @@ class WxSymbol(
         }
 
         init {
-            WxSymbol("SHRA", R.drawable.sh, "Rainshowers")
-            WxSymbol("+SHRA", R.drawable.sh, "Heavy rainshowers")
+            WxSymbol("SHRA", R.drawable.shra, "Rainshowers")
+            WxSymbol("+SHRA", R.drawable.h_shra, "Heavy rainshowers")
             WxSymbol("-SHRA", R.drawable.l_sh, "Light rainshowers")
 
             WxSymbol("SHGS", R.drawable.gs, "Small hail showers")
@@ -80,7 +80,7 @@ class WxSymbol(
             WxSymbol("-SHGS", R.drawable.l_gs, "Light small hail showers")
 
             WxSymbol("SHSN", R.drawable.shsn, "Snowshowers")
-            WxSymbol("+SHSN", R.drawable.shsn, "Heavy snowshowers")
+            WxSymbol("+SHSN", R.drawable.h_shsn, "Heavy snowshowers")
             WxSymbol("-SHSN", R.drawable.l_shsn, "Light snowshowers")
 
             WxSymbol("SHGR", R.drawable.gr, "Hail showers")
@@ -116,7 +116,7 @@ class WxSymbol(
             WxSymbol("+TSSN", R.drawable.h_tsra, "Heavy thunderstorm with snow")
 
             WxSymbol("TSGS", R.drawable.tsgr, "Thunderstorm with small hail")
-            WxSymbol("+TSGS", R.drawable.h_tsgr, "Heavy thunderstorm with small hail")
+            WxSymbol("+TSGS", R.drawable.h_tsgs, "Heavy thunderstorm with small hail")
 
             WxSymbol("TSGR", R.drawable.tsgr, "Thunderstorm with hail")
             WxSymbol("+TSGR", R.drawable.h_tsgr, "Heavy thunderstorm with hail")
@@ -155,9 +155,9 @@ class WxSymbol(
 
             WxSymbol("MIFG", R.drawable.mifg, "Shallow fog")
 
-            WxSymbol("BLDU", R.drawable.sa, "Blowing dust")
+            WxSymbol("BLDU", R.drawable.bldu, "Blowing dust")
 
-            WxSymbol("BLSA", R.drawable.sa, "Blowing sand")
+            WxSymbol("BLSA", R.drawable.blsa, "Blowing sand")
 
             WxSymbol("BLSN", R.drawable.blsn, "Blowing snow")
 
@@ -187,9 +187,9 @@ class WxSymbol(
 
             WxSymbol("VCPO", R.drawable.po, "Dust/sand whirls in the vicinity")
 
-            WxSymbol("VCBLDU", R.drawable.sa, "Blowing dust in the vicinity")
+            WxSymbol("VCBLDU", R.drawable.bldu, "Blowing dust in the vicinity")
 
-            WxSymbol("VCBLSA", R.drawable.sa, "Blowing sand in the vicinity")
+            WxSymbol("VCBLSA", R.drawable.blsa, "Blowing sand in the vicinity")
 
             WxSymbol("VCBLSN", R.drawable.blsn, "Blowing snow in the vicinity")
 

@@ -1,11 +1,28 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#00000000"
-        android:pathData="m25.22,161.95c-19.02,-14.79 -30.47,-68.65 8.26,-81.9 38.73,-13.26 69.92,24.01 91.88,44.95 21.96,20.94 53.15,58.21 91.88,44.95 38.73,-13.26 25.77,-68.14 6.75,-82.93"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="12.2"/>
-    <path android:fillColor="#000000"
-        android:pathData="M54.88,122.91m-27.91,0a27.91,27.91 0,1 1,55.83 0a27.91,27.91 0,1 1,-55.83 0" android:strokeColor="#00000000"/>
-    <path android:fillColor="#000000"
-        android:pathData="M189.11,122.91m-27.91,0a27.91,27.91 0,1 1,55.82 0a27.91,27.91 0,1 1,-55.82 0" android:strokeColor="#00000000"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 67: Rain, freezing, moderate or heavy.
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 82.222,50 A 10,10 0 0,1 72.222,60 A 10,10 0 0,1 62.222,50 A 10,10 0 0,1 72.222,40 A 10,10 0 0,1 82.222,50 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M 50,50 A 22.222,22.222 0 0,0 94.444,50 L 94.444,45.556"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="6.667"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 17.778,50 A 10,10 180 0,1 27.778,40 A 10,10 180 0,1 37.778,50 A 10,10 180 0,1 27.778,60 A 10,10 180 0,1 17.778,50 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M 50,50 A 22.222,22.222 180 0,0 5.556,50 L 5.556,54.444"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="6.667"
+        android:strokeLineCap="round" />
 </vector>

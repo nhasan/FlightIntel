@@ -1,19 +1,20 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#00000000"
-        android:pathData="M0,105.93L215.49,105.93"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="21.94"/>
-    <path android:fillColor="#000000"
-        android:pathData="M195.41,72.6L195.41,139.32L249.14,108.09Z"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="0.789701"/>
-    <path android:fillColor="#00000000"
-        android:pathData="M107.74,0.04L107.74,216.39"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="21.94"/>
-    <path android:fillColor="#000000"
-        android:pathData="m75.68,193.48 l33.14,55.56 31.02,-56.18z"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="0.789701"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 38: Slight or moderate blowing snow generally high (above eye level).
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 93.333,49.333 L 89.333,46.667 L 89.333,52 L 93.333,49.333 z m 0,0 l -86.667,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8" />
+    <path
+        android:pathData="m 50.667,6.667 l 2.667,4 L 48,10.667 L 50.667,6.667 z m 0,0 l 0,86.667"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8" />
 </vector>

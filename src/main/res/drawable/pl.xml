@@ -1,10 +1,18 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp"
-    xmlns:aapt="http://schemas.android.com/aapt" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#00000000"
-        android:pathData="m232.76,225.2 l-215.43,-0.98 108.55,-189.73z"
-        android:strokeColor="#000000" android:strokeWidth="19.33"/>
-    <path android:fillColor="#000000"
-        android:pathData="M125,149m-22.09,0a22.09,22.09 0,1 1,44.19 0a22.09,22.09 0,1 1,-44.19 0"
-        android:strokeColor="#00000000" android:strokeWidth="1.07403"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 79: Ice pellets.
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 61.953,62.38 A 11.953,11.953 0 0,1 50,74.333 A 11.953,11.953 0 0,1 38.047,62.38 A 11.953,11.953 0 0,1 50,50.427 A 11.953,11.953 0 0,1 61.953,62.38 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M 50,12.86 L 92.885,87.14 l -85.77,0 z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8.538" />
 </vector>

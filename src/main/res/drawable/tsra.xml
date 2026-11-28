@@ -1,9 +1,51 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#000000"
-        android:pathData="M125,29.37m-28.45,0a28.45,28.45 0,1 1,56.9 0a28.45,28.45 0,1 1,-56.9 0"
-        android:strokeColor="#00000000" android:strokeWidth="0.7"/>
-    <path android:fillColor="#000000"
-        android:pathData="m209.85,67.77 l-169.71,0.26 0.03,21.68 17.29,-0.03l0,158.9l20.95,0l0,-158.93l81.68,-0.13 -62.78,66.65 80.13,85.34 15.02,-15.11 -65.92,-70.2z" android:strokeWidth="0.74"/>
-    <path android:fillColor="#000000" android:pathData="m198.18,249.09 l-27.66,-8.69 -27.66,-8.69 21.35,-19.61 21.35,-19.61 6.31,28.29z"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 95: Thunderstorm, slight or moderate, without hail,*** but with rain and/or snow at time of observation..
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 43.6,12.218 A 8.302,8.063 0 0,1 35.297,20.28 A 8.302,8.063 0 0,1 26.995,12.218 A 8.302,8.063 0 0,1 35.297,4.155 A 8.302,8.063 0 0,1 43.6,12.218 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="m 27.117,30.022 l 41.164,0 L 44.611,63.982 l 24.698,24.698"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="6.175" />
+    <path
+        android:pathData="M 35.349,30.022 L 35.349,94.855"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="6.175" />
+    <path
+        android:pathData="m 67.251,88.68 l 2.058,0 l 0,-2.058 z"
+        android:fillColor="#FF000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="6.175" />
+    <path
+        android:pathData="m 43.21,22.562 c 12.473,-18.743 12.473,-18.743 12.473,-18.743"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3.521" />
+    <path
+        android:pathData="m 58.818,12.471 l 15.121,0"
+        android:fillColor="#FF000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.064"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="m 62.598,6.113 l 7.56,12.716"
+        android:fillColor="#FF000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.064"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="m 70.159,6.113 l -7.56,12.716"
+        android:fillColor="#FF000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.064"
+        android:strokeLineCap="round" />
 </vector>
