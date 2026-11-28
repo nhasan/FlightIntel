@@ -264,6 +264,7 @@ abstract class LocationFragmentBase : FragmentBase() {
 
     private fun updateLocation(location: Location?) {
         location?.let {
+            onLocationUpdate(it)
             if (lastLocation == null || it.distanceTo(lastLocation!!) > 500) {
                 // Preserve battery: only update once we have moved more than 500 meters
                 lastLocation = it
@@ -292,6 +293,13 @@ abstract class LocationFragmentBase : FragmentBase() {
     }
 
     protected abstract fun startLocationTask()
+
+    /**
+     * Each location as it comes, every few seconds while following, for a
+     * screen that shows the position live, such as on a map.
+     * [startLocationTask] runs only once it has moved some way.
+     */
+    protected open fun onLocationUpdate(location: Location) {}
 
     companion object {
         private const val KEY_LOCATION_PERMISSION_REQUESTED = "location_permission_requested"

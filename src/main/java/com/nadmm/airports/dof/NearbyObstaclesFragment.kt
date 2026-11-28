@@ -206,6 +206,10 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
         update()
     }
 
+    override fun onLocationUpdate(location: Location) {
+        viewModel.setPosition(location)
+    }
+
     /**
      * Shows the tallest obstacles in the view, loading the area around it
      * first when the view has moved out of the one loaded.
