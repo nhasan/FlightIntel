@@ -72,7 +72,7 @@ class RemarksFragment : FragmentBase() {
         val layout = findViewById<LinearLayout>(R.id.detail_remarks_layout)
         if (rmk.moveToFirst()) {
             do {
-                val remark = rmk.getString(rmk.getColumnIndex(Remarks.REMARK_TEXT))
+                val remark = rmk.getString(rmk.getColumnIndexOrThrow(Remarks.REMARK_TEXT))
                 addBulletedRow(layout!!, remark)
             } while (rmk.moveToNext())
         } else {

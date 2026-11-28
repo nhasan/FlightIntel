@@ -64,26 +64,26 @@ class AirportsCursorAdapter(context: Context?, c: Cursor?)
             view.tag = holder
         }
 
-        val name = c.getString(c.getColumnIndex(Airports.FACILITY_NAME))
-        val siteNumber = c.getString(c.getColumnIndex(Airports.SITE_NUMBER))
+        val name = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME))
+        val siteNumber = c.getString(c.getColumnIndexOrThrow(Airports.SITE_NUMBER))
         val type = DataUtils.decodeLandingFacilityType(siteNumber)
         holder.name?.text = "$name $type"
-        var id: String? = c.getString(c.getColumnIndex(Airports.ICAO_CODE))
+        var id: String? = c.getString(c.getColumnIndexOrThrow(Airports.ICAO_CODE))
         if (id == null || id.trim().isEmpty()) {
-            id = c.getString(c.getColumnIndex(Airports.FAA_CODE))
+            id = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))
         }
         holder.id?.text = id
-        val city = c.getString(c.getColumnIndex(Airports.ASSOC_CITY))
-        val state = c.getString(c.getColumnIndex(Airports.ASSOC_STATE))
-        val use = c.getString(c.getColumnIndex(Airports.FACILITY_USE))
+        val city = c.getString(c.getColumnIndexOrThrow(Airports.ASSOC_CITY))
+        val state = c.getString(c.getColumnIndexOrThrow(Airports.ASSOC_STATE))
+        val use = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_USE))
         holder.location?.text = "$city, $state, ${DataUtils.decodeFacilityUse(use)}"
 
         val other = arrayListOf<String>()
-        val fuel = c.getString(c.getColumnIndex(Airports.FUEL_TYPES))
-        val elev = c.getFloat(c.getColumnIndex(Airports.ELEVATION_MSL))
-        val ctaf = c.getString(c.getColumnIndex(Airports.CTAF_FREQ))
-        val unicom = c.getString(c.getColumnIndex(Airports.UNICOM_FREQS))
-        val status = c.getString(c.getColumnIndex(Airports.STATUS_CODE))
+        val fuel = c.getString(c.getColumnIndexOrThrow(Airports.FUEL_TYPES))
+        val elev = c.getFloat(c.getColumnIndexOrThrow(Airports.ELEVATION_MSL))
+        val ctaf = c.getString(c.getColumnIndexOrThrow(Airports.CTAF_FREQ))
+        val unicom = c.getString(c.getColumnIndexOrThrow(Airports.UNICOM_FREQS))
+        val status = c.getString(c.getColumnIndexOrThrow(Airports.STATUS_CODE))
         if (status == "O") {
             other.add(FormatUtils.formatFeetMsl(elev))
             if (ctaf != null && ctaf.isNotEmpty()) {
@@ -101,8 +101,8 @@ class AirportsCursorAdapter(context: Context?, c: Cursor?)
 
         if ( c.getColumnIndex( LocationColumns.DISTANCE ) >= 0
                 && c.getColumnIndex( LocationColumns.BEARING ) >= 0 ) {
-            val distance = c.getFloat(c.getColumnIndex(LocationColumns.DISTANCE))
-            val bearing = c.getFloat(c.getColumnIndex(LocationColumns.BEARING))
+            val distance = c.getFloat(c.getColumnIndexOrThrow(LocationColumns.DISTANCE))
+            val bearing = c.getFloat(c.getColumnIndexOrThrow(LocationColumns.BEARING))
                 // Check if we have distance information
                 holder.distance?.text = String.format(Locale.US,
                     "%.1f NM %s, initial course %.0f\u00B0 M",

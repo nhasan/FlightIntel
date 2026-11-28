@@ -19,6 +19,7 @@
 package com.nadmm.airports.scratchpad
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Bitmap.CompressFormat
 import android.graphics.BitmapFactory
 import android.os.Bundle
@@ -29,14 +30,19 @@ import android.view.animation.Animation
 import android.view.animation.AnimationUtils
 import android.widget.ImageButton
 import androidx.core.content.FileProvider
+import androidx.lifecycle.lifecycleScope
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.UiUtils.showToast
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileNotFoundException
-import java.io.FileOutputStream
+import java.io.IOException
 
 class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     private var mDrawView: FreeHandDrawView? = null
@@ -70,29 +76,30 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
         val discard = findViewById<ImageButton>(R.id.action_discard)
         discard!!.setOnClickListener { v: View? ->
             mDrawView!!.discardBitmap()
-            mImgFile.delete()
+            val file = mImgFile
+            sFileScope.launch { file.delete() }
         }
         val share = findViewById<ImageButton>(R.id.action_share)
         share!!.setOnClickListener { v: View? ->
-            saveBitmap()
-            val intent = Intent(Intent.ACTION_SEND)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            intent.type = "image/*"
-            val uri = FileProvider.getUriForFile(requireContext(),
-                "com.nadmm.airports.fileprovider", mImgFile)
-            intent.putExtra(Intent.EXTRA_STREAM, uri)
-            startActivity(Intent.createChooser(intent, "Share Scratchpad"))
+            val saved = saveBitmap()
+            viewLifecycleOwner.lifecycleScope.launch {
+                // The other app reads the file, so it has to be written first
+                saved.join()
+                val intent = Intent(Intent.ACTION_SEND)
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                intent.type = "image/*"
+                val uri = FileProvider.getUriForFile(requireContext(),
+                    "com.nadmm.airports.fileprovider", mImgFile)
+                intent.putExtra(Intent.EXTRA_STREAM, uri)
+                startActivity(Intent.createChooser(intent, "Share Scratchpad"))
+            }
         }
+        loadBitmap()
     }
 
     override fun onPause() {
         super.onPause()
         saveBitmap()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        loadBitmap()
     }
 
     override fun onDestroy() {
@@ -115,26 +122,47 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
         }
     }
 
-    private fun saveBitmap() {
-        try {
-            val stream = FileOutputStream(mImgFile)
-            val bitmap = mDrawView!!.bitmap
-            bitmap!!.compress(CompressFormat.PNG, 0, stream)
-        } catch (_: FileNotFoundException) {
-            showToast(requireActivity(), "Unable to save scratchpad data")
+    /**
+     * Writes a copy of the drawing to the file off the main thread. The copy
+     * lets drawing carry on, and outlives the view if it is destroyed first.
+     */
+    private fun saveBitmap(): Job {
+        val snapshot = mDrawView!!.bitmap!!.copy(Bitmap.Config.ARGB_8888, false)
+        val file = mImgFile
+        val context = requireContext().applicationContext
+        return sFileScope.launch {
+            try {
+                // Write to a temporary file first, so the file is never seen half written
+                val tmp = File(file.parentFile, "$FILE_NAME.tmp")
+                tmp.outputStream().use { snapshot.compress(CompressFormat.PNG, 0, it) }
+                if (!tmp.renameTo(file)) throw IOException("Unable to rename $tmp")
+            } catch (_: IOException) {
+                showToast(context, "Unable to save scratchpad data")
+            } finally {
+                snapshot.recycle()
+            }
         }
     }
 
+    /**
+     * Reads the drawing back when the view is created. It runs after any save
+     * still in progress, such as the one from before a rotation.
+     */
     private fun loadBitmap() {
-        if (mImgFile.exists()) {
-            try {
-                val stream = FileInputStream(mImgFile)
-                val bitmap = BitmapFactory.decodeStream(stream)
-                mDrawView!!.bitmap = bitmap
-                bitmap.recycle()
-            } catch (_: FileNotFoundException) {
-                mImgFile.delete()
-                showToast(requireActivity(), "Unable to restore scratchpad data")
+        val file = mImgFile
+        val context = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val bitmap = withContext(sFileDispatcher) {
+                if (!file.exists()) return@withContext null
+                BitmapFactory.decodeFile(file.path) ?: run {
+                    file.delete()
+                    showToast(context, "Unable to restore scratchpad data")
+                    null
+                }
+            }
+            bitmap?.let {
+                mDrawView!!.bitmap = it
+                it.recycle()
             }
         }
     }
@@ -142,5 +170,12 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     companion object {
         private const val DIR_NAME = "tmp"
         private const val FILE_NAME = "scratchpad.png"
+
+        /**
+         * Runs the file reads and writes one at a time, in order, and keeps a
+         * save going after the fragment is gone.
+         */
+        private val sFileDispatcher = Dispatchers.IO.limitedParallelism(1)
+        private val sFileScope = CoroutineScope(SupervisorJob() + sFileDispatcher)
     }
 }
