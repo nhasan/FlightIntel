@@ -18,10 +18,13 @@
  */
 package com.nadmm.airports.dof
 
+import android.location.Location
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -43,6 +46,8 @@ import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Overlay
+import kotlin.math.hypot
 
 /**
  * The Map tab of the Obstacles screen: the tallest obstacles in its view.
@@ -64,6 +69,9 @@ class NearbyObstaclesMapFragment : FragmentBase() {
     private var obstacleOverlay: ObstacleOverlay? = null
     // Zoomed to the location once; after that the view is the user's
     private var zoomed = false
+    // Keeping the position in the middle as it moves, until the user drags
+    // the map; the location button takes it back
+    private var following = true
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -93,6 +101,9 @@ class NearbyObstaclesMapFragment : FragmentBase() {
             centerLabel = arguments?.getString(NearbyObstaclesActivity.EXTRA_PLACE_NAME)
         }
         map.overlays.add(obstacleOverlay)
+        map.overlays.add(DragWatcher(ViewConfiguration.get(requireContext()).scaledTouchSlop) {
+            following = false
+        })
         OsmMaps.addScaleAndAttribution(map)
         OsmMaps.runUnderSystemBars(map)
         OsmMaps.showWhenOffline(map, viewLifecycleOwner)
@@ -115,6 +126,9 @@ class NearbyObstaclesMapFragment : FragmentBase() {
                 launch {
                     viewModel.recenter.collect { recenter() }
                 }
+                launch {
+                    viewModel.position.collect { it?.let { follow(it) } }
+                }
                 // Until there are obstacles, why not, such as no location permission
                 viewModel.message.collect { message ->
                     if (viewModel.nearby.value == null) status?.text = message ?: WAITING_TEXT
@@ -131,8 +145,9 @@ class NearbyObstaclesMapFragment : FragmentBase() {
 
     private fun show(nearby: NearbyObstacles) {
         val map = mapView ?: return
-        val center = GeoPoint(nearby.location.latitude, nearby.location.longitude)
-        obstacleOverlay?.center = center
+        // The live position when known; the one searched from only moves every 500 m
+        val here = viewModel.position.value ?: nearby.location
+        obstacleOverlay?.center = GeoPoint(here.latitude, here.longitude)
         obstacleOverlay?.setObstacles(nearby.obstacles)
 
         map.visibility = View.VISIBLE
@@ -165,10 +180,19 @@ class NearbyObstaclesMapFragment : FragmentBase() {
         map.invalidate()
     }
 
-    /** Goes back to the view the map opens on, around the latest location. */
+    /** Shows the position as it moves, keeping it in the middle while following. */
+    private fun follow(location: Location) {
+        val map = mapView ?: return
+        val point = GeoPoint(location.latitude, location.longitude)
+        obstacleOverlay?.center = point
+        if (following && zoomed) map.controller.animateTo(point) else map.invalidate()
+    }
+
+    /** Goes back to the view the map opens on, around the latest location, and follows it. */
     private fun recenter() {
         val map = mapView ?: return
-        val location = viewModel.nearby.value?.location ?: return
+        following = true
+        val location = viewModel.position.value ?: viewModel.nearby.value?.location ?: return
         val padding = (ZOOM_PADDING_DP * resources.displayMetrics.density).toInt()
         map.zoomToBoundingBox(NearbyObstaclesFragment.startBox(location), true, padding)
     }
@@ -187,10 +211,42 @@ class NearbyObstaclesMapFragment : FragmentBase() {
                         FormatUtils.formatFeetAgl(obstacle.aglHeight.toFloat()),
                 obstacle.lightingType,
                 obstacle.markingType,
+                obstacle.accuracy,
                 obstacle.location
             ).joinToString("\n")
-            visibility = View.VISIBLE
+            // At the bottom, laid out unseen first: once its height for this
+            // obstacle is known, it moves to the top if it would cover it
+            updateLayoutParams<FrameLayout.LayoutParams> {
+                gravity = Gravity.BOTTOM
+                topMargin = 0
+            }
+            visibility = View.INVISIBLE
+            post { placeDetails(obstacle) }
         }
+    }
+
+    /**
+     * Shows the details panel at the bottom, or at the top of the map when at
+     * the bottom it would cover the selected obstacle. The map stays put.
+     */
+    private fun placeDetails(obstacle: DofListDataModel) {
+        val map = mapView ?: return
+        val panel = details?.takeIf { it.visibility == View.INVISIBLE } ?: return
+        val lat = obstacle.latitude
+        val lon = obstacle.longitude
+        if (lat != null && lon != null) {
+            val base = map.top + map.projection.toPixels(GeoPoint(lat, lon), null).y
+            // The symbol stands above its base, its tip about this far up
+            val clearance = SYMBOL_CLEARANCE_DP * resources.displayMetrics.density
+            if (base + clearance >= panel.top) {
+                panel.updateLayoutParams<FrameLayout.LayoutParams> {
+                    gravity = Gravity.TOP
+                    // Below the offline notice, when it shows
+                    topMargin = map.top + resources.getDimensionPixelSize(R.dimen.item_padding)
+                }
+            }
+        }
+        panel.visibility = View.VISIBLE
     }
 
     /**
@@ -237,11 +293,34 @@ class NearbyObstaclesMapFragment : FragmentBase() {
         super.onDestroyView()
     }
 
+    /**
+     * Calls [onDrag] when one finger drags the map beyond [slop], the user
+     * moving it to look elsewhere. Taps and two-finger zooms don't count.
+     */
+    private class DragWatcher(private val slop: Int, private val onDrag: () -> Unit) : Overlay() {
+        private var downX = 0f
+        private var downY = 0f
+
+        override fun onTouchEvent(event: MotionEvent, mapView: MapView): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                }
+                MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1
+                    && hypot(event.x - downX, event.y - downY) > slop) onDrag()
+            }
+            return false
+        }
+    }
+
     companion object {
         private const val HINT_TIMEOUT_MS = 10_000L
         private const val WAITING_TEXT =
             "Obstacles appear here once your location is known."
         private const val ZOOM_PADDING_DP = 16f
+        // Room the selected symbol needs below the panel, with a little to spare
+        private const val SYMBOL_CLEARANCE_DP = 40f
         // About 60 NM across a phone; the area held around the view is three
         // times that each way
         private const val MIN_ZOOM = 9.0

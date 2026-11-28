@@ -70,6 +70,14 @@ class NearbyObstaclesViewModel : ViewModel() {
         _viewport.value = viewport
     }
 
+    // The location as it comes, for the map to show and follow
+    private val _position = MutableStateFlow<Location?>(null)
+    val position: StateFlow<Location?> = _position.asStateFlow()
+
+    fun setPosition(location: Location) {
+        _position.value = location
+    }
+
     // Asks the map to go back to the view it opens on, around the location
     private val _recenter = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val recenter: SharedFlow<Unit> = _recenter.asSharedFlow()

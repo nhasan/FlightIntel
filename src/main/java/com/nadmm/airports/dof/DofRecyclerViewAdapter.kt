@@ -1,5 +1,6 @@
 package com.nadmm.airports.dof
 
+import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -7,10 +8,20 @@ import com.nadmm.airports.databinding.DofListItemBinding
 import com.nadmm.airports.utils.FormatUtils
 
 /** The nearby obstacles, in the order given: tallest first. */
-class DofRecyclerViewAdapter(
-    private val obstacles: List<DofListDataModel>
-): RecyclerView.Adapter<DofRecyclerViewAdapter.ViewHolder>()
+class DofRecyclerViewAdapter : RecyclerView.Adapter<DofRecyclerViewAdapter.ViewHolder>()
 {
+    private var obstacles: List<DofListDataModel> = emptyList()
+
+    /**
+     * Shows [list] in place of the obstacles shown, keeping the list's scroll
+     * position, as it changes every few seconds while the location moves.
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    fun submit(list: List<DofListDataModel>) {
+        obstacles = list
+        notifyDataSetChanged()
+    }
+
     init {
         setHasStableIds(true)
     }

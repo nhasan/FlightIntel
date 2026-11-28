@@ -32,6 +32,11 @@ class ObstacleRow(
     val count: Int,
     val lightingCode: String?,
     val markingCode: String?,
+    // "O" when the FAA has verified it, "U" when not
+    val verification: String?,
+    // The FAA's codes for how far off its position and height may be
+    val horizontalAccuracy: String?,
+    val verticalAccuracy: String?,
 ) {
     val isLighted = DofListDataModel.isLighted(lightingCode)
     val typeName = DofListDataModel.typeName(type)
@@ -63,7 +68,8 @@ class ObstacleArea(val box: BoundingBox, val rows: List<ObstacleRow>) {
             db.query(DOF.TABLE_NAME,
                 arrayOf(DOF.LATITUDE_DEGREES, DOF.LONGITUDE_DEGREES, DOF.HEIGHT_AGL,
                     DOF.HEIGHT_MSL, DOF.OBSTACLE_TYPE, DOF.COUNT, DOF.LIGHTING_TYPE,
-                    DOF.MARKING_TYPE),
+                    DOF.MARKING_TYPE, DOF.VERIFICATION_STATUS, DOF.ACCURACY_HOR,
+                    DOF.ACCURACY_VER),
                 "${DOF.LATITUDE_DEGREES} BETWEEN ? AND ? AND ${DOF.LONGITUDE_DEGREES} BETWEEN ? AND ?",
                 arrayOf(box.latSouth.toString(), box.latNorth.toString(),
                     box.lonWest.toString(), box.lonEast.toString()),
@@ -74,7 +80,8 @@ class ObstacleArea(val box: BoundingBox, val rows: List<ObstacleRow>) {
                     rows.add(ObstacleRow(
                         c.getDouble(0), c.getDouble(1), c.getInt(2), c.getInt(3),
                         share(c.getString(4)).orEmpty(), c.getInt(5),
-                        share(c.getString(6)), share(c.getString(7))))
+                        share(c.getString(6)), share(c.getString(7)),
+                        share(c.getString(8)), share(c.getString(9)), share(c.getString(10))))
                 }
             }
             rows.sortByDescending { it.aglHeight }
