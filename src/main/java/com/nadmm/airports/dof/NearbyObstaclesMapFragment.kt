@@ -187,6 +187,7 @@ class NearbyObstaclesMapFragment : FragmentBase() {
                         FormatUtils.formatFeetAgl(obstacle.aglHeight.toFloat()),
                 obstacle.lightingType,
                 obstacle.markingType,
+                obstacle.accuracy,
                 obstacle.location
             ).joinToString("\n")
             visibility = View.VISIBLE

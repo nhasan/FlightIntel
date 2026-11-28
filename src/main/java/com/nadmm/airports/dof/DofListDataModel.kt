@@ -18,7 +18,10 @@ data class DofListDataModel(
     val distanceNm: Float? = null,
     // How many obstacles the entry stands for, and whether they are lighted
     val count: Int = 1,
-    val isLighted: Boolean = false
+    val isLighted: Boolean = false,
+    // How far off the FAA's position and height may be, or that it hasn't
+    // verified them
+    val accuracy: String = ""
 ) {
     companion object {
         /**
@@ -43,9 +46,34 @@ data class DofListDataModel(
                 row.longitude,
                 distance,
                 row.count.coerceAtLeast(1),
-                row.isLighted
+                row.isLighted,
+                decodeAccuracy(row.verification, row.horizontalAccuracy, row.verticalAccuracy)
             )
         }
+
+        /**
+         * How far off the position and height may be, from the FAA's accuracy
+         * codes, as its Digital Obstacle File README gives them. Unverified
+         * obstacles' codes aren't reliable, so they only say so.
+         */
+        private fun decodeAccuracy(verification: String?, horizontal: String?, vertical: String?): String {
+            if (verification == "U") return "Unverified: position and height not checked by the FAA"
+            val position = HORIZONTAL_ACCURACY[horizontal?.trim()]
+            val height = VERTICAL_ACCURACY[vertical?.trim()]
+            return listOfNotNull(
+                position?.let { "Position $it" } ?: "Position accuracy unknown",
+                height?.let { "Height $it" } ?: "height accuracy unknown",
+            ).joinToString(" · ")
+        }
+
+        private val HORIZONTAL_ACCURACY = mapOf(
+            "1" to "±20 ft", "2" to "±50 ft", "3" to "±100 ft", "4" to "±250 ft",
+            "5" to "±500 ft", "6" to "±1,000 ft", "7" to "±½ NM", "8" to "±1 NM",
+        )
+        private val VERTICAL_ACCURACY = mapOf(
+            "A" to "±3 ft", "B" to "±10 ft", "C" to "±20 ft", "D" to "±50 ft",
+            "E" to "±125 ft", "F" to "±250 ft", "G" to "±500 ft", "H" to "±1,000 ft",
+        )
 
         /** The type as it shows, such as "Utility Pole", without how many. */
         fun typeName(type: String): String = decodeObstacle(type)
