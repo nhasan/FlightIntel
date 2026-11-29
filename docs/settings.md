@@ -3,10 +3,10 @@
 Open **Settings** from the menu. Each setting shows its current choice
 underneath, and changes take effect as soon as you make them.
 
+## Startup settings
+
 ![The Settings screen](images/settings.webp#only-light){ .screenshot }
 ![The Settings screen](images/settings-dark.webp#only-dark){ .screenshot }
-
-## Startup settings
 
 **Home screen**
 :   Whether FlightIntel opens on the **Airports** screen, the default, or the
