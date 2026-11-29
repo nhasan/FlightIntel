@@ -2,6 +2,8 @@
 *.db.gz
 *.zip
 *.txt
+# The user guide's Python requirements, which the docs workflow installs
+!docs/requirements.txt
 *.iml
 *.log
 .gradle
