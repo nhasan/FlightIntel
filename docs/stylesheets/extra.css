@@ -1,27 +1,33 @@
-/* Screenshots at phone size, with a light frame */
+/* Screenshots at phone size, with a light frame. On a phone each one gets a
+   line of its own; on a wider screen it floats right and the text flows
+   around it. No display here: it would undo Material hiding the screenshot
+   for the other theme. */
 .md-typeset img.screenshot {
-  width: 280px;
+  width: 360px;
   max-width: 100%;
+  margin-bottom: 1.2rem;
   border: 1px solid var(--md-default-fg-color--lightest);
-  border-radius: 18px;
+  border-radius: 22px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-/* Screenshots side by side, wrapping on narrow screens */
-.md-typeset .shots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.2rem;
-  align-items: flex-start;
+@media screen and (min-width: 50em) {
+  .md-typeset img.screenshot {
+    float: right;
+    /* Below the one before it, not beside it */
+    clear: right;
+    margin: 0 0 1.2rem 1.6rem;
+  }
+
+  /* Each section starts below the screenshots of the one before */
+  .md-typeset h2 {
+    clear: both;
+  }
 }
 
-.md-typeset .shots figure {
-  margin: 0;
-  max-width: 280px;
-}
-
-.md-typeset figure figcaption {
-  font-size: 0.75rem;
-  color: var(--md-default-fg-color--light);
-  max-width: 280px;
+/* The page ends below its last screenshot */
+.md-content__inner::after {
+  content: "";
+  display: block;
+  clear: both;
 }

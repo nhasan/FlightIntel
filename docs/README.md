@@ -33,8 +33,8 @@ request.
 
 ## Screenshots
 
-Screenshots go in `docs/images/` as WebP files, 560 px wide, named after the
-screen. Each screen has two: one in the light theme, such as
+Screenshots go in `docs/images/` as WebP files at the phone's full resolution,
+named after the screen. Each screen has two: one in the light theme, such as
 `airports-nearby.webp`, and one in the dark theme, such as
 `airports-nearby-dark.webp`. The page shows the one that matches the reader's
 theme, using Material's `#only-light` and `#only-dark` image links:
@@ -44,7 +44,10 @@ theme, using Material's `#only-light` and `#only-dark` image links:
 ![The Nearby tab](images/airports-nearby-dark.webp#only-dark){ .screenshot }
 ```
 
-`.screenshot` frames the image at phone size.
+`.screenshot` shows the image 360 px wide with a frame. On a wide screen it
+floats right, with the text flowing around it, and each `##` section starts
+below it. Put the images right after a heading, or before the paragraph they
+illustrate. Clicking a screenshot opens it full size.
 
 ### Taking them
 
@@ -72,12 +75,16 @@ adb shell cmd uimode night yes
 adb exec-out screencap -p > airports-nearby-dark.png
 ```
 
-Shrink them to 560 px wide, twice the size they're shown at, and convert them
-to WebP:
+Convert them to WebP without resizing them, which would blur the text. Keep
+whichever is smaller: lossless, which suits most screens, or high-quality
+lossy, which suits maps:
 
 ```sh
 for f in *.png; do
-  convert "$f" -resize 560x -strip -quality 82 "docs/images/${f%.png}.webp"
+  n=${f%.png}
+  convert "$f" -strip -define webp:lossless=true "/tmp/$n-ll.webp"
+  convert "$f" -strip -quality 92 -define webp:use-sharp-yuv=true "/tmp/$n-q.webp"
+  ls -S "/tmp/$n-ll.webp" "/tmp/$n-q.webp" | tail -1 | xargs -I{} cp {} "docs/images/$n.webp"
 done
 ```
 
