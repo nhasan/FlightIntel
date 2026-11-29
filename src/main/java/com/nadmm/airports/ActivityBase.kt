@@ -79,6 +79,7 @@ import com.nadmm.airports.data.DatabaseManager.Companion.instance
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.databinding.AirportTitleLayoutBinding
 import com.nadmm.airports.dof.NearbyObstaclesActivity
+import com.nadmm.airports.checklists.ChecklistsActivity
 import com.nadmm.airports.e6b.E6bActivity
 import com.nadmm.airports.library.LibraryActivity
 import com.nadmm.airports.scratchpad.ScratchPadActivity
@@ -435,6 +436,11 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
             }
             R.id.navdrawer_e6b -> {
                 intent = Intent(this, E6bActivity::class.java)
+                startActivity(intent)
+                finish()
+            }
+            R.id.navdrawer_checklists -> {
+                intent = Intent(this, ChecklistsActivity::class.java)
                 startActivity(intent)
                 finish()
             }

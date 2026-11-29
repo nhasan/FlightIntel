@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do with a checklist, from a long press on it in the list -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/menu_checklist_row_edit" android:title="@string/checklist_edit" />
+    <item android:id="@+id/menu_checklist_row_duplicate" android:title="@string/checklist_duplicate" />
+    <item android:id="@+id/menu_checklist_row_share" android:title="@string/checklist_share" />
+    <item android:id="@+id/menu_checklist_row_save" android:title="@string/checklist_save_to_file" />
+    <item android:id="@+id/menu_checklist_row_delete" android:title="@string/delete" />
+</menu>

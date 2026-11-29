@@ -207,6 +207,26 @@
         </activity>
 
         <activity
+            android:label="@string/title_navdrawer_checklists"
+            android:name=".checklists.ChecklistsActivity"
+            android:parentActivityName=".afd.AfdMainActivity">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value=".afd.AfdMainActivity" />
+        </activity>
+
+        <activity
+            android:label=""
+            android:name=".checklists.ChecklistActivity"
+            android:parentActivityName=".checklists.ChecklistsActivity" />
+
+        <activity
+            android:label=""
+            android:name=".checklists.ChecklistEditActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:parentActivityName=".checklists.ChecklistsActivity" />
+
+        <activity
             android:label="@string/scratch_pad"
             android:name=".scratchpad.ScratchPadActivity"
             android:parentActivityName=".afd.AfdMainActivity">

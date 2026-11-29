@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ -->
+<!-- The checklist editor: a reminder of the format, the text, and what's
+     wrong with it or what it makes -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/checklist_edit_root"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <TextView android:id="@+id/checklist_edit_hint"
+        style="@style/TextSmaller.Light"
+        android:paddingStart="@dimen/padding_left"
+        android:paddingEnd="@dimen/padding_right"
+        android:paddingTop="@dimen/padding_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+    <EditText android:id="@+id/checklist_edit_text"
+        style="@style/TextSmall.Monospace"
+        android:gravity="top|start"
+        android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
+        android:importantForAutofill="no"
+        android:hint="@string/checklist_edit_hint"
+        android:background="@null"
+        android:scrollbars="vertical"
+        android:padding="@dimen/item_padding"
+        android:layout_weight="1"
+        android:layout_width="match_parent"
+        android:layout_height="0dp" />
+    <TextView android:id="@+id/checklist_edit_status"
+        style="@style/TextSmaller"
+        android:background="?attr/colorSurfaceContainer"
+        android:maxLines="5"
+        android:scrollbars="vertical"
+        android:paddingStart="@dimen/padding_left"
+        android:paddingEnd="@dimen/padding_right"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

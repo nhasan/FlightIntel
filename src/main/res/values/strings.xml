@@ -192,6 +192,18 @@
     <string name="title_navdrawer_scratchpad">Scratch Pad</string>
     <string name="title_navdrawer_clocks">Clocks</string>
     <string name="title_navdrawer_e6b">E6B</string>
+    <string name="title_navdrawer_checklists">Checklists</string>
+    <string name="checklist_add">Add checklist</string>
+    <string name="checklist_new">New</string>
+    <string name="checklist_import">Import from file</string>
+    <string name="checklist_edit">Edit</string>
+    <string name="checklist_reset_all">Reset all</string>
+    <string name="checklist_duplicate">Duplicate</string>
+    <string name="checklist_share">Share</string>
+    <string name="checklist_save_to_file">Save to file</string>
+    <string name="checklist_save">Save</string>
+    <!-- The empty checklist editor's placeholder, showing the format -->
+    <string name="checklist_edit_hint" translatable="false"># N12345 Cessna 172S\n== Normal\n## Before Start\nSeat belts -- SECURE\nFuel selector -- BOTH</string>
     <string name="title_navdrawer_charts">Charts</string>
     <string name="title_navdrawer_settings">Settings</string>
     <string name="datis_details">D-ATIS details</string>
