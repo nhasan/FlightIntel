@@ -1,0 +1,72 @@
+# User guide for FlightIntel, built with MkDocs and the Material theme.
+# Preview with "mkdocs serve" and build with "mkdocs build"; see docs/README.md.
+# The GitHub Pages workflow in .github/workflows/docs.yml publishes it.
+
+site_name: FlightIntel User Guide
+site_description: How to use FlightIntel, the airport, weather and flight tools app for pilots
+site_url: https://nhasan.github.io/FlightIntel/
+repo_url: https://github.com/nhasan/FlightIntel
+repo_name: nhasan/FlightIntel
+edit_uri: edit/master/docs/
+copyright: Copyright &copy; 2011-2026 Nadeem Hasan
+
+# docs/README.md explains the docs to contributors; it isn't a page
+exclude_docs: |
+  README.md
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Airports: airports.md
+  - Weather: weather.md
+  - Obstacles: obstacles.md
+  - TFRs: tfrs.md
+  - Charts and library: charts-library.md
+  - Flight tools: tools.md
+  - Settings: settings.md
+  - Data and privacy: data-privacy.md
+
+theme:
+  name: material
+  logo: images/logo.png
+  favicon: images/logo.png
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: blue
+      accent: light blue
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue
+      accent: light blue
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.action.edit
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+
+extra_css:
+  - stylesheets/extra.css
