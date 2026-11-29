@@ -119,8 +119,13 @@ Tap a runway for its details:
 - **Each end:** its magnetic heading, elevation, traffic pattern direction,
   markings, approach lights, REIL, glideslope indicator, displaced threshold
   and arresting devices. **ILS type...** opens the end's instrument landing
-  system: the localizer's frequency, identifier, course and course width,
-  the glideslope's frequency and angle, and the marker beacons.
+  system: the localizer's frequency, identifier and course, the glideslope's
+  frequency and angle, and the marker beacons. Parts the FAA lists as
+  decommissioned, such as most marker beacons, aren't shown. The FAA no
+  longer publishes the localizer's course width, so FlightIntel estimates it,
+  marked *(est.)*: a localizer is set up to be 700 ft wide at the threshold,
+  within 3° to 6°, so the width follows from the antenna's distance to the
+  threshold. An LDA or SDF has no estimate.
 - **Obstructions:** what stands in each end's approach, how high it is and how
   far it is from the end, and the slope needed to clear it
 - **Remarks:** remarks for the runway and for each end
