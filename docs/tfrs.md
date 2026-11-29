@@ -33,6 +33,9 @@ time.
 
 ### Filters
 
+![The State filter's choices](images/tfr-filter.webp#only-light){ .screenshot }
+![The State filter's choices](images/tfr-filter-dark.webp#only-dark){ .screenshot }
+
 The chips at the top filter the list by **State**, by air route traffic
 control **Center**, and by **Type**. Tap a chip to choose from the values in
 the current list, each with how many TFRs it would show, or **All**. A chip

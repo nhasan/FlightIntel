@@ -71,7 +71,9 @@ abstract class ListFragmentBase : FragmentBase() {
 
     override fun onDestroy() {
         super.onDestroy() // Don't forget to call super!
-        listView.adapter?.let { adapter ->
+        // No view when the fragment never showed since it was restored, such
+        // as a menu under a screen opened from it
+        _binding?.list?.adapter?.let { adapter ->
             if (adapter is CursorAdapter) {
                 // The CursorAdapter's swapCursor(null) method will close the old cursor.
                 // This is the recommended way to signal the adapter to release its cursor.
@@ -82,9 +84,11 @@ abstract class ListFragmentBase : FragmentBase() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        listView.run {
-            listViewState = ListViewState(onSaveInstanceState())
-        }
+        // A fragment under another one has no view once its activity has been
+        // recreated, as for a theme change or rotation. It keeps the state it
+        // was restored with, rather than crashing on the next recreation.
+        _binding?.let { listViewState = ListViewState(it.list.onSaveInstanceState()) }
+        listViewState?.let { outState.putParcelable(LISTVIEW_STATE, it) }
     }
 
     protected open fun setCursor(c: Cursor) {

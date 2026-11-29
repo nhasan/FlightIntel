@@ -38,17 +38,24 @@ there, in the airport's own time zone. The clocks tick every second.
 
 ### Stop Watch
 
+![The stop watch with two legs](images/stopwatch.webp#only-light){ .screenshot }
+![The stop watch with two legs](images/stopwatch-dark.webp#only-dark){ .screenshot }
+
 For timing legs and approaches. It counts minutes, seconds and tenths, with
 hours once it passes an hour.
 
 - **Start** starts it.
 - While it runs, **Leg** records a leg without stopping it. The legs are
-  listed below, numbered, each with its own time from the leg before.
+  listed below, newest first, each with its own time and the total time
+  when it ended.
 - **Pause** stops it, and the time blinks while it's paused. **Resume**
   carries on from there.
 - **Reset**, shown while it's paused, clears the time and the legs.
 
 ### Countdown Timer
+
+![Setting the countdown timer](images/countdown.webp#only-light){ .screenshot }
+![Setting the countdown timer](images/countdown-dark.webp#only-dark){ .screenshot }
 
 For timing approaches and holds. Set the time with the plus and minus buttons
 for the minutes and the seconds, then tap **Start**.
@@ -80,9 +87,13 @@ the bottom about how they work.
 
 ### Wind Calculations
 
+![The crosswind calculator](images/e6b-crosswind.webp#only-light){ .screenshot }
+![The crosswind calculator](images/e6b-crosswind-dark.webp#only-dark){ .screenshot }
+
 - **Crosswind and Headwind:** from the wind speed and direction, the
   magnetic variation (−45 to +45) and the runway number (1 to 36), the
-  headwind and crosswind components. A summary says what kind of wind it
+  headwind and crosswind components. A negative crosswind is from the left,
+  and a negative headwind is a tailwind. A summary says what kind of wind it
   is, such as *Left quartering cross wind with head wind* or *Tail wind only,
   no cross wind*.
 - **Find Wind Speed and Direction:** the wind, from your true airspeed,

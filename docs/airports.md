@@ -68,13 +68,18 @@ Pull down to fetch the latest weather for the
 
 ### Communications
 
+![All of an airport's frequencies](images/airport-communications.webp#only-light){ .screenshot }
+![All of an airport's frequencies](images/airport-communications-dark.webp#only-dark){ .screenshot }
+
 The frequencies you're most likely to need: the CTAF (or *None*), UNICOM, and
 the ATIS, tower and ground frequencies when the airport has just one of each.
 Tap **More...** for everything:
 
 - **Airport Communications:** every frequency for the airport, grouped by use
   and named with its radio call, such as *Palo Alto Tower*, *NorCal
-  Approach* or *Clearance Delivery*. Notes, such as the runways or sectors a
+  Approach* or *Clearance Delivery*. At a busy airport, the departure
+  procedures and arrivals with frequencies of their own are listed by name,
+  such as *ALMDN DP* or *BRINY STAR*. Notes, such as the runways or sectors a
   frequency serves, follow it. The air route traffic control center's
   frequencies near the airport are listed with the altitudes they serve.
 - **ATC Hours:** when the tower, approach and departure control operate
@@ -85,7 +90,13 @@ Tap **More...** for everything:
   phone number
 - **Remarks:** remarks about the airport's communications
 
+![ATC hours and phone numbers](images/airport-atc.webp#only-light){ .screenshot }
+![ATC hours and phone numbers](images/airport-atc-dark.webp#only-dark){ .screenshot }
+
 ### Runways and Helipads
+
+![Runways with the wind on each, and the weather stations](images/airport-runways-weather.webp#only-light){ .screenshot }
+![Runways with the wind on each, and the weather stations](images/airport-runways-weather-dark.webp#only-dark){ .screenshot }
 
 Each runway has a row with:
 
@@ -101,6 +112,9 @@ as *Rwy 31: 6 knots left x-wind, 4 knots gust factor*.
 Helipads are listed the same way, under Helipads.
 
 Tap a runway for its details:
+
+![A runway's details](images/runway-details.webp#only-light){ .screenshot }
+![A runway's details](images/runway-details-dark.webp#only-dark){ .screenshot }
 
 - **The runway:** its dimensions, surface type and treatment, and edge lights
 - **Each end:** its magnetic heading, elevation, traffic pattern direction,
@@ -154,6 +168,9 @@ Settings. If the code you set doesn't match an airport, it says so.
 
 ### Nearby Facilities
 
+![The navaids near an airport](images/nearby-navaids.webp#only-light){ .screenshot }
+![The navaids near an airport](images/nearby-navaids-dark.webp#only-dark){ .screenshot }
+
 What's around this airport, within your nearby radius:
 
 - **Airports:** the other airports, closest first, as on the Nearby tab
@@ -167,8 +184,12 @@ What's around this airport, within your nearby radius:
   one for its details: its class, frequency, TACAN channel, hours, power
   output, service volume, voice features, the FSS outlets on it, remarks, and
   **View NOTAMs**.
+
 - **Obstacles:** the [Obstacles](obstacles.md) map and list, centered on the
   airport
+
+![A navaid's details](images/navaid-details.webp#only-light){ .screenshot }
+![A navaid's details](images/navaid-details-dark.webp#only-dark){ .screenshot }
 
 ### Airport Info
 
@@ -220,6 +241,9 @@ How the airport is used and run:
 
 ### Other Details
 
+![Sunrise and sunset at an airport](images/sunrise-sunset.webp#only-light){ .screenshot }
+![Sunrise and sunset at an airport](images/sunrise-sunset-dark.webp#only-dark){ .screenshot }
+
 - **Ownership and contact:** the owner and manager, with their addresses and
   phone numbers
 - **Aircraft operations:** the number of based aircraft by type (single
@@ -238,10 +262,13 @@ The bottom of the screen shows the dates the airport's data is effective.
 
 ## NOTAMs
 
+![An airport's NOTAMs](images/notams.webp#only-light){ .screenshot }
+![An airport's NOTAMs](images/notams-dark.webp#only-dark){ .screenshot }
+
 **View NOTAMs**, on an airport's or a navaid's details, opens its current
 NOTAMs. The top says how many there are and how long ago the list was
 fetched. Each NOTAM is written out as the FAA publishes it: its number (with
-*FDC* in front of an FDC NOTAM), its text, when it's in effect from and until
+*FDC* in front of an FDC NOTAM) and its ICAO number in parentheses, its text, when it's in effect from and until
 (*PERM* if it's permanent, and *ESTIMATED* if the end time is an estimate),
 and when it was created and last updated.
 
@@ -249,6 +276,9 @@ FlightIntel keeps a list for 15 minutes before it fetches it again. Pull
 down to fetch the latest at any time.
 
 ## D-ATIS
+
+![An airport's D-ATIS](images/datis.webp#only-light){ .screenshot }
+![An airport's D-ATIS](images/datis-dark.webp#only-dark){ .screenshot }
 
 **View D-ATIS** shows the airport's digital ATIS: which information is
 current, such as *Information K is current*, when it was issued, and its text.
