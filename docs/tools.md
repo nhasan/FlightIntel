@@ -24,12 +24,12 @@ page in dark mode.
 
 ## Clocks
 
-![The Current Time clock](images/clocks.webp#only-light){ .screenshot }
-![The Current Time clock](images/clocks-dark.webp#only-dark){ .screenshot }
-
 The Clocks screen has three timers. Tap one to open it.
 
 ### Current Time
+
+![The Current Time clock](images/clocks.webp#only-light){ .screenshot }
+![The Current Time clock](images/clocks-dark.webp#only-dark){ .screenshot }
 
 The time and date in UTC and in your phone's time zone, with the zone's
 abbreviation, such as *01:09:13 EST*. If you've set a
