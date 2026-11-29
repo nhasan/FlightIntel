@@ -38,10 +38,10 @@ To find an airport anywhere, tap the search icon. See
 
 Tap an airport to open its details.
 
+### The header
+
 ![The top of an airport's details](images/airport-details.webp#only-light){ .screenshot }
 ![The top of an airport's details](images/airport-details-dark.webp#only-dark){ .screenshot }
-
-### The header
 
 The top of the screen shows:
 
@@ -70,6 +70,8 @@ Pull down to fetch the latest weather for the
 
 ![All of an airport's frequencies](images/airport-communications.webp#only-light){ .screenshot }
 ![All of an airport's frequencies](images/airport-communications-dark.webp#only-dark){ .screenshot }
+![ATC hours and phone numbers](images/airport-atc.webp#only-light){ .screenshot }
+![ATC hours and phone numbers](images/airport-atc-dark.webp#only-dark){ .screenshot }
 
 The frequencies you're most likely to need: the CTAF (or *None*), UNICOM, and
 the ATIS, tower and ground frequencies when the airport has just one of each.
@@ -89,9 +91,6 @@ Tap **More...** for everything:
 - **FSS Services:** the Flight Service Station for the airport, with its
   phone number
 - **Remarks:** remarks about the airport's communications
-
-![ATC hours and phone numbers](images/airport-atc.webp#only-light){ .screenshot }
-![ATC hours and phone numbers](images/airport-atc-dark.webp#only-dark){ .screenshot }
 
 ### Runways and Helipads
 
@@ -170,6 +169,8 @@ Settings. If the code you set doesn't match an airport, it says so.
 
 ![The navaids near an airport](images/nearby-navaids.webp#only-light){ .screenshot }
 ![The navaids near an airport](images/nearby-navaids-dark.webp#only-dark){ .screenshot }
+![A navaid's details](images/navaid-details.webp#only-light){ .screenshot }
+![A navaid's details](images/navaid-details-dark.webp#only-dark){ .screenshot }
 
 What's around this airport, within your nearby radius:
 
@@ -187,9 +188,6 @@ What's around this airport, within your nearby radius:
 
 - **Obstacles:** the [Obstacles](obstacles.md) map and list, centered on the
   airport
-
-![A navaid's details](images/navaid-details.webp#only-light){ .screenshot }
-![A navaid's details](images/navaid-details-dark.webp#only-dark){ .screenshot }
 
 ### Airport Info
 

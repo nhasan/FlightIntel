@@ -70,10 +70,10 @@ country or a region.
 
 On any tab, pull down to fetch the latest.
 
+### METAR
+
 ![The METAR tab](images/weather-metar.webp#only-light){ .screenshot }
 ![The METAR tab](images/weather-metar-dark.webp#only-dark){ .screenshot }
-
-### METAR
 
 How long ago the latest observation was made, its raw text, and then the
 report decoded into sections:
