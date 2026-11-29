@@ -106,8 +106,14 @@ class IlsFragment : FragmentBase() {
             val layout = findViewById<LinearLayout>(R.id.rwy_loc_details)
             val locFreq = ils2.getString(ils2.getColumnIndex(Ils2.LOCALIZER_FREQUENCY))
             addRow(layout!!, "Frequency", locFreq)
-            val locWidth = ils2.getFloat(ils2.getColumnIndex(Ils2.LOCALIZER_COURSE_WIDTH))
-            addRow(layout, "Course width", FormatUtils.formatDegrees(locWidth))
+            // The FAA no longer publishes it, so the data has an estimate from
+            // the antenna's distance to the threshold, or nothing, as for an
+            // LDA or SDF, or in data from before the estimates
+            val locWidth = ils2.getString(ils2.getColumnIndex(Ils2.LOCALIZER_COURSE_WIDTH))
+                ?.toFloatOrNull()
+            if (locWidth != null && locWidth > 0) {
+                addRow(layout, "Course width", "${FormatUtils.formatDegrees(locWidth)} (est.)")
+            }
             val back = ils2.getString(ils2.getColumnIndex(Ils2.LOCALIZER_BACK_COURSE_STATUS))
             if (back.isNotEmpty()) {
                 addRow(layout, "Back course", back)

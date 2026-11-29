@@ -112,6 +112,9 @@ my $FADDS_BASE = shift @ARGV;
 my $dbfile = shift @ARGV;
 
 my %site_number;
+# Each runway end's threshold, as [latitude, longitude], keyed by site
+# number and end, such as "02204.*A|12R": for estimating localizer widths
+my %runway_threshold;
 
 my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
 
@@ -1608,6 +1611,16 @@ while ( my $line = <APT_FILE> )
         $sth_rwy->bind_param( 69, substrim( $line, 1019,  7  ) );
 
         $sth_rwy->execute();
+
+        # Each end's threshold: the displaced threshold where there is
+        # one, otherwise the physical end
+        my $site = substrim( $line, 3, 11 );
+        save_threshold( $site, substrim( $line,  70, 3 ),
+            substrim( $line, 176, 12 ), substrim( $line, 203, 12 ),
+            substrim( $line, 108, 12 ), substrim( $line, 135, 12 ) );
+        save_threshold( $site, substrim( $line, 292, 3 ),
+            substrim( $line, 398, 12 ), substrim( $line, 425, 12 ),
+            substrim( $line, 330, 12 ), substrim( $line, 357, 12 ) );
     }
     elsif ( $type eq "ATT" )
     {
@@ -2082,8 +2095,11 @@ while ( my $line = <ILS_FILE> )
         $sth_ils2->bind_param( 6, substrim( $line, 133,  7 ) );
         #LOCALIZER_BACK_COURSE_STATUS
         $sth_ils2->bind_param( 7, capitalize( $line, 140, 15 ) );
-        #LOCALIZER_COURSE_WIDTH
-        $sth_ils2->bind_param( 8, substrim( $line, 155,  5 ) );
+        #LOCALIZER_COURSE_WIDTH: the FAA no longer publishes it, so it's
+        # estimated from the antenna's distance to the threshold
+        $sth_ils2->bind_param( 8, estimate_course_width( substrim( $line, 4, 11 ),
+            substrim( $line, 15, 3 ), substrim( $line, 18, 10 ),
+            substrim( $line, 74, 11 ), substrim( $line, 99, 11 ) ) );
         #LOCALIZER_COURSE_WIDTH_THRESHOLD
         $sth_ils2->bind_param( 9, substrim( $line, 160,  7 ) );
 
@@ -2433,6 +2449,60 @@ $dbh->disconnect();
 exit;
 
 ###########################################################################
+
+# A latitude or longitude in seconds, such as "134465.1234N", in degrees,
+# negative to the south and west, or undef if blank
+sub geo_parse_secs
+{
+    my $secs = shift;
+    return undef unless ( $secs =~ /^(\d+(?:\.\d+)?)([NSEW])$/ );
+    my $deg = $1/3600;
+    return ( $2 eq "S" || $2 eq "W" ) ? -$deg : $deg;
+}
+
+# Remembers where a runway end's threshold is, from its displaced
+# threshold's position if it has one, or else the runway end's
+sub save_threshold
+{
+    my ( $site, $end, $dlat, $dlon, $lat, $lon ) = @_;
+    return if ( $end eq "" );
+    my ( $la, $lo ) = ( geo_parse_secs( $dlat ), geo_parse_secs( $dlon ) );
+    ( $la, $lo ) = ( geo_parse_secs( $lat ), geo_parse_secs( $lon ) )
+        unless ( defined $la && defined $lo );
+    $runway_threshold{"$site|$end"} = [ $la, $lo ] if ( defined $la && defined $lo );
+}
+
+# Distance in feet between two points given in degrees
+sub distance_ft
+{
+    my ( $lat1, $lon1, $lat2, $lon2 ) = @_;
+    my $rad = 4*atan2( 1, 1 )/180;
+    my $dlat = ( $lat2-$lat1 )*$rad/2;
+    my $dlon = ( $lon2-$lon1 )*$rad/2;
+    my $h = sin( $dlat )**2 + cos( $lat1*$rad )*cos( $lat2*$rad )*sin( $dlon )**2;
+    return 2*20902231*atan2( sqrt( $h ), sqrt( 1-$h ) );
+}
+
+# Estimates a localizer's course width, in degrees. A localizer is set up
+# so its course is 700 ft wide at the threshold, but no wider than 6
+# degrees, and is normally at least 3, so the width follows from the
+# antenna's distance to the threshold. Only for localizers along the
+# runway: an LDA is offset from it, and an SDF's width is fixed. Empty
+# when it can't be worked out.
+sub estimate_course_width
+{
+    my ( $site, $end, $type, $alat, $alon ) = @_;
+    return "" unless ( $type =~ /^(ILS|LOC)/ );
+    my $thr = $runway_threshold{"$site|$end"};
+    my ( $la, $lo ) = ( geo_parse_secs( $alat ), geo_parse_secs( $alon ) );
+    return "" unless ( $thr && defined $la && defined $lo );
+    my $d = distance_ft( $la, $lo, $thr->[0], $thr->[1] );
+    return "" if ( $d <= 0 );
+    my $width = 2*atan2( 350, $d )*45/atan2( 1, 1 );
+    $width = 6 if ( $width > 6 );
+    $width = 3 if ( $width < 3 );
+    return sprintf( "%.2f", $width );
+}
 
 sub geo_parse_lat_dms
 {
