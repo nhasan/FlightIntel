@@ -1,9 +1,15 @@
+/* A wider page than Material's default on large screens, so the text has
+   room beside the screenshots */
+.md-grid {
+  max-width: 1440px;
+}
+
 /* Screenshots at phone size, with a light frame. On a phone each one gets a
    line of its own; on a wider screen it floats right and the text flows
    around it. No display here: it would undo Material hiding the screenshot
    for the other theme. */
 .md-typeset img.screenshot {
-  width: 360px;
+  width: 400px;
   max-width: 100%;
   margin-bottom: 1.2rem;
   border: 1px solid var(--md-default-fg-color--lightest);
