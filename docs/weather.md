@@ -102,6 +102,9 @@ currently out of service*.
 
 ### TAF
 
+![A TAF from the nearest station that issues one](images/weather-taf.webp#only-light){ .screenshot }
+![A TAF from the nearest station that issues one](images/weather-taf-dark.webp#only-dark){ .screenshot }
+
 The terminal forecast. If the station doesn't issue a TAF, FlightIntel uses
 the nearest station within 25 NM that does, and says so, such as *From KSJC -
 San Jose Intl Arpt, the nearest station with a TAF*. If there's none, it says
@@ -120,10 +123,14 @@ change group (FM, BECMG and TEMPO) on its own line. Then:
 
 ### PIREP
 
+![A PIREP near Denver](images/weather-pirep.webp#only-light){ .screenshot }
+![A PIREP near Denver](images/weather-pirep-dark.webp#only-dark){ .screenshot }
+
 The pilot reports within 50 statute miles of the station. Each report shows
 its distance and direction from the station and how long ago it was made, its
 raw text, and then decoded: its type (routine or urgent), the time, the
-reporting aircraft, its altitude, and the sky condition, weather, visibility,
+reporting aircraft with its type spelled out, such as *Boeing, 737-700*, its
+altitude, and the sky condition, weather, visibility,
 temperature, winds, turbulence and icing it reported. With none, the tab says
 *No PIREPs reported in the vicinity*.
 
@@ -151,6 +158,9 @@ station's location; FlightIntel sends Open-Meteo that location to get it. The
 top of the tab says how long ago it was fetched.
 
 ### GFA
+
+![The GFA tab](images/weather-gfa.webp#only-light){ .screenshot }
+![The GFA tab](images/weather-gfa-dark.webp#only-dark){ .screenshot }
 
 The Aviation Weather Center's Graphical Forecasts for Aviation. Pick a
 forecast from the menu at the top, clouds or surface conditions 3 to 18 hours
@@ -182,6 +192,9 @@ menu at the top, current or 1 to 18 hours ahead, then tap an altitude, from
 altitude.
 
 ## The image viewer
+
+![A GFA chart in the image viewer](images/image-viewer.webp#only-light){ .screenshot }
+![A GFA chart in the image viewer](images/image-viewer-dark.webp#only-dark){ .screenshot }
 
 Charts open full screen, with their name and the forecast you picked at the
 top. The chart fits the screen to start with. Then:

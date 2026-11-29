@@ -144,6 +144,9 @@ depends on **Use GPS for location**.
 
 ## Searching for an airport
 
+![Search results for San Jose](images/search-results.webp#only-light){ .screenshot }
+![Search results for San Jose](images/search-results-dark.webp#only-dark){ .screenshot }
+
 Tap the search icon at the top of the Airports screen and type one of these,
 then tap the search key on the keyboard:
 

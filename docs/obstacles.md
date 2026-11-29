@@ -58,6 +58,9 @@ the airport.
 
 ### Obstacle details
 
+![An obstacle's details](images/obstacle-details.webp#only-light){ .screenshot }
+![An obstacle's details](images/obstacle-details-dark.webp#only-dark){ .screenshot }
+
 Tap an obstacle to see its details in a panel over the map: its type, its
 heights above sea level and above ground, its lighting and marking, how
 accurate its position and height are (or that the FAA hasn't verified it),
@@ -92,6 +95,9 @@ The list keeps its place as the distances change. To list a different area,
 move the map.
 
 ## Filters
+
+![The Height filter's choices](images/obstacles-filter.webp#only-light){ .screenshot }
+![The Height filter's choices](images/obstacles-filter-dark.webp#only-dark){ .screenshot }
 
 The chips above the tabs filter the obstacles on both tabs. Tap one for its
 choices, each with how many obstacles in view it would show:
