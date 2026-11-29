@@ -4,6 +4,14 @@ FlightIntel is a free Android app for pilots. It puts the FAA's airport
 directory, current aviation weather, TFRs, obstacles, terminal procedures and a
 set of flight tools on your phone. It has no ads, accounts or analytics.
 
+## Get the app
+
+FlightIntel is on Google Play, for Android 11 and later.
+
+[![Get it on Google Play](images/google-play-badge.png){ .play-badge .off-glb }](https://play.google.com/store/apps/details?id=com.nadmm.airports)
+
+[![FlightIntel's listing on Google Play](images/google-play-listing.webp){ .play-listing .off-glb }](https://play.google.com/store/apps/details?id=com.nadmm.airports)
+
 ## What's in the app
 
 ![The Airports screen, Nearby tab](images/airports-nearby.webp#only-light){ .screenshot }

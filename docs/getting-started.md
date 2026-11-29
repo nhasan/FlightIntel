@@ -2,7 +2,10 @@
 
 ## Install the app
 
-FlightIntel runs on Android 11 and later. Install it from Google Play.
+FlightIntel runs on Android 11 and later. Install it from
+[Google Play](https://play.google.com/store/apps/details?id=com.nadmm.airports).
+
+[![Get it on Google Play](images/google-play-badge.png){ .play-badge .off-glb }](https://play.google.com/store/apps/details?id=com.nadmm.airports)
 
 ## First launch
 
