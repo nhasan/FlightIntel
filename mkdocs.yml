@@ -81,3 +81,8 @@ markdown_extensions:
 
 extra_css:
   - stylesheets/extra.css
+
+# Links the stylesheets with a hash of their contents, so browsers don't keep
+# using an old one
+hooks:
+  - tool/mkdocs/cache_bust.py
