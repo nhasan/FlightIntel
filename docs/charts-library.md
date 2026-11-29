@@ -1,21 +1,28 @@
 # Charts and library
 
-FlightIntel downloads FAA terminal procedures, Chart Supplement pages and
-handbooks so you can read them offline. They open in your phone's PDF viewer,
-so you'll need one installed.
+FlightIntel downloads the FAA's terminal procedures, Chart Supplement pages
+and handbooks so you can read them offline. They're PDFs and open in your
+phone's PDF viewer, so you'll need one installed, such as Google Drive's.
+
+Once downloaded, a chart or book stays on your phone. Opening it again opens
+the saved copy, with no download.
 
 ## Terminal procedures
 
-Open an airport's details and tap **Instrument procedures**, under AeroNav
-Digital Products.
+Open an airport's details and tap **Instrument procedures**, under
+[AeroNav Digital Products](airports.md#aeronav-digital-products).
 
 ![An airport's instrument procedures](images/procedures.webp#only-light){ .screenshot }
 ![An airport's instrument procedures](images/procedures-dark.webp#only-dark){ .screenshot }
 
+The top of the screen shows the airport, then the procedures' **Cycle**, the
+date the cycle is **Valid** until, and the **Volume** of the Terminal
+Procedures Publication the airport is in, such as *SW-2*.
+
 The procedures are grouped by type:
 
 - Airport Diagram (APD)
-- Minimums (MIN)
+- Minimums (MIN): takeoff and alternate minimums, and diverse vector areas
 - Terminal Arrivals (STAR)
 - Approach Procedures (IAP)
 - Departure Procedures (DP)
@@ -24,56 +31,80 @@ The procedures are grouped by type:
 - Hot Spots (HOT)
 
 At the bottom, **Legends & General Information** has the front matter of the
-procedures volume.
+publication: its legends, abbreviations and general information.
 
-The top of the screen shows the chart cycle and the dates it's valid.
+Each procedure has a checkbox, checked once it's on your phone. A procedure
+that's new or changed in this cycle is marked *Added* or *Changed*. One marked
+*Deleted* is no longer published and can't be opened.
 
-- Tap a procedure to download it and open it.
-- Tap **Download All** to download every procedure for the airport in the
-  background.
-- Tap **Delete All** to delete the airport's downloaded procedures.
+- Tap a procedure to download it and open it, or to open it if it's already
+  downloaded.
+- Tap **Download All** to download all of the airport's procedures you don't
+  have yet. FlightIntel says how many it's downloading, and they download in
+  the background while you carry on.
+- Tap **Delete All** and confirm to delete the airport's downloaded
+  procedures.
 
-When the cycle has expired, FlightIntel warns you when you open the screen
-and when you open a chart. Download the new data from **Downloads** to get the
-new cycle.
+When the cycle has expired, the screen says *WARNING: This chart cycle has
+expired*, and opening a chart warns that it has expired. Download the new data
+from **Downloads** to get the new cycle.
 
 ## Chart Supplement pages
 
-Open an airport's details and tap **d-CS page**, under AeroNav Digital
-Products, to download and open the airport's page in the Chart Supplement.
+Open an airport's details and tap **d-CS page**, under
+[AeroNav Digital Products](airports.md#aeronav-digital-products), to download
+and open the airport's page in the Chart Supplement.
 
 ## Charts
 
 ![The Charts screen](images/charts-download.webp#only-light){ .screenshot }
 ![The Charts screen](images/charts-download-dark.webp#only-dark){ .screenshot }
 
-The **Charts** screen in the menu downloads the terminal procedures for a whole
-volume at once, so you have them before you lose a connection. The top of the
-screen shows the AeroNav cycle and when it expires, and whether you're on a
-network FlightIntel can download on.
+The **Charts** screen in the menu downloads all the terminal procedures in a
+volume at once, so you have every chart for an area before you lose your
+connection. The title shows the AeroNav cycle, such as *AeroNav Cycle 2612*,
+and below it, when the cycle expires.
 
-Each volume shows how many charts it has and how many are downloaded.
+The screen also shows whether a download can start:
 
-- Tap a volume and confirm to download the charts you don't have yet.
-- Tap it again while it's downloading to stop.
-- Tap a volume whose charts are all downloaded to delete them.
+- *Connected to an unmetered network*, such as Wi-Fi: it can.
+- *Connected to a metered network*, such as mobile data: it can't, unless you
+  turn on **Use mobile data freely** in [Settings](settings.md#miscellaneous).
+- *Not connected to the internet*, or *Chart cycle has expired*: it can't.
 
-Downloads start only on Wi-Fi or another unmetered network, unless you turn on
-**Use mobile data freely** in [Settings](settings.md). They don't start once
-the cycle has expired. Each volume is about 150 to 250 MB. The charts of a
-cycle are deleted automatically when the cycle ends.
+Under **Select Charts Volume**, each volume shows how many charts it has. Its
+checkbox is checked once all of them are on your phone.
+
+- **To download a volume,** tap it. FlightIntel asks you to confirm, saying
+  how many charts it still needs, such as *Do you want to download 543 charts
+  for EC-1 volume?* A progress bar on the row fills as the charts come in.
+- **To stop,** tap the volume again and confirm, or press Back. Stay on the
+  screen while a volume downloads: leaving it stops the download too. The
+  charts already downloaded are kept, and tapping the volume again picks up
+  where it stopped.
+- **To delete a volume's charts,** tap a volume whose charts are all
+  downloaded, and confirm.
+
+Each volume is about 150 to 250 MB. The charts of a cycle are deleted
+automatically when the cycle ends.
 
 ## Library
 
 ![The Library screen](images/library.webp#only-light){ .screenshot }
 ![The Library screen](images/library-dark.webp#only-dark){ .screenshot }
 
-The **Library** has FAA publications, one tab per category: handbooks,
-manuals, periodicals, safety and regulations. Each book shows its FAA number,
-year and size.
+The **Library** has FAA publications, one tab per category: **Handbooks**,
+**Manuals**, **Periodicals**, **Safety** and **Regulations**. Each book shows
+its title and FAA number, the year of its edition, and its size. A *new* icon
+next to the year marks a new edition. The top of the screen says whether
+you're on a network FlightIntel can download on, as on the Charts screen.
 
-- Tap a book to download it. Once it's downloaded, tap it to read it.
-- To delete a downloaded book, press and hold it, then tap **Delete**.
+- **To read a book,** tap it. If it isn't downloaded yet, a spinner shows on
+  the row while it downloads, then it opens. Its checkbox is checked once
+  it's on your phone.
+- **To delete a downloaded book,** press and hold it, then tap **Delete**.
 
-As with charts, books download only on Wi-Fi or another unmetered network
-unless **Use mobile data freely** is on.
+Books download one at a time; tapping another while one is downloading says
+*Please wait, another download is in progress*. As with charts, they download
+only on Wi-Fi or another unmetered network, unless **Use mobile data freely**
+is on.

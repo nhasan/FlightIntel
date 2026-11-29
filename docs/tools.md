@@ -2,89 +2,142 @@
 
 ## Scratch Pad
 
-![The Scratch Pad with a clearance written on it](images/scratchpad.webp#only-light){ .screenshot }
-![The Scratch Pad with a clearance written on it](images/scratchpad-dark.webp#only-dark){ .screenshot }
+![The Scratch Pad with notes written on it](images/scratchpad.webp#only-light){ .screenshot }
+![The Scratch Pad with notes written on it](images/scratchpad-dark.webp#only-dark){ .screenshot }
 
 A blank page for writing down clearances, frequencies and notes with your
-finger. The buttons along the top:
+finger. The toolbar along the top has, from the left:
 
-- **Draw:** write on the page
-- **Erase:** rub out part of what you wrote
-- **Discard:** clear the whole page
-- **Share:** send the page as an image to another app
+- **Draw:** write with a thin pen. This is where it starts.
+- **Erase:** rub out what you wrote with a wide eraser
+- **Share:** send the page as an image to another app, such as messages or
+  email
+- **Discard:** clear the whole page at once. There's no undo.
 
-When you leave the Scratch Pad and come back, what you wrote is still there.
+The toolbar fades out while your finger is on the page, so it's never in the
+way, and comes back when you lift it.
+
+What you write is saved when you leave the Scratch Pad, and is still there
+when you come back, even after the app has been closed. The page uses the
+colors of the app's theme: dark ink on a light page, or light ink on a dark
+page in dark mode.
 
 ## Clocks
 
 ![The Current Time clock](images/clocks.webp#only-light){ .screenshot }
 ![The Current Time clock](images/clocks-dark.webp#only-dark){ .screenshot }
 
-- **Current Time:** the time and date in UTC and in your local time zone. If
-  you've set a [home airport](settings.md#home-airport), it also shows the
-  time there.
-- **Stop Watch:** for timing legs and approaches. Tap **Start** to start it,
-  and **Leg** to record a leg time without stopping it. Each leg is listed
-  below. Tap **Reset** to clear it.
-- **Countdown Timer:** for timing approaches and holds. Set the minutes and
-  seconds with the plus and minus buttons, then tap **Start**. **Restart**
-  starts it again from the time you set, and **Reset** clears it.
+The Clocks screen has three timers. Tap one to open it.
 
-The stopwatch and the timer keep running when you leave the screen.
+### Current Time
+
+The time and date in UTC and in your phone's time zone, with the zone's
+abbreviation, such as *01:09:13 EST*. If you've set a
+[home airport](settings.md#home-airport), it also shows the time and date
+there, in the airport's own time zone. The clocks tick every second.
+
+### Stop Watch
+
+For timing legs and approaches. It counts minutes, seconds and tenths, with
+hours once it passes an hour.
+
+- **Start** starts it.
+- While it runs, **Leg** records a leg without stopping it. The legs are
+  listed below, numbered, each with its own time from the leg before.
+- **Pause** stops it, and the time blinks while it's paused. **Resume**
+  carries on from there.
+- **Reset**, shown while it's paused, clears the time and the legs.
+
+### Countdown Timer
+
+For timing approaches and holds. Set the time with the plus and minus buttons
+for the minutes and the seconds, then tap **Start**.
+
+- **Pause** stops it, and the time blinks while it's paused. **Resume**
+  carries on from there.
+- At zero, the time blinks. It doesn't make a sound, so keep an eye on it.
+- **Restart** runs it again from the time you set, and **Reset** clears it so
+  you can set a new time.
+
+### While they run
+
+The screen stays on while the stop watch or the countdown timer is running,
+so it doesn't lock in the middle of an approach. They keep running when you
+switch to another app or the screen turns off, and show the right time when
+you come back. Pressing Back to leave the timer's screen stops it.
 
 ## E6B computer
-
-The E6B screen has the calculations of a flight computer, grouped by topic.
-Fill in the known values and FlightIntel works out the rest as you type.
 
 ![The E6B menu](images/e6b.webp#only-light){ .screenshot }
 ![The E6B menu](images/e6b-dark.webp#only-dark){ .screenshot }
 
-### Wind calculations
+The E6B screen has the calculations of a flight computer, grouped by topic. Tap
+a topic, then a calculation. Fill in the values you know, and the answer
+appears as soon as there's enough to work it out; it updates as you change
+any value. A value out of range is flagged with the range allowed, such as
+*Valid values: 1 to 360* for a direction. Some calculations have a note at
+the bottom about how they work.
 
-- **Crosswind and Headwind:** the crosswind and headwind components for a
-  runway
-- **Find Wind Speed and Direction:** the wind, from your heading, course,
-  airspeed and ground speed
-- **Find Heading and Ground Speed:** your heading and ground speed, from the
-  course, airspeed and wind
+### Wind Calculations
+
+- **Crosswind and Headwind:** from the wind speed and direction, the
+  magnetic variation (−45 to +45) and the runway number (1 to 36), the
+  headwind and crosswind components. A summary says what kind of wind it
+  is, such as *Left quartering cross wind with head wind* or *Tail wind only,
+  no cross wind*.
+- **Find Wind Speed and Direction:** the wind, from your true airspeed,
+  ground speed, heading and course
+- **Find Heading and Ground Speed:** your heading, wind correction angle and
+  ground speed, from the true airspeed, course and wind
 - **Find Course and Ground Speed:** your course and ground speed, from the
-  heading, airspeed and wind
+  true airspeed, heading and wind
 
-### Time, speed and distance
+### Time, Speed and Distance
 
-- **Find Flight Time:** from the speed and distance
-- **Find Ground Speed:** from the time and distance
-- **Find Distance Flown:** from the time and speed
+- **Find Flight Time:** from the ground speed and distance
+- **Find Ground Speed:** from the time and distance flown
+- **Find Distance Flown:** from the ground speed and time
 
-### Fuel calculations
+### Fuel Calculations
 
-- **Endurance:** how long the fuel will last
-- **Total Fuel Burn:** the fuel burned during the flight
-- **Fuel Burn Rate:** the rate of fuel burn during the flight
-- **Specific Range:** the range, from the ground speed and fuel burn
-- **Fuel Weight:** the weight in pounds of a quantity of fuel in gallons
+- **Endurance:** how long the fuel will last, from the fuel on board and the
+  burn rate
+- **Total Fuel Burn:** the fuel burned, from the burn rate and flight time
+- **Fuel Burn Rate:** the rate of burn, from the fuel burned and the time
+- **Specific Range:** how far the fuel will take you, from the fuel, burn
+  rate and ground speed
+- **Fuel Weight:** the weight in pounds of fuel in gallons, for 100LL and for
+  jet fuels such as Jet A, Jet A1, Jet B, JP-5 and JP-8. The weights are
+  averages at 15°C (59°F), so treat the answer as an estimate.
 
 ### Altimetry
 
-- **Standard Atmosphere:** the temperature and pressure at an altitude, from
-  the ISA 1976 model
-- **Pressure & Density Altitude:** from the altimeter setting and temperature
-- **True Airspeed:** at a given altitude and temperature
-- **Mach Number:** at a given airspeed and temperature
+- **Standard Atmosphere:** the ISA temperature and pressure at an altitude,
+  from the 1976 standard atmosphere, up to 65,620 ft
+- **Pressure & Density Altitude:** from the field elevation, altimeter
+  setting, temperature and dew point
+- **True Airspeed:** from the indicated airspeed, altitude, altimeter setting
+  and temperature
+- **Mach Number:** from the true airspeed and outside air temperature
 - **Outside Air Temperature:** the true air temperature, from the indicated
-  temperature
-- **True Altitude:** at a given altitude and temperature
+  air temperature, the true airspeed and the probe's recovery factor
+  (usually 0.95 to 1.0)
+- **True Altitude:** from the indicated altitude, the outside air
+  temperature and the station's altitude
 
-### Climb and descent
+### Climb and Descent
 
 - **Required Rate of Climb:** the minimum rate of climb for a departure
-  procedure's climb gradient
-- **Required Rate of Descent:** the rate of descent or climb to cross a fix at
-  an altitude
-- **Top of Descent:** how far out to begin the descent
+  procedure, from its climb gradient in feet per nautical mile (or percent)
+  and your ground speed
+- **Required Rate of Descent:** the rate of descent to cross a fix at an
+  altitude, from your altitude, the crossing altitude, ground speed and
+  distance to the fix. A negative rate means you have to climb.
+- **Top of Descent:** how far out to start down, from your altitude, the
+  altitude you want, ground speed and rate of descent
 
-### Unit conversions
+### Unit Conversions
 
-Convert between units of length, mass, pressure, speed, temperature and
-volume.
+Pick a category: **Length**, **Mass**, **Pressure**, **Speed**,
+**Temperature** or **Volume**. Then pick the units to convert from and to,
+such as knots to km/h or inHg to hPa, and type the value.
