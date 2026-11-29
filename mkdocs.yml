@@ -53,9 +53,20 @@ theme:
     - navigation.top
     - navigation.footer
     - toc.follow
+    # The page's contents go in the left navigation, leaving room beside
+    # the text for the screenshots
+    - toc.integrate
     - search.suggest
     - search.highlight
     - content.action.edit
+
+plugins:
+  - search
+  # Tapping a screenshot opens it full size
+  - glightbox:
+      auto_caption: false
+      zoomable: true
+      auto_themed: true
 
 markdown_extensions:
   - admonition
