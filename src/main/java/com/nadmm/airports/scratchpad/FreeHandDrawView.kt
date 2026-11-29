@@ -110,6 +110,9 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
         get() = mBitmap
         set(bitmap) {
             mCanvas.drawBitmap(bitmap!!, 0f, 0f, mBitmapPaint)
+            // The drawing is read back after the view may have drawn, as when
+            // it's recreated after a rotation, so draw it again to show it
+            invalidate()
         }
 
     fun discardBitmap() {
