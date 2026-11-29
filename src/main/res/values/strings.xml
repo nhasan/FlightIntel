@@ -196,6 +196,7 @@
     <string name="checklist_add">Add checklist</string>
     <string name="checklist_new">New</string>
     <string name="checklist_import">Import from file</string>
+    <string name="checklist_example">Add example</string>
     <string name="checklist_edit">Edit</string>
     <string name="checklist_reset_all">Reset all</string>
     <string name="checklist_duplicate">Duplicate</string>

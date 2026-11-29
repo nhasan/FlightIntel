@@ -1,0 +1,165 @@
+# Example: Cessna 172S
+> An example only, written for FlightIntel along the lines of a Cessna 172S checklist.
+> Replace every item with the checklist in your own aircraft's POH before you use it.
+
+== Normal
+## Before Starting Engine
+Preflight inspection -- COMPLETE
+Passenger briefing -- COMPLETE
+Seats and seat belts -- ADJUST AND LOCK
+Brakes -- TEST AND SET
+Circuit breakers -- CHECK IN
+Electrical equipment -- OFF
+Avionics master -- OFF
+Fuel selector -- BOTH
+Fuel shutoff valve -- ON (PUSH FULL IN)
+
+## Starting Engine
+Throttle -- OPEN 1/4 INCH
+Mixture -- IDLE CUTOFF
+Propeller area -- CLEAR
+Master switch -- ON
+Beacon -- ON
+Auxiliary fuel pump -- ON
+Mixture -- RICH UNTIL FUEL FLOW SHOWS, THEN IDLE CUTOFF
+Auxiliary fuel pump -- OFF
+Magnetos -- START
+Mixture -- ADVANCE TO RICH AS THE ENGINE STARTS
+Oil pressure -- CHECK
+Navigation lights -- ON
+Avionics master -- ON
+Radios -- ON
+Flaps -- RETRACT
+
+## Before Takeoff
+Parking brake -- SET
+Seats and seat belts -- CHECK SECURE
+Cabin doors -- CLOSED AND LOCKED
+Flight controls -- FREE AND CORRECT
+Flight instruments -- CHECK AND SET
+Fuel quantity -- CHECK
+Mixture -- RICH
+Fuel selector -- BOTH
+Elevator trim -- SET FOR TAKEOFF
+Throttle -- 1800 RPM
+Magnetos -- CHECK: 150 RPM DROP MAX, 50 RPM BETWEEN
+Vacuum and engine instruments -- CHECK
+Ammeter and annunciators -- CHECK
+Throttle -- CHECK IDLE, THEN 1000 RPM
+Throttle friction -- ADJUST
+Strobe lights -- ON
+Radios and transponder -- SET
+Autopilot -- OFF
+Flaps -- UP TO 10°
+Brakes -- RELEASE
+
+## Normal Takeoff
+Flaps -- 0° TO 10°
+Throttle -- FULL
+Mixture -- RICH (LEAN FOR MAX RPM ABOVE 3,000 FT)
+Rotate -- 55 KIAS
+Climb speed -- 70-80 KIAS
+Flaps -- RETRACT AT A SAFE ALTITUDE
+
+## Enroute Climb
+Airspeed -- 75-85 KIAS
+Throttle -- FULL
+Mixture -- RICH (LEAN FOR MAX RPM ABOVE 3,000 FT)
+
+## Cruise
+Power -- 2100-2700 RPM
+Elevator trim -- ADJUST
+Mixture -- LEAN
+
+## Descent
+Power -- AS DESIRED
+Mixture -- ENRICH AS NEEDED
+Fuel selector -- BOTH
+Flaps -- AS DESIRED
+
+## Before Landing
+Seats and seat belts -- SECURE
+Fuel selector -- BOTH
+Mixture -- RICH
+Landing and taxi lights -- ON
+Autopilot -- OFF
+
+## Normal Landing
+Airspeed -- 65-75 KIAS, FLAPS UP
+Flaps -- AS DESIRED, WITHIN THE WHITE ARC
+Airspeed -- 60-70 KIAS, FLAPS 30°
+Touchdown -- MAIN WHEELS FIRST
+Landing roll -- LOWER THE NOSE GENTLY
+Braking -- AS NEEDED
+
+## After Landing
+Flaps -- UP
+Strobe and landing lights -- OFF
+Transponder -- AS REQUIRED
+
+## Securing Airplane
+Parking brake -- SET
+Throttle -- IDLE
+Electrical equipment and avionics -- OFF
+Mixture -- IDLE CUTOFF
+Magnetos -- OFF
+Master switch -- OFF
+Control lock -- INSTALL
+Fuel selector -- LEFT OR RIGHT
+
+== Emergency
+## Engine Failure During Takeoff Roll
+! Throttle -- IDLE
+! Brakes -- APPLY
+Flaps -- RETRACT
+Mixture -- IDLE CUTOFF
+Magnetos -- OFF
+Master switch -- OFF
+
+## Engine Failure Immediately After Takeoff
+! Airspeed -- 70 KIAS FLAPS UP, 65 KIAS FLAPS DOWN
+! Mixture -- IDLE CUTOFF
+Fuel shutoff valve -- OFF (PULL FULL OUT)
+Magnetos -- OFF
+Flaps -- AS REQUIRED
+Master switch -- OFF WHEN THE LANDING IS ASSURED
+Cabin doors -- UNLATCH
+Land -- STRAIGHT AHEAD
+
+## Engine Failure During Flight
+! Airspeed -- 68 KIAS (BEST GLIDE)
+Fuel shutoff valve -- ON (PUSH FULL IN)
+Fuel selector -- BOTH
+Auxiliary fuel pump -- ON
+Mixture -- RICH
+Magnetos -- BOTH, OR START IF THE PROPELLER HAS STOPPED
+Auxiliary fuel pump -- OFF ONCE RESTARTED
+
+## Engine Fire In Flight
+! Mixture -- IDLE CUTOFF
+! Fuel shutoff valve -- OFF (PULL FULL OUT)
+Auxiliary fuel pump -- OFF
+Master switch -- OFF
+Cabin heat and air -- OFF, EXCEPT OVERHEAD VENTS
+Airspeed -- 100 KIAS, MORE IF THE FIRE PERSISTS
+Forced landing -- EXECUTE
+
+## Electrical Fire In Flight
+! Master switch -- OFF
+! Vents, cabin air and heat -- CLOSED
+Fire extinguisher -- ACTIVATE
+Avionics master -- OFF
+All other switches except magnetos -- OFF
+Vents, cabin air and heat -- OPEN ONCE THE FIRE IS OUT
+
+## Emergency Landing Without Engine Power
+Seats and seat belts -- SECURE
+! Airspeed -- 70 KIAS FLAPS UP, 65 KIAS FLAPS DOWN
+Mixture -- IDLE CUTOFF
+Fuel shutoff valve -- OFF (PULL FULL OUT)
+Magnetos -- OFF
+Flaps -- AS REQUIRED
+Master switch -- OFF WHEN THE LANDING IS ASSURED
+Cabin doors -- UNLATCH
+Touchdown -- SLIGHTLY TAIL LOW
+Brakes -- APPLY HEAVILY

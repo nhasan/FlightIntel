@@ -4,6 +4,8 @@
 *.txt
 # The user guide's Python requirements, which the docs workflow installs
 !docs/requirements.txt
+# Checklists the app ships, in its plain-text format
+!src/main/assets/checklists/*.checklist.txt
 *.iml
 *.log
 .gradle

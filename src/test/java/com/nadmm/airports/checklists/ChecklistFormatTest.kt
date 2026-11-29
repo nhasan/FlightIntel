@@ -151,6 +151,19 @@ class ChecklistFormatTest {
     }
 
     @Test
+    fun theExampleChecklistReadsCleanly() {
+        // Unit tests run from the module's folder
+        val text = java.io.File("src/main/assets/${ChecklistListFragment.EXAMPLE_ASSET}").readText()
+        val checklist = parse(text)
+        assertEquals("Example: Cessna 172S", checklist.name)
+        assertTrue(checklist.note.contains("POH"))
+        assertTrue(checklist.sections.any { it.kind == SectionKind.NORMAL })
+        assertTrue(checklist.sections.any { it.kind == SectionKind.EMERGENCY })
+        assertTrue(checklist.sections.flatMap { it.items }.any { it.memory })
+        assertEquals(checklist, parse(ChecklistFormat.write(checklist)))
+    }
+
+    @Test
     fun reportsAChecklistWithNoSections() {
         assertEquals(listOf("Line 2: Add a section, starting with ##"), errors("# X\n> Note"))
     }

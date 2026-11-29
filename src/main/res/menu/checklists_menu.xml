@@ -11,6 +11,8 @@
                   android:title="@string/checklist_new" />
             <item android:id="@+id/menu_checklist_import"
                   android:title="@string/checklist_import" />
+            <item android:id="@+id/menu_checklist_example"
+                  android:title="@string/checklist_example" />
         </menu>
     </item>
 </menu>

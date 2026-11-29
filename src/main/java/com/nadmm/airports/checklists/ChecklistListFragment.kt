@@ -91,8 +91,8 @@ class ChecklistListFragment : FragmentBase() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setActionBarTitle("Checklists", "")
-        binding.empty.text = "Add a checklist for your aircraft: type it in from its POH, or import " +
-            "one from a file with the + button."
+        binding.empty.text = "Add a checklist for your aircraft with the + button: type it in from " +
+            "its POH, import one from a file, or start from the example."
         requireActivity().addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
                 menuInflater.inflate(R.menu.checklists_menu, menu)
@@ -105,6 +105,10 @@ class ChecklistListFragment : FragmentBase() {
                 }
                 R.id.menu_checklist_import -> {
                     importFile.launch(arrayOf("text/*", "application/octet-stream"))
+                    true
+                }
+                R.id.menu_checklist_example -> {
+                    addExample()
                     true
                 }
                 else -> false
@@ -139,6 +143,21 @@ class ChecklistListFragment : FragmentBase() {
             val text = withContext(Dispatchers.IO) { ChecklistFiles.read(requireContext(), uri) }
             text.onSuccess { startActivity(ChecklistEditActivity.importIntent(requireContext(), it)) }
                 .onFailure { UiUtils.showToast(requireContext(), "Can't import: ${it.message}") }
+        }
+    }
+
+    /**
+     * Adds the example checklist and opens it, or opens it if it's already
+     * there, rather than adding another.
+     */
+    private fun addExample() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val id = withContext(Dispatchers.IO) {
+                val text = requireContext().assets.open(EXAMPLE_ASSET).bufferedReader().use { it.readText() }
+                val example = ChecklistFormat.parse(text).checklist ?: return@withContext null
+                store.list().firstOrNull { it.name == example.name }?.id ?: store.save(null, example)
+            }
+            id?.let { startActivity(ChecklistActivity.newIntent(requireContext(), it)) }
         }
     }
 
@@ -239,5 +258,6 @@ class ChecklistListFragment : FragmentBase() {
 
     companion object {
         private const val SAVING_ID = "saving_id"
+        const val EXAMPLE_ASSET = "checklists/example_c172s.checklist.txt"
     }
 }
