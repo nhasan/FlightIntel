@@ -1,8 +1,18 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#000000"
-        android:pathData="M125,37.21m-35.74,0a36.2,35.74 90,1 1,71.49 0a36.2,35.74 90,1 1,-71.49 0" android:strokeColor="#00000000"/>
-    <path android:fillColor="#00000000"
-        android:pathData="M183.77,87.5 L125.74,232.39 66.29,88.22Z"
-        android:strokeColor="#000000" android:strokeWidth="12.56"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 80: Rain shower(s), slight.
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 64.103,16.667 A 14.103,14.103 0 0,1 50,30.769 A 14.103,14.103 0 0,1 35.897,16.667 A 14.103,14.103 0 0,1 50,2.564 A 14.103,14.103 0 0,1 64.103,16.667 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M 50,42.308 L 71.795,42.308 L 50,93.59 L 28.205,42.308 z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.692" />
 </vector>

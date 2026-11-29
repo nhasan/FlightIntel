@@ -22,8 +22,10 @@
 <!-- The weather station, shown once above the weather tabs, with its phone
      and frequencies inside the title's shaded section -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:tools="http://schemas.android.com/tools"
         android:orientation="vertical"
         android:background="?colorTertiary"
+        tools:ignore="Overdraw"
         android:paddingBottom="@dimen/label_padding"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">

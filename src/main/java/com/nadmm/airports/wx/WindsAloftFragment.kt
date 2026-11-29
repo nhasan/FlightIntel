@@ -158,7 +158,7 @@ class WindsAloftFragment : WxFragmentBase(NoaaService.ACTION_GET_WINDS_ALOFT) {
         for (forecast in winds.forecasts) {
             val label = inflate<TextView>(R.layout.tfr_detail_label)
             val time = TimeUtils.formatDateTime(activityBase, forecast.timeMillis)
-            label.text = "${whenLabel(forecast.timeMillis)}, $time"
+            label.text = getString(R.string.winds_aloft_time, whenLabel(forecast.timeMillis), time)
             layout.addView(label)
             val card = inflate<LinearLayout>(R.layout.tfr_detail_card)
             layout.addView(card)
@@ -168,7 +168,8 @@ class WindsAloftFragment : WxFragmentBase(NoaaService.ACTION_GET_WINDS_ALOFT) {
                     formatWind(row), formatTemperature(row))
             }
         }
-        binding.wxReportNote.text = "Fetched ${TimeUtils.formatElapsedTime(winds.fetchTime)}"
+        binding.wxReportNote.text =
+            getString(R.string.winds_aloft_fetched, TimeUtils.formatElapsedTime(winds.fetchTime))
         binding.wxReportNote.visibility = View.VISIBLE
         setFragmentContentShown(true)
     }

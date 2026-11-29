@@ -430,7 +430,7 @@ class DownloadFragment : FragmentBase() {
             view.findViewById<TextView>(R.id.download_dates).apply {
                 text = cursor.getString(cursor.getColumnIndexOrThrow(DownloadCursor.DATES))
                 if (cursor.getString(cursor.getColumnIndexOrThrow(DownloadCursor.EXPIRED)) == "Y") {
-                    text = "$text (Expired)"
+                    text = context.getString(R.string.download_dates_expired, text)
                     setTextColor(Color.RED)
                 }
             }

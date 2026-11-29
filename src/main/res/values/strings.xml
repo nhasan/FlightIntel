@@ -3,7 +3,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2023 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,35 +19,30 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
  -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">FlightIntel</string>
     <string name="downloads">Downloads</string>
     <string name="settings">Settings</string>
     <string name="favorites">Favorites</string>
     <string name="nearby">Nearby</string>
-    <string name="browse">Browse</string>
     <string name="search">Search</string>
     <string name="nearby_wx">Nearby Wx Stations</string>
     <string name="search_hint">Search airports</string>
     <string name="download_installed">Currently installed</string>
     <string name="download_available">Available for download</string>
-    <string name="download_noinstall">No installed data</string>
-    <string name="download_noupdate">None available</string>
     <string name="download_all">Download All</string>
     <string name="delete_all">Delete All</string>
     <string name="download_expired">Expired</string>
+    <!-- A download's dates, once they have passed -->
+    <string name="download_dates_expired">%1$s (Expired)</string>
     <string name="download_error">Unable to contact update server</string>
-    <string name="downloading">Downloading\u2026</string>
     <string name="installing">Installing\u2026</string>
     <string name="install_done">Finished</string>
     <string name="please_wait">Please wait\u2026</string>
-    <string name="view_details">View details</string>
     <string name="delete">Delete</string>
-    <string name="waiting_location">Waiting for location\u2026</string>
     <string name="communications">Communications</string>
     <string name="airport_communications">Airport Communications</string>
     <string name="airport_services">Airport Services</string>
-    <string name="other_services">Other Services</string>
     <string name="weather_stations">Weather Stations</string>
     <string name="airport_owner">Ownership and Contact</string>
     <string name="airport_manager">Airport Manager</string>
@@ -59,16 +54,13 @@
     <string name="atc_hours">ATC Hours</string>
     <string name="atc_phones">ATC Phone Numbers</string>
     <string name="apt_phones">Airport Phone Numbers</string>
-    <string name="sunrise_sunset">Sunrise and Sunset</string>
     <string name="runways">Runways</string>
     <string name="helipads">Helipads</string>
-    <string name="nearby_navaids">Nearby Navaids</string>
     <string name="navaid_details">Navaid Details</string>
     <string name="navaid_notams">Navaid NOTAMs</string>
     <string name="airport_notams">Airport NOTAMs</string>
     <string name="vor">Directional Navaids</string>
     <string name="ndb">Non-directional Navaids</string>
-    <string name="ils_details">ILS details</string>
     <string name="localizer">Localizer</string>
     <string name="glideslope">Glideslope</string>
     <string name="innermarker">Inner Marker</string>
@@ -77,21 +69,15 @@
     <string name="faa_services">FAA Services</string>
     <string name="fss_services">FSS Services</string>
     <string name="airport_operations">Airport Operations</string>
-    <string name="donation_levels">Choose Donation</string>
-    <string name="past_donations">Past Donations</string>
     <string name="agree">I Agree</string>
     <string name="disagree">I Disagree</string>
     <string name="other_details">Other Details</string>
     <string name="raw_text">Raw Text</string>
     <string name="phone">Phone</string>
     <string name="close">Close</string>
-    <string name="cancel">Cancel</string>
     <string name="about">About</string>
-    <string name="donate">Donate</string>
     <string name="rate_it">Rate It</string>
-    <string name="refresh">Refresh</string>
     <string name="charts">Charts</string>
-    <string name="library">Library</string>
     <string name="scratch_pad">Scratch Pad</string>
     <string name="sky_condition">Sky Condition</string>
     <string name="winds">Winds</string>
@@ -105,26 +91,22 @@
     <string name="aeronav_products">AeroNav Digital Products</string>
     <string name="based_aircraft">Based Aircraft</string>
     <string name="annual_ops">Annual Operations</string>
-    <string name="metar_graphics">METAR Graphics</string>
-    <string name="taf_graphics">TAF Graphics</string>
-    <string name="pirep_graphics">Pirep Graphics</string>
-    <string name="airsigmet_graphics">Sigmet Graphics</string>
-    <string name="select_prog_chart">Select Prognosis Chart</string>
-    <string name="select_radar_image">Select Radar Image</string>
     <string name="sd_card_monitor">SD Card Monitor</string>
     <string name="try_now">Try Now</string>
-    <string name="view_graphic">View Graphic</string>
     <string name="charts_download">Charts Download</string>
-    <string name="tfr_list">TFR List</string>
     <string name="airport_info">Airport Info</string>
     <string name="tfr_text">TFR Text</string>
     <string name="tfr_details">TFR Details</string>
+    <!-- 1-800-WX-BRIEF is a phone number, not a range -->
+    <string name="tfr_warning" tools:ignore="TypographyDashes">Depicted TFR data may not be a complete listing. Pilots should not use the information for flight planning purposes. For the latest information, call your local Flight Service Station at 1-800-WX-BRIEF.</string>
     <string name="dof_map_hint">Tap an obstacle to see its details.</string>
+    <!-- A forecast's label, such as "Now, Nov 28 18:00" -->
+    <string name="winds_aloft_time">%1$s, %2$s</string>
+    <!-- How long ago the forecast was fetched, such as "Fetched 5 min ago" -->
+    <string name="winds_aloft_fetched">Fetched %1$s</string>
     <string name="winds_aloft_source">Forecast from the NOAA GFS model, via Open-Meteo.com (CC BY 4.0).</string>
-    <string name="tfrs">TFRs</string>
     <string name="select_charts_volume">Select Charts Volume</string>
     <string name="select_type">Select Type</string>
-    <string name="ceiling">Ceiling</string>
     <string name="utc_time">UTC Time</string>
     <string name="home_time">Home Time</string>
     <string name="local_time">Local Time</string>
@@ -136,10 +118,7 @@
     <string name="restart">Restart</string>
     <string name="leg">Leg</string>
     <string name="colon">:</string>
-    <string name="plus">+</string>
-    <string name="minus">-</string>
     <string name="equal">=</string>
-    <string name="question">\?</string>
     <string name="category">Category</string>
     <string name="e6b">E6B Computer</string>
     <string name="rwy">Runway</string>
@@ -153,19 +132,6 @@
     <string name="wca">WCA</string>
     <string name="wdir">Wind Direction</string>
     <string name="altitude">Altitude</string>
-    <string name="input_degC">\? \u00B0C</string>
-    <string name="input_ft">ft</string>
-    <string name="input_inHg">\? inHg</string>
-    <string name="input_kts">\? kts</string>
-    <string name="deg_true">deg true</string>
-    <string name="input_min">\? min</string>
-    <string name="input_nm">\? nm</string>
-    <string name="input_gal">\? Gal</string>
-    <string name="input_gph">\? Gal/h</string>
-    <string name="input_lbs">\? lbs</string>
-    <string name="input_lbsph">\? lbs/h</string>
-    <string name="input_ftpnm">\? ft/nm</string>
-    <string name="input_ftpmin">\? ft/min</string>
     <string name="from">From</string>
     <string name="to">To</string>
     <string name="ft">ft</string>
@@ -180,7 +146,6 @@
     <string name="gal">gal</string>
     <string name="gph">gal/h</string>
     <string name="lbs">lbs</string>
-    <string name="lbsph">lbs/h</string>
     <string name="ftpmin">ft/min</string>
     <string name="ftpnm">ft/nm</string>
     <string name="pct">%</string>
@@ -234,20 +199,10 @@
     <string name="arrival_atis">Arrival ATIS</string>
     <string name="departure_atis">Departure ATIS</string>
     <string name="bullet">\u2022</string>
-    <plurals name="airports_found">
-        <item quantity="zero">No airports found</item>
-        <item quantity="one">1 airport found</item>
-        <item quantity="other">%1$d airports found</item>
-    </plurals>
     <plurals name="notams_found">
         <item quantity="zero">No NOTAMs found</item>
         <item quantity="one">1 NOTAM found</item>
         <item quantity="other">%1$d NOTAMs found</item>
-    </plurals>
-    <plurals name="search_entry_found">
-        <item quantity="zero">No airports matching \'%2$s\'</item>
-        <item quantity="one">1 airport matching \'%2$s\'</item>
-        <item quantity="other">%1$d airports matching \'%2$s\'</item>
     </plurals>
     <!-- The nearby radius setting's choices, and the values it saves in NM -->
     <string name="nearby_radius_10">10 NM</string>
@@ -256,4 +211,5 @@
     <string name="nearby_radius_value_10" translatable="false">10</string>
     <string name="nearby_radius_value_30" translatable="false">30</string>
     <string name="nearby_radius_value_50" translatable="false">50</string>
+    <string name="back_to_my_location">Back to my location</string>
 </resources>

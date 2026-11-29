@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -101,21 +101,21 @@ class TfrParser {
 
         override fun endElement(uri: String, localName: String, qName: String) {
             if (qName.equals("NID", ignoreCase = true)) {
-                tfr.notamId = text.toString().trim { it <= ' ' }
+                tfr.notamId = text.toString().trim()
             } else if (qName.equals("NAME", ignoreCase = true)) {
-                tfr.name = text.toString().trim { it <= ' ' }
+                tfr.name = text.toString().trim()
             } else if (qName.equals("CITY", ignoreCase = true)) {
-                tfr.city = text.toString().trim { it <= ' ' }
+                tfr.city = text.toString().trim()
             } else if (qName.equals("STATE", ignoreCase = true)) {
-                tfr.state = text.toString().trim { it <= ' ' }
+                tfr.state = text.toString().trim()
             } else if (qName.equals("FACILITY", ignoreCase = true)) {
-                tfr.facility = text.toString().trim { it <= ' ' }
+                tfr.facility = text.toString().trim()
             } else if (qName.equals("FACILITYTYPE", ignoreCase = true)) {
-                tfr.facilityType = text.toString().trim { it <= ' ' }
+                tfr.facilityType = text.toString().trim()
             } else if (qName.equals("SRC", ignoreCase = true)) {
-                tfr.text = text.toString().trim { it <= ' ' }
+                tfr.text = text.toString().trim()
             } else if (qName.equals("TYPE", ignoreCase = true)) {
-                tfr.type = text.toString().trim { it <= ' ' }
+                tfr.type = text.toString().trim()
             } else if (qName.equals("MINALT", ignoreCase = true)) {
                 parseMinAlt(text.toString())
             } else if (qName.equals("MAXALT", ignoreCase = true)) {
@@ -227,7 +227,7 @@ class TfrParser {
         private fun parseDateTime(text: String): Long {
             var dt = Long.MAX_VALUE
             try {
-                dt = sdf.parse(text.trim { it <= ' ' })?.time ?: Long.MAX_VALUE
+                dt = sdf.parse(text.trim())?.time ?: Long.MAX_VALUE
             } catch (ignored: ParseException) {
             }
             return dt

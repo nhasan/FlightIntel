@@ -1,15 +1,46 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#FF000000"
-        android:pathData="m57.51,118.92q0,0 -2.72,0.68 -3.06,0.68 -6.46,0.68 -9.19,0 -14.63,-4.43 -5.44,-4.77 -5.44,-12.94 0,-8.51 5.44,-13.96 5.78,-5.45 14.63,-5.45 11.57,0 19.39,8.85 7.82,8.51 7.82,21.45 0,15.32 -10.55,29.62 -10.55,14.3 -27.56,22.81l-3.06,-6.47q27.9,-19.07 27.9,-36.09 0,-4.77 -4.76,-4.77z"
-        android:strokeColor="#000000" android:strokeWidth="1"/>
-    <path android:fillColor="#FF000000"
-        android:pathData="m203.72,118.92q0,0 -2.72,0.68 -3.06,0.68 -6.46,0.68 -9.19,0 -14.63,-4.43 -5.44,-4.77 -5.44,-12.94 0,-8.51 5.44,-13.96 5.78,-5.45 14.63,-5.45 11.57,0 19.39,8.85 7.82,8.51 7.82,21.45 0,15.32 -10.55,29.62 -10.55,14.3 -27.56,22.81l-3.06,-6.47q27.9,-19.07 27.9,-36.09 0,-4.77 -4.76,-4.77z"
-        android:strokeColor="#000000" android:strokeWidth="1"/>
-    <path android:fillColor="#FF000000"
-        android:pathData="m129.28,39.18q0,0 -2.72,0.68 -3.06,0.68 -6.46,0.68 -9.19,0 -14.63,-4.43 -5.44,-4.77 -5.44,-12.94 0,-8.51 5.44,-13.96 5.78,-5.45 14.63,-5.45 11.57,0 19.39,8.85 7.82,8.51 7.82,21.45 0,15.32 -10.55,29.62 -10.55,14.3 -27.56,22.81l-3.06,-6.47q27.9,-19.07 27.9,-36.09 0,-4.77 -4.76,-4.77z"
-        android:strokeColor="#000000" android:strokeWidth="1"/>
-    <path android:fillColor="#FF000000"
-        android:pathData="m129.28,198.67q0,0 -2.72,0.68 -3.06,0.68 -6.46,0.68 -9.19,0 -14.63,-4.43 -5.44,-4.77 -5.44,-12.94 0,-8.51 5.44,-13.96 5.78,-5.45 14.63,-5.45 11.57,0 19.39,8.85 7.82,8.51 7.82,21.45 0,15.32 -10.55,29.62 -10.55,14.3 -27.56,22.81l-3.06,-6.47q27.9,-19.07 27.9,-36.09 0,-4.77 -4.76,-4.77z"
-        android:strokeColor="#000000" android:strokeWidth="1"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 55: Drizzle, not freezing, continuous, heavy (dense) at time of observation.
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 91.045,43.532 A 13.682,13.682 0 0,1 77.363,57.214 A 13.682,13.682 0 0,1 63.682,43.532 A 13.682,13.682 0 0,1 77.363,29.851 A 13.682,13.682 0 0,1 91.045,43.532 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M 87.313,43.532 C 87.313,52.736 82.09,61.194 74.876,66.418"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.463"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 36.318,43.532 A 13.682,13.682 0 0,1 22.637,57.214 A 13.682,13.682 0 0,1 8.955,43.532 A 13.682,13.682 0 0,1 22.637,29.851 A 13.682,13.682 0 0,1 36.318,43.532 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M 32.587,43.532 C 32.587,52.736 27.363,61.194 20.149,66.418"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.463"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 63.682,16.169 A 13.682,13.682 0 0,1 50,29.851 A 13.682,13.682 0 0,1 36.318,16.169 A 13.682,13.682 0 0,1 50,2.488 A 13.682,13.682 0 0,1 63.682,16.169 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M 59.95,16.169 C 59.95,25.373 54.726,33.831 47.512,39.055"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.463"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 63.682,70.896 A 13.682,13.682 0 0,1 50,84.577 A 13.682,13.682 0 0,1 36.318,70.896 A 13.682,13.682 0 0,1 50,57.214 A 13.682,13.682 0 0,1 63.682,70.896 Z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M 59.95,70.896 C 59.95,80.099 54.726,88.557 47.512,93.781"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.463"
+        android:strokeLineCap="round" />
 </vector>

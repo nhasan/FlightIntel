@@ -24,6 +24,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.text.format.DateUtils
 import android.view.LayoutInflater
@@ -32,6 +33,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
+import androidx.core.view.isVisible
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
@@ -59,7 +61,7 @@ class CountDownFragment : FragmentBase(), CountDownService.OnTickHandler {
     private var mMode = _editMode
     private var mService: CountDownService? = null
     private val mConnection = CountDownConnection()
-    private val mHandler = Handler()
+    private val mHandler = Handler(Looper.getMainLooper())
     private val mBlink = Runnable { blink() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -214,7 +216,7 @@ class CountDownFragment : FragmentBase(), CountDownService.OnTickHandler {
     private fun blink() {
         mHandler.postDelayed(mBlink, _blinkDelay.toLong())
         val visibility =
-            if (mTimeSeconds!!.visibility == View.VISIBLE) View.INVISIBLE else View.VISIBLE
+            if (mTimeSeconds!!.isVisible) View.INVISIBLE else View.VISIBLE
         setTimeVisibility(visibility)
     }
 

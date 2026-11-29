@@ -28,6 +28,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.view.isInvisible
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -231,7 +232,7 @@ class NearbyObstaclesMapFragment : FragmentBase() {
      */
     private fun placeDetails(obstacle: DofListDataModel) {
         val map = mapView ?: return
-        val panel = details?.takeIf { it.visibility == View.INVISIBLE } ?: return
+        val panel = details?.takeIf { it.isInvisible } ?: return
         val lat = obstacle.latitude
         val lon = obstacle.longitude
         if (lat != null && lon != null) {

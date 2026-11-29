@@ -23,6 +23,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.text.format.DateUtils
 import android.view.LayoutInflater
@@ -31,6 +32,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.isVisible
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
@@ -49,7 +51,7 @@ class StopWatchFragment : FragmentBase(), StopWatchService.OnTickHandler {
     private var mLegsLayout: LinearLayout? = null
     private var mService: StopWatchService? = null
     private val mConnection = StopWatchConnection()
-    private val mHandler = Handler()
+    private val mHandler = Handler(Looper.getMainLooper())
     private val mBlink = Runnable { blink() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -142,7 +144,7 @@ class StopWatchFragment : FragmentBase(), StopWatchService.OnTickHandler {
     private fun blink() {
         mHandler.postDelayed(mBlink, _blinkDelay.toLong())
         val visible =
-            if (mTimeSeconds!!.visibility == View.VISIBLE) View.INVISIBLE else View.VISIBLE
+            if (mTimeSeconds!!.isVisible) View.INVISIBLE else View.VISIBLE
         mTimeMinutes!!.visibility = visible
         mTimeColon!!.visibility = visible
         mTimeSeconds!!.visibility = visible

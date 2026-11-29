@@ -1,9 +1,30 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#00000000"
-        android:pathData="m158.23,59.05 l-54,0 27,-47.36z"
-        android:strokeColor="#000000" android:strokeWidth="10.44"/>
-    <path android:fillColor="#000000"
-        android:pathData="m206.86,73.89 l-163.73,0.26 0.03,20.92 16.68,-0.03l0,153.3l20.21,0l0,-153.33l78.8,-0.12 -60.57,64.3 77.31,82.33 14.49,-14.58 -63.59,-67.72z" android:strokeWidth="0.72"/>
-    <path android:fillColor="#000000" android:pathData="m195.6,248.82 l-26.68,-8.38 -26.68,-8.38 20.6,-18.92 20.6,-18.92 6.08,27.3z"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 96: Thunderstorm, slight or moderate, with hail*** at time of observation..
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 42.375,18.666 L 58.642,18.666 L 50.508,4.575 z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="5.083" />
+    <path
+        android:pathData="m 29.158,30.866 l 40.667,0 L 46.442,64.416 l 24.4,24.4"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="6.1" />
+    <path
+        android:pathData="M 37.292,30.866 L 37.292,94.917"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="6.1" />
+    <path
+        android:pathData="m 68.808,88.817 l 2.033,0 l 0,-2.033 z"
+        android:fillColor="#FF000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="6.1" />
 </vector>

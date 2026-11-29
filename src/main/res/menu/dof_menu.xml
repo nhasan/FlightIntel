@@ -23,7 +23,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item android:id="@+id/menu_dof_recenter"
-          android:title="Back to my location"
+          android:title="@string/back_to_my_location"
           android:icon="@drawable/ic_outline_my_location_24"
           app:showAsAction="always" />
 </menu>

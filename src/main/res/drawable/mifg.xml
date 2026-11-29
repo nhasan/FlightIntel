@@ -1,15 +1,15 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#00000000"
-        android:pathData="M0.96,158.18L248.94,158.18"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="27.55"/>
-    <path android:fillColor="#00000000"
-        android:pathData="m0.98,91.82l95.69,0"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="27.55"/>
-    <path android:fillColor="#00000000"
-        android:pathData="m152.61,91.82l96.43,0"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="27.55"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 12: More or less continuous shallow fog or ice fog at the station, whether on land or sea, not deeper than about 2 metres on land or 10 metres at sea.
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 6.25,26.25 L 42.5,26.25 m 51.25,0 L 57.5,26.25 m -51.25,47.5 l 87.5,0 M 6.25,50 L 42.5,50 M 93.75,50 L 57.5,50"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.5" />
 </vector>

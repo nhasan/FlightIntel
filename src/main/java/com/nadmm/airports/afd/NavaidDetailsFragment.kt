@@ -151,7 +151,7 @@ class NavaidDetailsFragment : FragmentBase() {
                 var i = 0
                 while (i < freqs.length) {
                     val end = (i + 9).coerceAtMost(freqs.length)
-                    val fssFreq = freqs.substring(i, end).trim { it <= ' ' }
+                    val fssFreq = freqs.substring(i, end).trim()
                     addRow(layout, outletName, fssFreq)
                     i = end
                 }

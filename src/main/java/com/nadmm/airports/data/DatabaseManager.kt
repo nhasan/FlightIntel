@@ -18,6 +18,7 @@
  */
 package com.nadmm.airports.data
 
+import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -779,6 +780,8 @@ class DatabaseManager private constructor(private val context: Context) {
         private const val FAVORITE_APT = "APT"
         private const val FAVORITE_WX = "WX"
 
+        // It holds the application context, which lives as long as the app
+        @SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: DatabaseManager? = null
 

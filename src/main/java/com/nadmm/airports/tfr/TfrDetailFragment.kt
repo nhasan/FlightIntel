@@ -24,6 +24,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.os.BundleCompat
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
@@ -46,7 +47,7 @@ class TfrDetailFragment : FragmentBase() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val args = arguments
-        mTfr = args!!.getSerializable(TfrListActivity.EXTRA_TFR) as Tfr?
+        mTfr = BundleCompat.getSerializable(args!!, TfrListActivity.EXTRA_TFR, Tfr::class.java)
         val tfr = mTfr!!
         var layout = view.findViewById<LinearLayout>(R.id.tfr_header_layout)
         addRow(layout!!, "NOTAM Id", tfr.notamId)
@@ -101,11 +102,6 @@ class TfrDetailFragment : FragmentBase() {
                 TimeUtils.formatDateTimeYear(activityBase, mTfr!!.modifyTime)
             )
         }
-        val tv = view.findViewById<TextView>(R.id.tfr_warning_text)
-        tv.text = ("Depicted TFR data may not be a complete listing. Pilots should not use "
-                + "the information for flight planning purposes. For the latest information, "
-                + "call your local Flight Service Station at 1-800-WX-BRIEF.")
-
         setFragmentContentShown(true)
     }
 

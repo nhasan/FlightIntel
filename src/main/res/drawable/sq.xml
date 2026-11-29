@@ -1,7 +1,15 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#00000000"
-        android:pathData="m42.3,18.68 l82.7,38.08 82.7,-38.08 -82.7,206.31z"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="17.3291"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 18: Squalls at or within sight of the station during the preceding hour or at the time of observation.
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="m 50,24.39 l 39.024,-18.293 l -39.024,87.805 l -39.024,-87.805 l 39.024,18.293 z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.317" />
 </vector>

@@ -3,7 +3,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2016 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -55,8 +55,8 @@
                     android:layout_height="match_parent" />
         </LinearLayout>
         <LinearLayout android:id="@+id/dtpp_detail_layout"
-                android:paddingLeft="@dimen/padding_left"
-                android:paddingRight="@dimen/padding_right"
+                android:paddingStart="@dimen/padding_left"
+                android:paddingEnd="@dimen/padding_right"
                 android:paddingTop="@dimen/padding_top"
                 android:paddingBottom="@dimen/padding_bottom"
                 android:layout_width="match_parent"

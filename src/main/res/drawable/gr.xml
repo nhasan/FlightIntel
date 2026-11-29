@@ -1,13 +1,25 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#000000"
-        android:pathData="m175.42,82.08 l-90.43,0.44 44.79,-70.12z"
-        android:strokeColor="#000000" android:strokeWidth="10.62"/>
-    <path android:fillColor="#00000000"
-        android:pathData="m176.76,101.18 l-46.21,130.09 -47.34,-129.44z"
-        android:strokeColor="#000000" android:strokeWidth="10.62"/>
-    <path android:fillColor="#00000000"
-        android:pathData="M97.81,132.37L163.52,132.37"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="10.62"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 90: Shower(s) of hail,**** with or without rain or rain and snow mixed, not associated with thunder – moderate or heavy..
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 35.507,31.159 L 64.493,31.159 L 50,6.039 z"
+        android:fillColor="#FF000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.246" />
+    <path
+        android:pathData="M 50,45.652 L 70.531,45.652 L 50,93.961 L 29.469,45.652 z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.246" />
+    <path
+        android:pathData="M 35.507,60.145 L 64.493,60.145"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7.246" />
 </vector>

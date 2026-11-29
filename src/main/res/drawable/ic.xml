@@ -1,8 +1,27 @@
-<vector android:height="24dp" android:viewportHeight="250"
-    android:viewportWidth="250" android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#FF000000" android:pathData="m144.88,171.56 l-19.78,-37.09 -20.19,37.09 -10.1,-6.18 20.81,-34.61l-38.73,0l-0,-11.54l38.73,0l-20.81,-34.61 10.1,-6.18 20.19,37.09 19.78,-37.09 10.3,6.18 -21.01,34.61l38.94,0l-0,11.54l-38.94,0l21.01,34.61z"/>
-    <path android:fillColor="#00000000"
-        android:pathData="M1.58,125L248.42,125"
-        android:strokeColor="#000000" android:strokeLineCap="butt"
-        android:strokeLineJoin="miter" android:strokeWidth="18.28"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMO present weather symbol ww 76: Diamond dust (with or without fog).
+     From WorldWeatherSymbols, (C) OGC Meteorology and Oceanography Domain
+     Working Group, CC BY 4.0: https://github.com/OGCMetOceanDWG/WorldWeatherSymbols -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M 25.676,62.162 L 6.757,50 L 25.676,37.838"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8.108"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 74.324,62.162 L 93.243,50 L 74.324,37.838"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8.108"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 9.459,50 L 90.541,50"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="8.108" />
 </vector>

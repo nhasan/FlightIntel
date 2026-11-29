@@ -250,12 +250,12 @@ class ChartsDownloadFragment : FragmentBase() {
             findViewById<TextView>(R.id.charts_cycle_expiry)?.let { tv ->
                 if (mExpired) {
                     tv.text = String.format(
-                        Locale.US, "This chart cycle has expired on %s",
+                        Locale.US, "Expired on %s",
                         TimeUtils.formatDateTime(activityBase, endDate.time)
                     )
                 } else {
                     tv.text = String.format(
-                        Locale.US, "This chart cycle expires on %s",
+                        Locale.US, "Expires on %s",
                         TimeUtils.formatDateTime(activityBase, endDate.time)
                     )
                 }

@@ -35,7 +35,6 @@ dependencies {
     implementation (libs.kotlinx.serialization.json)
     implementation (libs.gson)
     implementation (libs.osmdroid.android)
-    coreLibraryDesugaring (libs.desugar.jdk.libs)
     testImplementation (libs.junit)
 }
 
@@ -58,7 +57,6 @@ android {
         versionName = "26.12.02"
         versionCode = 261202
         buildToolsVersion = "37.0.0"
-        vectorDrawables.useSupportLibrary = true
     }
 
     signingConfigs {
@@ -86,8 +84,6 @@ android {
     }
 
     compileOptions {
-        // Flag to enable support for the new language APIs
-        isCoreLibraryDesugaringEnabled = true
         // Sets Java compatibility to Java 25
         sourceCompatibility = JavaVersion.VERSION_25
         targetCompatibility = JavaVersion.VERSION_25
