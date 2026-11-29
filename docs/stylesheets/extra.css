@@ -39,3 +39,19 @@
   display: block;
   clear: both;
 }
+
+/* Google's "Get it on Google Play" badge, at the size its guidelines suggest */
+.md-typeset img.play-badge {
+  height: 64px;
+  width: auto;
+}
+
+/* A picture of the app's Google Play listing, framed as a web page */
+.md-typeset img.play-listing {
+  display: block;
+  width: 100%;
+  max-width: 800px;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
