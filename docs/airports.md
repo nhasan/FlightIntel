@@ -120,7 +120,8 @@ Tap a runway for its details:
   markings, approach lights, REIL, glideslope indicator, displaced threshold
   and arresting devices. **ILS type...** opens the end's instrument landing
   system: the localizer's frequency, identifier, course and course width,
-  the glideslope's frequency and angle, and the marker beacons.
+  the glideslope's frequency and angle, and the marker beacons. Parts the
+  FAA lists as decommissioned, such as most marker beacons, aren't shown.
 - **Obstructions:** what stands in each end's approach, how high it is and how
   far it is from the end, and the slope needed to clear it
 - **Remarks:** remarks for the runway and for each end

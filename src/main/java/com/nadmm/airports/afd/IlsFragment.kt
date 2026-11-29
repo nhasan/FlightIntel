@@ -260,7 +260,7 @@ class IlsFragment : FragmentBase() {
         cursors[2] = builder.query(
             db,
             arrayOf("*"),
-            Ils2.SITE_NUMBER + "=? AND " + Ils2.RUNWAY_ID + "=? AND " + Ils2.ILS_TYPE + "=?",
+            Ils2.SITE_NUMBER + "=? AND " + Ils2.RUNWAY_ID + "=? AND " + Ils2.ILS_TYPE + "=?" + NOT_DECOMMISSIONED,
             arrayOf(siteNumber, runwayId, ilsType),
             null,
             null,
@@ -272,7 +272,7 @@ class IlsFragment : FragmentBase() {
         cursors[3] = builder.query(
             db,
             arrayOf("*"),
-            Ils3.SITE_NUMBER + "=? AND " + Ils3.RUNWAY_ID + "=? AND " + Ils3.ILS_TYPE + "=?",
+            Ils3.SITE_NUMBER + "=? AND " + Ils3.RUNWAY_ID + "=? AND " + Ils3.ILS_TYPE + "=?" + NOT_DECOMMISSIONED,
             arrayOf(siteNumber, runwayId, ilsType),
             null,
             null,
@@ -284,7 +284,7 @@ class IlsFragment : FragmentBase() {
         cursors[4] = builder.query(
             db,
             arrayOf("*"),
-            Ils4.SITE_NUMBER + "=? AND " + Ils4.RUNWAY_ID + "=? AND " + Ils4.ILS_TYPE + "=?",
+            Ils4.SITE_NUMBER + "=? AND " + Ils4.RUNWAY_ID + "=? AND " + Ils4.ILS_TYPE + "=?" + NOT_DECOMMISSIONED,
             arrayOf(siteNumber, runwayId, ilsType),
             null,
             null,
@@ -296,7 +296,7 @@ class IlsFragment : FragmentBase() {
         cursors[5] = builder.query(
             db,
             arrayOf("*"),
-            Ils5.SITE_NUMBER + "=? AND " + Ils5.RUNWAY_ID + "=? AND " + Ils5.ILS_TYPE + "=?"
+            Ils5.SITE_NUMBER + "=? AND " + Ils5.RUNWAY_ID + "=? AND " + Ils5.ILS_TYPE + "=?" + NOT_DECOMMISSIONED
                     + " AND " + Ils5.MARKER_TYPE + "='IM'",
             arrayOf(siteNumber, runwayId, ilsType),
             null,
@@ -309,7 +309,7 @@ class IlsFragment : FragmentBase() {
         cursors[6] = builder.query(
             db,
             arrayOf("*"),
-            Ils5.SITE_NUMBER + "=? AND " + Ils5.RUNWAY_ID + "=? AND " + Ils5.ILS_TYPE + "=?"
+            Ils5.SITE_NUMBER + "=? AND " + Ils5.RUNWAY_ID + "=? AND " + Ils5.ILS_TYPE + "=?" + NOT_DECOMMISSIONED
                     + " AND " + Ils5.MARKER_TYPE + "='MM'",
             arrayOf(siteNumber, runwayId, ilsType),
             null,
@@ -322,7 +322,7 @@ class IlsFragment : FragmentBase() {
         cursors[7] = builder.query(
             db,
             arrayOf("*"),
-            Ils5.SITE_NUMBER + "=? AND " + Ils5.RUNWAY_ID + "=? AND " + Ils5.ILS_TYPE + "=?"
+            Ils5.SITE_NUMBER + "=? AND " + Ils5.RUNWAY_ID + "=? AND " + Ils5.ILS_TYPE + "=?" + NOT_DECOMMISSIONED
                     + " AND " + Ils5.MARKER_TYPE + "='OM'",
             arrayOf(siteNumber, runwayId, ilsType),
             null,
@@ -343,5 +343,12 @@ class IlsFragment : FragmentBase() {
             null
         )
         return cursors
+    }
+
+    companion object {
+        // Parts of an ILS the FAA lists as decommissioned, such as most marker
+        // beacons, are left out, as if the ILS had none
+        private const val NOT_DECOMMISSIONED =
+            " AND ${Ils2.OPERATIONAL_STATUS} <> 'Decommissioned'"
     }
 }
