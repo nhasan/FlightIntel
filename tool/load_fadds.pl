@@ -1481,131 +1481,131 @@ while ( my $line = <APT_FILE> )
         #SURFACE_TREATMENT
         $sth_rwy->bind_param(  6, substrim( $line,   44,  5 ) );
         #EDGE_LIGHTS_INTENSITY
-        $sth_rwy->bind_param(  7, substrim( $line,   60,  5 ) );
+        $sth_rwy->bind_param(  7, substrim( $line,   65,  5 ) );
         #BASE_END_ID
-        $sth_rwy->bind_param(  8, substrim( $line,   65,  3 ) );
+        $sth_rwy->bind_param(  8, substrim( $line,   70,  3 ) );
         #BASE_END_HEADING
-        $sth_rwy->bind_param(  9, substrim( $line,   68,  3 ) );
+        $sth_rwy->bind_param(  9, substrim( $line,   73,  3 ) );
         #BASE_END_ILS_TYPE
-        $sth_rwy->bind_param( 10, substrim( $line,   71, 10 ) );
+        $sth_rwy->bind_param( 10, substrim( $line,   76, 10 ) );
         #BASE_END_RIGHT_TRAFFIC
-        $sth_rwy->bind_param( 11, substrim( $line,   81,  1 ) );
+        $sth_rwy->bind_param( 11, substrim( $line,   86,  1 ) );
         #BASE_END_MARKING_TYPE
-        $sth_rwy->bind_param( 12, substrim( $line,   82,  5 ) );
+        $sth_rwy->bind_param( 12, substrim( $line,   87,  5 ) );
         #BASE_END_MARKING_CONDITION
-        $sth_rwy->bind_param( 13, substrim( $line,   87,  1 ) );
+        $sth_rwy->bind_param( 13, substrim( $line,   92,  1 ) );
         #BASE_END_RUNWAY_ELEVATION
-        $sth_rwy->bind_param( 14, substrim( $line,  142,  7 ) );
+        $sth_rwy->bind_param( 14, substrim( $line,  147,  7 ) );
         #BASE_END_THRESHOLD_CROSSING_HEIGHT
-        $sth_rwy->bind_param( 15, substrim( $line,  149,  3 ) );
+        $sth_rwy->bind_param( 15, substrim( $line,  154,  3 ) );
         #BASE_END_GLIDE_ANGLE
-        $sth_rwy->bind_param( 16, substrim( $line,  152,  4 ) );
+        $sth_rwy->bind_param( 16, substrim( $line,  157,  4 ) );
         #BASE_END_DISPLACED_THRESHOLD_LENGTH
-        $sth_rwy->bind_param( 17, substrim( $line,  217,  4 ) );
+        $sth_rwy->bind_param( 17, substrim( $line,  222,  4 ) );
         #BASE_END_TDZ_ELEVATION
-        $sth_rwy->bind_param( 18, substrim( $line,  221,  7 ) );
+        $sth_rwy->bind_param( 18, substrim( $line,  226,  7 ) );
         #BASE_END_VISUAL_GLIDE_SLOPE
-        $sth_rwy->bind_param( 19, substrim( $line,  228,  5 ) );
+        $sth_rwy->bind_param( 19, substrim( $line,  233,  5 ) );
         #BASE_END_RVR_LOCATIONS
-        $sth_rwy->bind_param( 20, substrim( $line,  233,  3 ) );
+        $sth_rwy->bind_param( 20, substrim( $line,  238,  3 ) );
         #BASE_END_APCH_LIGHT_SYSTEM
-        $sth_rwy->bind_param( 21, substrim( $line,  237,  8 ) );
+        $sth_rwy->bind_param( 21, substrim( $line,  242,  8 ) );
         #BASE_END_REIL_AVAILABLE
-        $sth_rwy->bind_param( 22, substrim( $line,  245,  1 ) );
+        $sth_rwy->bind_param( 22, substrim( $line,  250,  1 ) );
         #BASE_END_CENTERLINE_LIGHTS_AVAILABLE
-        $sth_rwy->bind_param( 23, substrim( $line,  246,  1 ) );
+        $sth_rwy->bind_param( 23, substrim( $line,  251,  1 ) );
         #BASE_END_TOUCHDOWN_LIGHTS_AVAILABLE
-        $sth_rwy->bind_param( 24, substrim( $line,  247,  1 ) );
+        $sth_rwy->bind_param( 24, substrim( $line,  252,  1 ) );
         #BASE_END_CONTROLLING_OBJECT
-        $sth_rwy->bind_param( 25, substrim( $line,  248, 11 ) );
+        $sth_rwy->bind_param( 25, substrim( $line,  253, 11 ) );
         #BASE_END_CONTROLLING_OBJECT_LIGHTED
-        $sth_rwy->bind_param( 26, substrim( $line,  259,  4 ) );
+        $sth_rwy->bind_param( 26, substrim( $line,  264,  4 ) );
         #BASE_END_CONTROLLING_OBJECT_SLOPE
-        $sth_rwy->bind_param( 27, substrim( $line,  268,  2 ) );
+        $sth_rwy->bind_param( 27, substrim( $line,  273,  2 ) );
         #BASE_END_CONTROLLING_OBJECT_HEIGHT
-        $sth_rwy->bind_param( 28, substrim( $line,  270,  5 ) );
+        $sth_rwy->bind_param( 28, substrim( $line,  275,  5 ) );
         #BASE_END_CONTROLLING_OBJECT_DISTANCE
-        $sth_rwy->bind_param( 29, substrim( $line,  275,  5 ) );
+        $sth_rwy->bind_param( 29, substrim( $line,  280,  5 ) );
         #BASE_END_CONTROLLING_OBJECT_OFFSET
-        $sth_rwy->bind_param( 30, substrim( $line,  280,  7 ) );
+        $sth_rwy->bind_param( 30, substrim( $line,  285,  7 ) );
         #RECIPROCAL_END_ID
-        $sth_rwy->bind_param( 31, substrim( $line,  287,  3 ) );
+        $sth_rwy->bind_param( 31, substrim( $line,  292,  3 ) );
         #RECIPROCAL_END_HEADING
-        $sth_rwy->bind_param( 32, substrim( $line,  290,  3 ) );
+        $sth_rwy->bind_param( 32, substrim( $line,  295,  3 ) );
         #RECIPROCAL_END_ILS_TYPE
-        $sth_rwy->bind_param( 33, substrim( $line,  293, 10 ) );
+        $sth_rwy->bind_param( 33, substrim( $line,  298, 10 ) );
         #RECIPROCAL_END_RIGHT_TRAFFIC
-        $sth_rwy->bind_param( 34, substrim( $line,  303,  1 ) );
+        $sth_rwy->bind_param( 34, substrim( $line,  308,  1 ) );
         #RECIPROCAL_END_MARKING_TYPE
-        $sth_rwy->bind_param( 35, substrim( $line,  304,  5 ) );
+        $sth_rwy->bind_param( 35, substrim( $line,  309,  5 ) );
         #RECIPROCAL_END_MARKING_CONDITION
-        $sth_rwy->bind_param( 36, substrim( $line,  309,  1 ) );
+        $sth_rwy->bind_param( 36, substrim( $line,  314,  1 ) );
         #RECIPROCAL_END_RUNWAY_ELEVATION
-        $sth_rwy->bind_param( 37, substrim( $line,  364,  7 ) );
+        $sth_rwy->bind_param( 37, substrim( $line,  369,  7 ) );
         #RECIPROCAL_END_THRESHOLD_CROSSING_HEIGHT
-        $sth_rwy->bind_param( 38, substrim( $line,  371,  3 ) );
+        $sth_rwy->bind_param( 38, substrim( $line,  376,  3 ) );
         #RECIPROCAL_END_GLIDE_ANGLE
-        $sth_rwy->bind_param( 39, substrim( $line,  374,  4 ) );
+        $sth_rwy->bind_param( 39, substrim( $line,  379,  4 ) );
         #RECIPROCAL_END_DISPLACED_THRESHOLD_LENGTH
-        $sth_rwy->bind_param( 40, substrim( $line,  439,  4 ) );
+        $sth_rwy->bind_param( 40, substrim( $line,  444,  4 ) );
         #RECIPROCAL_END_TDZ_ELEVATION
-        $sth_rwy->bind_param( 41, substrim( $line,  443,  7 ) );
+        $sth_rwy->bind_param( 41, substrim( $line,  448,  7 ) );
         #RECIPROCAL_END_VISUAL_GLIDE_SLOPE
-        $sth_rwy->bind_param( 42, substrim( $line,  450,  5 ) );
+        $sth_rwy->bind_param( 42, substrim( $line,  455,  5 ) );
         #RECIPROCAL_END_RVR_LOCATIONS
-        $sth_rwy->bind_param( 43, substrim( $line,  455,  3 ) );
+        $sth_rwy->bind_param( 43, substrim( $line,  460,  3 ) );
         #RECIPROCAL_END_APCH_LIGHT_SYSTEM
-        $sth_rwy->bind_param( 44, substrim( $line,  459,  8 ) );
+        $sth_rwy->bind_param( 44, substrim( $line,  464,  8 ) );
         #RECIPROCAL_END_REIL_AVAILABLE
-        $sth_rwy->bind_param( 45, substrim( $line,  467,  1 ) );
+        $sth_rwy->bind_param( 45, substrim( $line,  472,  1 ) );
         #RECIPROCAL_END_CENTERLINE_LIGHTS_AVAILABLE
-        $sth_rwy->bind_param( 46, substrim( $line,  468,  1 ) );
+        $sth_rwy->bind_param( 46, substrim( $line,  473,  1 ) );
         #RECIPROCAL_END_TOUCHDOWN_LIGHTS_AVAILABLE
-        $sth_rwy->bind_param( 47, substrim( $line,  469,  1 ) );
+        $sth_rwy->bind_param( 47, substrim( $line,  474,  1 ) );
         #RECIPROCAL_END_CONTROLLING_OBJECT
-        $sth_rwy->bind_param( 48, substrim( $line,  470, 11 ) );
+        $sth_rwy->bind_param( 48, substrim( $line,  475, 11 ) );
         #RECIPROCAL_END_CONTROLLING_OBJECT_LIGHTED
-        $sth_rwy->bind_param( 49, substrim( $line,  481,  4 ) );
+        $sth_rwy->bind_param( 49, substrim( $line,  486,  4 ) );
         #RECIPROCAL_END_CONTROLLING_OBJECT_SLOPE
-        $sth_rwy->bind_param( 50, substrim( $line,  490,  2 ) );
+        $sth_rwy->bind_param( 50, substrim( $line,  495,  2 ) );
         #RECIPROCAL_END_CONTROLLING_OBJECT_HEIGHT
-        $sth_rwy->bind_param( 51, substrim( $line,  492,  5 ) );
+        $sth_rwy->bind_param( 51, substrim( $line,  497,  5 ) );
         #RECIPROCAL_END_CONTROLLING_OBJECT_DISTANCE
-        $sth_rwy->bind_param( 52, substrim( $line,  497,  5 ) );
+        $sth_rwy->bind_param( 52, substrim( $line,  502,  5 ) );
         #RECIPROCAL_END_CONTROLLING_OBJECT_OFFSET
-        $sth_rwy->bind_param( 53, substrim( $line,  502,  7 ) );
+        $sth_rwy->bind_param( 53, substrim( $line,  507,  7 ) );
         #BASE_END_GRADIENT
-        $sth_rwy->bind_param( 54, substrim( $line,  559,  5 ) );
+        $sth_rwy->bind_param( 54, substrim( $line,  564,  5 ) );
         #BASE_END_GRADIENT_DIRECTION
-        $sth_rwy->bind_param( 55, substrim( $line,  564,  4 ) );
+        $sth_rwy->bind_param( 55, substrim( $line,  569,  4 ) );
         #BASE_END_TORA
-        $sth_rwy->bind_param( 56, substrim( $line,  698,  5 ) );
+        $sth_rwy->bind_param( 56, substrim( $line,  703,  5 ) );
         #BASE_END_TODA
-        $sth_rwy->bind_param( 57, substrim( $line,  703,  5 ) );
+        $sth_rwy->bind_param( 57, substrim( $line,  708,  5 ) );
         #BASE_END_ASDA
-        $sth_rwy->bind_param( 58, substrim( $line,  708,  5 ) );
+        $sth_rwy->bind_param( 58, substrim( $line,  713,  5 ) );
         #BASE_END_LDA
-        $sth_rwy->bind_param( 59, substrim( $line,  713,  5 ) );
+        $sth_rwy->bind_param( 59, substrim( $line,  718,  5 ) );
         #BASE_END_LAHSO_DISTANCE
-        $sth_rwy->bind_param( 60, substrim( $line,  718,  5 ) );
+        $sth_rwy->bind_param( 60, substrim( $line,  723,  5 ) );
         #BASE_END_LAHSO_RUNWAY
-        $sth_rwy->bind_param( 61, substrim( $line,  723,  7 ) );
+        $sth_rwy->bind_param( 61, substrim( $line,  728,  7 ) );
         #RECIPROCAL_END_GRADIENT
-        $sth_rwy->bind_param( 62, substrim( $line,  850,  5  ) );
+        $sth_rwy->bind_param( 62, substrim( $line,  855,  5  ) );
         #RECIPROCAL_END_GRADIENT_DIRECTION
-        $sth_rwy->bind_param( 63, substrim( $line,  855,  4  ) );
+        $sth_rwy->bind_param( 63, substrim( $line,  860,  4  ) );
         #RECIPROCAL_END_TORA
-        $sth_rwy->bind_param( 64, substrim( $line,  989,  5  ) );
+        $sth_rwy->bind_param( 64, substrim( $line,  994,  5  ) );
         #RECIPROCAL_END_TODA
-        $sth_rwy->bind_param( 65, substrim( $line,  994,  5  ) );
+        $sth_rwy->bind_param( 65, substrim( $line,  999,  5  ) );
         #RECIPROCAL_END_ASDA
-        $sth_rwy->bind_param( 66, substrim( $line,  999,  5  ) );
+        $sth_rwy->bind_param( 66, substrim( $line, 1004,  5  ) );
         #RECIPROCAL_END_LDA
-        $sth_rwy->bind_param( 67, substrim( $line, 1004,  5  ) );
+        $sth_rwy->bind_param( 67, substrim( $line, 1009,  5  ) );
         #RECIPROCAL_END_LAHSO_DISTANCE
-        $sth_rwy->bind_param( 68, substrim( $line, 1009,  5  ) );
+        $sth_rwy->bind_param( 68, substrim( $line, 1014,  5  ) );
         #RECIPROCAL_END_LAHSO_RUNWAY
-        $sth_rwy->bind_param( 69, substrim( $line, 1014,  7  ) );
+        $sth_rwy->bind_param( 69, substrim( $line, 1019,  7  ) );
 
         $sth_rwy->execute();
     }
