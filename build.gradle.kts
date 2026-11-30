@@ -54,8 +54,8 @@ android {
                 minorApiLevel = 2
             }
         }
-        versionName = "26.12.02"
-        versionCode = 261202
+        versionName = "26.12.04"
+        versionCode = 261204
         buildToolsVersion = "37.0.0"
     }
 
@@ -70,6 +70,13 @@ android {
 
     buildTypes {
         getByName("debug") {
+        }
+        getByName("release") {
+            ndk {
+                // Use "SYMBOL_TABLE" for smaller size (function names only)
+                // or "FULL" for complete file names and line numbers
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
         }
         release {
             signingConfig = signingConfigs.getByName("release")
