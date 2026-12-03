@@ -26,6 +26,8 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,16 +69,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -285,18 +292,24 @@ fun ChecklistScreen(model: ChecklistViewModel, onBack: () -> Unit, onEdit: () ->
 /** One tab of a checklist: its sections, each a group of items, then a reminder. */
 @Composable
 private fun ChecklistTab(model: ChecklistViewModel, sections: List<StoredSection>, kind: SectionKind) {
-    val rows = buildList {
-        for (section in sections) {
-            add(Line.Header(section))
-            section.items.forEachIndexed { i, item -> add(Line.Item(section.id, item, i, section.items.size)) }
-        }
-        add(Line.Footer)
-    }
+    // The sections the pilot has collapsed to their headings, kept across a rotation
+    var collapsed by rememberSaveable(stateSaver = CollapsedSaver) { mutableStateOf(emptySet<Long>()) }
+    val rows = lines(sections, collapsed)
     // The first unchecked item on the Normal tab, which is next to do
     val nextId = if (kind != SectionKind.NORMAL) null
         else sections.firstNotNullOfOrNull { s -> s.items.firstOrNull { !it.checked }?.id }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+
+    // Shows the next item, opening its section if it's collapsed, so the
+    // item to do next is never hidden
+    fun showNext(next: Long?) {
+        next ?: return
+        val section = sections.firstOrNull { s -> s.items.any { it.id == next } } ?: return
+        if (section.id in collapsed) collapsed = collapsed - section.id
+        val shown = lines(sections, collapsed)
+        scope.launch { scrollToNext(listState, shown, next) }
+    }
 
     // Show the next item when the tab first opens, though not again after a rotation
     var scrolled by rememberSaveable { mutableStateOf(false) }
@@ -314,30 +327,49 @@ private fun ChecklistTab(model: ChecklistViewModel, sections: List<StoredSection
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
         items(rows, key = { it.key }) { row ->
+            // Items slide in and out as their section expands and collapses
+            val animate = Modifier.animateItem()
             when (row) {
-                is Line.Header -> SectionHeader(row.section, onReset = {
-                    model.resetSection(row.section.id)
-                    val next = nextItem(model, kind)
-                    scope.launch { scrollToNext(listState, rows, next) }
-                })
-                is Line.Item -> ItemRow(row, isNext = row.item.id == nextId, onToggle = {
+                is Line.Header -> SectionHeader(
+                    row.section,
+                    expanded = row.section.id !in collapsed,
+                    onToggle = {
+                        val id = row.section.id
+                        collapsed = if (id in collapsed) collapsed - id else collapsed + id
+                    },
+                    onReset = {
+                        model.resetSection(row.section.id)
+                        showNext(nextItem(model, kind))
+                    },
+                    modifier = animate,
+                )
+                is Line.Item -> ItemRow(row, isNext = row.item.id == nextId, modifier = animate, onToggle = {
                     model.toggle(row.sectionId, row.item.id)
-                    if (!row.item.checked) {
-                        val next = nextItem(model, kind)
-                        scope.launch { scrollToNext(listState, rows, next) }
-                    }
+                    if (!row.item.checked) showNext(nextItem(model, kind))
                 })
                 Line.Footer -> Text(
                     "Verify every checklist against your aircraft's POH or AFM.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
+                    modifier = animate.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
                 )
             }
         }
     }
 }
+
+/** A tab's lines: each section's heading, and its items unless it's [collapsed], then the footer. */
+private fun lines(sections: List<StoredSection>, collapsed: Set<Long>): List<Line> = buildList {
+    for (section in sections) {
+        add(Line.Header(section))
+        if (section.id in collapsed) continue
+        section.items.forEachIndexed { i, item -> add(Line.Item(section.id, item, i, section.items.size)) }
+    }
+    add(Line.Footer)
+}
+
+private val CollapsedSaver = listSaver<Set<Long>, Long>(save = { it.toList() }, restore = { it.toSet() })
 
 /** The item to do next on [kind]'s tab, after a change to the checklist. */
 private fun nextItem(model: ChecklistViewModel, kind: SectionKind): Long? =
@@ -353,17 +385,36 @@ private suspend fun scrollToNext(listState: LazyListState, rows: List<Line>, nex
     listState.animateScrollToItem(maxOf(0, position - 1))
 }
 
-/** A section's heading: its name, its progress and, once begun, Reset. */
+/**
+ * A section's heading: its name, its progress and, once begun, Reset.
+ * Tapping it collapses the section to just the heading, or expands it.
+ */
 @Composable
-private fun SectionHeader(section: StoredSection, onReset: () -> Unit) {
+private fun SectionHeader(
+    section: StoredSection,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val done = section.checkedCount
     val total = section.items.size
+    // The chevron points down while collapsed, and turns to point up when expanded
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .clip(MaterialTheme.shapes.large)
+            .clickable(
+                onClickLabel = if (expanded) "Collapse" else "Expand",
+                role = Role.Button,
+                onClick = onToggle,
+            )
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .heightIn(min = 48.dp)
-            .padding(start = 32.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 4.dp),
     ) {
         Text(
             section.name,
@@ -382,16 +433,22 @@ private fun SectionHeader(section: StoredSection, onReset: () -> Unit) {
             modifier = Modifier.padding(start = 8.dp),
         )
         if (done > 0) {
-            TextButton(onClick = onReset, modifier = Modifier.padding(start = 8.dp)) {
+            TextButton(onClick = onReset, modifier = Modifier.padding(start = 4.dp)) {
                 Text(stringResource(R.string.reset))
             }
         }
+        Icon(
+            painterResource(R.drawable.ic_outline_expand_more_24),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, end = 8.dp).rotate(rotation),
+        )
     }
 }
 
 /** An item: its check box, what to check, and what it should be. */
 @Composable
-private fun ItemRow(row: Line.Item, isNext: Boolean, onToggle: () -> Unit) {
+private fun ItemRow(row: Line.Item, isNext: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val stored = row.item
     val item = stored.item
     val colors = MaterialTheme.colorScheme
@@ -413,7 +470,7 @@ private fun ItemRow(row: Line.Item, isNext: Boolean, onToggle: () -> Unit) {
             trailingContentColor = colors.onSurface,
             selectedTrailingContentColor = colors.onSurface,
         ),
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = modifier.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         leadingContent = { Checkbox(checked = stored.checked, onCheckedChange = null) },
         trailingContent = if (item.response.isEmpty()) null else {
