@@ -54,9 +54,19 @@
     <color name="md_theme_light_surfaceVariant">#DFE2EB</color>
     <color name="md_theme_light_onSurfaceVariant">#43474E</color>
     <color name="md_theme_light_outline">#73777F</color>
+    <color name="md_theme_light_outlineVariant">#C3C6CF</color>
     <color name="md_theme_light_inverseOnSurface">#F1F0F4</color>
     <color name="md_theme_light_inverseSurface">#2F3033</color>
     <color name="md_theme_light_primaryInverse">#9FC9FF</color>
+    <!-- The surface tones M3 added after this palette was made, at the tones
+         it gives them: tinted like the other light neutrals -->
+    <color name="md_theme_light_surfaceDim">#DAD9DD</color>
+    <color name="md_theme_light_surfaceBright">#FAF9FD</color>
+    <color name="md_theme_light_surfaceContainerLowest">#FFFFFF</color>
+    <color name="md_theme_light_surfaceContainerLow">#F4F3F7</color>
+    <color name="md_theme_light_surfaceContainer">#EEEDF1</color>
+    <color name="md_theme_light_surfaceContainerHigh">#E9E8EC</color>
+    <color name="md_theme_light_surfaceContainerHighest">#E3E2E6</color>
 
     <color name="md_theme_dark_primary">#64B5F6</color>
     <color name="md_theme_dark_onPrimary">#082F6A</color>
@@ -81,7 +91,17 @@
     <color name="md_theme_dark_surfaceVariant">#43474E</color>
     <color name="md_theme_dark_onSurfaceVariant">#C3C6CF</color>
     <color name="md_theme_dark_outline">#8D9199</color>
+    <color name="md_theme_dark_outlineVariant">#43474E</color>
     <color name="md_theme_dark_inverseOnSurface">#1B1B1B</color>
     <color name="md_theme_dark_inverseSurface">#E3E2E6</color>
     <color name="md_theme_dark_primaryInverse">#0060AB</color>
+    <!-- The same tones in grey, like the dark background, which is
+         surfaceContainerLow here -->
+    <color name="md_theme_dark_surfaceDim">#131313</color>
+    <color name="md_theme_dark_surfaceBright">#393939</color>
+    <color name="md_theme_dark_surfaceContainerLowest">#0E0E0E</color>
+    <color name="md_theme_dark_surfaceContainerLow">#1B1B1B</color>
+    <color name="md_theme_dark_surfaceContainer">#1F1F1F</color>
+    <color name="md_theme_dark_surfaceContainerHigh">#2A2A2A</color>
+    <color name="md_theme_dark_surfaceContainerHighest">#353535</color>
 </resources>
