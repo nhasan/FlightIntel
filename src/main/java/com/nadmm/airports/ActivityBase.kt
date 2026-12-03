@@ -464,6 +464,14 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         }
     }
 
+    /**
+     * Opens the navigation drawer, for a screen that draws its own app bar,
+     * as Compose screens do, rather than using the toolbar's drawer button.
+     */
+    fun openNavDrawer() {
+        mDrawerLayout?.openDrawer(GravityCompat.START)
+    }
+
     fun setDrawerIndicatorEnabled(enable: Boolean) {
         mDrawerToggle?.isDrawerIndicatorEnabled = enable
     }

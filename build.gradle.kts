@@ -6,6 +6,7 @@ plugins {
     id("com.google.gms.google-services") version "4.6.0"
     id("org.jetbrains.kotlin.plugin.parcelize") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
 }
 
 allprojects {
@@ -35,6 +36,13 @@ dependencies {
     implementation (libs.kotlinx.serialization.json)
     implementation (libs.gson)
     implementation (libs.osmdroid.android)
+    implementation (platform(libs.androidx.compose.bom))
+    implementation (libs.androidx.compose.material3)
+    implementation (libs.androidx.compose.ui.tooling.preview)
+    implementation (libs.androidx.activity.compose)
+    implementation (libs.androidx.lifecycle.runtime.compose)
+    implementation (libs.androidx.lifecycle.viewmodel.compose)
+    debugImplementation (libs.androidx.compose.ui.tooling)
     testImplementation (libs.junit)
 }
 
@@ -80,6 +88,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        compose = true
         resValues = true
     }
 

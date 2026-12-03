@@ -153,7 +153,7 @@ class ChecklistFormatTest {
     @Test
     fun theExampleChecklistReadsCleanly() {
         // Unit tests run from the module's folder
-        val text = java.io.File("src/main/assets/${ChecklistListFragment.EXAMPLE_ASSET}").readText()
+        val text = java.io.File("src/main/assets/${ChecklistListViewModel.EXAMPLE_ASSET}").readText()
         val checklist = parse(text)
         assertEquals("Example: Cessna 172S", checklist.name)
         assertTrue(checklist.note.contains("POH"))

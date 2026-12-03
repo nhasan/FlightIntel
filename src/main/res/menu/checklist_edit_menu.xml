@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The checklist editor: save the checklist -->
-<menu xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item android:id="@+id/menu_checklist_save"
-          android:title="@string/checklist_save"
-          android:icon="@drawable/ic_outline_check_24"
-          app:showAsAction="always" />
-</menu>
