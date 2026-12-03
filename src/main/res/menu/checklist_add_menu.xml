@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Checklists screen's add button: add a checklist by typing it, from
+     a file, or from the example -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/menu_checklist_new"
+          android:title="@string/checklist_new" />
+    <item android:id="@+id/menu_checklist_import"
+          android:title="@string/checklist_import" />
+    <item android:id="@+id/menu_checklist_example"
+          android:title="@string/checklist_example" />
+</menu>

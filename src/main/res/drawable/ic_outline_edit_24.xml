@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="960"
     android:viewportHeight="960"
-    android:tint="#000000">
+    android:tint="?attr/colorControlNormal">
     <!-- The symbol is drawn from 0 up to -960 -->
     <group android:translateY="960">
         <path

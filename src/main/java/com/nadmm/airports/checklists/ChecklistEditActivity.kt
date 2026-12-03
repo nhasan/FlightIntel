@@ -29,21 +29,23 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.MenuProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.TextInputLayout
 import com.nadmm.airports.FragmentActivityBase
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.databinding.ChecklistEditViewBinding
-import com.nadmm.airports.utils.UiUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -101,6 +103,13 @@ class ChecklistEditFragment : FragmentBase() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         _binding = ChecklistEditViewBinding.inflate(inflater, container, false)
+        // The text field holds its text in a frame that only wraps it; let the
+        // frame take the field's height, so the box fills the screen above
+        // the status rather than growing with the text
+        (binding.checklistEditText.parent as View).updateLayoutParams<LinearLayout.LayoutParams> {
+            height = 0
+            weight = 1f
+        }
         return createContentView(binding.root)
     }
 
@@ -190,31 +199,30 @@ class ChecklistEditFragment : FragmentBase() {
         }
     }
 
-    @SuppressLint("SetTextI18n")
+    /** Says below the text what's wrong with it, or what it makes. */
     private fun check() {
-        val b = _binding ?: return
+        val field = _binding?.checklistEditField ?: return
         val text = text()
         if (text.isBlank()) {
-            b.checklistEditStatus.text = "Start with the checklist's name, such as # N12345 Cessna 172S"
-            b.checklistEditStatus.setTextColor(
-                MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorOnSurfaceVariant))
+            showStatus(field, "Start with the checklist's name, such as # N12345 Cessna 172S")
             return
         }
         val result = ChecklistFormat.parse(text)
         val checklist = result.checklist
         if (checklist != null) {
             val items = checklist.sections.sumOf { it.items.size }
-            b.checklistEditStatus.text = "${plural(checklist.sections.size, "section")}, " +
-                "${plural(items, "item")}. Ready to save."
-            b.checklistEditStatus.setTextColor(
-                MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorOnSurfaceVariant))
+            showStatus(field, "${plural(checklist.sections.size, "section")}, " +
+                "${plural(items, "item")}. Ready to save.")
         } else {
             val shown = result.errors.take(MAX_ERRORS_SHOWN).joinToString("\n")
             val more = result.errors.size - MAX_ERRORS_SHOWN
-            b.checklistEditStatus.text = if (more > 0) "$shown\nand ${plural(more, "more problem")}" else shown
-            b.checklistEditStatus.setTextColor(
-                MaterialColors.getColor(b.root, androidx.appcompat.R.attr.colorError))
+            field.error = if (more > 0) "$shown\nand ${plural(more, "more problem")}" else shown
         }
+    }
+
+    private fun showStatus(field: TextInputLayout, status: String) {
+        field.error = null
+        field.helperText = status
     }
 
     private fun save() {
@@ -223,7 +231,7 @@ class ChecklistEditFragment : FragmentBase() {
         val text = text()
         val checklist = ChecklistFormat.parse(text).checklist
         if (checklist == null) {
-            UiUtils.showToast(requireContext(), "Fix the lines listed below the text first")
+            Snackbar.make(binding.root, "Fix the lines listed below the text first", Snackbar.LENGTH_LONG).show()
             return
         }
         viewLifecycleOwner.lifecycleScope.launch {
@@ -251,7 +259,7 @@ class ChecklistEditFragment : FragmentBase() {
     }
 
     private fun confirmDiscard() {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setMessage("Discard your changes to this checklist?")
             .setPositiveButton("Discard") { _, _ -> leave() }
             .setNegativeButton("Keep editing", null)

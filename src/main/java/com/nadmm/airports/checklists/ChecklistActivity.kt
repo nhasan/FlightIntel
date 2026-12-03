@@ -26,9 +26,9 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.WindowManager
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.MenuProvider
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.nadmm.airports.R
 import com.nadmm.airports.TabPagerActivityBase
 import com.nadmm.airports.data.DatabaseManager
@@ -88,7 +88,7 @@ class ChecklistActivity : TabPagerActivityBase() {
     }
 
     private fun confirmResetAll() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setMessage("Uncheck every item in this checklist?")
             .setPositiveButton("Reset all") { _, _ ->
                 lifecycleScope.launch {

@@ -63,7 +63,8 @@ class ChecklistTabFragment : FragmentBase() {
 
     private sealed interface Row {
         data class Header(val section: StoredSection) : Row
-        data class Item(val sectionId: Long, val item: StoredItem) : Row
+        // index and count place the item in its section, to shape its corners
+        data class Item(val sectionId: Long, val item: StoredItem, val index: Int, val count: Int) : Row
         data object Footer : Row
     }
 
@@ -109,7 +110,9 @@ class ChecklistTabFragment : FragmentBase() {
         rows = buildList {
             for (section in sections) {
                 add(Row.Header(section))
-                section.items.forEach { add(Row.Item(section.id, it)) }
+                section.items.forEachIndexed { i, item ->
+                    add(Row.Item(section.id, item, i, section.items.size))
+                }
             }
             add(Row.Footer)
         }
@@ -171,7 +174,10 @@ class ChecklistTabFragment : FragmentBase() {
                 TYPE_HEADER -> HeaderHolder(ChecklistSectionRowBinding.inflate(inflater, parent, false))
                 TYPE_ITEM -> ItemHolder(ChecklistItemRowBinding.inflate(inflater, parent, false))
                 else -> FooterHolder(TextView(parent.context).apply {
-                    TextViewCompat.setTextAppearance(this, R.style.TextSmaller_Light)
+                    TextViewCompat.setTextAppearance(this,
+                        com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+                    setTextColor(MaterialColors.getColor(parent,
+                        com.google.android.material.R.attr.colorOnSurfaceVariant))
                     gravity = Gravity.CENTER
                     val padding = resources.getDimensionPixelSize(R.dimen.item_padding)
                     setPadding(padding, padding * 2, padding, padding * 2)
@@ -185,7 +191,8 @@ class ChecklistTabFragment : FragmentBase() {
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             when (val row = rows[position]) {
                 is Row.Header -> (holder as HeaderHolder).bind(row.section)
-                is Row.Item -> (holder as ItemHolder).bind(row.sectionId, row.item, row.item.id == nextItemId)
+                is Row.Item -> (holder as ItemHolder).bind(row.sectionId, row.item,
+                    row.item.id == nextItemId, row.index, row.count)
                 Row.Footer -> {}
             }
         }
@@ -208,34 +215,37 @@ class ChecklistTabFragment : FragmentBase() {
     }
 
     private inner class ItemHolder(val row: ChecklistItemRowBinding) : RecyclerView.ViewHolder(row.root) {
-        fun bind(sectionId: Long, stored: StoredItem, isNext: Boolean) {
+        // The card's own color, for when it is no longer the next item
+        private val background = row.itemCard.cardBackgroundColor
+
+        fun bind(sectionId: Long, stored: StoredItem, isNext: Boolean, index: Int, count: Int) {
+            // Round the corners of the section's first and last items
+            row.root.updateAppearance(index, count)
             val item = stored.item
             row.itemChallenge.text = item.challenge
             row.itemResponse.text = item.response
             row.itemResponse.visibility = if (item.response.isEmpty()) View.GONE else View.VISIBLE
-            row.itemCheck.setImageResource(
-                if (stored.checked) R.drawable.ic_outline_check_box_24
-                else R.drawable.ic_outline_check_box_outline_blank_24)
-            row.itemCheck.imageTintList = android.content.res.ColorStateList.valueOf(
-                MaterialColors.getColor(row.root,
-                    if (stored.checked) androidx.appcompat.R.attr.colorPrimary
-                    else com.google.android.material.R.attr.colorOnSurfaceVariant))
+            row.itemCheck.isChecked = stored.checked
             for (tv in listOf(row.itemChallenge, row.itemResponse)) {
                 tv.paintFlags = if (stored.checked) tv.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
                     else tv.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
                 tv.alpha = if (stored.checked) 0.5f else 1f
             }
             row.itemChallenge.setTypeface(null, if (item.memory) Typeface.BOLD else Typeface.NORMAL)
-            row.root.setBackgroundColor(
-                if (isNext) MaterialColors.getColor(row.root, com.google.android.material.R.attr.colorSecondaryContainer)
-                else android.graphics.Color.TRANSPARENT)
-            row.root.contentDescription = buildString {
+            // The next item to do stands out from the rest of its section
+            if (isNext) {
+                row.itemCard.setCardBackgroundColor(MaterialColors.getColor(row.root,
+                    com.google.android.material.R.attr.colorSecondaryContainer))
+            } else {
+                row.itemCard.setCardBackgroundColor(background)
+            }
+            row.itemCard.contentDescription = buildString {
                 append(item.challenge)
                 if (item.response.isNotEmpty()) append(", ").append(item.response)
                 if (item.memory) append(", memory item")
                 append(if (stored.checked) ", checked" else ", not checked")
             }
-            row.root.setOnClickListener { toggle(sectionId, stored) }
+            row.itemCard.setOnClickListener { toggle(sectionId, stored) }
         }
     }
 

@@ -19,28 +19,64 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
  -->
-<!-- A checklist in the list of them: its name, note and progress -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical"
-    android:background="?attr/selectableItemBackground"
-    android:paddingStart="@dimen/padding_left"
-    android:paddingTop="@dimen/padding_top"
-    android:paddingEnd="@dimen/padding_right"
-    android:paddingBottom="@dimen/padding_bottom"
+<!-- A checklist in the list of them: its name, note and progress, and a
+     button for what to do with it -->
+<com.google.android.material.listitem.ListItemLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="1dp"
+    android:paddingBottom="1dp"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
-    <TextView android:id="@+id/checklist_name"
-        style="@style/TextMedium"
+    <!-- Filled: the segmented style colors it like the background here -->
+    <com.google.android.material.listitem.ListItemCardView
+        android:id="@+id/checklist_card"
+        style="?attr/listItemCardViewSegmentedStyle"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        android:clickable="true"
+        android:focusable="true"
+        app:swipeEnabled="false"
+        app:contentPaddingRight="4dp"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-    <TextView android:id="@+id/checklist_note"
-        style="@style/TextSmaller.Light"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-    <TextView android:id="@+id/checklist_progress"
-        style="@style/TextSmaller.Light"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-</LinearLayout>
+        android:layout_height="wrap_content">
+        <LinearLayout
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <LinearLayout
+                android:orientation="vertical"
+                android:layout_weight="1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content">
+                <TextView android:id="@+id/checklist_name"
+                    style="@style/Widget.Material3.TextView.ListItem.LabelText"
+                    android:duplicateParentState="true"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+                <TextView android:id="@+id/checklist_note"
+                    style="@style/Widget.Material3.TextView.ListItem.SupportingText"
+                    android:duplicateParentState="true"
+                    android:maxLines="2"
+                    android:ellipsize="end"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+                <TextView android:id="@+id/checklist_progress"
+                    style="@style/Widget.Material3.TextView.ListItem.SupportingText"
+                    android:duplicateParentState="true"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+            <Button android:id="@+id/checklist_menu"
+                style="?attr/materialIconButtonStyle"
+                app:icon="@drawable/ic_outline_more_vert_24"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                android:layout_marginStart="4dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+    </com.google.android.material.listitem.ListItemCardView>
+</com.google.android.material.listitem.ListItemLayout>
