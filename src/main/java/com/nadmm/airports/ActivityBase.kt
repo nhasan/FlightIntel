@@ -79,6 +79,7 @@ import com.nadmm.airports.data.DatabaseManager.Companion.instance
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.databinding.AirportTitleLayoutBinding
 import com.nadmm.airports.dof.NearbyObstaclesActivity
+import com.nadmm.airports.checklists.ChecklistsActivity
 import com.nadmm.airports.e6b.E6bActivity
 import com.nadmm.airports.library.LibraryActivity
 import com.nadmm.airports.scratchpad.ScratchPadActivity
@@ -88,7 +89,6 @@ import com.nadmm.airports.utils.ExternalStorageActivity
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.views.MultiSwipeRefreshLayout
 import com.nadmm.airports.wx.WxMainActivity
 import java.util.Calendar
@@ -175,7 +175,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
     val prefShowExtraRunwayData: Boolean
         get() = mPreferences.getBoolean(PreferencesActivity.KEY_SHOW_EXTRA_RUNWAY_DATA, false)
 
-    val prefAutoDownoadOnMeteredNetwork: Boolean
+    val prefAutoDownloadOnMeteredNetwork: Boolean
         get() = mPreferences.getBoolean(PreferencesActivity.KEY_AUTO_DOWNLOAD_ON_3G, false)
 
     val prefDisclaimerAgreed: Boolean
@@ -244,15 +244,12 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                if (mDrawerToggle?.onOptionsItemSelected(menuItem) == true) {
-                    return true
-                }
-
-                return when (menuItem.itemId) {
+                return mDrawerToggle?.onOptionsItemSelected(menuItem) == true || when (menuItem.itemId) {
                     android.R.id.home -> {
                         onBackPressedDispatcher.onBackPressed()
                         true
                     }
+
                     R.id.menu_search -> true
                     // Not ours: leave it to the menu providers that screens
                     // and fragments add, which never see it if this claims it
@@ -438,6 +435,11 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
                 startActivity(intent)
                 finish()
             }
+            R.id.navdrawer_checklists -> {
+                intent = Intent(this, ChecklistsActivity::class.java)
+                startActivity(intent)
+                finish()
+            }
             R.id.navdrawer_charts -> {
                 intent = Intent(this, ChartsDownloadActivity::class.java)
                 startActivity(intent)
@@ -456,6 +458,14 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
                 startActivity(intent)
             }
         }
+    }
+
+    /**
+     * Opens the navigation drawer, for a screen that draws its own app bar,
+     * as Compose screens do, rather than using the toolbar's drawer button.
+     */
+    fun openNavDrawer() {
+        mDrawerLayout?.openDrawer(GravityCompat.START)
     }
 
     fun setDrawerIndicatorEnabled(enable: Boolean) {
@@ -872,10 +882,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         mHandler.postDelayed(r, delayMillis)
     }
 
-    private fun dpToPx(dp: Float): Int {
-        return UiUtils.convertDpToPx(this, dp)
-    }
-
     fun setActionBarTitle(c: Cursor) {
         val siteNumber = c.getString(c.getColumnIndexOrThrow(Airports.SITE_NUMBER))
         val type = DataUtils.decodeLandingFacilityType(siteNumber)
@@ -924,7 +930,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
 
     fun showFaddsEffectiveDate(c: Cursor) {
         val tv = findViewById<TextView>(R.id.effective_date) ?: return
-        var s = c.getString(c.getColumnIndexOrThrow(Airports.EFFECTIVE_DATE))
+        val s = c.getString(c.getColumnIndexOrThrow(Airports.EFFECTIVE_DATE))
         val date = TimeUtils.parseFaaDate(s) ?: return
         val start = Calendar.getInstance()
         start.timeZone = TimeZone.getTimeZone("UTC")
@@ -935,8 +941,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         end.time = date
         end.add(Calendar.DATE, 28)
         end.add(Calendar.MINUTE, 9 * 60 + 1)
-        s = TimeUtils.formatDateRange(this, start, end)
-        tv.text = s
+        tv.text = TimeUtils.formatDateRange(this, start, end)
     }
 
     companion object {

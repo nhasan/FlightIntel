@@ -28,12 +28,14 @@ import android.database.sqlite.SQLiteOpenHelper
 import android.database.sqlite.SQLiteQueryBuilder
 import android.provider.BaseColumns
 import android.util.Log
+import com.nadmm.airports.checklists.ChecklistStore
 import com.nadmm.airports.utils.SystemUtils
 import java.io.File
 
 /**
  * Opens the installed FAA databases by type, and keeps the catalog of
- * installed data and the user's favorites in their own databases.
+ * installed data in its own database, and the user's favorites and
+ * checklists in another.
  *
  * The nested objects name each table and its columns. Tables with an
  * `_id` column use [BaseColumns._ID] for it.
@@ -746,25 +748,34 @@ class DatabaseManager private constructor(private val context: Context) {
     }
 
     private class UserDataDbOpenHelper(context: Context) :
-        SQLiteOpenHelper(context, "userdata.db", null, 2) {
+        SQLiteOpenHelper(context, "userdata.db", null, 3) {
 
         override fun onCreate(db: SQLiteDatabase) {
+            createFavoritesTable(db)
+            ChecklistStore.createTables(db)
+        }
+
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            Log.i(TAG, "Upgrading userdata db $oldVersion -> $newVersion")
+            if (oldVersion < 2) {
+                // Favorites gained a type, as weather stations joined airports
+                val oldTable = "${Favorites.TABLE_NAME}_old"
+                db.execSQL("ALTER TABLE ${Favorites.TABLE_NAME} RENAME TO $oldTable")
+                createFavoritesTable(db)
+                db.execSQL("INSERT INTO ${Favorites.TABLE_NAME} SELECT 'APT', SITE_NUMBER FROM $oldTable")
+                db.execSQL("DROP TABLE $oldTable")
+            }
+            if (oldVersion < 3) {
+                ChecklistStore.createTables(db)
+            }
+        }
+
+        private fun createFavoritesTable(db: SQLiteDatabase) {
             Log.i(TAG, "Creating 'favorites' table")
             db.execSQL("CREATE TABLE ${Favorites.TABLE_NAME} ( " +
                 "${Favorites.TYPE} TEXT, " +
                 "${Favorites.LOCATION_ID} TEXT" +
                 " )")
-        }
-
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            if (oldVersion == 1 && newVersion == 2) {
-                Log.i(TAG, "Upgrading ${Favorites.TABLE_NAME} db $oldVersion -> $newVersion")
-                val oldTable = "${Favorites.TABLE_NAME}_old"
-                db.execSQL("ALTER TABLE ${Favorites.TABLE_NAME} RENAME TO $oldTable")
-                onCreate(db)
-                db.execSQL("INSERT INTO ${Favorites.TABLE_NAME} SELECT 'APT', SITE_NUMBER FROM $oldTable")
-                db.execSQL("DROP TABLE $oldTable")
-            }
         }
     }
 

@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -40,34 +40,33 @@ object TimeUtils {
     }
 
     fun formatDateTime(activity: ActivityBase, millis: Long): String {
-        if (activity.prefShowLocalTime) {
-            return formatDateTimeLocal(activity, millis)
+        return if (activity.prefShowLocalTime) {
+            formatDateTimeLocal(activity, millis)
         } else {
-            return formatDateTimeUTC(activity, millis)
+            formatDateTimeUTC(activity, millis)
         }
     }
 
     fun formatDateTimeYear(activity: ActivityBase, millis: Long): String {
-        if (activity.prefShowLocalTime) {
-            return formatDateTimeYearLocal(activity, millis)
+        return if (activity.prefShowLocalTime) {
+            formatDateTimeYearLocal(activity, millis)
         } else {
-            return formatDateTimeYearUTC(activity, millis)
+            formatDateTimeYearUTC(activity, millis)
         }
     }
 
     fun formatDateRange(activity: ActivityBase, start: Calendar, end: Calendar): String {
-        return formatDateRange(activity, start.getTimeInMillis(), end.getTimeInMillis())
+        return formatDateRange(activity, start.timeInMillis, end.timeInMillis)
     }
 
     fun formatDateRange(activity: ActivityBase, startMillis: Long, endMillis: Long): String {
-        if (activity.prefShowLocalTime) {
-            return formatDateRangeLocal(activity, startMillis, endMillis)
+        return if (activity.prefShowLocalTime) {
+            formatDateRangeLocal(activity, startMillis, endMillis)
         } else {
-            return formatDateRangeUTC(activity, startMillis, endMillis)
+            formatDateRangeUTC(activity, startMillis, endMillis)
         }
     }
 
-    @Suppress("deprecation")
     fun formatDateTimeUTC(context: Context?, millis: Long): String {
         val s = DateUtils.formatDateRange(
             context, millis, millis,
@@ -81,7 +80,6 @@ object TimeUtils {
         return "$s UTC"
     }
 
-    @Suppress("deprecation")
     fun formatDateTimeYearUTC(context: Context?, millis: Long): String {
         val s = DateUtils.formatDateRange(
             context, millis, millis,
@@ -94,7 +92,6 @@ object TimeUtils {
         return String.format("%s UTC", s)
     }
 
-    @Suppress("deprecation")
     fun formatDateTimeLocal(context: Context?, millis: Long): String {
         val s = DateUtils.formatDateRange(
             context, millis, millis,
@@ -107,7 +104,6 @@ object TimeUtils {
         return String.format("%s %s", s, localTimeZoneName)
     }
 
-    @Suppress("deprecation")
     fun formatDateTimeYearLocal(context: Context?, millis: Long): String {
         val s = DateUtils.formatDateRange(
             context, millis, millis,
@@ -119,7 +115,6 @@ object TimeUtils {
         return String.format("%s %s", s, localTimeZoneName)
     }
 
-    @Suppress("deprecation")
     fun formatDateRangeUTC(
         context: Context?,
         startMillis: Long, endMillis: Long
@@ -136,7 +131,6 @@ object TimeUtils {
         return String.format("%s UTC", s)
     }
 
-    @Suppress("deprecation")
     fun formatDateRangeLocal(
         context: Context?,
         startMillis: Long, endMillis: Long
@@ -160,7 +154,7 @@ object TimeUtils {
 
     fun formatElapsedTime(time: Long): CharSequence? {
         val now = Date()
-        return formatElapsedTime(now.getTime(), time)
+        return formatElapsedTime(now.time, time)
     }
 
     fun formatElapsedTime(time1: Long, time2: Long): CharSequence? {
@@ -192,10 +186,10 @@ object TimeUtils {
         // Convert to ISO8601 format first if using "Z"
         val iso8601 = s.replace("Z$".toRegex(), "+00:00")
         var date: Date?
-        try {
-            date = ISO3339_FORMAT.parse(iso8601)
+        date = try {
+            ISO3339_FORMAT.parse(iso8601)
         } catch (_: ParseException) {
-            date = null
+            null
         }
 
         if (date == null) {
@@ -209,11 +203,10 @@ object TimeUtils {
     }
 
     fun parseFaaDate(s: String): Date? {
-        var date: Date?
-        try {
-            date = FAA_FORMAT.parse(s)
+        val date: Date? = try {
+            FAA_FORMAT.parse(s)
         } catch (_: ParseException) {
-            date = null
+            null
         }
 
         return date

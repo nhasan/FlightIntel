@@ -49,6 +49,9 @@
         <item android:id="@+id/navdrawer_e6b"
               android:icon="@drawable/ic_outline_calculate_24"
               android:title="@string/title_navdrawer_e6b" />
+        <item android:id="@+id/navdrawer_checklists"
+              android:icon="@drawable/ic_outline_checklist_24"
+              android:title="@string/title_navdrawer_checklists" />
     </group>
     <group android:id="@+id/misc_group" android:checkableBehavior="single">
         <item android:id="@+id/navdrawer_settings"
