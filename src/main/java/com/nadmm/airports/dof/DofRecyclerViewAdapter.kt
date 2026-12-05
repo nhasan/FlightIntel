@@ -7,18 +7,21 @@ import androidx.recyclerview.widget.RecyclerView
 import com.nadmm.airports.databinding.DofListItemBinding
 import com.nadmm.airports.utils.FormatUtils
 
-/** The nearby obstacles, in the order given: tallest first. */
+/**
+ * The nearby obstacles, in the order given: tallest first. Each is described
+ * only as it scrolls into view, as there can be tens of thousands.
+ */
 class DofRecyclerViewAdapter : RecyclerView.Adapter<DofRecyclerViewAdapter.ViewHolder>()
 {
-    private var obstacles: List<DofListDataModel> = emptyList()
+    private var nearby: NearbyObstacles? = null
 
     /**
-     * Shows [list] in place of the obstacles shown, keeping the list's scroll
-     * position, as it changes every few seconds while the location moves.
+     * Shows [nearby]'s obstacles in place of those shown, keeping the list's
+     * scroll position, as they change every few seconds while the location moves.
      */
     @SuppressLint("NotifyDataSetChanged")
-    fun submit(list: List<DofListDataModel>) {
-        obstacles = list
+    fun submit(nearby: NearbyObstacles?) {
+        this.nearby = nearby
         notifyDataSetChanged()
     }
 
@@ -43,7 +46,7 @@ class DofRecyclerViewAdapter : RecyclerView.Adapter<DofRecyclerViewAdapter.ViewH
 
     override fun getItemId(position: Int) = position.toLong()
 
-    override fun getItemCount() = obstacles.size
+    override fun getItemCount() = nearby?.obstacles?.size ?: 0
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val binding = DofListItemBinding.inflate(
@@ -52,6 +55,7 @@ class DofRecyclerViewAdapter : RecyclerView.Adapter<DofRecyclerViewAdapter.ViewH
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.bind(obstacles[position])
+        val nearby = nearby ?: return
+        holder.bind(nearby.describe(nearby.obstacles[position]))
     }
 }
