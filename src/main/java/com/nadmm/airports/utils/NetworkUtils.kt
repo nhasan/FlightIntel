@@ -94,7 +94,7 @@ object NetworkUtils {
     }
 
     fun canDownloadData(activity: ActivityBase): Boolean {
-        val alwaysAutoFetch = activity.prefAutoDownoadOnMeteredNetwork
+        val alwaysAutoFetch = activity.prefAutoDownloadOnMeteredNetwork
         return (alwaysAutoFetch
                 || !isConnectedToMeteredNetwork(activity))
     }
