@@ -45,7 +45,7 @@ class NearbyObstaclesListFragment : RecyclerViewFragment() {
                 viewModel.nearby.combine(viewModel.message) { nearby, message -> nearby to message }
                     .collect { (nearby, message) ->
                         val obstacles = nearby?.obstacles.orEmpty()
-                        adapter.submit(obstacles)
+                        adapter.submit(nearby)
                         setEmptyText(when {
                             message != null -> message
                             nearby == null -> WAITING_TEXT

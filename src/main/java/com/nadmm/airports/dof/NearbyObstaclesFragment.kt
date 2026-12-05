@@ -44,6 +44,7 @@ import com.nadmm.airports.utils.FilterChips.Choice
 import com.nadmm.airports.utils.GeoUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.osmdroid.util.BoundingBox
@@ -52,9 +53,9 @@ import org.osmdroid.views.overlay.Polygon
 import java.util.Locale
 
 /**
- * The Obstacles screen: shows the tallest obstacles in the map's view, up to
- * [MAX_SHOWN], on its Map and List tabs. Zooming out shows only the taller
- * ones, and zooming in the shorter ones too. The map opens on the location,
+ * The Obstacles screen: shows every obstacle in the map's view, tallest
+ * first, on its Map and List tabs. Where they crowd, the map shows only the
+ * tallest in each spot, and zooming in the shorter ones too. The map opens on the location,
  * which is followed here, for the whole screen, so the distances keep up
  * whichever tab shows, and its prompts, such as for location permission,
  * show over both.
@@ -71,6 +72,8 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
     private var area: ObstacleArea? = null
     private var loading: Job? = null
     private var loadingBox: BoundingBox? = null
+    // Picking the obstacles to show from the area
+    private var publishing: Job? = null
 
     private var filterChips: FilterChips? = null
     private lateinit var height: FilterChips.Filter
@@ -128,6 +131,7 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
         filterChips = null
         loading = null
         loadingBox = null
+        publishing = null
         _binding = null
         super.onDestroyView()
     }
@@ -170,21 +174,30 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
     private fun heightLabel(key: String): String =
         String.format(Locale.US, "%,d ft+", key.toIntOrNull() ?: 0)
 
+    /**
+     * The filters' values as they are now, but for [except]'s: a copy, so
+     * obstacles can be matched against them away from the main thread.
+     */
+    private fun filterValues(except: FilterChips.Filter? = null) = FilterValues(
+        minAgl = if (except === height) null else height.value?.toIntOrNull(),
+        lighting = if (except === lighting) null else lighting.value,
+        type = if (except === type) null else type.value,
+    )
+
     /** Whether the filters other than [except] let [row] through. */
-    private fun matches(row: ObstacleRow, except: FilterChips.Filter? = null): Boolean {
-        if (except !== height) {
-            height.value?.toIntOrNull()?.let { if (row.aglHeight < it) return false }
-        }
-        if (except !== lighting) {
-            when (lighting.value) {
+    private fun matches(row: ObstacleRow, except: FilterChips.Filter? = null): Boolean =
+        filterValues(except).matches(row)
+
+    /** The filters' values, each null when it lets everything through. */
+    private class FilterValues(val minAgl: Int?, val lighting: String?, val type: String?) {
+        fun matches(row: ObstacleRow): Boolean {
+            if (minAgl != null && row.aglHeight < minAgl) return false
+            when (lighting) {
                 LIGHTED -> if (!row.isLighted) return false
                 UNLIT -> if (row.isLighted) return false
             }
+            return type == null || row.typeName == type
         }
-        if (except !== type) {
-            type.value?.let { if (row.typeName != it) return false }
-        }
-        return true
     }
 
     /** The map's view, or until it gives one, the view it opens on. */
@@ -199,8 +212,8 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
         return area.rows.filter { isInView(it, view) }
     }
 
-    private fun isInView(row: ObstacleRow, view: BoundingBox): Boolean =
-        row.latitude in view.latSouth..view.latNorth && row.longitude in view.lonWest..view.lonEast
+    private fun isInView(row: ObstacleRow, view: BoundingBox): Boolean = isInView(row,
+        view.latSouth, view.latNorth, view.lonWest, view.lonEast)
 
     override fun startLocationTask() {
         update()
@@ -242,27 +255,41 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
         }
     }
 
-    /** Shows the tallest in [view] that the filters let through, on both tabs. */
+    /**
+     * Shows all in [view] that the filters let through, tallest first, on
+     * both tabs. Picking them from the tens of thousands an area can hold
+     * takes long enough to drop frames, so it's done away from the main
+     * thread; a newer view, location or filter cancels it and starts again.
+     */
     private fun publish(area: ObstacleArea, view: BoundingBox, reference: Location) {
         filterChips?.update()
-        val declination = GeoUtils.getMagneticDeclination(reference)
-        var inView = 0
-        var matching = 0
-        val shown = ArrayList<DofListDataModel>()
-        // Tallest first, so the first that match are the tallest
-        for (row in area.rows) {
-            if (!isInView(row, view)) continue
-            inView++
-            if (!matches(row)) continue
-            matching++
-            if (shown.size < MAX_SHOWN) shown.add(DofListDataModel.fromRow(row, reference, declination))
+        // Copies, as they may change while the obstacles are picked
+        val filters = filterValues()
+        val from = Location(reference)
+        val south = view.latSouth
+        val north = view.latNorth
+        val west = view.lonWest
+        val east = view.lonEast
+        publishing?.cancel()
+        publishing = viewLifecycleOwner.lifecycleScope.launch {
+            val nearby = withContext(Dispatchers.Default) {
+                var inView = 0
+                val shown = ArrayList<ObstacleRow>()
+                // The area's are tallest first, and so stay
+                for ((i, row) in area.rows.withIndex()) {
+                    if (i % CANCEL_CHECK_ROWS == 0) ensureActive()
+                    if (!isInView(row, south, north, west, east)) continue
+                    inView++
+                    if (filters.matches(row)) shown.add(row)
+                }
+                NearbyObstacles(from, shown, inView, GeoUtils.getMagneticDeclination(from),
+                    ObstacleOverlay.highlights(shown, from))
+            }
+            viewModel.publish(nearby)
+            setActionBarSubtitle(if (nearby.matching < nearby.inView)
+                "${count(nearby.matching)} of ${count(nearby.inView)} in view"
+                else "${count(nearby.inView)} in view")
         }
-        viewModel.publish(NearbyObstacles(reference, shown, inView, matching))
-        setActionBarSubtitle(when {
-            matching > shown.size -> "Tallest ${count(shown.size)} of ${count(matching)} in view"
-            matching < inView -> "${count(matching)} of ${count(inView)} in view"
-            else -> "${count(inView)} in view"
-        })
     }
 
     private fun count(n: Int) = String.format(Locale.US, "%,d", n)
@@ -272,12 +299,15 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
     }
 
     companion object {
-        /** At most this many obstacles show, the tallest in view. */
-        const val MAX_SHOWN = 100
         /** The map opens to show this far around the location. */
         const val START_RADIUS_NM = 5
         // How much bigger than the view the area loaded around it is
         private const val AREA_SCALE = 3f
+        // How often picking the obstacles to show stops to see if it's still wanted
+        private const val CANCEL_CHECK_ROWS = 4096
+
+        private fun isInView(row: ObstacleRow, south: Double, north: Double, west: Double, east: Double) =
+            row.latitude in south..north && row.longitude in west..east
 
         // Above ground: most obstacles are short, and hiding them shows those
         // that matter at pattern and cruise altitudes. 50 ft drops the fences,

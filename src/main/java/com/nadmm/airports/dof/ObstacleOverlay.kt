@@ -19,6 +19,7 @@
 package com.nadmm.airports.dof
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -26,13 +27,19 @@ import android.graphics.Path
 import android.graphics.Point
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.location.Location
 import android.util.TypedValue
 import android.view.MotionEvent
+import com.nadmm.airports.utils.GeoUtils
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.PointL
+import org.osmdroid.util.TileSystem
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.hypot
 
 /**
@@ -43,39 +50,47 @@ import kotlin.math.hypot
  * ten tallest over 100 ft AGL, and any 100 ft AGL or taller within 1 NM of
  * the search position, stand out in red with their heights, MSL with AGL in
  * parentheses as on a sectional chart. The tallest of all stands out most:
- * larger, on a red disc, its heights on a label of their own above the rest. A name for the search position, such
- * as an airport's, can be drawn above it. One overlay draws them all, as a
- * search can find over a thousand: only those on screen, and where symbols
- * would pile up, only the tallest in each spot, as on a chart, so zooming
- * in shows the rest. The plain symbols are drawn together, in a few calls,
- * so the map stays smooth. Tapping near a drawn obstacle selects it.
+ * larger, on a red disc, its heights on a label of their own above the rest.
+ * A name for the search position, such as an airport's, can be drawn above
+ * it.
+ *
+ * One overlay draws them all, as there can be tens of thousands in view
+ * zoomed out: only those on screen, and where symbols would pile up, only
+ * the tallest in each spot, as on a chart, so zooming in shows the rest.
+ * Each frame is kept cheap so the map stays smooth as it moves: positions
+ * are projected once, not each frame; the spots taken are marked on a grid
+ * reused from frame to frame; and the plain symbols are each drawn once, into
+ * a bitmap, then stamped where they show. Tapping near a drawn obstacle
+ * selects it.
  */
 class ObstacleOverlay(
     private val context: Context,
-    private val onSelect: (DofListDataModel?) -> Unit
+    private val onSelect: (ObstacleRow?) -> Unit
 ) : Overlay() {
-    private class Item(val obstacle: DofListDataModel, val point: GeoPoint) {
-        val isTall = obstacle.aglHeight >= TALL_AGL_FT
-    }
-
     private val density = context.resources.displayMetrics.density
-    private var items: List<Item> = emptyList()
-    private var highlighted: List<Item> = emptyList()
+    // Tallest first, so each spot shows its tallest
+    private var items: List<ObstacleRow> = emptyList()
+    // In the order drawn, and quick to look up while drawing the rest
+    private var highlighted: Set<ObstacleRow> = emptySet()
     // The tallest above ground of those drawn
-    private var top: Item? = null
-    private var selected: Item? = null
+    private var top: ObstacleRow? = null
+    private var selected: ObstacleRow? = null
     var center: GeoPoint? = null
     /** Drawn above the center dot, such as the airport searched around. */
     var centerLabel: String? = null
 
     private val screen = Point()
+    private val pixel = PointL()
     private val path = Path()
-    // Rebuilt each frame: the obstacles drawn, the screen cells they took, and
-    // the plain symbols' lines and base dots, to draw together
-    private val drawn = ArrayList<Item>()
-    private val occupied = HashSet<Long>()
-    private val lines = Floats()
-    private val dots = Floats()
+    // Rebuilt each frame: the obstacles drawn, those of them drawn plain, and
+    // the grid of screen cells they took
+    private val drawn = ArrayList<ObstacleRow>()
+    private val plain = ArrayList<ObstacleRow>()
+    private var occupied = BooleanArray(0)
+    // The plain symbols, one for each kind: tall or not, lighted or not, and
+    // single or a group
+    private class Sprite(val bitmap: Bitmap, val anchorX: Int, val anchorY: Int)
+    private val sprites = arrayOfNulls<Sprite>(8)
     private val dotHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -138,54 +153,71 @@ class ObstacleOverlay(
     private val centerText = Paint(labelText).apply { color = POSITION_LABEL_COLOR }
     private val centerHalo = Paint(labelHalo)
 
-    /** Replaces the obstacles, keeping the selection if it is still among them. */
-    fun setObstacles(obstacles: List<DofListDataModel>) {
-        items = obstacles.mapNotNull { o ->
-            val lat = o.latitude ?: return@mapNotNull null
-            val lon = o.longitude ?: return@mapNotNull null
-            Item(o, GeoPoint(lat, lon))
-        }
-        val tallest = items.filter { it.obstacle.aglHeight > TALLEST_MIN_AGL_FT }
-            .sortedByDescending { it.obstacle.aglHeight }
-            .take(TALLEST_COUNT)
-        val near = items.filter { isHighlightedNear(it.obstacle) }
-        highlighted = (tallest + near).distinct()
-        top = items.maxByOrNull { it.obstacle.aglHeight }
-        selected = selected?.let { old -> items.firstOrNull { it.obstacle == old.obstacle } }
+    /**
+     * Replaces the obstacles, which must come tallest first, with those of
+     * them to stand out, as [highlights] picks them, keeping the selection
+     * if it is still among them.
+     */
+    fun setObstacles(obstacles: List<ObstacleRow>, highlighted: Set<ObstacleRow>) {
+        items = obstacles
+        this.highlighted = highlighted
+        top = obstacles.firstOrNull()
+        selected = selected?.let { old -> obstacles.firstOrNull { isSame(it, old) } }
         if (selected == null) onSelect(null)
+    }
+
+    /** True when [a] and [b] are the same obstacle, though perhaps loaded again. */
+    private fun isSame(a: ObstacleRow, b: ObstacleRow) = a === b ||
+        (a.latitude == b.latitude && a.longitude == b.longitude
+            && a.aglHeight == b.aglHeight && a.mslHeight == b.mslHeight && a.type == b.type)
+
+    /** Where [row] is on screen, in [screen], which is reused. */
+    private fun toScreen(projection: Projection, row: ObstacleRow): Point {
+        val projected = row.projected
+            ?: projection.toProjectedPixels(row.latitude, row.longitude, PointL()).also { row.projected = it }
+        projection.getLongPixelsFromProjected(projected, projection.projectedPowerDifference, true, pixel)
+        screen.set(TileSystem.truncateToInt(pixel.x), TileSystem.truncateToInt(pixel.y))
+        return screen
     }
 
     override fun draw(canvas: Canvas, projection: Projection) {
         val bounds = projection.intrinsicScreenRect
         val margin = (TAP_SLOP_DP * density).toInt()
-        val cell = CELL_DP * density
+        // On screen, or near enough that part of its symbol, or its tap target, is
+        val minX = bounds.left - margin
+        val minY = bounds.top - margin
+        val maxX = bounds.right + margin
+        val maxY = bounds.bottom + 2 * margin
+        // A grid of the spots symbols take, cleared for this frame
+        val cell = (CELL_DP * density).toInt().coerceAtLeast(1)
+        val columns = (maxX - minX) / cell + 1
+        val cells = columns * ((maxY - minY) / cell + 1)
+        if (occupied.size < cells) occupied = BooleanArray(cells) else occupied.fill(false, 0, cells)
         drawn.clear()
-        occupied.clear()
-        lines.clear()
-        dots.clear()
+        plain.clear()
         // Tallest first, so each spot shows its tallest
         for (item in items) {
-            projection.toPixels(item.point, screen)
-            if (screen.x < bounds.left - margin || screen.x > bounds.right + margin
-                || screen.y < bounds.top - margin || screen.y > bounds.bottom + margin + margin) {
-                continue
-            }
+            val point = toScreen(projection, item)
+            if (point.x < minX || point.x > maxX || point.y < minY || point.y > maxY) continue
             // These always show, drawn on top below
             if (item === selected || item === top || item in highlighted) {
                 drawn.add(item)
                 continue
             }
-            val key = (Math.floorDiv(screen.x, cell.toInt().coerceAtLeast(1)).toLong() shl 32) or
-                (Math.floorDiv(screen.y, cell.toInt().coerceAtLeast(1)).toLong() and 0xFFFFFFFFL)
-            if (!occupied.add(key)) continue
+            val spot = (point.y - minY) / cell * columns + (point.x - minX) / cell
+            if (occupied[spot]) continue
+            occupied[spot] = true
             drawn.add(item)
-            addSymbol(item, screen.x.toFloat(), screen.y.toFloat())
+            plain.add(item)
         }
-        canvas.drawLines(lines.array, 0, lines.size, symbolHalo)
-        canvas.drawPoints(dots.array, 0, dots.size, dotHalo)
-        symbolLine.color = OBSTACLE_COLOR
-        canvas.drawLines(lines.array, 0, lines.size, symbolLine)
-        canvas.drawPoints(dots.array, 0, dots.size, dotFill)
+        // Shortest first, so where symbols overlap the taller one is on top
+        for (i in plain.indices.reversed()) {
+            val item = plain[i]
+            val point = toScreen(projection, item)
+            val sprite = sprite(item)
+            canvas.drawBitmap(sprite.bitmap, (point.x - sprite.anchorX).toFloat(),
+                (point.y - sprite.anchorY).toFloat(), null)
+        }
         // The highlighted ones and the selection on top, so they stay visible where
         // obstacles crowd
         for (item in highlighted) {
@@ -224,44 +256,80 @@ class ObstacleOverlay(
         top?.let { drawTopLabel(canvas, projection, it) }
     }
 
-    /** Adds a plain symbol at [x], [y] to the lines and dots drawn together. */
-    private fun addSymbol(item: Item, x: Float, y: Float) {
-        val height = (if (item.isTall) TALL_HEIGHT_DP else HEIGHT_DP) * density
+    /** The plain symbol for [item]'s kind, drawn the first time it's needed. */
+    private fun sprite(item: ObstacleRow): Sprite {
+        val tall = item.aglHeight >= TALL_AGL_FT
+        val group = item.count > 1
+        val kind = (if (tall) 1 else 0) or (if (item.isLighted) 2 else 0) or (if (group) 4 else 0)
+        return sprites[kind] ?: makeSprite(tall, item.isLighted, group).also { sprites[kind] = it }
+    }
+
+    /**
+     * Draws a plain symbol into a bitmap of its own, its halo and all, with
+     * the obstacle at the anchor. Stamping one bitmap thousands of times is
+     * far quicker for the GPU than drawing as many thick, smooth lines.
+     */
+    private fun makeSprite(tall: Boolean, lighted: Boolean, group: Boolean): Sprite {
+        val lines = Floats()
+        val dots = Floats()
+        val height = (if (tall) TALL_HEIGHT_DP else HEIGHT_DP) * density
         val half = height * WIDTH_RATIO
         val gap = RAY_GAP_DP * density
         val ray = RAY_DP * density
         // A group shows as two symbols side by side, as on the chart
-        val count = if (item.obstacle.count > 1) 2 else 1
-        for (i in 0 until count) {
-            val cx = if (count == 2) x + (if (i == 0) -half * 0.9f else half * 0.9f) else x
-            val tipY = y - height
-            lines.add(cx - half, y, cx, tipY)
-            lines.add(cx, tipY, cx + half, y)
-            if (item.obstacle.isLighted) {
+        val offsets = if (group) floatArrayOf(-half * 0.9f, half * 0.9f) else floatArrayOf(0f)
+        for (cx in offsets) {
+            val tipY = -height
+            lines.add(cx - half, 0f, cx, tipY)
+            lines.add(cx, tipY, cx + half, 0f)
+            if (lighted) {
                 // Rays from the tip: up, and up to either side
                 lines.add(cx, tipY - gap, cx, tipY - gap - ray)
                 lines.add(cx - gap, tipY - gap * 0.6f, cx - gap - ray * 0.8f, tipY - gap * 0.6f - ray * 0.6f)
                 lines.add(cx + gap, tipY - gap * 0.6f, cx + gap + ray * 0.8f, tipY - gap * 0.6f - ray * 0.6f)
             }
-            dots.add(cx, y)
+            dots.add(cx, 0f)
         }
+        // Room for the widest stroke, the dots' halo, all round, and a pixel to spare
+        val pad = maxOf(symbolHalo.strokeWidth, dotHalo.strokeWidth) / 2 + 1
+        var minX = 0f
+        var maxX = 0f
+        var minY = 0f
+        for (i in 0 until lines.size step 2) {
+            minX = minOf(minX, lines.array[i])
+            maxX = maxOf(maxX, lines.array[i])
+            minY = minOf(minY, lines.array[i + 1])
+        }
+        val anchorX = ceil(pad - minX).toInt()
+        val anchorY = ceil(pad - minY).toInt()
+        val bitmap = Bitmap.createBitmap(anchorX + ceil(maxX + pad).toInt(),
+            anchorY + ceil(pad).toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).apply {
+            translate(anchorX.toFloat(), anchorY.toFloat())
+            drawLines(lines.array, 0, lines.size, symbolHalo)
+            drawPoints(dots.array, 0, dots.size, dotHalo)
+            symbolLine.color = OBSTACLE_COLOR
+            drawLines(lines.array, 0, lines.size, symbolLine)
+            drawPoints(dots.array, 0, dots.size, dotFill)
+        }
+        return Sprite(bitmap, anchorX, anchorY)
     }
 
-    private fun drawObstacle(canvas: Canvas, projection: Projection, item: Item, color: Int, scale: Float) {
-        projection.toPixels(item.point, screen)
-        val x = screen.x.toFloat()
-        val y = screen.y.toFloat()
-        val height = (if (item.isTall) TALL_HEIGHT_DP else HEIGHT_DP) * density * scale
+    private fun drawObstacle(canvas: Canvas, projection: Projection, item: ObstacleRow, color: Int, scale: Float) {
+        val point = toScreen(projection, item)
+        val x = point.x.toFloat()
+        val y = point.y.toFloat()
+        val height = symbolHeight(item) * scale
         val half = height * WIDTH_RATIO
         path.reset()
         // A group shows as two symbols side by side, as on the chart
-        val offsets = if (item.obstacle.count > 1) listOf(-half * 0.9f, half * 0.9f) else listOf(0f)
+        val offsets = if (item.count > 1) listOf(-half * 0.9f, half * 0.9f) else listOf(0f)
         for (dx in offsets) {
             val cx = x + dx
             path.moveTo(cx - half, y)
             path.lineTo(cx, y - height)
             path.lineTo(cx + half, y)
-            if (item.obstacle.isLighted) {
+            if (item.isLighted) {
                 // Rays from the tip: up, and up to either side
                 val tipY = y - height
                 val gap = RAY_GAP_DP * density * scale
@@ -288,9 +356,9 @@ class ObstacleOverlay(
     }
 
     /** A disc around the tallest, wider than its symbol, so it stands out where obstacles crowd. */
-    private fun drawTopDisc(canvas: Canvas, projection: Projection, item: Item) {
-        projection.toPixels(item.point, screen)
-        val height = (if (item.isTall) TALL_HEIGHT_DP else HEIGHT_DP) * density * TOP_SCALE
+    private fun drawTopDisc(canvas: Canvas, projection: Projection, item: ObstacleRow) {
+        val screen = toScreen(projection, item)
+        val height = symbolHeight(item) * TOP_SCALE
         val cx = screen.x.toFloat()
         val cy = screen.y - height / 2
         val radius = height * TOP_DISC_RATIO
@@ -299,11 +367,10 @@ class ObstacleOverlay(
     }
 
     /** The tallest's heights, larger and on a pale rounded label, to the right of its disc. */
-    private fun drawTopLabel(canvas: Canvas, projection: Projection, item: Item) {
-        projection.toPixels(item.point, screen)
-        val text = String.format(Locale.US, "%,d' (%,d')",
-            item.obstacle.mslHeight, item.obstacle.aglHeight)
-        val height = (if (item.isTall) TALL_HEIGHT_DP else HEIGHT_DP) * density * TOP_SCALE
+    private fun drawTopLabel(canvas: Canvas, projection: Projection, item: ObstacleRow) {
+        val screen = toScreen(projection, item)
+        val text = String.format(Locale.US, "%,d' (%,d')", item.mslHeight, item.aglHeight)
+        val height = symbolHeight(item) * TOP_SCALE
         val padX = TOP_LABEL_PAD_X_DP * density
         val padY = TOP_LABEL_PAD_Y_DP * density
         val x = screen.x + height * TOP_DISC_RATIO + LABEL_GAP_DP * density + padX
@@ -317,12 +384,11 @@ class ObstacleOverlay(
     }
 
     /** MSL with AGL in parentheses, to the right of the symbol, at its middle. */
-    private fun drawHeightLabel(canvas: Canvas, projection: Projection, item: Item) {
-        projection.toPixels(item.point, screen)
-        val text = String.format(Locale.US, "%,d' (%,d')",
-            item.obstacle.mslHeight, item.obstacle.aglHeight)
-        val height = (if (item.isTall) TALL_HEIGHT_DP else HEIGHT_DP) * density * HIGHLIGHT_SCALE
-        val groupWidth = if (item.obstacle.count > 1) height * WIDTH_RATIO * 0.9f else 0f
+    private fun drawHeightLabel(canvas: Canvas, projection: Projection, item: ObstacleRow) {
+        val screen = toScreen(projection, item)
+        val text = String.format(Locale.US, "%,d' (%,d')", item.mslHeight, item.aglHeight)
+        val height = symbolHeight(item) * HIGHLIGHT_SCALE
+        val groupWidth = if (item.count > 1) height * WIDTH_RATIO * 0.9f else 0f
         val x = screen.x + height * WIDTH_RATIO + groupWidth + LABEL_GAP_DP * density
         val y = screen.y - height / 2 - (labelText.ascent() + labelText.descent()) / 2
         canvas.drawText(text, x, y, labelHalo)
@@ -331,13 +397,13 @@ class ObstacleOverlay(
 
     override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
         val projection = mapView.projection
-        var nearest: Item? = null
+        var nearest: ObstacleRow? = null
         var nearestDistance = TAP_SLOP_DP * density
         // Only those drawn: one hidden under a taller symbol shows when zoomed in
         for (item in drawn) {
-            projection.toPixels(item.point, screen)
+            val screen = toScreen(projection, item)
             // The middle of the symbol, which stands above the obstacle
-            val middle = screen.y - (if (item.isTall) TALL_HEIGHT_DP else HEIGHT_DP) * density / 2
+            val middle = screen.y - symbolHeight(item) / 2
             val d = hypot(screen.x - e.x, middle - e.y)
             if (d <= nearestDistance) {
                 nearest = item
@@ -346,10 +412,14 @@ class ObstacleOverlay(
         }
         if (nearest == null && selected == null) return false
         selected = nearest
-        onSelect(nearest?.obstacle)
+        onSelect(nearest)
         mapView.invalidate()
         return nearest != null
     }
+
+    /** The height of [item]'s symbol on screen, before any scaling. */
+    private fun symbolHeight(item: ObstacleRow) =
+        (if (item.aglHeight >= TALL_AGL_FT) TALL_HEIGHT_DP else HEIGHT_DP) * density
 
     /** A growing array of floats, reused from frame to frame. */
     private class Floats {
@@ -362,12 +432,23 @@ class ObstacleOverlay(
             size = 0
         }
 
-        fun add(vararg values: Float) {
-            if (size + values.size > array.size) {
-                array = array.copyOf(maxOf(array.size * 2, size + values.size))
-            }
-            values.copyInto(array, size)
-            size += values.size
+        // Not vararg, which would make an array for each call, many each frame
+        fun add(a: Float, b: Float) {
+            ensure(2)
+            array[size++] = a
+            array[size++] = b
+        }
+
+        fun add(a: Float, b: Float, c: Float, d: Float) {
+            ensure(4)
+            array[size++] = a
+            array[size++] = b
+            array[size++] = c
+            array[size++] = d
+        }
+
+        private fun ensure(more: Int) {
+            if (size + more > array.size) array = array.copyOf(maxOf(array.size * 2, size + more))
         }
     }
 
@@ -385,10 +466,35 @@ class ObstacleOverlay(
         private const val NEAR_RADIUS_NM = 1f
         private const val NEAR_MIN_AGL_FT = 100
 
-        /** True for an obstacle highlighted for being tall and close in. */
-        private fun isHighlightedNear(obstacle: DofListDataModel) =
-            obstacle.aglHeight >= NEAR_MIN_AGL_FT
-                    && (obstacle.distanceNm ?: Float.MAX_VALUE) <= NEAR_RADIUS_NM
+        /**
+         * Those of [obstacles], which come tallest first, to stand out: the
+         * tallest, and the tall ones close in to [reference], the position
+         * searched around, in the order they're drawn. It looks at them all,
+         * so it's for away from the main thread.
+         */
+        fun highlights(obstacles: List<ObstacleRow>, reference: Location): Set<ObstacleRow> {
+            val tallest = obstacles.asSequence()
+                .filter { it.aglHeight > TALLEST_MIN_AGL_FT }
+                .take(TALLEST_COUNT)
+            // Only the tall enough can be, and they come first
+            val distance = FloatArray(1)
+            val near = obstacles.asSequence()
+                .takeWhile { it.aglHeight >= NEAR_MIN_AGL_FT }
+                .filter { isNear(it, reference, distance) }
+            return LinkedHashSet<ObstacleRow>().apply {
+                addAll(tallest)
+                addAll(near)
+            }
+        }
+
+        /** True when [row] is within [NEAR_RADIUS_NM] of [reference]. */
+        private fun isNear(row: ObstacleRow, reference: Location, distance: FloatArray): Boolean {
+            // A degree of latitude is 60 NM: most are too far north or south to need more
+            if (abs(row.latitude - reference.latitude) * 60 > NEAR_RADIUS_NM) return false
+            Location.distanceBetween(reference.latitude, reference.longitude,
+                row.latitude, row.longitude, distance)
+            return distance[0] / GeoUtils.METERS_PER_NAUTICAL_MILE <= NEAR_RADIUS_NM
+        }
         private const val TALL_AGL_FT = 1000
         // The symbol: height, width as a share of it, and its parts
         private const val HEIGHT_DP = 14f

@@ -29,17 +29,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.osmdroid.util.BoundingBox
 
 /**
- * The tallest obstacles in the map's view that the filters let through,
- * searched around [location]: [inView] obstacles are in view, [matching] of
- * them pass the filters, and [obstacles] are the tallest of those, up to a
- * limit.
+ * The obstacles in the map's view that the filters let through, tallest
+ * first, searched around [location]: [inView] obstacles are in view, and
+ * [obstacles] are those of them that pass the filters. There can be tens of
+ * thousands, so each is described, with its distance and bearing, only when
+ * it shows, by [describe].
  */
 class NearbyObstacles(
     val location: Location,
-    val obstacles: List<DofListDataModel>,
+    val obstacles: List<ObstacleRow>,
     val inView: Int,
-    val matching: Int,
-)
+    // For the bearings from the location, as magnetic
+    private val declination: Float,
+    /** Those that stand out on the map, as [ObstacleOverlay.highlights] picks them. */
+    val highlighted: Set<ObstacleRow>,
+) {
+    val matching get() = obstacles.size
+
+    /** [row] as the list and the map's details show it. */
+    fun describe(row: ObstacleRow): DofListDataModel = DofListDataModel.fromRow(row, location, declination)
+}
 
 /**
  * Shares the obstacles with the Map and List tabs: the map gives its view,

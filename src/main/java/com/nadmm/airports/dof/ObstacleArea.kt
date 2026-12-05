@@ -21,6 +21,7 @@ package com.nadmm.airports.dof
 import android.database.sqlite.SQLiteDatabase
 import com.nadmm.airports.data.DatabaseManager.DOF
 import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.PointL
 
 /** An obstacle as loaded for an area: what choosing and drawing it need. */
 class ObstacleRow(
@@ -40,6 +41,13 @@ class ObstacleRow(
 ) {
     val isLighted = DofListDataModel.isLighted(lightingCode)
     val typeName = DofListDataModel.typeName(type)
+
+    /**
+     * Its position on the map's projection, the same at every zoom, worked
+     * out by [ObstacleOverlay] the first time it draws it, so it needn't do
+     * the trigonometry for thousands of obstacles each frame.
+     */
+    var projected: PointL? = null
 }
 
 /**

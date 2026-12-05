@@ -51,7 +51,7 @@ import org.osmdroid.views.overlay.Overlay
 import kotlin.math.hypot
 
 /**
- * The Map tab of the Obstacles screen: the tallest obstacles in its view.
+ * The Map tab of the Obstacles screen: the obstacles in its view.
  * It opens on the location, and gives its view to the screen each time it
  * settles after a move or zoom, for the screen to find the obstacles in it.
  */
@@ -149,7 +149,7 @@ class NearbyObstaclesMapFragment : FragmentBase() {
         // The live position when known; the one searched from only moves every 500 m
         val here = viewModel.position.value ?: nearby.location
         obstacleOverlay?.center = GeoPoint(here.latitude, here.longitude)
-        obstacleOverlay?.setObstacles(nearby.obstacles)
+        obstacleOverlay?.setObstacles(nearby.obstacles, nearby.highlighted)
 
         map.visibility = View.VISIBLE
         status?.apply {
@@ -198,8 +198,9 @@ class NearbyObstaclesMapFragment : FragmentBase() {
         map.zoomToBoundingBox(NearbyObstaclesFragment.startBox(location), true, padding)
     }
 
-    private fun showDetails(obstacle: DofListDataModel?) {
+    private fun showDetails(row: ObstacleRow?) {
         details?.apply {
+            val obstacle = row?.let { viewModel.nearby.value?.describe(it) }
             if (obstacle == null) {
                 visibility = View.GONE
                 return
