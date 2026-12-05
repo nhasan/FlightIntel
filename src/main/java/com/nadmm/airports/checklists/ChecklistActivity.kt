@@ -307,11 +307,12 @@ private fun ChecklistTab(model: ChecklistViewModel, sections: List<StoredSection
     val scope = rememberCoroutineScope()
 
     // Shows the next item, opening its section if it's collapsed, so the
-    // item to do next is never hidden
-    fun showNext(next: Long?) {
+    // item to do next is never hidden. A [finished] section, the one just
+    // completed, folds away as the next one opens
+    fun showNext(next: Long?, finished: Long? = null) {
         next ?: return
         val section = sections.firstOrNull { s -> s.items.any { it.id == next } } ?: return
-        if (section.id in collapsed) collapsed = collapsed - section.id
+        collapsed = collapsed - section.id + setOfNotNull(finished?.takeIf { it != section.id })
         val shown = lines(sections, collapsed)
         scope.launch { scrollToNext(listState, shown, next) }
     }
@@ -350,7 +351,12 @@ private fun ChecklistTab(model: ChecklistViewModel, sections: List<StoredSection
                 )
                 is Line.Item -> ItemRow(row, isNext = row.item.id == nextId, modifier = animate, onToggle = {
                     model.toggle(row.sectionId, row.item.id)
-                    if (!row.item.checked) showNext(nextItem(model, kind))
+                    if (!row.item.checked) {
+                        // Checking this item may have finished its section
+                        val done = model.checklist?.sections?.firstOrNull { it.id == row.sectionId }
+                            ?.items?.all { it.checked } == true
+                        showNext(nextItem(model, kind), finished = row.sectionId.takeIf { done })
+                    }
                 })
                 Line.Footer -> Text(
                     "Verify every checklist against your aircraft's POH or AFM.",
