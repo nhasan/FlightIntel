@@ -292,8 +292,13 @@ fun ChecklistScreen(model: ChecklistViewModel, onBack: () -> Unit, onEdit: () ->
 /** One tab of a checklist: its sections, each a group of items, then a reminder. */
 @Composable
 private fun ChecklistTab(model: ChecklistViewModel, sections: List<StoredSection>, kind: SectionKind) {
-    // The sections the pilot has collapsed to their headings, kept across a rotation
-    var collapsed by rememberSaveable(stateSaver = CollapsedSaver) { mutableStateOf(emptySet<Long>()) }
+    // The sections collapsed to their headings, kept across a rotation. All
+    // start collapsed but the first with items left to check, where the
+    // pilot picks up
+    var collapsed by rememberSaveable(stateSaver = CollapsedSaver) {
+        val open = sections.firstOrNull { s -> s.items.any { !it.checked } }?.id
+        mutableStateOf(sections.map { it.id }.toSet() - setOfNotNull(open))
+    }
     val rows = lines(sections, collapsed)
     // The first unchecked item on the Normal tab, which is next to do
     val nextId = if (kind != SectionKind.NORMAL) null
