@@ -1,0 +1,59 @@
+# Runs the unit tests on pull requests and on changes to master.
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # The app compiles to Java 25
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The real Firebase config isn't in git, and the tests don't use
+      # Firebase: a placeholder for the app's package lets the build run.
+      # Without keystore.properties, release builds are simply unsigned.
+      - name: Write a placeholder google-services.json
+        run: |
+          cat > google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "flightintel-ci"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": { "package_name": "com.nadmm.airports" }
+                },
+                "api_key": [{ "current_key": "ci-placeholder" }]
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+
+      - run: ./gradlew testDebugUnitTest --console=plain
+
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: build/reports/tests/testDebugUnitTest
