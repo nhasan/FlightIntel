@@ -61,6 +61,11 @@ data class Metar(
     var windSpeedKnots: Int = Int.MAX_VALUE,
     var windGustKnots: Int = Int.MAX_VALUE,
     var windPeakKnots: Int = Int.MAX_VALUE,
+    // The peak wind's direction, true, and when it blew in UTC, from the
+    // PK WND remark; the hour is -1 when it gives only minutes past the hour
+    var windPeakDirDegrees: Int = Int.MAX_VALUE,
+    var windPeakHour: Int = -1,
+    var windPeakMinute: Int = -1,
     var visibilitySM: Float = Float.MAX_VALUE,
     var altimeterHg: Float = Float.MAX_VALUE,
     var seaLevelPressureMb: Float = Float.MAX_VALUE,

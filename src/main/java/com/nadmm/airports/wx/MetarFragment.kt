@@ -55,7 +55,9 @@ import com.nadmm.airports.utils.WxUtils.showColorizedDrawable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
@@ -400,6 +402,7 @@ class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
             for (flag in metar.flags) {
                 addBulletedRow(wxRemarksLayout, flag.toString())
             }
+            getPeakWindRemark(metar)?.let { addBulletedRow(wxRemarksLayout, it) }
             wxRemarksLayout.visibility = if (wxRemarksLayout.isNotEmpty()) View.VISIBLE else View.GONE
             wxRemarksLabel.visibility = wxRemarksLayout.visibility
 
@@ -425,10 +428,25 @@ class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
             }
             if (metar.windGustKnots < Int.MAX_VALUE)
                 s.append(" gusting to ${metar.windGustKnots} kt")
-            if (metar.windPeakKnots < Int.MAX_VALUE && metar.windPeakKnots > metar.windGustKnots)
-                s.append(", peak at ${metar.windPeakKnots} kt")
+            // The peak wind is in the remarks, with its direction and time
         }
         return s.toString()
+    }
+
+    /**
+     * The peak wind since the last hourly report, from its PK WND remark, such
+     * as "Peak wind from WSW (250° true) at 26 kt at 1620Z", or null without one.
+     */
+    private fun getPeakWindRemark(metar: Metar): String? {
+        if (metar.windPeakKnots == Int.MAX_VALUE || metar.windPeakDirDegrees == Int.MAX_VALUE) return null
+        val card = GeoUtils.getCardinalDirection(metar.windPeakDirDegrees.toFloat())
+        val dir = formatDegrees(metar.windPeakDirDegrees)
+        // Given as minutes alone, it's within the observation's hour
+        val hour = metar.windPeakHour.takeIf { it >= 0 }
+            ?: Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                .apply { timeInMillis = metar.observationTime }.get(Calendar.HOUR_OF_DAY)
+        return String.format(Locale.US, "Peak wind from %s (%s true) at %d kt at %02d%02dZ",
+            card, dir, metar.windPeakKnots, hour, metar.windPeakMinute)
     }
 
     private fun showWindInfo(layout: LinearLayout, metar: Metar) {
