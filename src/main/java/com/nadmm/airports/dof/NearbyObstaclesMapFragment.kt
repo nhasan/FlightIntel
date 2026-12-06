@@ -317,7 +317,7 @@ class NearbyObstaclesMapFragment : FragmentBase() {
     }
 
     companion object {
-        private const val HINT_TIMEOUT_MS = 10_000L
+        private const val HINT_TIMEOUT_MS = 5_000L
         private const val WAITING_TEXT =
             "Obstacles appear here once your location is known."
         private const val ZOOM_PADDING_DP = 16f
