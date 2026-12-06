@@ -45,6 +45,12 @@ import javax.net.ssl.SSLSession
 import kotlin.math.max
 
 object NetworkUtils {
+    /**
+     * The server answered 204 No Content. For most data that's a failure, but
+     * for some, such as PIREPs, it means there's simply none to report.
+     */
+    class NoContentException : Exception("Data not available")
+
     private val sBuffer = ByteArray(8 * 1024)
     const val CONTENT_PROGRESS = "CONTENT_PROGRESS"
     const val CONTENT_LENGTH = "CONTENT_LENGTH"
@@ -159,7 +165,7 @@ object NetworkUtils {
             }
             val status = conn.responseCode
             if (status == HttpURLConnection.HTTP_NO_CONTENT) {
-                throw Exception("Data not available")
+                throw NoContentException()
             }
             if (status != HttpURLConnection.HTTP_OK) {
                 if (receiver != null) {

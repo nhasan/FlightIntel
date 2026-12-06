@@ -24,6 +24,7 @@ import android.location.Location
 import android.text.format.DateUtils.HOUR_IN_MILLIS
 import android.util.Log
 import androidx.core.content.IntentCompat
+import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.UiUtils.showToast
 import java.io.File
 
@@ -63,11 +64,18 @@ class PirepService : NoaaService("pirep", CACHE_MAX_AGE) {
                 xmlFile = wxCache.createTempFile()
                 val query = "id=$stationId&distance=$radiusSM&format=xml"
                 Log.d(TAG, "getPirepText: query=$query")
-                val success = fetchFromNoaa("/api/data/pirep", query, xmlFile)
-                if (success) {
-                    val pirep = PirepParser.parse(xmlFile, location, radiusSM)
-                    pirep.stationId = stationId
-                    wxCache.serializeObject(pirep, stationId)
+                val pirep = try {
+                    if (fetchFromNoaa("/api/data/pirep", query, xmlFile)) {
+                        PirepParser.parse(xmlFile, location, radiusSM)
+                    } else null
+                } catch (_: NetworkUtils.NoContentException) {
+                    // No PIREPs in the area: the API answers 204 with no body.
+                    // That's no error, and keeps for as long as a list would.
+                    Pirep()
+                }
+                pirep?.let {
+                    it.stationId = stationId
+                    wxCache.serializeObject(it, stationId)
                 }
             } catch (e: Exception) {
                 showToast(this, "Unable to fetch PIREP: " + e.message)
