@@ -66,6 +66,8 @@ class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
     // The station's header and remarks, filled once per view: they do not
     // change, and refilling them on each return to the tab made it blink
     private var stationShown = false
+    // The station's own remarks, shown above each METAR's flags
+    private var stationRemarks: List<String> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -133,14 +135,14 @@ class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
                 longitude = wxs.getDouble(wxs.getColumnIndexOrThrow(Wxs.STATION_LONGITUDE_DEGREES))
             }
 
-            // Remarks
-            binding.wxRemarksLayout.removeAllViews()
-            result[2]?.let { rmk ->
-                if (rmk.moveToFirst()) {
-                    do {
-                        val remark = rmk.getString(rmk.getColumnIndexOrThrow(Awos2.WX_STATION_REMARKS))
-                        addBulletedRow(binding.wxRemarksLayout, remark)
-                    } while (rmk.moveToNext())
+            // Remarks, shown with each METAR's flags
+            stationRemarks = buildList {
+                result[2]?.let { rmk ->
+                    if (rmk.moveToFirst()) {
+                        do {
+                            add(rmk.getString(rmk.getColumnIndexOrThrow(Awos2.WX_STATION_REMARKS)))
+                        } while (rmk.moveToNext())
+                    }
                 }
             }
 
@@ -389,7 +391,12 @@ class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
             wxPrecipLayout.visibility = if (wxPrecipLayout.isNotEmpty()) View.VISIBLE else View.GONE
             wxPrecipLabel.visibility = wxPrecipLayout.visibility
 
-            // Remarks
+            // Remarks: the station's, then this METAR's flags, afresh each time
+            // so a refresh doesn't add the flags again
+            wxRemarksLayout.removeAllViews()
+            for (remark in stationRemarks) {
+                addBulletedRow(wxRemarksLayout, remark)
+            }
             for (flag in metar.flags) {
                 addBulletedRow(wxRemarksLayout, flag.toString())
             }
