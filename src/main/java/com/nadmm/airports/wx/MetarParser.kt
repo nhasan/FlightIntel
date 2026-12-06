@@ -156,12 +156,30 @@ class MetarParser {
                 "PK" -> {
                     rmk = if (it.hasNext()) it.next() else ""
                     if (rmk == "WND" && it.hasNext()) {
-                        rmk = it.next()
-                        metar.windPeakKnots = rmk.substring(3, rmk.indexOf('/')).toIntOrNull() ?: 0
+                        parsePeakWind(it.next(), metar)
                     }
                 }
             }
 
+        }
+    }
+
+    companion object {
+        // dddff(f)/(hh)mm: direction, speed in knots, and the time, as hours
+        // and minutes or minutes past the hour
+        private val PEAK_WIND = Regex("""(\d{3})(\d{2,3})/(\d{2})?(\d{2})""")
+
+        /**
+         * Reads a peak wind remark's group, such as 25026/1620, into [metar];
+         * one it can't read is left out rather than misread.
+         */
+        fun parsePeakWind(group: String, metar: Metar) {
+            val match = PEAK_WIND.matchEntire(group) ?: return
+            val (dir, speed, hour, minute) = match.destructured
+            metar.windPeakDirDegrees = dir.toInt()
+            metar.windPeakKnots = speed.toInt()
+            metar.windPeakHour = hour.toIntOrNull() ?: -1
+            metar.windPeakMinute = minute.toInt()
         }
     }
 
