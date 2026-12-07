@@ -10,13 +10,13 @@ Opened from the menu, it shows the obstacles around you and follows you as
 you move. To see the obstacles around an airport instead, tap **Obstacles**
 under Nearby Facilities in the [airport's details](airports.md#nearby-facilities).
 
-The title shows how many obstacles are in view and how many are drawn, such
-as *Tallest 100 of 706 in view*, or *12 of 40 in view* when filters hide some.
+The title shows how many obstacles are in view, such as *682 in view*, or
+*39 of 682 in view* when filters hide some.
 
 ## Map
 
-![The Map tab](images/obstacles-map.webp#only-light){ .screenshot }
-![The Map tab](images/obstacles-map-dark.webp#only-dark){ .screenshot }
+![The Map tab, opened for Palo Alto Airport](images/obstacles-map.webp#only-light){ .screenshot }
+![The Map tab, opened for Palo Alto Airport](images/obstacles-map-dark.webp#only-dark){ .screenshot }
 
 The **Map** tab opens about 5 NM around you, with your position as a blue dot.
 Each obstacle is drawn with the obstacle symbol from FAA charts:
@@ -29,17 +29,16 @@ Each obstacle is drawn with the obstacle symbol from FAA charts:
 The ten tallest obstacles over 100 ft AGL in view, and any 100 ft AGL or
 taller within 1 NM of you, stand out in red with their heights. As on a
 sectional chart, the height above sea level comes first, with the height above
-ground in parentheses, such as *1,198' (440')*. The tallest of all is drawn
-larger, on a red disc, with its heights on a label of their own.
+ground in parentheses, such as *370' (292')*. The tallest of all is drawn
+larger, with its heights on a label of their own.
 
 ### Moving around
 
 - Pinch or double-tap to zoom, and drag to look around. The scale bar at the
   bottom right is in nautical miles.
-- The map shows up to the 100 tallest obstacles in view, so zooming out shows
-  only the taller ones, and zooming in shows the shorter ones too. Where
-  symbols would pile up, only the tallest in each spot is drawn; zoom in to
-  see the rest.
+- The map shows every obstacle in view. Where symbols would pile up, only the
+  tallest in each spot is drawn; zoom in to see the rest. Zoomed out, there
+  can be thousands, so a height filter helps pick out the ones that matter.
 - The map can zoom out to about 60 NM across.
 
 ### Following your position
@@ -81,8 +80,8 @@ strip goes and the map fills in.
 ![The List tab](images/obstacles-list.webp#only-light){ .screenshot }
 ![The List tab](images/obstacles-list-dark.webp#only-dark){ .screenshot }
 
-The **List** tab shows the same obstacles as the map, those in the map's view,
-tallest first. Each one shows:
+The **List** tab shows the same obstacles as the map, every one in the map's
+view, tallest first. Each one shows:
 
 - Its type, such as *Tower* or *Catenary*, with its height above ground and
   above sea level at the right
