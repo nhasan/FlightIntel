@@ -150,8 +150,8 @@ depends on **Use GPS for location**.
 ![Search results for San Jose](images/search-results.webp#only-light){ .screenshot }
 ![Search results for San Jose](images/search-results-dark.webp#only-dark){ .screenshot }
 
-Tap the search icon at the top of the Airports screen and type one of these,
-then tap the search key on the keyboard:
+Tap the search icon at the top of the Airports screen, or of an airport's
+details, and type one of these, then tap the search key on the keyboard:
 
 - An FAA or ICAO code, such as `SJC` or `KSJC`. The code has to match in full.
 - Part of the airport's name, such as `Mineta`
@@ -160,6 +160,28 @@ then tap the search key on the keyboard:
 The results list every airport that matches, private ones included, in
 alphabetical order. Tap one to open its details. Tap the back arrow at the
 left of the search box to close it.
+
+### Suggestions as you type
+
+![Airports suggested for KSJ](images/search-suggestions.webp#only-light){ .screenshot }
+![Airports suggested for KSJ](images/search-suggestions-dark.webp#only-dark){ .screenshot }
+
+From the third character you type, matching airports are listed below the
+search box, with their code and city. Here a code only has to start with what
+you've typed, so `KSJ` finds KSJC. Codes that match in full come first, then
+codes that start with what you've typed, then airports whose name has it or
+whose city starts with it. Tap one to open its details straight away, or
+carry on typing and tap the search key for the full results.
+
+### Recent searches
+
+![Recent searches](images/search-recent.webp#only-light){ .screenshot }
+![Recent searches](images/search-recent-dark.webp#only-dark){ .screenshot }
+
+With nothing typed, the search box lists your last 5 searches, newest first.
+A search you typed runs again when you tap it, and an airport you picked from
+the suggestions opens. Searching again for one moves it back to the top.
+**Clear recent searches**, at the end of the list, clears them.
 
 ## Favorites
 
