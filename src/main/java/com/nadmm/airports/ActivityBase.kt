@@ -69,6 +69,7 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.navigation.NavigationView
 import com.nadmm.airports.aeronav.ChartsDownloadActivity
 import com.nadmm.airports.afd.AfdMainActivity
+import com.nadmm.airports.afd.SearchSuggestionsAdapter
 import com.nadmm.airports.clocks.ClocksActivity
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
@@ -240,6 +241,8 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
                 (menu.findItem(R.id.menu_search).actionView as SearchView).apply {
                     setSearchableInfo(searchManager.getSearchableInfo(componentName))
                     setIconifiedByDefault(false)
+                    // Recent searches, and airports as they're typed, across the screen
+                    SearchSuggestionsAdapter.attach(this)
                 }
             }
 
