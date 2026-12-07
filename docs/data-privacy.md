@@ -37,6 +37,9 @@ nearby weather station.
 If you turn on app messages, Google's Firebase Cloud Messaging gives your
 device a token so the messages can reach it.
 
+Your favorites, checklists and recent searches are kept on your device. If
+your device backs up apps, Android's backup includes them.
+
 FlightIntel has no accounts, ads or analytics, and does not collect personal
 information.
 
