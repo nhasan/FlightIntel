@@ -24,30 +24,43 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.Toolbar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.view.MenuProvider
+import androidx.core.view.children
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.composeView
+import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.ZoneId
 
 /**
  * A screen of NOTAMs at one location. Subclasses find the location, and
- * call [showNotams] with it.
+ * call [showNotams] with it. The title bar names it, and says how many
+ * NOTAMs there are and how fresh they are; its button refreshes them.
  */
 abstract class NotamFragmentBase : FragmentBase() {
     private val model: NotamViewModel by viewModels()
     private var listScrolledDown = false
     // The setting may change in Settings while this screen is behind it
     private var showLocalTime by mutableStateOf(false)
+    private var locationName by mutableStateOf<String?>(null)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -56,9 +69,12 @@ abstract class NotamFragmentBase : FragmentBase() {
         val state by model.state.collectAsStateWithLifecycle()
         val refreshing by model.refreshing.collectAsStateWithLifecycle()
         LaunchedEffect(refreshing) { isRefreshing = refreshing }
-        LaunchedEffect(state) {
-            (state as? NotamState.Loaded)?.let {
-                setActionBarSubtitle(resources.getQuantityString(R.plurals.notams_found, it.items.size, it.items.size))
+        // "updated 3 min ago" keeps up with the clock
+        LaunchedEffect(state, locationName) {
+            while (true) {
+                val loaded = state as? NotamState.Loaded
+                showSubtitle(locationName, NotamDisplay.subtitleDetails(loaded?.items?.size, loaded?.fetchedAt, Instant.now()))
+                delay(60_000)
             }
         }
         NotamScreen(
@@ -73,16 +89,58 @@ abstract class NotamFragmentBase : FragmentBase() {
 
     override fun canSwipeRefreshChildScrollUp() = listScrolledDown
 
+    /**
+     * Sets the title bar's second line to [name] and [details]. When it's
+     * too long for the bar, only the name is shortened, so the details, how
+     * many NOTAMs and how fresh, always show; the title names the location.
+     */
+    private fun showSubtitle(name: String?, details: List<String>) {
+        val full = (listOfNotNull(name?.takeIf { it.isNotBlank() }) + details).joinToString(NotamDisplay.SEPARATOR)
+        setActionBarSubtitle(full)
+        if (name.isNullOrBlank() || details.isEmpty()) return
+        val toolbar = activity?.findViewById<Toolbar>(R.id.toolbar_actionbar) ?: return
+        // Once the bar has laid the line out, and cut it if it didn't fit
+        toolbar.post {
+            val view = toolbar.children.filterIsInstance<TextView>().firstOrNull { it.text.toString() == full }
+                ?: return@post
+            val layout = view.layout ?: return@post
+            if (layout.getEllipsisCount(0) == 0) return@post
+            val tail = details.joinToString(NotamDisplay.SEPARATOR, prefix = NotamDisplay.SEPARATOR)
+            val room = view.width - view.totalPaddingLeft - view.totalPaddingRight - view.paint.measureText(tail)
+            if (room <= 0) return@post
+            val shortName = TextUtils.ellipsize(name, view.paint, room, TextUtils.TruncateAt.END)
+            setActionBarSubtitle("$shortName$tail")
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        requireActivity().addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                menuInflater.inflate(R.menu.notam_menu, menu)
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                if (menuItem.itemId != R.id.menu_notam_refresh) return false
+                model.refresh()
+                return true
+            }
+        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
+    }
+
     override fun onResume() {
         super.onResume()
         showLocalTime = activityBase.prefShowLocalTime
     }
 
     /**
-     * Shows the NOTAMs at [location], only those about [subjects] when given.
-     * [zone] is where their local times are, when the setting asks for them.
+     * Shows the NOTAMs at [location], called [name], only those about
+     * [subjects] when given. [zone] is where their local times are, when the
+     * setting asks for them.
      */
-    protected fun showNotams(location: String, zone: ZoneId?, subjects: Set<NotamSubject>? = null) {
+    protected fun showNotams(location: String, name: String?, zone: ZoneId?, subjects: Set<NotamSubject>? = null) {
+        setActionBarTitle("$location NOTAMs")
+        locationName = name
         model.start(location, zone, subjects)
     }
 

@@ -167,6 +167,7 @@ class NavaidDetailsFragment : FragmentBase() {
         val intent = Intent(activity, NavaidNotamActivity::class.java)
         intent.putExtra(Nav1.NAVAID_ID, navaidId)
         intent.putExtra(Nav1.NAVAID_TYPE, navaidType)
+        intent.putExtra(Nav1.NAVAID_NAME, nav1.getString(nav1.getColumnIndex(Nav1.NAVAID_NAME)))
         addClickableRow(layout!!, "View NOTAMs", intent)
     }
 

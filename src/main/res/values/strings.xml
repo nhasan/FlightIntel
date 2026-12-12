@@ -29,6 +29,7 @@
     <string name="nearby_wx">Nearby Wx Stations</string>
     <string name="search_hint">Search airports</string>
     <string name="clear_text">Clear text</string>
+    <string name="refresh">Refresh</string>
     <string name="clear_recent_searches">Clear recent searches</string>
     <string name="download_installed">Currently installed</string>
     <string name="download_available">Available for download</string>
@@ -213,11 +214,6 @@
     <string name="arrival_atis">Arrival ATIS</string>
     <string name="departure_atis">Departure ATIS</string>
     <string name="bullet">\u2022</string>
-    <plurals name="notams_found">
-        <item quantity="zero">No NOTAMs found</item>
-        <item quantity="one">1 NOTAM found</item>
-        <item quantity="other">%1$d NOTAMs found</item>
-    </plurals>
     <!-- The nearby radius setting's choices, and the values it saves in NM -->
     <string name="nearby_radius_10">10 NM</string>
     <string name="nearby_radius_30">30 NM</string>

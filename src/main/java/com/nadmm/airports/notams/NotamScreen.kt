@@ -20,6 +20,7 @@
 package com.nadmm.airports.notams
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,15 +34,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +75,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Note
-import com.nadmm.airports.utils.TimeUtils
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -149,40 +153,60 @@ private fun LoadedNotams(
     }
     val groups = remember(shown, now) { NotamDisplay.arrange(shown, now) }
 
+    // The chips stay put above the list as it scrolls, set off from it by a
+    // line once NOTAMs have scrolled under them
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = padding, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            NotamFilter.entries.forEach {
+                val count = when (it) {
+                    NotamFilter.ALL -> state.items.size
+                    NotamFilter.IN_EFFECT -> inEffect
+                    NotamFilter.UPCOMING -> state.items.size - inEffect
+                }
+                FilterChip(
+                    selected = filter == it,
+                    onClick = { filter = it },
+                    label = { Text("${it.label} $count") },
+                )
+            }
+        }
+        HorizontalDivider(
+            color = if (listState.canScrollBackward) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
+        )
+        NotamList(state, zone, groups, filter, folded, { folded = it }, listState, now, onCopy, onShare)
+    }
+}
+
+/** The NOTAMs below the filter chips, by subject */
+@Composable
+private fun NotamList(
+    state: NotamState.Loaded,
+    zone: ZoneId?,
+    groups: Map<NotamSubject, List<NotamItem>>,
+    filter: NotamFilter,
+    folded: Set<String>,
+    onFold: (Set<String>) -> Unit,
+    listState: LazyListState,
+    now: Instant,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+) {
+    val padding = dimensionResource(R.dimen.item_padding)
     LazyColumn(
         Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
         state = listState,
         contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             .asPaddingValues(),
     ) {
-        item(key = "updated") {
-            Column(Modifier.padding(horizontal = padding, vertical = 8.dp)) {
-                Note("Updated ${TimeUtils.formatElapsedTime(state.fetchedAt.toEpochMilli())}")
-                state.error?.let {
-                    Note(
-                        "Couldn't refresh: $it",
-                        Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-        }
-        item(key = "filters") {
-            Row(
-                Modifier.padding(horizontal = padding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                NotamFilter.entries.forEach {
-                    val count = when (it) {
-                        NotamFilter.ALL -> state.items.size
-                        NotamFilter.IN_EFFECT -> inEffect
-                        NotamFilter.UPCOMING -> state.items.size - inEffect
-                    }
-                    FilterChip(
-                        selected = filter == it,
-                        onClick = { filter = it },
-                        label = { Text("${it.label} $count") },
-                    )
-                }
+        state.error?.let {
+            item(key = "error") {
+                Note("Couldn't refresh: $it", Modifier.padding(horizontal = padding, vertical = 8.dp))
             }
         }
         if (groups.isEmpty()) {
@@ -197,7 +221,7 @@ private fun LoadedNotams(
             val open = subject.name !in folded
             item(key = subject.name) {
                 GroupHeader(subject.title, items.size, open) {
-                    folded = if (open) folded + subject.name else folded - subject.name
+                    onFold(if (open) folded + subject.name else folded - subject.name)
                 }
             }
             if (open) {

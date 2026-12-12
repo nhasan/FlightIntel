@@ -155,4 +155,14 @@ class NotamDisplayTest {
         assertEquals(emptySet<String>(), NotamDisplay.newKeys(null, setOf("a", "b")))
         assertEquals(setOf("c"), NotamDisplay.newKeys(setOf("a", "b"), setOf("a", "c")))
     }
+
+    @Test
+    fun subtitle() {
+        val fetched = now.minusSeconds(200)
+        assertEquals("Trenton Mercer Airport · 27 · 3 min ago", NotamDisplay.subtitle("Trenton Mercer Airport", 27, fetched, now))
+        // While loading, only the name
+        assertEquals("Trenton Mercer Airport", NotamDisplay.subtitle("Trenton Mercer Airport", null, null, now))
+        assertEquals("0 · just now", NotamDisplay.subtitle(" ", 0, now.minusSeconds(30), now))
+        assertEquals("2 h ago", NotamDisplay.age(now.minusSeconds(2 * 3600 + 120), now))
+    }
 }

@@ -177,6 +177,26 @@ object NotamDisplay {
         append(period(item, zone, now))
     }
 
+    /** How fresh the NOTAMs are: just now, 3 min ago, 2 h ago; short, to fit the title bar */
+    fun age(fetchedAt: Instant, now: Instant): String {
+        val age = Duration.between(fetchedAt, now)
+        return if (age < Duration.ofMinutes(1)) "just now" else "${duration(age)} ago"
+    }
+
+    /**
+     * The title bar's second line: what [name]s the location, how many
+     * NOTAMs there are and how fresh they are, as many of those as are known.
+     */
+    fun subtitle(name: String?, count: Int?, fetchedAt: Instant?, now: Instant): String =
+        (listOfNotNull(name?.takeIf { it.isNotBlank() }) + subtitleDetails(count, fetchedAt, now))
+            .joinToString(SEPARATOR)
+
+    /** The parts of [subtitle] after the name, which always show */
+    fun subtitleDetails(count: Int?, fetchedAt: Instant?, now: Instant): List<String> =
+        listOfNotNull(count?.toString(), fetchedAt?.let { age(it, now) })
+
+    const val SEPARATOR = " · "
+
     /** NOTAMs not seen on the last visit; none on the first */
     fun newKeys(seenBefore: Set<String>?, current: Set<String>): Set<String> =
         if (seenBefore == null) emptySet() else current - seenBefore

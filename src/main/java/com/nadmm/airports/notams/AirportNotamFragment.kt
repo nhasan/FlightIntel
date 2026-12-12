@@ -30,6 +30,8 @@ import java.time.ZoneId
 
 /** The NOTAMs at an airport; local times are in the airport's time zone */
 class AirportNotamFragment : NotamFragmentBase() {
+    private class Airport(val faaCode: String, val name: String?, val zone: ZoneId?)
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val siteNumber = arguments?.getString(Airports.SITE_NUMBER) ?: return
@@ -37,15 +39,17 @@ class AirportNotamFragment : NotamFragmentBase() {
             val airport = withContext(Dispatchers.IO) {
                 getAirportDetails(siteNumber)?.use { c ->
                     if (!c.moveToFirst()) return@use null
-                    val faaCode = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))
                     val zone = c.getString(c.getColumnIndexOrThrow(Airports.TIMEZONE_ID))
                         ?.takeIf { it.isNotBlank() }
                         ?.let { id -> try { ZoneId.of(id) } catch (_: DateTimeException) { null } }
-                    faaCode to zone
+                    Airport(
+                        faaCode = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE)),
+                        name = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME)),
+                        zone = zone,
+                    )
                 }
             } ?: return@launch
-            setActionBarTitle("${airport.first} - NOTAMs")
-            showNotams(airport.first, airport.second)
+            showNotams(airport.faaCode, airport.name, airport.zone)
         }
     }
 }
