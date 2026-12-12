@@ -38,11 +38,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import androidx.core.view.MenuProvider
 import androidx.core.view.children
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.composeView
@@ -53,7 +55,8 @@ import java.time.ZoneId
 /**
  * A screen of NOTAMs at one location. Subclasses find the location, and
  * call [showNotams] with it. The title bar names it, and says how many
- * NOTAMs there are and how fresh they are; its button refreshes them.
+ * NOTAMs there are and how fresh they are; its button refreshes them, and
+ * its menu shows them in plain language.
  */
 abstract class NotamFragmentBase : FragmentBase() {
     private val model: NotamViewModel by viewModels()
@@ -61,6 +64,8 @@ abstract class NotamFragmentBase : FragmentBase() {
     // The setting may change in Settings while this screen is behind it
     private var showLocalTime by mutableStateOf(false)
     private var locationName by mutableStateOf<String?>(null)
+    private var plainLanguage by mutableStateOf(false)
+    private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(requireContext()) }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -73,7 +78,9 @@ abstract class NotamFragmentBase : FragmentBase() {
         LaunchedEffect(state, locationName) {
             while (true) {
                 val loaded = state as? NotamState.Loaded
-                showSubtitle(locationName, NotamDisplay.subtitleDetails(loaded?.items?.size, loaded?.fetchedAt, Instant.now()))
+                val now = Instant.now()
+                val count = loaded?.let { NotamDisplay.current(it.items, now).size }
+                showSubtitle(locationName, NotamDisplay.subtitleDetails(count, loaded?.fetchedAt, now))
                 delay(60_000)
             }
         }
@@ -83,6 +90,7 @@ abstract class NotamFragmentBase : FragmentBase() {
             onCopy = ::copy,
             onShare = ::share,
             showLocalTime = showLocalTime,
+            plainLanguage = plainLanguage,
             onScrolledDown = { listScrolledDown = it },
         )
     }
@@ -120,10 +128,22 @@ abstract class NotamFragmentBase : FragmentBase() {
                 menuInflater.inflate(R.menu.notam_menu, menu)
             }
 
-            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                if (menuItem.itemId != R.id.menu_notam_refresh) return false
-                model.refresh()
-                return true
+            override fun onPrepareMenu(menu: Menu) {
+                menu.findItem(R.id.menu_notam_plain_language)?.isChecked = plainLanguage
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean = when (menuItem.itemId) {
+                R.id.menu_notam_refresh -> {
+                    model.refresh()
+                    true
+                }
+                R.id.menu_notam_plain_language -> {
+                    plainLanguage = !plainLanguage
+                    prefs.edit { putBoolean(KEY_PLAIN_LANGUAGE, plainLanguage) }
+                    menuItem.isChecked = plainLanguage
+                    true
+                }
+                else -> false
             }
         }, viewLifecycleOwner, Lifecycle.State.RESUMED)
     }
@@ -131,6 +151,7 @@ abstract class NotamFragmentBase : FragmentBase() {
     override fun onResume() {
         super.onResume()
         showLocalTime = activityBase.prefShowLocalTime
+        plainLanguage = prefs.getBoolean(KEY_PLAIN_LANGUAGE, false)
     }
 
     /**
@@ -160,5 +181,10 @@ abstract class NotamFragmentBase : FragmentBase() {
     private fun share(text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         startActivity(Intent.createChooser(send, "Share NOTAM"))
+    }
+
+    companion object {
+        /** Whether NOTAMs are shown with their contractions written out */
+        private const val KEY_PLAIN_LANGUAGE = "notam_plain_language"
     }
 }

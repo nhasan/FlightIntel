@@ -30,6 +30,7 @@
     <string name="search_hint">Search airports</string>
     <string name="clear_text">Clear text</string>
     <string name="refresh">Refresh</string>
+    <string name="notam_plain_language">Plain language</string>
     <string name="clear_recent_searches">Clear recent searches</string>
     <string name="download_installed">Currently installed</string>
     <string name="download_available">Available for download</string>

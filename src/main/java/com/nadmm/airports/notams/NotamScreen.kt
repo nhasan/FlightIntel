@@ -86,8 +86,9 @@ private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("In ef
  * NOTAMs grouped by what they're about, each group able to fold away, with
  * chips to show only those in effect or those to come. [onCopy] and
  * [onShare] are offered for each NOTAM. Times are in UTC, or with
- * [showLocalTime], in the location's time zone, else the device's.
- * [onScrolledDown] hears whether the list is scrolled down from its top, so
+ * [showLocalTime], in the location's time zone, else the device's. With
+ * [plainLanguage], their contractions are written out. NOTAMs that have
+ * ended aren't shown. [onScrolledDown] hears whether the list is scrolled down from its top, so
  * a pull down there scrolls it.
  */
 @Composable
@@ -97,6 +98,7 @@ fun NotamScreen(
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     showLocalTime: Boolean = false,
+    plainLanguage: Boolean = false,
     onScrolledDown: (Boolean) -> Unit = {},
 ) {
     when (state) {
@@ -114,6 +116,7 @@ fun NotamScreen(
         is NotamState.Loaded -> LoadedNotams(
             state = state,
             zone = if (showLocalTime) state.zone ?: ZoneId.systemDefault() else null,
+            plainLanguage = plainLanguage,
             onCopy = onCopy,
             onShare = onShare,
             onScrolledDown = onScrolledDown,
@@ -125,6 +128,7 @@ fun NotamScreen(
 private fun LoadedNotams(
     state: NotamState.Loaded,
     zone: ZoneId?,
+    plainLanguage: Boolean,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onScrolledDown: (Boolean) -> Unit,
@@ -143,8 +147,9 @@ private fun LoadedNotams(
     var filter by rememberSaveable { mutableStateOf(NotamFilter.ALL) }
     var folded by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val padding = dimensionResource(R.dimen.item_padding)
-    val inEffect = state.items.count { NotamDisplay.timing(it, now) == NotamTiming.IN_EFFECT }
-    val shown = state.items.filter {
+    val current = remember(state.items, now) { NotamDisplay.current(state.items, now) }
+    val inEffect = current.count { NotamDisplay.timing(it, now) == NotamTiming.IN_EFFECT }
+    val shown = current.filter {
         when (filter) {
             NotamFilter.ALL -> true
             NotamFilter.IN_EFFECT -> NotamDisplay.timing(it, now) == NotamTiming.IN_EFFECT
@@ -165,9 +170,9 @@ private fun LoadedNotams(
         ) {
             NotamFilter.entries.forEach {
                 val count = when (it) {
-                    NotamFilter.ALL -> state.items.size
+                    NotamFilter.ALL -> current.size
                     NotamFilter.IN_EFFECT -> inEffect
-                    NotamFilter.UPCOMING -> state.items.size - inEffect
+                    NotamFilter.UPCOMING -> current.size - inEffect
                 }
                 FilterChip(
                     selected = filter == it,
@@ -179,7 +184,7 @@ private fun LoadedNotams(
         HorizontalDivider(
             color = if (listState.canScrollBackward) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
         )
-        NotamList(state, zone, groups, filter, folded, { folded = it }, listState, now, onCopy, onShare)
+        NotamList(state, zone, plainLanguage, groups, current.isEmpty(), filter, folded, { folded = it }, listState, now, onCopy, onShare)
     }
 }
 
@@ -188,7 +193,9 @@ private fun LoadedNotams(
 private fun NotamList(
     state: NotamState.Loaded,
     zone: ZoneId?,
+    plainLanguage: Boolean,
     groups: Map<NotamSubject, List<NotamItem>>,
+    noneAtAll: Boolean,
     filter: NotamFilter,
     folded: Set<String>,
     onFold: (Set<String>) -> Unit,
@@ -212,7 +219,7 @@ private fun NotamList(
         if (groups.isEmpty()) {
             item(key = "none") {
                 Note(
-                    if (state.items.isEmpty()) "No NOTAMs" else "None ${filter.label.lowercase()}",
+                    if (noneAtAll) "No NOTAMs" else "None ${filter.label.lowercase()}",
                     Modifier.padding(padding),
                 )
             }
@@ -231,6 +238,7 @@ private fun NotamList(
                         isNew = item.key in state.newKeys,
                         location = state.location,
                         zone = zone,
+                        plainLanguage = plainLanguage,
                         now = now,
                         onCopy = onCopy,
                         onShare = onShare,
@@ -272,6 +280,7 @@ private fun NotamCard(
     isNew: Boolean,
     location: String,
     zone: ZoneId?,
+    plainLanguage: Boolean,
     now: Instant,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
@@ -312,7 +321,11 @@ private fun NotamCard(
                     )
                 }
                 SelectionContainer {
-                    Text(item.text, style = MaterialTheme.typography.bodyMedium)
+                    // Copy and Share give the text as issued
+                    val text = remember(item.text, plainLanguage) {
+                        if (plainLanguage) NotamPlainLanguage.decode(item.text) else item.text
+                    }
+                    Text(text, style = MaterialTheme.typography.bodyMedium)
                 }
                 Column {
                     Detail(NotamDisplay.period(item, zone, now))

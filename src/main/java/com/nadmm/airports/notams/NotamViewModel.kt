@@ -75,9 +75,17 @@ class NotamViewModel(application: Application) : AndroidViewModel(application) {
         this.location = location
         this.zone = zone
         this.subjects = subjects
-        seenBefore = seenStore.seen(location)
+        seenBefore = seenStore.seen(seenKey)
         load(force = false)
     }
+
+    /**
+     * What the NOTAMs seen here are kept under: the location, and the
+     * subjects when only some are shown, so a navaid's screen doesn't mark
+     * the rest at an airport of the same ident as new.
+     */
+    private val seenKey: String
+        get() = listOfNotNull(location, subjects?.map { it.name }?.sorted()?.joinToString(",")).joinToString("/")
 
     fun refresh() {
         if (location != null) load(force = true)
@@ -96,7 +104,7 @@ class NotamViewModel(application: Application) : AndroidViewModel(application) {
                     val items = result.notams.map { NotamItem.from(it, location) }
                         .filter { subjects == null || it.subject in subjects }
                     val keys = items.map { it.key }.toSet()
-                    seenStore.save(location, keys)
+                    seenStore.save(seenKey, keys)
                     NotamState.Loaded(
                         location = location,
                         items = items,
