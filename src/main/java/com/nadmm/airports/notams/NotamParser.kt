@@ -33,6 +33,7 @@ import java.time.format.DateTimeParseException
 object NotamParser {
     private val gson = GsonBuilder()
         .registerTypeAdapter(Int::class.javaPrimitiveType, IntTypeAdapter())
+        .registerTypeAdapter(Int::class.javaObjectType, IntTypeAdapter())
         .registerTypeAdapter(OffsetDateTime::class.java, DateTypeAdapter())
         .create()
 

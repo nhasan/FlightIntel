@@ -70,6 +70,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -287,6 +288,7 @@ private fun NotamCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    var showIcao by rememberSaveable(item.key) { mutableStateOf(false) }
     OutlinedCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -304,6 +306,8 @@ private fun NotamCard(
                     text = { NotamDisplay.asText(item, location, zone, now) },
                     onCopy = onCopy,
                     onShare = onShare,
+                    icaoShown = if (item.icaoText != null) showIcao else null,
+                    onToggleIcao = { showIcao = !showIcao },
                 )
             }
             Column(
@@ -327,7 +331,10 @@ private fun NotamCard(
                     }
                     Text(text, style = MaterialTheme.typography.bodyMedium)
                 }
+                if (showIcao) item.icaoText?.let { IcaoText(it) }
                 Column {
+                    item.schedule?.let { Detail("Schedule: $it") }
+                    NotamDisplay.qLineDetails(item)?.let { Detail(it) }
                     Detail(NotamDisplay.period(item, zone, now))
                     item.issued?.let { issued ->
                         Detail(buildString {
@@ -344,7 +351,14 @@ private fun NotamCard(
 }
 
 @Composable
-private fun NotamMenu(text: () -> String, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
+private fun NotamMenu(
+    text: () -> String,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    /** Whether the ICAO format shows, or null when there's none to show */
+    icaoShown: Boolean?,
+    onToggleIcao: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -357,6 +371,32 @@ private fun NotamMenu(text: () -> String, onCopy: (String) -> Unit, onShare: (St
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Copy") }, onClick = { open = false; onCopy(text()) })
             DropdownMenuItem(text = { Text("Share") }, onClick = { open = false; onShare(text()) })
+            icaoShown?.let { shown ->
+                DropdownMenuItem(
+                    text = { Text(if (shown) "Hide ICAO format" else "Show ICAO format") },
+                    onClick = { open = false; onToggleIcao() },
+                )
+            }
+        }
+    }
+}
+
+/** The whole NOTAM in ICAO format, Q-line and all, set off as written */
+@Composable
+private fun IcaoText(text: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        SelectionContainer {
+            Text(
+                text,
+                modifier = Modifier.padding(8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+            )
         }
     }
 }

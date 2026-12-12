@@ -39,11 +39,17 @@ class Notam {
     var traffic: String? = null
     var purpose: String? = null
     var scope: String? = null
-    var minimumFL = 0
-    var maximumFL = 0
+    /** The Q-line's lower and upper flight levels: 0 and 999 for all */
+    var minimumFL: Int? = null
+    var maximumFL: Int? = null
     var latitude: String? = null
     var longitude: String? = null
-    var radius = 0
+    /** In NM, about [coordinates] */
+    var radius: Int? = null
+    /** The Q-line's centre, such as 3902N08440W */
+    var coordinates: String? = null
+    /** The whole NOTAM in ICAO format, Q-line and all */
+    var icaoText: String? = null
     var classification: String? = null
     var schedule: String? = null
     var xovernotamID: String? = null
