@@ -28,6 +28,7 @@
     <string name="search">Search</string>
     <string name="nearby_wx">Nearby Wx Stations</string>
     <string name="search_hint">Search airports</string>
+    <string name="clear_text">Clear text</string>
     <string name="clear_recent_searches">Clear recent searches</string>
     <string name="download_installed">Currently installed</string>
     <string name="download_available">Available for download</string>
@@ -165,7 +166,6 @@
     <string name="time_flown">Time Flown</string>
     <string name="flight_time">Flight Time</string>
     <string name="distance_flown">Distance Flown</string>
-    <string name="ground_speed">Ground Speed</string>
     <string name="station_altitude">Station Altitude</string>
     <string name="total_fuel">Total Fuel</string>
     <string name="total_weight">Total Weight</string>

@@ -32,33 +32,6 @@
     <item type="id" name="TIME_CLOCKS" />
     <item type="id" name="TIME_STOPWATCH" />
     <item type="id" name="TIME_COUNTDOWN" />
-    <item type="id" name="E6B_UNIT_CONVERSIONS" />
-    <item type="id" name="E6B_WIND_CALCS" />
-    <item type="id" name="E6B_CROSS_WIND" />
-    <item type="id" name="E6B_WIND_TRIANGLE_WIND" />
-    <item type="id" name="E6B_WIND_TRIANGLE_HDG_GS" />
-    <item type="id" name="E6B_WIND_TRIANGLE_CRS_GS" />
-    <item type="id" name="E6B_ALTIMETRY" />
-    <item type="id" name="E6B_ALTIMETRY_ISA" />
-    <item type="id" name="E6B_ALTIMETRY_ALTITUDES" />
-    <item type="id" name="E6B_ALTIMETRY_TAS" />
-    <item type="id" name="E6B_ALTIMETRY_OAT" />
-    <item type="id" name="E6B_ALTIMETRY_TA" />
-    <item type="id" name="E6B_ALTIMETRY_MACH" />
-    <item type="id" name="E6B_TIME_SPEED_DISTANCE" />
-    <item type="id" name="E6B_TSD_TIME" />
-    <item type="id" name="E6B_TSD_SPEED" />
-    <item type="id" name="E6B_TSD_DISTANCE" />
-    <item type="id" name="E6B_FUEL_CALCS" />
-    <item type="id" name="E6B_FUEL_ENDURANCE" />
-    <item type="id" name="E6B_FUEL_TOTAL_BURNED" />
-    <item type="id" name="E6B_FUEL_BURN_RATE" />
-    <item type="id" name="E6B_FUEL_SPECIFIC_RANGE" />
-    <item type="id" name="E6B_FUEL_WEIGHTS" />
-    <item type="id" name="E6B_CLIMB_DESCENT" />
-    <item type="id" name="E6B_CLIMB_DESCENT_REQCLIMB" />
-    <item type="id" name="E6B_CLIMB_DESCENT_REQDSCNT" />
-    <item type="id" name="E6B_CLIMB_DESCENT_TOPDSCNT" />
     <item type="id" name="TAG_VIEW_HOLDER" />
     <item type="id" name="TAG_STATION_ID" />
     <item type="id" name="AUTOHIDE_OFFSET" />

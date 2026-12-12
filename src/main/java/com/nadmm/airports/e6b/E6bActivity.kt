@@ -19,17 +19,14 @@
 package com.nadmm.airports.e6b
 
 import android.os.Bundle
+import androidx.core.os.bundleOf
 import com.nadmm.airports.FragmentActivityBase
-import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
 
 class E6bActivity : FragmentActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val args = Bundle()
-        args.putString(FRAGMENT_TAG_EXTRA, R.id.CATEGORY_MAIN.toString())
-        args.putInt(ListMenuFragment.MENU_ID, R.id.CATEGORY_MAIN)
-        addFragment(E6bMenuFragment::class.java, args)
+        addFragment(E6bMenuFragment::class.java, bundleOf(E6B_KEY to E6bMenus.main.key))
     }
 
     override val selfNavDrawerItem: Int
