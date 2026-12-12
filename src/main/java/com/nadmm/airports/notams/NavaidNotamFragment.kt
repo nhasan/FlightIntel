@@ -28,7 +28,10 @@ class NavaidNotamFragment : NotamFragmentBase() {
         super.onViewCreated(view, savedInstanceState)
         val args = arguments ?: return
         val id = args.getString(Nav1.NAVAID_ID) ?: return
-        setActionBarTitle("$id ${args.getString(Nav1.NAVAID_TYPE)} - NOTAMs")
-        showNotams(id, zone = null, subjects = setOf(NotamSubject.NAVAIDS))
+        // Such as YARDLEY VOR/DME
+        val name = listOfNotNull(args.getString(Nav1.NAVAID_NAME), args.getString(Nav1.NAVAID_TYPE))
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        showNotams(id, name, zone = null, subjects = setOf(NotamSubject.NAVAIDS))
     }
 }
