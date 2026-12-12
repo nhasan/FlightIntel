@@ -1,0 +1,328 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.notams
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.R
+import com.nadmm.airports.ui.Note
+import com.nadmm.airports.utils.TimeUtils
+import kotlinx.coroutines.delay
+import java.time.Instant
+
+/** Which NOTAMs the chips at the top show */
+private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("In effect"), UPCOMING("Upcoming") }
+
+/**
+ * NOTAMs grouped by what they're about, each group able to fold away, with
+ * chips to show only those in effect or those to come. [onCopy] and
+ * [onShare] are offered for each NOTAM. [onScrolledDown] hears whether the
+ * list is scrolled down from its top, so a pull down there scrolls it.
+ */
+@Composable
+fun NotamScreen(
+    state: NotamState,
+    onRetry: () -> Unit,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    onScrolledDown: (Boolean) -> Unit = {},
+) {
+    when (state) {
+        NotamState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        is NotamState.Failed -> Column(
+            Modifier.fillMaxSize().padding(dimensionResource(R.dimen.item_padding)),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Note("Couldn't get the NOTAMs: ${state.error}")
+            Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text("Try again") }
+        }
+        is NotamState.Loaded -> LoadedNotams(state, onCopy, onShare, onScrolledDown)
+    }
+}
+
+@Composable
+private fun LoadedNotams(
+    state: NotamState.Loaded,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    onScrolledDown: (Boolean) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.canScrollBackward }.collect(onScrolledDown)
+    }
+    // Statuses such as "Ends in 40 min" keep up with the clock
+    val now by produceState(Instant.now()) {
+        while (true) {
+            delay(60_000)
+            value = Instant.now()
+        }
+    }
+    var filter by rememberSaveable { mutableStateOf(NotamFilter.ALL) }
+    var folded by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val padding = dimensionResource(R.dimen.item_padding)
+    val inEffect = state.items.count { NotamDisplay.timing(it, now) == NotamTiming.IN_EFFECT }
+    val shown = state.items.filter {
+        when (filter) {
+            NotamFilter.ALL -> true
+            NotamFilter.IN_EFFECT -> NotamDisplay.timing(it, now) == NotamTiming.IN_EFFECT
+            NotamFilter.UPCOMING -> NotamDisplay.timing(it, now) == NotamTiming.UPCOMING
+        }
+    }
+    val groups = remember(shown, now) { NotamDisplay.arrange(shown, now) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
+        state = listState,
+        contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            .asPaddingValues(),
+    ) {
+        item(key = "updated") {
+            Column(Modifier.padding(horizontal = padding, vertical = 8.dp)) {
+                Note("Updated ${TimeUtils.formatElapsedTime(state.fetchedAt.toEpochMilli())}")
+                state.error?.let {
+                    Note(
+                        "Couldn't refresh: $it",
+                        Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+        item(key = "filters") {
+            Row(
+                Modifier.padding(horizontal = padding),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                NotamFilter.entries.forEach {
+                    val count = when (it) {
+                        NotamFilter.ALL -> state.items.size
+                        NotamFilter.IN_EFFECT -> inEffect
+                        NotamFilter.UPCOMING -> state.items.size - inEffect
+                    }
+                    FilterChip(
+                        selected = filter == it,
+                        onClick = { filter = it },
+                        label = { Text("${it.label} $count") },
+                    )
+                }
+            }
+        }
+        if (groups.isEmpty()) {
+            item(key = "none") {
+                Note(
+                    if (state.items.isEmpty()) "No NOTAMs" else "None ${filter.label.lowercase()}",
+                    Modifier.padding(padding),
+                )
+            }
+        }
+        groups.forEach { (subject, items) ->
+            val open = subject.name !in folded
+            item(key = subject.name) {
+                GroupHeader(subject.title, items.size, open) {
+                    folded = if (open) folded + subject.name else folded - subject.name
+                }
+            }
+            if (open) {
+                items(items, key = { it.key }) { item ->
+                    NotamCard(
+                        item = item,
+                        isNew = item.key in state.newKeys,
+                        state = state,
+                        now = now,
+                        onCopy = onCopy,
+                        onShare = onShare,
+                        modifier = Modifier.padding(horizontal = padding, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupHeader(title: String, count: Int, open: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(horizontal = dimensionResource(R.dimen.item_padding), vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "$title ($count)",
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Icon(
+            painterResource(R.drawable.ic_outline_expand_more_24),
+            contentDescription = if (open) "Fold $title" else "Show $title",
+            modifier = Modifier.rotate(if (open) 180f else 0f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun NotamCard(
+    item: NotamItem,
+    isNew: Boolean,
+    state: NotamState.Loaded,
+    now: Instant,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedCard(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 12.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    buildString {
+                        append(item.number)
+                        item.icaoNumber?.let { append(" (").append(it).append(')') }
+                        item.otherLocation?.let { append(" · ").append(it) }
+                    },
+                    modifier = Modifier.weight(1f).padding(top = 12.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                NotamMenu(
+                    text = { NotamDisplay.asText(item, state.location, now) },
+                    onCopy = onCopy,
+                    onShare = onShare,
+                )
+            }
+            Column(
+                Modifier.padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (isNew) Badge("New", colors.primary, colors.onPrimary)
+                    item.restriction?.let { Badge(it.label, colors.errorContainer, colors.onErrorContainer) }
+                    val upcoming = NotamDisplay.timing(item, now) == NotamTiming.UPCOMING
+                    Badge(
+                        NotamDisplay.status(item, now),
+                        if (upcoming) colors.tertiaryContainer else colors.secondaryContainer,
+                        if (upcoming) colors.onTertiaryContainer else colors.onSecondaryContainer,
+                    )
+                }
+                SelectionContainer {
+                    Text(item.text, style = MaterialTheme.typography.bodyMedium)
+                }
+                Column {
+                    Detail(NotamDisplay.periodUtc(item, now))
+                    state.zone?.let { Detail(NotamDisplay.periodLocal(item, it, now)) }
+                    item.issued?.let { issued ->
+                        Detail(buildString {
+                            append("Issued ").append(NotamDisplay.utc(issued, now))
+                            item.updated?.takeIf { it != issued }?.let { append(", updated ").append(NotamDisplay.utc(it, now)) }
+                        })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotamMenu(text: () -> String, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                painterResource(R.drawable.ic_outline_more_vert_24),
+                contentDescription = "More for this NOTAM",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Copy") }, onClick = { open = false; onCopy(text()) })
+            DropdownMenuItem(text = { Text("Share") }, onClick = { open = false; onShare(text()) })
+        }
+    }
+}
+
+@Composable
+private fun Badge(label: String, container: Color, content: Color) {
+    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small) {
+        Text(label, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun Detail(text: String) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Start,
+    )
+}
