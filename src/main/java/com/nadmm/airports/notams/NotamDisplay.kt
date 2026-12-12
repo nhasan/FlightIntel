@@ -73,6 +73,17 @@ data class NotamItem(
     val issued: Instant?,
     val updated: Instant?,
     val restriction: NotamRestriction?,
+    /** Item D: when, within its period, it's in effect, such as SAT 1730-2359 */
+    val schedule: String? = null,
+    /** From the Q-line: I, V or IV, for IFR, VFR or both */
+    val traffic: String? = null,
+    /** From the Q-line: the lower and upper flight levels, 0 and 999 for all */
+    val lowerFl: Int? = null,
+    val upperFl: Int? = null,
+    /** From the Q-line: the radius in NM of the area it covers */
+    val radiusNm: Int? = null,
+    /** The whole NOTAM in ICAO format, when it's given */
+    val icaoText: String? = null,
 ) {
     companion object {
         private val closed = Regex("(?<![A-Z0-9/])CLSD(?![A-Z0-9/])")
@@ -99,6 +110,12 @@ data class NotamItem(
                     outOfService.containsMatchIn(text) -> NotamRestriction.OUT_OF_SERVICE
                     else -> null
                 },
+                schedule = NotamDisplay.schedule(notam.schedule),
+                traffic = notam.traffic?.trim()?.ifEmpty { null },
+                lowerFl = notam.minimumFL,
+                upperFl = notam.maximumFL,
+                radiusNm = notam.radius,
+                icaoText = notam.icaoText?.trim()?.ifEmpty { null },
             )
         }
     }
@@ -203,6 +220,40 @@ object NotamDisplay {
         listOfNotNull(count?.toString(), fetchedAt?.let { age(it, now) })
 
     const val SEPARATOR = " · "
+
+    /**
+     * Item D as pilots read it: NMS gives some as a description and the ICAO
+     * form, Daily:1100-0001~DLY 1100-0001, of which this keeps DLY 1100-0001.
+     */
+    fun schedule(raw: String?): String? = raw?.substringAfter('~')?.trim()?.ifEmpty { null }
+
+    /**
+     * What the Q-line tells beyond the usual, or null when nothing does:
+     * the levels when they aren't the surface to unlimited, SFC – FL030;
+     * IFR only or VFR only; and a radius other than the usual 5 NM.
+     */
+    fun qLineDetails(item: NotamItem): String? {
+        val parts = buildList {
+            val lower = item.lowerFl
+            val upper = item.upperFl
+            if (lower != null && upper != null && (lower != 0 || upper != 999)) {
+                add("${flightLevel(lower)} – ${flightLevel(upper)}")
+            }
+            when (item.traffic) {
+                "I" -> add("IFR only")
+                "V" -> add("VFR only")
+            }
+            item.radiusNm?.takeIf { it != 5 && it > 0 }?.let { add("$it NM radius") }
+        }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(SEPARATOR)
+    }
+
+    /** SFC for 0, UNL for 999, else FL030 */
+    private fun flightLevel(level: Int) = when (level) {
+        0 -> "SFC"
+        999 -> "UNL"
+        else -> String.format(Locale.US, "FL%03d", level)
+    }
 
     /** NOTAMs not seen on the last visit; none on the first */
     fun newKeys(seenBefore: Set<String>?, current: Set<String>): Set<String> =

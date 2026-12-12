@@ -193,4 +193,46 @@ class NotamDisplayTest {
         assertEquals("0 · just now", NotamDisplay.subtitle(" ", 0, now.minusSeconds(30), now))
         assertEquals("2 h ago", NotamDisplay.age(now.minusSeconds(2 * 3600 + 120), now))
     }
+
+    @Test
+    fun detailsFromTheApi() {
+        // As FlightIntel-api sends them: numbers as strings, nulls where none
+        val json = """
+            [
+              {"classification": "DOM", "notamID": "12/060", "location": "CVG", "text": "RWY 18C/36C CLSD",
+               "effectiveStart": "2026-12-17T14:00:00.000Z", "effectiveEnd": "2026-12-17T22:00:00.000Z",
+               "estimatedEnd": "N", "issued": "2026-12-12T16:27:00.000Z", "lastUpdated": "2026-12-12T16:27:00.000Z",
+               "schedule": "Daily:1400-2200~DLY 1400-2200", "selectionCode": "QMRLC", "traffic": "IV",
+               "minimumFL": "000", "maximumFL": "999", "coordinates": "3902N08440W", "radius": "5",
+               "icaoText": "12/060 NOTAMN\nQ) KZID/QMRLC/IV/NBO/A/000/999/3902N08440W005\nE) RWY 18C/36C CLSD"},
+              {"classification": "DOM", "notamID": "12/061", "location": "CVG", "text": "AIRSPACE UAS",
+               "effectiveStart": "2026-12-17T14:00:00.000Z", "effectiveEnd": null, "estimatedEnd": "N",
+               "issued": "2026-12-12T16:27:00.000Z", "minimumFL": null, "maximumFL": null, "radius": null}
+            ]
+        """.trimIndent()
+        val (rwy, uas) = NotamParser.parse(json.byteInputStream()).map { NotamItem.from(it, "CVG") }
+        assertEquals("DLY 1400-2200", rwy.schedule)
+        assertEquals(0, rwy.lowerFl)
+        assertEquals(999, rwy.upperFl)
+        assertEquals(5, rwy.radiusNm)
+        assertEquals("IV", rwy.traffic)
+        assertEquals(true, rwy.icaoText!!.startsWith("12/060 NOTAMN\nQ) KZID"))
+        // The usual levels, traffic and radius say nothing
+        assertNull(NotamDisplay.qLineDetails(rwy))
+        // None given
+        assertNull(uas.lowerFl)
+        assertNull(uas.icaoText)
+        assertNull(NotamDisplay.qLineDetails(uas))
+    }
+
+    @Test
+    fun qLineDetails() {
+        val base = items[2]
+        assertEquals("SFC – FL030 · VFR only · 3 NM radius",
+            NotamDisplay.qLineDetails(base.copy(lowerFl = 0, upperFl = 30, traffic = "V", radiusNm = 3)))
+        assertEquals("FL180 – UNL · IFR only", NotamDisplay.qLineDetails(base.copy(lowerFl = 180, upperFl = 999, traffic = "I")))
+        assertNull(NotamDisplay.qLineDetails(base.copy(lowerFl = 0, upperFl = 999, traffic = "IV", radiusNm = 5)))
+        assertEquals("SAT 1730-2359", NotamDisplay.schedule("SAT 1730-2359"))
+        assertNull(NotamDisplay.schedule(" "))
+    }
 }
