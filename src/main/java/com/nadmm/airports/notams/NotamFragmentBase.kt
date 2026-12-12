@@ -30,6 +30,8 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.FragmentBase
@@ -44,6 +46,8 @@ import java.time.ZoneId
 abstract class NotamFragmentBase : FragmentBase() {
     private val model: NotamViewModel by viewModels()
     private var listScrolledDown = false
+    // The setting may change in Settings while this screen is behind it
+    private var showLocalTime by mutableStateOf(false)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -62,13 +66,22 @@ abstract class NotamFragmentBase : FragmentBase() {
             onRetry = model::refresh,
             onCopy = ::copy,
             onShare = ::share,
+            showLocalTime = showLocalTime,
             onScrolledDown = { listScrolledDown = it },
         )
     }
 
     override fun canSwipeRefreshChildScrollUp() = listScrolledDown
 
-    /** Shows the NOTAMs at [location], their times also in [zone], and only those about [subjects] when given */
+    override fun onResume() {
+        super.onResume()
+        showLocalTime = activityBase.prefShowLocalTime
+    }
+
+    /**
+     * Shows the NOTAMs at [location], only those about [subjects] when given.
+     * [zone] is where their local times are, when the setting asks for them.
+     */
     protected fun showNotams(location: String, zone: ZoneId?, subjects: Set<NotamSubject>? = null) {
         model.start(location, zone, subjects)
     }

@@ -73,6 +73,7 @@ import com.nadmm.airports.ui.Note
 import com.nadmm.airports.utils.TimeUtils
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.ZoneId
 
 /** Which NOTAMs the chips at the top show */
 private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("In effect"), UPCOMING("Upcoming") }
@@ -80,8 +81,10 @@ private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("In ef
 /**
  * NOTAMs grouped by what they're about, each group able to fold away, with
  * chips to show only those in effect or those to come. [onCopy] and
- * [onShare] are offered for each NOTAM. [onScrolledDown] hears whether the
- * list is scrolled down from its top, so a pull down there scrolls it.
+ * [onShare] are offered for each NOTAM. Times are in UTC, or with
+ * [showLocalTime], in the location's time zone, else the device's.
+ * [onScrolledDown] hears whether the list is scrolled down from its top, so
+ * a pull down there scrolls it.
  */
 @Composable
 fun NotamScreen(
@@ -89,6 +92,7 @@ fun NotamScreen(
     onRetry: () -> Unit,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    showLocalTime: Boolean = false,
     onScrolledDown: (Boolean) -> Unit = {},
 ) {
     when (state) {
@@ -103,13 +107,20 @@ fun NotamScreen(
             Note("Couldn't get the NOTAMs: ${state.error}")
             Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text("Try again") }
         }
-        is NotamState.Loaded -> LoadedNotams(state, onCopy, onShare, onScrolledDown)
+        is NotamState.Loaded -> LoadedNotams(
+            state = state,
+            zone = if (showLocalTime) state.zone ?: ZoneId.systemDefault() else null,
+            onCopy = onCopy,
+            onShare = onShare,
+            onScrolledDown = onScrolledDown,
+        )
     }
 }
 
 @Composable
 private fun LoadedNotams(
     state: NotamState.Loaded,
+    zone: ZoneId?,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onScrolledDown: (Boolean) -> Unit,
@@ -194,7 +205,8 @@ private fun LoadedNotams(
                     NotamCard(
                         item = item,
                         isNew = item.key in state.newKeys,
-                        state = state,
+                        location = state.location,
+                        zone = zone,
                         now = now,
                         onCopy = onCopy,
                         onShare = onShare,
@@ -234,7 +246,8 @@ private fun GroupHeader(title: String, count: Int, open: Boolean, onToggle: () -
 private fun NotamCard(
     item: NotamItem,
     isNew: Boolean,
-    state: NotamState.Loaded,
+    location: String,
+    zone: ZoneId?,
     now: Instant,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
@@ -255,7 +268,7 @@ private fun NotamCard(
                     fontWeight = FontWeight.Bold,
                 )
                 NotamMenu(
-                    text = { NotamDisplay.asText(item, state.location, now) },
+                    text = { NotamDisplay.asText(item, location, zone, now) },
                     onCopy = onCopy,
                     onShare = onShare,
                 )
@@ -278,12 +291,13 @@ private fun NotamCard(
                     Text(item.text, style = MaterialTheme.typography.bodyMedium)
                 }
                 Column {
-                    Detail(NotamDisplay.periodUtc(item, now))
-                    state.zone?.let { Detail(NotamDisplay.periodLocal(item, it, now)) }
+                    Detail(NotamDisplay.period(item, zone, now))
                     item.issued?.let { issued ->
                         Detail(buildString {
-                            append("Issued ").append(NotamDisplay.utc(issued, now))
-                            item.updated?.takeIf { it != issued }?.let { append(", updated ").append(NotamDisplay.utc(it, now)) }
+                            append("Issued ").append(NotamDisplay.time(issued, zone, now))
+                            item.updated?.takeIf { it != issued }?.let {
+                                append(", updated ").append(NotamDisplay.time(it, zone, now))
+                            }
                         })
                     }
                 }

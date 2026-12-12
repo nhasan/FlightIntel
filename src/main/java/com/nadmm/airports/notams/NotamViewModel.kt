@@ -34,8 +34,8 @@ sealed interface NotamState {
     data object Loading : NotamState
 
     /**
-     * [items] at [location], as of [fetchedAt], with times also given in
-     * [zone] when it's known. [newKeys] are those not seen on the last
+     * [items] at [location], as of [fetchedAt]. [zone] is the location's
+     * time zone, when it's known, for local times. [newKeys] are those not seen on the last
      * visit. [error] says why they couldn't be refreshed, when they couldn't.
      */
     data class Loaded(

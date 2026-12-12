@@ -142,41 +142,39 @@ object NotamDisplay {
         else -> "${d.toDays()} d"
     }
 
-    /** When it's in effect, in UTC: 12 Dec 04:08Z – 12 Dec 12:00Z */
-    fun periodUtc(item: NotamItem, now: Instant): String = period(item) { utc(it, now) }
-
     /**
-     * The same in [zone], each time with its zone, as daylight saving may
-     * start or end between them: 11 Dec 23:08 EST – 12 Dec 07:00 EST. An
-     * estimated end is marked on the UTC line only.
+     * When it's in effect: in UTC, 12 Dec 04:08Z – 12 Dec 12:00Z, or in
+     * [zone], each time with its zone, as daylight saving may start or end
+     * between them: 11 Dec 23:08 EST – 12 Dec 07:00 EST.
      */
-    fun periodLocal(item: NotamItem, zone: ZoneId, now: Instant): String {
-        val sameYear = DateTimeFormatter.ofPattern("d MMM HH:mm zzz", Locale.US).withZone(zone)
-        val withYear = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm zzz", Locale.US).withZone(zone)
-        val year = now.atZone(zone).year
-        return period(item, markEstimate = false) { (if (it.atZone(zone).year == year) sameYear else withYear).format(it) }
-    }
-
-    private fun period(item: NotamItem, markEstimate: Boolean = true, format: (Instant) -> String): String {
-        val start = item.start?.let(format) ?: "now"
+    fun period(item: NotamItem, zone: ZoneId?, now: Instant): String {
+        val start = item.start?.let { time(it, zone, now) } ?: "now"
         val end = when {
             item.end == null -> "permanent"
-            item.estimatedEnd && markEstimate -> "${format(item.end)} est."
-            else -> format(item.end)
+            item.estimatedEnd -> "${time(item.end, zone, now)} est."
+            else -> time(item.end, zone, now)
         }
         return "$start – $end"
     }
 
-    fun utc(time: Instant, now: Instant): String =
-        (if (time.atZone(ZoneOffset.UTC).year == now.atZone(ZoneOffset.UTC).year) utcFormat else utcFormatWithYear)
-            .format(time)
+    /** [time] in UTC, 12 Dec 04:08Z, or in [zone], 11 Dec 23:08 EST; with the year when it isn't this one */
+    fun time(time: Instant, zone: ZoneId?, now: Instant): String {
+        val z = zone ?: ZoneOffset.UTC
+        val withYear = time.atZone(z).year != now.atZone(z).year
+        val format = when {
+            zone == null -> if (withYear) utcFormatWithYear else utcFormat
+            withYear -> DateTimeFormatter.ofPattern("d MMM yyyy HH:mm zzz", Locale.US).withZone(zone)
+            else -> DateTimeFormatter.ofPattern("d MMM HH:mm zzz", Locale.US).withZone(zone)
+        }
+        return format.format(time)
+    }
 
-    /** The NOTAM as text to copy or share */
-    fun asText(item: NotamItem, location: String, now: Instant): String = buildString {
+    /** The NOTAM as text to copy or share, its times in UTC or [zone] */
+    fun asText(item: NotamItem, location: String, zone: ZoneId?, now: Instant): String = buildString {
         append(item.otherLocation ?: location).append(' ').append(item.number)
         item.icaoNumber?.let { append(" (").append(it).append(')') }
         append(" - ").append(item.text).append('\n')
-        append(periodUtc(item, now))
+        append(period(item, zone, now))
     }
 
     /** NOTAMs not seen on the last visit; none on the first */
