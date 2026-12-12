@@ -111,6 +111,13 @@ abstract class FragmentBase : Fragment(), IRefreshable {
     override fun requestDataRefresh() {}
 
     /**
+     * Whether the page can scroll up, so a pull down scrolls it rather than
+     * refreshing. A view that scrolls tells the refresh layout itself as the
+     * drag starts; a Compose list does so too late, so its fragment answers here.
+     */
+    open fun canSwipeRefreshChildScrollUp(): Boolean = false
+
+    /**
      * False for a page, such as a map, that takes every drag itself and so
      * never scrolls the toolbar away; the toolbar then stays put, and the page
      * ends at the bottom of the screen rather than below it.

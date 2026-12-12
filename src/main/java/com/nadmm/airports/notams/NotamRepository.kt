@@ -1,0 +1,89 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.notams
+
+import android.content.Context
+import android.text.format.DateUtils
+import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.SystemUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.net.URL
+import java.time.Instant
+
+/** What [NotamRepository.load] got */
+sealed interface NotamResult {
+    /** [notams] as of [fetchedAt]; [error] says why newer ones couldn't be had, when they couldn't */
+    data class Loaded(val notams: List<Notam>, val fetchedAt: Instant, val error: String? = null) : NotamResult
+
+    /** None could be had, for the reason in [error] */
+    data class Failed(val error: String) : NotamResult
+}
+
+/**
+ * NOTAMs for a location from FlightIntel-api, kept on the device a while:
+ * a copy younger than [MAX_AGE] serves unless a refresh is asked for, and
+ * an older one serves when no newer one can be had.
+ */
+class NotamRepository(private val context: Context) {
+    private val dir: File by lazy { SystemUtils.getExternalDir(context, DIR_NAME) }
+
+    suspend fun load(location: String, force: Boolean): NotamResult = withContext(Dispatchers.IO) {
+        removeOld()
+        val file = File(dir, "NOTAM_$location.json")
+        val age = System.currentTimeMillis() - file.lastModified()
+        if (!force && file.exists() && age < MAX_AGE) {
+            readOrNull(file)?.let { return@withContext it }
+        }
+        try {
+            val download = File(dir, "NOTAM_$location.json.part")
+            val url = URL("https://api.flightintel.com/notams/$location")
+            if (!NetworkUtils.doHttpGet(context, url, download, null, null, null)) {
+                throw IOException("No network connection")
+            }
+            if (!download.renameTo(file)) throw IOException("Couldn't keep the NOTAMs")
+            readOrNull(file) ?: throw IOException("The NOTAMs couldn't be read")
+        } catch (e: Exception) {
+            val reason = e.message?.takeIf { it.isNotBlank() } ?: "The server didn't answer"
+            readOrNull(file)?.copy(error = reason) ?: NotamResult.Failed(reason)
+        }
+    }
+
+    private fun readOrNull(file: File): NotamResult.Loaded? = try {
+        if (!file.exists()) null
+        else NotamResult.Loaded(file.inputStream().use(NotamParser::parse), Instant.ofEpochMilli(file.lastModified()))
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Copies too old to serve even when no newer one can be had */
+    private fun removeOld() {
+        val now = System.currentTimeMillis()
+        dir.listFiles()?.filter { now - it.lastModified() > MAX_KEEP }?.forEach { it.delete() }
+    }
+
+    companion object {
+        private const val DIR_NAME = "notam"
+        private const val MAX_AGE = 15 * DateUtils.MINUTE_IN_MILLIS
+        private const val MAX_KEEP = DateUtils.DAY_IN_MILLIS
+    }
+}

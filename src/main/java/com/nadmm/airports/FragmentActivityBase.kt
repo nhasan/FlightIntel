@@ -42,4 +42,7 @@ abstract class FragmentActivityBase : ActivityBase() {
         mCurFragment?.requestDataRefresh()
     }
 
+    override fun canSwipeRefreshChildScrollUp(): Boolean =
+        mCurFragment?.canSwipeRefreshChildScrollUp() ?: false
+
 }

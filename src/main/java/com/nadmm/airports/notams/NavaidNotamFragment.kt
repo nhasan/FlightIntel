@@ -19,43 +19,16 @@
 package com.nadmm.airports.notams
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager.Nav1
 
+/** The NOTAMs about a navaid: those at its ident, about navaids */
 class NavaidNotamFragment : NotamFragmentBase() {
-    private var mId: String? = null
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? {
-        val view = inflater.inflate(R.layout.airport_notam_view, container, false)
-        return createContentView(view)
-    }
-
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val args = arguments
-        if (args != null) {
-            mId = args.getString(Nav1.NAVAID_ID)
-            val navaidType = args.getString(Nav1.NAVAID_TYPE)
-            setActionBarTitle("$mId $navaidType - NOTAMs")
-            addCategory("NAV")
-            requestNotams()
-        }
-    }
-
-    private fun requestNotams() {
-        getNotams(mId, false)
-    }
-
-    override fun isRefreshable(): Boolean {
-        return true
-    }
-
-    override fun requestDataRefresh() {
-        getNotams(mId, true)
+        val args = arguments ?: return
+        val id = args.getString(Nav1.NAVAID_ID) ?: return
+        setActionBarTitle("$id ${args.getString(Nav1.NAVAID_TYPE)} - NOTAMs")
+        showNotams(id, zone = null, subjects = setOf(NotamSubject.NAVAIDS))
     }
 }

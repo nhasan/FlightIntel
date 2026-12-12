@@ -18,57 +18,34 @@
  */
 package com.nadmm.airports.notams
 
-import android.database.Cursor
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.lifecycle.lifecycleScope
-import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager.Airports
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.DateTimeException
+import java.time.ZoneId
 
+/** The NOTAMs at an airport, with their times also in the airport's time zone */
 class AirportNotamFragment : NotamFragmentBase() {
-    private var mfaaCode: String? = null
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? {
-        val view = inflater.inflate(R.layout.airport_notam_view, container, false)
-        return createContentView(view)
-    }
-
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        arguments?.getString(Airports.SITE_NUMBER)?.let {
-            viewLifecycleOwner.lifecycleScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    doQuery(it)
+        val siteNumber = arguments?.getString(Airports.SITE_NUMBER) ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val airport = withContext(Dispatchers.IO) {
+                getAirportDetails(siteNumber)?.use { c ->
+                    if (!c.moveToFirst()) return@use null
+                    val faaCode = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))
+                    val zone = c.getString(c.getColumnIndexOrThrow(Airports.TIMEZONE_ID))
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { id -> try { ZoneId.of(id) } catch (_: DateTimeException) { null } }
+                    faaCode to zone
                 }
-                requestNotams(result[0])
-            }
+            } ?: return@launch
+            setActionBarTitle("${airport.first} - NOTAMs")
+            showNotams(airport.first, airport.second)
         }
-    }
-
-    private fun requestNotams(c: Cursor?) {
-        mfaaCode = c!!.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))
-        setActionBarTitle("$mfaaCode - NOTAMs")
-        getNotams(mfaaCode, false)
-    }
-
-    override fun isRefreshable(): Boolean {
-        return true
-    }
-
-    override fun requestDataRefresh() {
-        getNotams(mfaaCode, true)
-    }
-
-    private fun doQuery(siteNumber: String): Array<Cursor?> {
-        val c = getAirportDetails(siteNumber)
-        return arrayOf(c)
     }
 }

@@ -1,0 +1,154 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.notams
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+
+class NotamDisplayTest {
+    private val now = Instant.parse("2026-12-12T04:30:00Z")
+
+    /** As FlightIntel-api sends them, cut down */
+    private val json = """
+        [
+          {"classification": "FDC", "notamID": "6/6816", "xovernotamID": null, "location": "TTN",
+           "text": "IAP TRENTON MERCER, TRENTON, NJ.\nRNAV (GPS) RWY 34, ORIG-E...",
+           "effectiveStart": "2026-08-20T15:40:00.000Z", "effectiveEnd": "2028-08-20T15:40:00.000Z",
+           "estimatedEnd": "Y", "issued": "2026-08-20T15:40:00.000Z"},
+          {"classification": "DOM", "notamID": "12/025", "xovernotamID": "A1234/26", "location": "TTN",
+           "text": "RWY 06/24 CLSD EXC XNG", "effectiveStart": "2026-12-09T12:00:00.000Z",
+           "effectiveEnd": "2026-12-12T05:10:00.000Z", "estimatedEnd": "N", "issued": "2026-12-09T11:00:00.000Z"},
+          {"classification": "DOM", "notamID": "12/031", "xovernotamID": null, "location": "TTN",
+           "text": "AIRSPACE FLTCK ACFT OPS", "effectiveStart": "2026-12-12T07:30:00.000Z",
+           "effectiveEnd": null, "estimatedEnd": "N", "issued": "2026-12-10T17:49:00.000Z"},
+          {"classification": "DOM", "notamID": "11/014", "xovernotamID": null, "location": "N87",
+           "text": "OBST TOWER LGT (ASR 1049863) U/S", "effectiveStart": "2026-11-07T00:00:00.000Z",
+           "effectiveEnd": "2027-01-07T00:00:00.000Z", "estimatedEnd": "N", "issued": "2026-11-07T00:00:00.000Z"}
+        ]
+    """.trimIndent()
+
+    private val items = NotamParser.parse(json.byteInputStream()).map { NotamItem.from(it, "TTN") }
+
+    @Test
+    fun readsWhatTheApiSends() {
+        val fdc = items[0]
+        assertEquals("FDC 6/6816", fdc.number)
+        assertEquals("FDC:6/6816", fdc.key)
+        assertEquals(NotamSubject.PROCEDURES, fdc.subject)
+        assertEquals(true, fdc.estimatedEnd)
+        assertEquals(Instant.parse("2026-08-20T15:40:00Z"), fdc.start)
+        assertEquals("A1234/26", items[1].icaoNumber)
+        assertNull(items[2].end)
+        // At another location, which it names
+        assertEquals("N87", items[3].otherLocation)
+        assertNull(items[0].otherLocation)
+    }
+
+    @Test
+    fun subjectsComeFromTheKeyword() {
+        assertEquals(
+            listOf(NotamSubject.PROCEDURES, NotamSubject.RUNWAYS, NotamSubject.AIRSPACE, NotamSubject.OBSTACLES),
+            items.map { it.subject },
+        )
+        assertEquals(NotamSubject.TAXIWAYS, NotamSubject.of("APRON"))
+        assertEquals(NotamSubject.OTHER, NotamSubject.of("A0332/26"))
+    }
+
+    @Test
+    fun closuresAndOutages() {
+        assertEquals(NotamRestriction.CLOSED, items[1].restriction)
+        assertEquals(NotamRestriction.OUT_OF_SERVICE, items[3].restriction)
+        assertNull(items[2].restriction)
+        // Only as words of their own
+        val notam = Notam().apply { notamID = "1/1"; text = "NAV VOR/DME RWY 06 OTS/TEST" }
+        assertNull(NotamItem.from(notam, "TTN").restriction)
+    }
+
+    @Test
+    fun statuses() {
+        assertEquals("In effect", NotamDisplay.status(items[0], now))
+        assertEquals("Ends in 40 min", NotamDisplay.status(items[1], now))
+        assertEquals("Starts in 3 h", NotamDisplay.status(items[2], now))
+        assertEquals(NotamTiming.UPCOMING, NotamDisplay.timing(items[2], now))
+        val permanent = items[2].copy(start = Instant.parse("2026-12-01T00:00:00Z"))
+        assertEquals("Permanent", NotamDisplay.status(permanent, now))
+        assertEquals("1 min", NotamDisplay.duration(Duration.ofSeconds(20)))
+        assertEquals("47 h", NotamDisplay.duration(Duration.ofMinutes(47 * 60 + 59)))
+        assertEquals("2 d", NotamDisplay.duration(Duration.ofHours(48)))
+    }
+
+    @Test
+    fun inEffectFirstClosuresFirstThenNewest() {
+        val start = Instant.parse("2026-12-01T00:00:00Z")
+        val base = items[1].copy(restriction = null)
+        val older = base.copy(key = "older", start = start)
+        val newer = base.copy(key = "newer", start = start.plusSeconds(3600))
+        val closed = base.copy(key = "closed", start = start.minusSeconds(3600), restriction = NotamRestriction.CLOSED)
+        val later = base.copy(key = "later", start = now.plusSeconds(7200))
+        val soon = base.copy(key = "soon", start = now.plusSeconds(600))
+        val arranged = NotamDisplay.arrange(listOf(later, older, soon, newer, closed), now)
+        assertEquals(listOf("closed", "newer", "older", "soon", "later"), arranged.getValue(NotamSubject.RUNWAYS).map { it.key })
+        // Subjects in their own order
+        assertEquals(
+            listOf(NotamSubject.RUNWAYS, NotamSubject.PROCEDURES, NotamSubject.AIRSPACE, NotamSubject.OBSTACLES),
+            NotamDisplay.arrange(items, now).keys.toList(),
+        )
+    }
+
+    @Test
+    fun times() {
+        assertEquals("9 Dec 12:00Z – 12 Dec 05:10Z", NotamDisplay.periodUtc(items[1], now))
+        assertEquals("20 Aug 15:40Z – 20 Aug 2028 15:40Z est.", NotamDisplay.periodUtc(items[0], now))
+        assertEquals("12 Dec 07:30Z – permanent", NotamDisplay.periodUtc(items[2], now))
+        assertEquals(
+            "9 Dec 07:00 EST – 12 Dec 00:10 EST",
+            NotamDisplay.periodLocal(items[1], ZoneId.of("America/New_York"), now),
+        )
+        // Across the start of daylight saving, and an estimated end marked only in UTC
+        assertEquals(
+            "20 Aug 11:40 EDT – 20 Aug 2028 11:40 EDT",
+            NotamDisplay.periodLocal(items[0], ZoneId.of("America/New_York"), now),
+        )
+        val acrossDst = items[1].copy(end = Instant.parse("2027-03-23T14:01:00Z"))
+        assertEquals(
+            "9 Dec 07:00 EST – 23 Mar 2027 10:01 EDT",
+            NotamDisplay.periodLocal(acrossDst, ZoneId.of("America/New_York"), now),
+        )
+    }
+
+    @Test
+    fun asText() {
+        assertEquals(
+            "TTN 12/025 (A1234/26) - RWY 06/24 CLSD EXC XNG\n9 Dec 12:00Z – 12 Dec 05:10Z",
+            NotamDisplay.asText(items[1], "TTN", now),
+        )
+        assertEquals("N87 11/014", NotamDisplay.asText(items[3], "TTN", now).substringBefore(" - "))
+    }
+
+    @Test
+    fun newSinceTheLastVisit() {
+        assertEquals(emptySet<String>(), NotamDisplay.newKeys(null, setOf("a", "b")))
+        assertEquals(setOf("c"), NotamDisplay.newKeys(setOf("a", "b"), setOf("a", "c")))
+    }
+}

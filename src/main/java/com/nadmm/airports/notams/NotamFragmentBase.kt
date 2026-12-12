@@ -18,202 +18,76 @@
  */
 package com.nadmm.airports.notams
 
-import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import com.google.gson.GsonBuilder
-import com.google.gson.TypeAdapter
-import com.google.gson.stream.JsonReader
-import com.google.gson.stream.JsonToken
-import com.google.gson.stream.JsonWriter
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
-import com.nadmm.airports.utils.CoroutineIntentService
-import com.nadmm.airports.utils.TimeUtils
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
-import java.io.File
-import java.io.FileInputStream
-import java.io.IOException
-import java.io.InputStreamReader
-import java.nio.charset.StandardCharsets
-import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.util.Locale
+import com.nadmm.airports.ui.composeView
+import java.time.ZoneId
 
-open class NotamFragmentBase : FragmentBase() {
-    private val mCategories = ArrayList<String>()
+/**
+ * A screen of NOTAMs at one location. Subclasses find the location, and
+ * call [showNotams] with it.
+ */
+abstract class NotamFragmentBase : FragmentBase() {
+    private val model: NotamViewModel by viewModels()
+    private var listScrolledDown = false
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                CoroutineIntentService.Events.events.filterIsInstance<NotamService.Result>().collect { result ->
-                    val action = result.action
-                    if (NotamService.ACTION_GET_NOTAM == action) {
-                        val path = result.notamPath
-                        if (path != null) {
-                            val location = result.location
-                            val notamFile = File(path)
-                            showNotams(location, notamFile)
-                            isRefreshing = false
-                        }
-                    }
-                }
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View = composeView {
+        val state by model.state.collectAsStateWithLifecycle()
+        val refreshing by model.refreshing.collectAsStateWithLifecycle()
+        LaunchedEffect(refreshing) { isRefreshing = refreshing }
+        LaunchedEffect(state) {
+            (state as? NotamState.Loaded)?.let {
+                setActionBarSubtitle(resources.getQuantityString(R.plurals.notams_found, it.items.size, it.items.size))
             }
         }
-    }
-
-    protected fun getNotams(location: String?, force: Boolean) {
-        val service = Intent(activity, NotamService::class.java)
-        service.action = NotamService.ACTION_GET_NOTAM
-        service.putExtra(NotamService.LOCATION, location)
-        service.putExtra(NotamService.FORCE_REFRESH, force)
-        requireActivity().startService(service)
-    }
-
-    protected fun addCategory(type: String) {
-        mCategories.add(type)
-    }
-
-    @SuppressLint("SetTextI18n")
-    private fun showNotams(location: String?, notamFile: File) {
-        val notams = parseNotams(notamFile)
-        setActionBarSubtitle(
-            resources.getQuantityString(
-                R.plurals.notams_found,
-                notams.size, notams.size
-            )
+        NotamScreen(
+            state,
+            onRetry = model::refresh,
+            onCopy = ::copy,
+            onShare = ::share,
+            onScrolledDown = { listScrolledDown = it },
         )
-        val updated = findViewById<TextView>(R.id.notam_last_updated)
-        updated!!.text = String.format(
-            Locale.US, "Updated %s",
-            TimeUtils.formatElapsedTime(notamFile.lastModified())
-        )
-        val content = findViewById<LinearLayout>(R.id.notam_content_layout)
-        content!!.removeAllViews()
-        for (notam in notams) {
-            addRow(content, formatNotam(location, notam))
-        }
-        setFragmentContentShown(true)
     }
 
-    private fun formatNotam(location: String?, notam: Notam): String {
-        val dtf = DateTimeFormatter.ofPattern("dd MMM HH:mm yyyy", Locale.US)
-        val sb = StringBuilder()
-        if (notam.classification == "FDC") {
-            sb.append("FDC ")
-        }
-        sb.append(notam.notamID)
-        if (notam.xovernotamID?.trim()?.isEmpty() == false) {
-            sb.append(" (")
-            sb.append(notam.xovernotamID)
-            sb.append(")")
-        }
-        sb.append(" - ")
-        if (notam.location != location) {
-            sb.append(notam.location)
-            sb.append(" ")
-        }
-        sb.append(notam.text)
-        if (notam.text?.endsWith(".") == false) {
-            sb.append(".")
-        }
-        sb.append(" ")
-        sb.append(dtf.format(notam.effectiveStart).uppercase(Locale.getDefault()))
-        sb.append(" UNTIL ")
-        if (notam.effectiveEnd != null) {
-            sb.append(dtf.format(notam.effectiveEnd).uppercase(Locale.getDefault()))
-            if (notam.estimatedEnd == "Y") {
-                sb.append(" ESTIMATED")
-            }
-        } else {
-            sb.append("PERM")
-        }
-        sb.append(". CREATED: ")
-        sb.append(dtf.format(notam.issued).uppercase(Locale.getDefault()))
-        if (notam.lastUpdated != null) {
-            sb.append(" UPDATED: ")
-            sb.append(dtf.format(notam.lastUpdated).uppercase(Locale.getDefault()))
-        }
-        return sb.toString()
+    override fun canSwipeRefreshChildScrollUp() = listScrolledDown
+
+    /** Shows the NOTAMs at [location], their times also in [zone], and only those about [subjects] when given */
+    protected fun showNotams(location: String, zone: ZoneId?, subjects: Set<NotamSubject>? = null) {
+        model.start(location, zone, subjects)
     }
 
-    private fun parseNotams(notamFile: File): ArrayList<Notam> {
-        var input: FileInputStream? = null
-        val notams = ArrayList<Notam>()
-        try {
-            val gson = GsonBuilder()
-                .registerTypeAdapter(Int::class.javaPrimitiveType, IntTypeAdapter())
-                .registerTypeAdapter(OffsetDateTime::class.java, DateTypeAdapter())
-                .create()
-            input = FileInputStream(notamFile)
-            val reader = JsonReader(InputStreamReader(input, StandardCharsets.UTF_8))
-            reader.beginArray()
-            while (reader.hasNext()) {
-                val notam = gson.fromJson<Notam>(reader, Notam::class.java)
-                val text = notam.text ?: ""
-                notam.category = text.substring(0, text.indexOf(" ")).trim()
-                if (mCategories.isEmpty() || mCategories.contains(notam.category)) {
-                    notams.add(notam)
-                }
-            }
-            reader.endArray()
-            reader.close()
-        } catch (e: IOException) {
-            e.printStackTrace()
-        } finally {
-            try {
-                input?.close()
-            } catch (_: IOException) {
-            }
+    override fun isRefreshable() = true
+
+    override fun requestDataRefresh() = model.refresh()
+
+    private fun copy(text: String) {
+        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("NOTAM", text))
+        // Android 13 shows its own confirmation
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(requireContext(), "NOTAM copied", Toast.LENGTH_SHORT).show()
         }
-        return notams
     }
 
-    class IntTypeAdapter : TypeAdapter<Int?>() {
-        @Throws(IOException::class)
-        override fun read(reader: JsonReader): Int? {
-            // Allows to parse empty strings
-            if (reader.peek() == JsonToken.NULL) {
-                reader.nextNull()
-                return null
-            }
-            val stringValue = reader.nextString()
-            return try {
-                stringValue.toInt()
-            } catch (_: NumberFormatException) {
-                0
-            }
-        }
-
-        override fun write(out: JsonWriter, value: Int?) {}
-    }
-
-    class DateTypeAdapter : TypeAdapter<OffsetDateTime?>() {
-        @Throws(IOException::class)
-        override fun read(reader: JsonReader): OffsetDateTime? {
-            // Allows to parse empty strings
-            if (reader.peek() == JsonToken.NULL) {
-                reader.nextNull()
-                return null
-            }
-            val stringValue = reader.nextString()
-            return try {
-                OffsetDateTime.parse(stringValue)
-            } catch (_: DateTimeParseException) {
-                null
-            }
-        }
-
-        override fun write(out: JsonWriter, value: OffsetDateTime?) {}
+    private fun share(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, "Share NOTAM"))
     }
 }
