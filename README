@@ -8,4 +8,7 @@ FlightIntel is location-aware and can list airports around a user's location. It
 
 The app requires "Call Phone" permission to allow it to call the phone numbers when you tap on them. You can directly call the phone numbers displayed by simply tapping on them. The application does not make any calls by itself.
 
+Documentation
 
+The project wiki describes how parts of FlightIntel work behind the scenes: https://github.com/nhasan/FlightIntel/wiki
+It starts with NOTAMs, from the FAA's NOTAM Management Service through the server to the app's NOTAM screens: https://github.com/nhasan/FlightIntel/wiki/NOTAMs
