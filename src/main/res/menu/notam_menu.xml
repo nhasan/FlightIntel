@@ -5,4 +5,8 @@
           android:title="@string/refresh"
           android:icon="@drawable/ic_outline_refresh_24"
           app:showAsAction="always" />
+    <item android:id="@+id/menu_notam_plain_language"
+          android:title="@string/notam_plain_language"
+          android:checkable="true"
+          app:showAsAction="never" />
 </menu>

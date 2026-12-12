@@ -1,0 +1,167 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.notams
+
+/**
+ * NOTAM text with its contractions written out, as the FAA's NOTAM
+ * contractions have them: TWY D HLDG PSN SIGN LGT U/S reads TAXIWAY D
+ * HOLDING POSITION SIGN LIGHT UNSERVICEABLE. Only words of their own are
+ * written out, so idents, coordinates and heights such as 183FT are kept as
+ * they are, and so is the case, as a word that isn't known may be an ident.
+ * Terms pilots know as they are, such as ILS, DA or PAPI, are kept too.
+ */
+object NotamPlainLanguage {
+    private val word = Regex("(?<![A-Z0-9/])[A-Z]+(?:/[A-Z]+)?(?![A-Z0-9/])")
+
+    private val contractions = mapOf(
+        "ABN" to "AERODROME BEACON",
+        "ABV" to "ABOVE",
+        "ACFT" to "AIRCRAFT",
+        "ACT" to "ACTIVE",
+        "AD" to "AERODROME",
+        "ADJ" to "ADJACENT",
+        "AGL" to "ABOVE GROUND LEVEL",
+        "ALS" to "APPROACH LIGHT SYSTEM",
+        "ALT" to "ALTITUDE",
+        "ALTN" to "ALTERNATE",
+        "AMDT" to "AMENDMENT",
+        "APCH" to "APPROACH",
+        "APPROX" to "APPROXIMATELY",
+        "ARPT" to "AIRPORT",
+        "ARR" to "ARRIVAL",
+        "ASPH" to "ASPHALT",
+        "AVBL" to "AVAILABLE",
+        "BCN" to "BEACON",
+        "BCST" to "BROADCAST",
+        "BLW" to "BELOW",
+        "BRKG" to "BRAKING",
+        "BTN" to "BETWEEN",
+        "CL" to "CENTERLINE",
+        "CLSD" to "CLOSED",
+        "COM" to "COMMUNICATIONS",
+        "CONC" to "CONCRETE",
+        "CONT" to "CONTINUOUS",
+        "CRS" to "COURSE",
+        "CTC" to "CONTACT",
+        "CTL" to "CONTROL",
+        "DCMSND" to "DECOMMISSIONED",
+        "DEP" to "DEPARTURE",
+        "DER" to "DEPARTURE END OF RUNWAY",
+        "DLY" to "DAILY",
+        "DSPLCD" to "DISPLACED",
+        "EB" to "EASTBOUND",
+        "EFF" to "EFFECTIVE",
+        "ELEV" to "ELEVATION",
+        "EQUIP" to "EQUIPMENT",
+        "EST" to "ESTIMATED",
+        "EXC" to "EXCEPT",
+        "FAC" to "FACILITY",
+        "FICON" to "FIELD CONDITION",
+        "FLG" to "FLASHING",
+        "FLT" to "FLIGHT",
+        "FLTCK" to "FLIGHT CHECK",
+        "FREQ" to "FREQUENCY",
+        "FRI" to "FRIDAY",
+        "FT" to "FEET",
+        "GND" to "GROUND",
+        "GP" to "GLIDE PATH",
+        "HAZ" to "HAZARD",
+        "HEL" to "HELICOPTER",
+        "HLDG" to "HOLDING",
+        "HR" to "HOUR",
+        "HRS" to "HOURS",
+        "IAP" to "INSTRUMENT APPROACH PROCEDURE",
+        "INBD" to "INBOUND",
+        "INOP" to "INOPERATIVE",
+        "INST" to "INSTRUMENT",
+        "INT" to "INTERSECTION",
+        "INTL" to "INTERNATIONAL",
+        "LGT" to "LIGHT",
+        "LGTD" to "LIGHTED",
+        "LGTS" to "LIGHTS",
+        "LIRL" to "LOW INTENSITY RUNWAY LIGHTS",
+        "MAINT" to "MAINTENANCE",
+        "MIRL" to "MEDIUM INTENSITY RUNWAY LIGHTS",
+        "MON" to "MONDAY",
+        "MSL" to "MEAN SEA LEVEL",
+        "NA" to "NOT AUTHORIZED",
+        "NAV" to "NAVIGATION",
+        "NB" to "NORTHBOUND",
+        "NE" to "NORTHEAST",
+        "NM" to "NAUTICAL MILES",
+        "NW" to "NORTHWEST",
+        "OBSC" to "OBSCURED",
+        "OBST" to "OBSTACLE",
+        "OPS" to "OPERATIONS",
+        "OTS" to "OUT OF SERVICE",
+        "OUBD" to "OUTBOUND",
+        "PAEW" to "PERSONNEL AND EQUIPMENT WORKING",
+        "PCL" to "PILOT CONTROLLED LIGHTING",
+        "PERM" to "PERMANENT",
+        "PJE" to "PARACHUTE JUMPING EXERCISE",
+        "PN" to "PRIOR NOTICE REQUIRED",
+        "PPR" to "PRIOR PERMISSION REQUIRED",
+        "PROC" to "PROCEDURE",
+        "PSN" to "POSITION",
+        "RCLL" to "RUNWAY CENTERLINE LIGHTS",
+        "REIL" to "RUNWAY END IDENTIFIER LIGHTS",
+        "RMNDR" to "REMAINDER",
+        "RTS" to "RETURN TO SERVICE",
+        "RWY" to "RUNWAY",
+        "SAT" to "SATURDAY",
+        "SB" to "SOUTHBOUND",
+        "SE" to "SOUTHEAST",
+        "SFC" to "SURFACE",
+        "SKED" to "SCHEDULED",
+        "SR" to "SUNRISE",
+        "SS" to "SUNSET",
+        "STD" to "STANDARD",
+        "SUN" to "SUNDAY",
+        "SVC" to "SERVICE",
+        "SW" to "SOUTHWEST",
+        "TAX" to "TAXIING",
+        "TDZ" to "TOUCHDOWN ZONE",
+        "TDZL" to "TOUCHDOWN ZONE LIGHTS",
+        "TFC" to "TRAFFIC",
+        "THR" to "THRESHOLD",
+        "THRU" to "THROUGH",
+        "THU" to "THURSDAY",
+        "TIL" to "UNTIL",
+        "TKOF" to "TAKEOFF",
+        "TUE" to "TUESDAY",
+        "TWR" to "TOWER",
+        "TWY" to "TAXIWAY",
+        "TXL" to "TAXILANE",
+        "U/S" to "UNSERVICEABLE",
+        "UAS" to "UNMANNED AIRCRAFT SYSTEM",
+        "UNREL" to "UNRELIABLE",
+        "UNUSBL" to "UNUSABLE",
+        "VIS" to "VISIBILITY",
+        "WB" to "WESTBOUND",
+        "WED" to "WEDNESDAY",
+        "WEF" to "WITH EFFECT FROM",
+        "WI" to "WITHIN",
+        "WIP" to "WORK IN PROGRESS",
+        "WX" to "WEATHER",
+        "XNG" to "CROSSING",
+    )
+
+    fun decode(text: String): String = word.replace(text) { contractions[it.value] ?: it.value }
+}

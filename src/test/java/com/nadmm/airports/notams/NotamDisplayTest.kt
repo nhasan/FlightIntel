@@ -151,6 +151,34 @@ class NotamDisplayTest {
     }
 
     @Test
+    fun endedOnesAreLeftOut() {
+        // 12/025 ends at 05:10Z
+        assertEquals(4, NotamDisplay.current(items, now).size)
+        val later = Instant.parse("2026-12-12T05:10:00Z")
+        assertEquals(listOf("6/6816", "12/031", "11/014"), NotamDisplay.current(items, later).map { it.number.removePrefix("FDC ") })
+    }
+
+    @Test
+    fun plainLanguage() {
+        assertEquals(
+            "TAXIWAY D HOLDING POSITION SIGN SOUTHEAST SIDE FOR APPROACH END RUNWAY 35 LIGHT UNSERVICEABLE",
+            NotamPlainLanguage.decode("TWY D HLDG PSN SIGN SE SIDE FOR APCH END RWY 35 LGT U/S"),
+        )
+        assertEquals("RUNWAY 14/32 CLOSED EXCEPT TAXIING 30MIN PRIOR PERMISSION REQUIRED 617-561-1919",
+            NotamPlainLanguage.decode("RWY 14/32 CLSD EXC TAX 30MIN PPR 617-561-1919"))
+        // Idents, coordinates, heights and pairs such as LNAV/VNAV stay as they are
+        assertEquals(
+            "OBSTACLE CRANE (ASN 2025-ANE-1558-NRA) 422208N0710112W (0.7NM WNW BOS) 183FT (170FT AGL) FLAGGED AND LIGHTED",
+            NotamPlainLanguage.decode("OBST CRANE (ASN 2025-ANE-1558-NRA) 422208N0710112W (0.7NM WNW BOS) 183FT (170FT AGL) FLAGGED AND LGTD")
+                .replace("ABOVE GROUND LEVEL", "AGL"),
+        )
+        assertEquals("LNAV/VNAV DA 364/HAT 353", NotamPlainLanguage.decode("LNAV/VNAV DA 364/HAT 353"))
+        assertEquals("NAVIGATION VOR/DME RUNWAY 06 OTS/TEST", NotamPlainLanguage.decode("NAV VOR/DME RWY 06 OTS/TEST"))
+        assertEquals("SURFACE-400FT ABOVE GROUND LEVEL MONDAY-FRIDAY 1300-2100",
+            NotamPlainLanguage.decode("SFC-400FT AGL MON-FRI 1300-2100"))
+    }
+
+    @Test
     fun newSinceTheLastVisit() {
         assertEquals(emptySet<String>(), NotamDisplay.newKeys(null, setOf("a", "b")))
         assertEquals(setOf("c"), NotamDisplay.newKeys(setOf("a", "b"), setOf("a", "c")))

@@ -109,6 +109,13 @@ object NotamDisplay {
     private val utcFormat = DateTimeFormatter.ofPattern("d MMM HH:mm'Z'", Locale.US).withZone(ZoneOffset.UTC)
     private val utcFormatWithYear = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm'Z'", Locale.US).withZone(ZoneOffset.UTC)
 
+    /**
+     * [items] not yet ended. A copy kept on the device, or a screen left
+     * open, may hold some that have.
+     */
+    fun current(items: List<NotamItem>, now: Instant): List<NotamItem> =
+        items.filter { it.end == null || it.end.isAfter(now) }
+
     fun timing(item: NotamItem, now: Instant): NotamTiming =
         if (item.start != null && item.start.isAfter(now)) NotamTiming.UPCOMING else NotamTiming.IN_EFFECT
 
