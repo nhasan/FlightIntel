@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 import java.time.DateTimeException
 import java.time.ZoneId
 
-/** The NOTAMs at an airport, with their times also in the airport's time zone */
+/** The NOTAMs at an airport; local times are in the airport's time zone */
 class AirportNotamFragment : NotamFragmentBase() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)

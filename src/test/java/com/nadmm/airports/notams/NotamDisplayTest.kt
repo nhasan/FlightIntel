@@ -117,33 +117,37 @@ class NotamDisplayTest {
     }
 
     @Test
-    fun times() {
-        assertEquals("9 Dec 12:00Z – 12 Dec 05:10Z", NotamDisplay.periodUtc(items[1], now))
-        assertEquals("20 Aug 15:40Z – 20 Aug 2028 15:40Z est.", NotamDisplay.periodUtc(items[0], now))
-        assertEquals("12 Dec 07:30Z – permanent", NotamDisplay.periodUtc(items[2], now))
-        assertEquals(
-            "9 Dec 07:00 EST – 12 Dec 00:10 EST",
-            NotamDisplay.periodLocal(items[1], ZoneId.of("America/New_York"), now),
-        )
-        // Across the start of daylight saving, and an estimated end marked only in UTC
-        assertEquals(
-            "20 Aug 11:40 EDT – 20 Aug 2028 11:40 EDT",
-            NotamDisplay.periodLocal(items[0], ZoneId.of("America/New_York"), now),
-        )
+    fun timesInUtc() {
+        assertEquals("9 Dec 12:00Z – 12 Dec 05:10Z", NotamDisplay.period(items[1], null, now))
+        assertEquals("20 Aug 15:40Z – 20 Aug 2028 15:40Z est.", NotamDisplay.period(items[0], null, now))
+        assertEquals("12 Dec 07:30Z – permanent", NotamDisplay.period(items[2], null, now))
+        assertEquals("10 Dec 17:49Z", NotamDisplay.time(items[2].issued!!, null, now))
+    }
+
+    @Test
+    fun timesInAZone() {
+        val eastern = ZoneId.of("America/New_York")
+        assertEquals("9 Dec 07:00 EST – 12 Dec 00:10 EST", NotamDisplay.period(items[1], eastern, now))
+        // An estimated end is marked here too
+        assertEquals("20 Aug 11:40 EDT – 20 Aug 2028 11:40 EDT est.", NotamDisplay.period(items[0], eastern, now))
+        // Each time with its own zone, across the start of daylight saving
         val acrossDst = items[1].copy(end = Instant.parse("2027-03-23T14:01:00Z"))
-        assertEquals(
-            "9 Dec 07:00 EST – 23 Mar 2027 10:01 EDT",
-            NotamDisplay.periodLocal(acrossDst, ZoneId.of("America/New_York"), now),
-        )
+        assertEquals("9 Dec 07:00 EST – 23 Mar 2027 10:01 EDT", NotamDisplay.period(acrossDst, eastern, now))
+        assertEquals("10 Dec 12:49 EST", NotamDisplay.time(items[2].issued!!, eastern, now))
     }
 
     @Test
     fun asText() {
         assertEquals(
             "TTN 12/025 (A1234/26) - RWY 06/24 CLSD EXC XNG\n9 Dec 12:00Z – 12 Dec 05:10Z",
-            NotamDisplay.asText(items[1], "TTN", now),
+            NotamDisplay.asText(items[1], "TTN", null, now),
         )
-        assertEquals("N87 11/014", NotamDisplay.asText(items[3], "TTN", now).substringBefore(" - "))
+        // In the times shown
+        assertEquals(
+            "9 Dec 07:00 EST – 12 Dec 00:10 EST",
+            NotamDisplay.asText(items[1], "TTN", ZoneId.of("America/New_York"), now).substringAfter("\n"),
+        )
+        assertEquals("N87 11/014", NotamDisplay.asText(items[3], "TTN", null, now).substringBefore(" - "))
     }
 
     @Test
