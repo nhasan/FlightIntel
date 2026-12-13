@@ -163,10 +163,7 @@ object NotamGeometry {
         endRun()
         if (shapes.isNotEmpty()) return shapes.distinct()
 
-        val center = qCoordinates?.trim()?.let { qPosition.find(it) }?.let { m ->
-            val (latD, latM, ns, lonD, lonM, ew) = m.destructured
-            position(latD.toDouble(), latM.toDouble(), 0.0, ns, lonD.toDouble(), lonM.toDouble(), 0.0, ew)
-        } ?: return emptyList()
+        val center = qLinePosition(qCoordinates) ?: return emptyList()
         val r = qRadius?.takeIf { it in 1..MAX_RADIUS_NM && it != USUAL_RADIUS_NM } ?: return emptyList()
         return listOf(NotamShape.Circle(center, r.toDouble()))
     }
@@ -214,6 +211,13 @@ object NotamGeometry {
             .filter { it.second <= tolerance }
         return (matches.filter { it.first.airport }.ifEmpty { matches }).minByOrNull { it.second }?.first
     }
+
+    /** The Q-line's position, 3902N08440W, or null */
+    fun qLinePosition(qCoordinates: String?): NotamPosition? =
+        qCoordinates?.trim()?.let { qPosition.find(it) }?.let { m ->
+            val (latD, latM, ns, lonD, lonM, ew) = m.destructured
+            position(latD.toDouble(), latM.toDouble(), 0.0, ns, lonD.toDouble(), lonM.toDouble(), 0.0, ew)
+        }
 
     /** Whether [reference] is within [NEAR_NM] of the [middle] of the [shapes] */
     fun near(reference: NotamPosition, shapes: List<NotamShape>): Boolean {
