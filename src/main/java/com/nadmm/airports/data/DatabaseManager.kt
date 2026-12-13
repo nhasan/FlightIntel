@@ -693,7 +693,14 @@ class DatabaseManager private constructor(private val context: Context) {
         }
     }
 
-    /** The open database of this type, opening them all first if none are; null if it is not installed. */
+    /**
+     * The open database of this type, opening them all first if none are;
+     * null if it is not installed. Synchronized with opening and closing, as
+     * screens ask from their own threads: unsynchronized, one could find the
+     * map part filled while another thread opened the rest, and miss a type
+     * that is installed.
+     */
+    @Synchronized
     fun getDatabase(type: String): SQLiteDatabase? {
         if (databases.isEmpty()) {
             // Open databases if not open already
