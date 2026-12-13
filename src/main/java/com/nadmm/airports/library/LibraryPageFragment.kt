@@ -47,6 +47,7 @@ import com.nadmm.airports.databinding.LibraryDetailViewBinding
 import com.nadmm.airports.databinding.LibraryRowItemBinding
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.utils.forEach
@@ -294,20 +295,20 @@ class LibraryPageFragment : FragmentBase() {
     private fun getBook(name: String) {
         val service = makeServiceIntent(LibraryService.ACTION_GET_BOOK)
         service.putExtra(LibraryService.BOOK_NAME, name)
-        requireActivity().startService(service)
+        ServiceStarter.start(requireActivity(), service)
     }
 
     private fun deleteBook(name: String) {
         val service = makeServiceIntent(LibraryService.ACTION_DELETE_BOOK)
         service.putExtra(LibraryService.BOOK_NAME, name)
-        requireActivity().startService(service)
+        ServiceStarter.start(requireActivity(), service)
     }
 
     private fun checkBooks() {
         val service = makeServiceIntent(LibraryService.ACTION_CHECK_BOOKS)
         val books = ArrayList(mBookRowMap.keys)
         service.putExtra(LibraryService.BOOK_NAMES, books)
-        requireActivity().startService(service)
+        ServiceStarter.start(requireActivity(), service)
     }
 
     private fun makeServiceIntent(action: String): Intent {

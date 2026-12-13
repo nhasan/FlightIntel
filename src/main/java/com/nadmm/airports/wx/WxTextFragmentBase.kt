@@ -28,6 +28,7 @@ import android.widget.ArrayAdapter
 import com.nadmm.airports.R
 import com.nadmm.airports.databinding.ListItemText1Binding
 import com.nadmm.airports.databinding.WxMapDetailViewBinding
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.TextFileViewActivity
 
 abstract class WxTextFragmentBase(
@@ -123,7 +124,7 @@ abstract class WxTextFragmentBase(
                     putExtra(NoaaService.TEXT_TYPE, type)
                 }
             }
-            activity.startService(service)
+            ServiceStarter.start(activity, service)
         }
     }
 

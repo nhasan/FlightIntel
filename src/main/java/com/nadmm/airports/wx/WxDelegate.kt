@@ -25,6 +25,7 @@ import android.util.Log
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.data.DatabaseManager.Wxs
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.ServiceStarter
 
 class WxDelegate(private val fragment: FragmentBase) {
     private val stationIds = ArrayList<String>()
@@ -58,7 +59,7 @@ class WxDelegate(private val fragment: FragmentBase) {
         service.putExtra(NoaaService.FORCE_REFRESH, force)
         service.putExtra(NoaaService.CACHE_ONLY, cacheOnly)
         try {
-            activity.startService(service)
+            ServiceStarter.start(activity, service)
         } catch (e: Exception) {
             Log.i("WxDelegate","Exception: $e")
         }

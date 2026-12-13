@@ -37,6 +37,7 @@ import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
 import com.nadmm.airports.clocks.StopWatchService.StopWatchBinder
+import com.nadmm.airports.utils.ServiceStarter
 import java.util.*
 
 class StopWatchFragment : FragmentBase(), StopWatchService.OnTickHandler {
@@ -57,7 +58,7 @@ class StopWatchFragment : FragmentBase(), StopWatchService.OnTickHandler {
         super.onCreate(savedInstanceState)
         val activity = activityBase
         val service = Intent(activity, StopWatchService::class.java)
-        activity.startService(service)
+        ServiceStarter.start(activity, service)
         retainInstance = true
     }
 

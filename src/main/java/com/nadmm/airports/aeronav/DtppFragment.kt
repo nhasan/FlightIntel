@@ -43,6 +43,7 @@ import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.DataUtils.decodeChartCode
 import com.nadmm.airports.utils.DataUtils.decodeUserAction
 import com.nadmm.airports.utils.NetworkUtils.checkNetworkAndDownload
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.utils.UiUtils.setDefaultTintedTextViewDrawable
@@ -233,13 +234,13 @@ class DtppFragment : FragmentBase() {
         pendingCharts = pdfNames
         val service = makeServiceIntent(AeroNavService.ACTION_CHECK_CHARTS)
         service.putExtra(AeroNavService.DOWNLOAD_IF_MISSING, download)
-        requireActivity().startService(service)
+        ServiceStarter.start(requireActivity(), service)
     }
 
     private fun getTppChart(pdfName: String) {
         pendingCharts.add(pdfName)
         val service = makeServiceIntent(AeroNavService.ACTION_GET_CHARTS)
-        requireActivity().startService(service)
+        ServiceStarter.start(requireActivity(), service)
     }
 
     private fun deleteCharts() {
@@ -257,7 +258,7 @@ class DtppFragment : FragmentBase() {
             }
         }
         val service = makeServiceIntent(AeroNavService.ACTION_DELETE_CHARTS)
-        requireActivity().startService(service)
+        ServiceStarter.start(requireActivity(), service)
     }
 
     private fun makeServiceIntent(action: String): Intent {

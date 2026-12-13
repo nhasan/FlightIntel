@@ -27,6 +27,7 @@ import android.widget.ArrayAdapter
 import com.nadmm.airports.ImageViewActivity
 import com.nadmm.airports.R
 import com.nadmm.airports.databinding.WxMapDetailViewBinding
+import com.nadmm.airports.utils.ServiceStarter
 
 abstract class WxGraphicFragmentBase(
     action: String,
@@ -119,7 +120,7 @@ abstract class WxGraphicFragmentBase(
                     putExtra(NoaaService.IMAGE_TYPE, type)
                 }
             }
-            activity.startService(service)
+            ServiceStarter.start(activity, service)
         }
     }
 

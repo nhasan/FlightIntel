@@ -25,6 +25,7 @@ import android.text.format.DateUtils.HOUR_IN_MILLIS
 import android.util.Log
 import androidx.core.content.IntentCompat
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.UiUtils.showToast
 import java.io.File
 
@@ -109,7 +110,7 @@ class PirepService : NoaaService("pirep", CACHE_MAX_AGE) {
                 putExtra(LOCATION, location)
                 putExtra(FORCE_REFRESH, refresh)
             }
-            context.startService(intent)
+            ServiceStarter.start(context, intent)
         }
     }
 }

@@ -22,6 +22,7 @@ import android.content.Context
 import android.content.Intent
 import android.text.format.DateUtils
 import android.util.Log
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.UiUtils.showToast
 import java.io.File
 
@@ -94,7 +95,7 @@ class TafService : NoaaService("taf", CACHE_MAX_AGE) {
                 putExtra(TYPE, TYPE_TEXT)
                 putExtra(FORCE_REFRESH, refresh)
             }
-            context.startService(intent)
+            ServiceStarter.start(context, intent)
         }
     }
 }
