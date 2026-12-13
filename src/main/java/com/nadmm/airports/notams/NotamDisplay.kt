@@ -113,7 +113,8 @@ enum class NotamTiming { IN_EFFECT, UPCOMING }
  * it takes away, pilots look for first.
  */
 enum class NotamRestriction(val label: String, val serious: Boolean) {
-    CLOSED("Closed", true),
+    // Not "Closed", which could read as the NOTAM being closed
+    CLOSED("Closure", true),
     OUT_OF_SERVICE("Out of service", true),
     LIMITED("Limited", false),
     ACTIVE("Active", false),
