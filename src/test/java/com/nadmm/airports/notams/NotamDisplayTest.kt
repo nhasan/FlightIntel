@@ -295,4 +295,38 @@ class NotamDisplayTest {
         val arranged = NotamDisplay.arrange(listOf(newer, older), now)
         assertEquals(listOf("older", "newer"), arranged.getValue(NotamSubject.RUNWAYS).map { it.key })
     }
+
+    private fun fdc(text: String) =
+        NotamItem.from(Notam().apply { classification = "FDC"; notamID = "6/1"; this.text = text }, "TTN").subject
+
+    @Test
+    fun fdcNotamsWithoutTheirKeywordFirst() {
+        // As NMS gives them: instrument procedures, with the airport first
+        assertEquals(NotamSubject.PROCEDURES, fdc("TRENTON MERCER, TRENTON, NJ. ILS OR LOC RWY 6, AMDT 11... S-ILS 6 DA 440/HAT 254 ALL CATS."))
+        assertEquals(NotamSubject.PROCEDURES, fdc("RALEIGH-DURHAM INTL, RALEIGH/DURHAM, NC. BUZZY ONE ARRIVAL. NA EXCEPT FOR ACFT EQUIPPED"))
+        assertEquals(NotamSubject.PROCEDURES, fdc("NOME, NOME, AK.\nWONAB ONE RNAV (RNP) DEP...\nAIRPORT MAGNETIC VARIATION REVISED"))
+        assertEquals(NotamSubject.PROCEDURES, fdc("U.S. DOD KING SALMON, KING SALMON, AK. HI - VOR Z OR TACAN Z RWY 12, AMDT 5..."))
+        assertEquals(NotamSubject.PROCEDURES, fdc("RNAV (RNP) N RWY 29, ORIG...\nPROCEDURE NA."))
+        // The keyword after a location
+        assertEquals(NotamSubject.PROCEDURES, fdc("AK..ROUTE ZAN.\nV441, V508 SEWAR INT, AK TO DEALS INT, AK NA EXCEPT"))
+        assertEquals(NotamSubject.PROCEDURES, fdc("TX..LA..MS..AL..FL..ROUTE NOTICE..GULF OF AMERICA"))
+        assertEquals(NotamSubject.AIRSPACE, fdc("FL..AIRSPACE DISNEY WORLD THEME PARK, ORLANDO, FL..TEMPORARY FLIGHT RESTRICTIONS."))
+        assertEquals(NotamSubject.AIRSPACE, fdc("ZLA CA, AZ..AIRSPACE U.S. MEXICO BORDER..TEMPORARY FLIGHT RESTRICTIONS."))
+        assertEquals(NotamSubject.AIRSPACE, fdc("TX.. FLIGHT RESTRICTION. DALLAS, TEXAS.\n   PURSUANT TO 49 USC 40103(B)"))
+        assertEquals(NotamSubject.AIRSPACE, fdc("GAFFNEY, SC..LASER LGT\nDEMONSTRATION WI AN AREA DEFINED AS A .50NM RADIUS OF"))
+        assertEquals(NotamSubject.PROCEDURES, fdc("OI95 IAP NATIONWIDE CHILDRENS HOSPITAL, COLUMBUS, OH. COPTER RNAV (GPS) 327 AMDT1"))
+        assertEquals(NotamSubject.PROCEDURES, fdc("HPN STAR WESTCHESTER COUNTY, WHITE PLAINS, NY. EEGOR ONE ARRIVAL."))
+        assertEquals(NotamSubject.PROCEDURES, fdc("5PN9 SPECIAL IAP UPMC PINNACLE, HARRISBURG, PA. COPTER RNAV (GPS) 078, ORIG-A"))
+        // Airways
+        assertEquals(NotamSubject.PROCEDURES, fdc("ZME. V321 GRILL, TN MRA: 5100."))
+        assertEquals(NotamSubject.PROCEDURES, fdc("ZAN ZAK. V488 CHOKK, AK TO TANANA (TAL) VOR/DME, AK MEA 3300 NORTHEASTBOUND."))
+        // Services, as ICAO's Q-codes have them
+        assertEquals(NotamSubject.COMMUNICATIONS, fdc("ADS-B, AUTO DEPENDENT SURVEILLANCE REBROADCAST (ADS-R) SERVICES MAY NOT BE AVBL WI AN AREA"))
+        assertEquals(NotamSubject.NAVAIDS, fdc("GPS SIGNALS MAY BE UNRELIABLE WI AN AREA DEFINED AS 100NM RADIUS OF 350000N1150000W"))
+        // Still other, and only for FDC NOTAMs
+        assertEquals(NotamSubject.OTHER, fdc("IR815 CLSD DUE TO OCA ON RTE"))
+        assertEquals(NotamSubject.PROCEDURES, fdc("IAP TRENTON MERCER, TRENTON, NJ. RNAV (GPS) RWY 34, ORIG-E..."))
+        val dom = NotamItem.from(Notam().apply { classification = "DOM"; notamID = "12/1"; text = "TRENTON MERCER, TRENTON, NJ. AMDT" }, "TTN")
+        assertEquals(NotamSubject.OTHER, dom.subject)
+    }
 }
