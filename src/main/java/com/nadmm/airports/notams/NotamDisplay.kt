@@ -27,32 +27,137 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * What a NOTAM is about, from the keyword its text starts with, as the FAA
- * groups its NOTAM keywords. Lighting has no keyword of its own: it comes
- * under RWY, AD or OBST.
+ * What a NOTAM is about, as the FAA groups its NOTAM keywords: from its
+ * Q-code when it has one that says, else from the word its text starts
+ * with. That's the FAA keyword, or for some NOTAMs from abroad, the first
+ * word of their text. Lighting has no group of its own: it comes under
+ * runways, taxiways, the aerodrome or obstacles.
  */
 enum class NotamSubject(val title: String, vararg val keywords: String) {
     RUNWAYS("Runways", "RWY"),
     TAXIWAYS("Taxiways and aprons", "TWY", "APRON"),
-    AERODROME("Aerodrome", "AD"),
-    PROCEDURES("Procedures and charts", "IAP", "ODP", "SID", "STAR", "VFP", "CHART", "DATA", "ROUTE"),
-    NAVAIDS("Navaids", "NAV"),
+    AERODROME("Aerodrome", "AD", "AERODROME"),
+    PROCEDURES("Procedures and charts", "IAP", "ODP", "SID", "STAR", "VFP", "CHART", "DATA", "ROUTE", "TRIGGER"),
+    NAVAIDS("Navaids", "NAV", "ILS"),
     COMMUNICATIONS("Communications", "COM"),
-    AIRSPACE("Airspace", "AIRSPACE", "SPECIAL", "SECURITY"),
-    OBSTACLES("Obstacles", "OBST"),
+    AIRSPACE(
+        "Airspace", "AIRSPACE", "SPECIAL", "SECURITY", "UNMANNED", "UA", "UAS", "RPAS", "RESTRICTED", "DANGER",
+    ),
+    OBSTACLES("Obstacles", "OBST", "CRANE"),
     SERVICES("Services", "SVC"),
     OTHER("Other");
 
     companion object {
         fun of(keyword: String): NotamSubject = entries.firstOrNull { keyword in it.keywords } ?: OTHER
+
+        /**
+         * The subject of a Q-code, from its second and third letters, MR in
+         * QMRLC, as ICAO's Doc 8126 defines them; null when it doesn't say,
+         * as with QXXXX, or isn't a Q-code.
+         */
+        fun ofQCode(qCode: String?): NotamSubject? {
+            val code = QCode.of(qCode) ?: return null
+            val (group, item) = code[1] to code[2]
+            return when (group) {
+                // Movement and landing area
+                'M' -> when (item) {
+                    'C', 'D', 'H', 'R', 'S', 'T', 'U', 'W' -> RUNWAYS
+                    'G', 'K', 'N', 'O', 'P', 'X', 'Y' -> TAXIWAYS
+                    'A', 'B', 'M' -> AERODROME
+                    else -> null
+                }
+                // Lighting
+                'L' -> when (item) {
+                    'X', 'Y' -> TAXIWAYS
+                    'B', 'D', 'G', 'R', 'W' -> AERODROME
+                    in 'A'..'Z' -> RUNWAYS
+                    else -> null
+                }
+                // Facilities and services
+                'F' -> if (item == 'A' || item == 'H' || item == 'P') AERODROME else SERVICES
+                // Airspace organisation, and its routes
+                'A' -> if (item == 'N' || item == 'R') PROCEDURES else AIRSPACE
+                // Restrictions and warnings
+                'R', 'W' -> AIRSPACE
+                // Air traffic services
+                'S' -> SERVICES
+                // Procedures
+                'P' -> PROCEDURES
+                // Communications and radar
+                'C' -> COMMUNICATIONS
+                // ILS and MLS, GNSS, and navaids
+                'I', 'G', 'N' -> NAVAIDS
+                // Other: obstacles and their lights, and the rest
+                'O' -> if (item == 'B' || item == 'L') OBSTACLES else OTHER
+                else -> null
+            }
+        }
     }
+}
+
+/** The Q-code, such as QMRLC: what a NOTAM is about, and what's become of it */
+internal object QCode {
+    /** [qCode] in capitals, or null when it isn't five letters starting with Q */
+    fun of(qCode: String?): String? =
+        qCode?.trim()?.uppercase()?.takeIf { it.length == 5 && it[0] == 'Q' && it.all { c -> c in 'A'..'Z' } }
+
+    /** Its condition, the fourth and fifth letters, LC in QMRLC; null for XX */
+    fun condition(qCode: String?): String? = of(qCode)?.substring(3)?.takeIf { it != "XX" }
 }
 
 /** Whether a NOTAM is in effect, or yet to start */
 enum class NotamTiming { IN_EFFECT, UPCOMING }
 
-/** What a NOTAM takes away, which pilots look for first */
-enum class NotamRestriction(val label: String) { CLOSED("Closed"), OUT_OF_SERVICE("Out of service") }
+/**
+ * What's become of what a NOTAM is about, as a badge. Those [serious], what
+ * it takes away, pilots look for first.
+ */
+enum class NotamRestriction(val label: String, val serious: Boolean) {
+    // Not "Closed", which could read as the NOTAM being closed
+    CLOSED("Closure", true),
+    OUT_OF_SERVICE("Out of service", true),
+    LIMITED("Limited", false),
+    ACTIVE("Active", false),
+    WORK_IN_PROGRESS("Work in progress", false);
+
+    companion object {
+        private val closed = Regex("(?<![A-Z0-9/])CLSD(?![A-Z0-9/])")
+        private val outOfService = Regex("(?<![A-Z0-9/])(U/S|OTS|UNUSBL|UNUSABLE)(?![A-Z0-9/])")
+
+        /** Conditions that say it's back to normal, for which the text isn't searched */
+        private val normal = setOf("AK", "AL", "AO", "AF", "AX", "CC", "CD", "CN", "HV")
+
+        /**
+         * From the Q-code's condition when it gives one of these, else from
+         * the words in [text], CLSD, U/S and the like; none when the Q-code
+         * says it's back to normal.
+         */
+        fun of(qCode: String?, text: String): NotamRestriction? {
+            val condition = QCode.condition(qCode)
+            ofCondition(condition)?.let { return it }
+            if (condition in normal) return null
+            return when {
+                closed.containsMatchIn(text) -> CLOSED
+                outOfService.containsMatchIn(text) -> OUT_OF_SERVICE
+                else -> null
+            }
+        }
+
+        /** ICAO's conditions, from Doc 8126 */
+        private fun ofCondition(condition: String?): NotamRestriction? = when (condition) {
+            "LC" -> CLOSED
+            // Unserviceable, not available, withdrawn, withdrawn for
+            // maintenance, and on test, do not use
+            "AS", "AU", "AW", "AC", "CT" -> OUT_OF_SERVICE
+            // Limited to, closed to IFR, VFR or at night, prohibited to,
+            // usable for a length or width, or not for those heavier than
+            "LT", "LI", "LV", "LN", "LP", "LL", "LH" -> LIMITED
+            "CA" -> ACTIVE
+            "HW" -> WORK_IN_PROGRESS
+            else -> null
+        }
+    }
+}
 
 /** A NOTAM as the screen shows it */
 data class NotamItem(
@@ -86,9 +191,6 @@ data class NotamItem(
     val icaoText: String? = null,
 ) {
     companion object {
-        private val closed = Regex("(?<![A-Z0-9/])CLSD(?![A-Z0-9/])")
-        private val outOfService = Regex("(?<![A-Z0-9/])(U/S|OTS|UNUSBL|UNUSABLE)(?![A-Z0-9/])")
-
         /** [notam], one of those at [location] */
         fun from(notam: Notam, location: String): NotamItem {
             val text = notam.text?.trim().orEmpty()
@@ -98,18 +200,15 @@ data class NotamItem(
                 number = if (fdc) "FDC ${notam.notamID}" else notam.notamID.orEmpty(),
                 icaoNumber = notam.xovernotamID?.trim()?.ifEmpty { null },
                 otherLocation = notam.location?.takeIf { it != location },
-                subject = NotamSubject.of(text.substringBefore(' ').trim()),
+                subject = NotamSubject.ofQCode(notam.selectionCode)
+                    ?: NotamSubject.of(text.substringBefore(' ').trim()),
                 text = text,
                 start = notam.effectiveStart?.toInstant(),
                 end = notam.effectiveEnd?.toInstant(),
                 estimatedEnd = notam.estimatedEnd == "Y",
                 issued = notam.issued?.toInstant(),
                 updated = notam.lastUpdated?.toInstant(),
-                restriction = when {
-                    closed.containsMatchIn(text) -> NotamRestriction.CLOSED
-                    outOfService.containsMatchIn(text) -> NotamRestriction.OUT_OF_SERVICE
-                    else -> null
-                },
+                restriction = NotamRestriction.of(notam.selectionCode, text),
                 schedule = NotamDisplay.schedule(notam.schedule),
                 traffic = notam.traffic?.trim()?.ifEmpty { null },
                 lowerFl = notam.minimumFL,
@@ -143,7 +242,7 @@ object NotamDisplay {
      */
     fun arrange(items: List<NotamItem>, now: Instant): Map<NotamSubject, List<NotamItem>> {
         val order = compareBy<NotamItem> { timing(it, now) }
-            .thenBy { if (timing(it, now) == NotamTiming.IN_EFFECT && it.restriction != null) 0 else 1 }
+            .thenBy { if (timing(it, now) == NotamTiming.IN_EFFECT && it.restriction?.serious == true) 0 else 1 }
             .thenComparator { a, b ->
                 if (timing(a, now) == NotamTiming.UPCOMING) compareValues(a.start, b.start)
                 else compareValues(b.start, a.start)
@@ -208,16 +307,17 @@ object NotamDisplay {
     }
 
     /**
-     * The title bar's second line: what [name]s the location, how many
-     * NOTAMs there are and how fresh they are, as many of those as are known.
+     * The title bar's second line: what [name]s the location and how fresh
+     * the NOTAMs are, as much as is known. How many there are, the All chip
+     * shows.
      */
-    fun subtitle(name: String?, count: Int?, fetchedAt: Instant?, now: Instant): String =
-        (listOfNotNull(name?.takeIf { it.isNotBlank() }) + subtitleDetails(count, fetchedAt, now))
+    fun subtitle(name: String?, fetchedAt: Instant?, now: Instant): String =
+        (listOfNotNull(name?.takeIf { it.isNotBlank() }) + subtitleDetails(fetchedAt, now))
             .joinToString(SEPARATOR)
 
     /** The parts of [subtitle] after the name, which always show */
-    fun subtitleDetails(count: Int?, fetchedAt: Instant?, now: Instant): List<String> =
-        listOfNotNull(count?.toString(), fetchedAt?.let { age(it, now) })
+    fun subtitleDetails(fetchedAt: Instant?, now: Instant): List<String> =
+        listOfNotNull(fetchedAt?.let { age(it, now) })
 
     const val SEPARATOR = " · "
 

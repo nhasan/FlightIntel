@@ -85,7 +85,8 @@ private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("In ef
 
 /**
  * NOTAMs grouped by what they're about, each group able to fold away, with
- * chips to show only those in effect or those to come. [onCopy] and
+ * chips to show only those in effect or those to come, and when there's
+ * more than one group, chips to show only one. [onCopy] and
  * [onShare] are offered for each NOTAM. Times are in UTC, or with
  * [showLocalTime], in the location's time zone, else the device's. With
  * [plainLanguage], their contractions are written out. NOTAMs that have
@@ -146,40 +147,46 @@ private fun LoadedNotams(
         }
     }
     var filter by rememberSaveable { mutableStateOf(NotamFilter.ALL) }
+    var chosenSubject by rememberSaveable { mutableStateOf<NotamSubject?>(null) }
     var folded by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val padding = dimensionResource(R.dimen.item_padding)
     val current = remember(state.items, now) { NotamDisplay.current(state.items, now) }
-    val inEffect = current.count { NotamDisplay.timing(it, now) == NotamTiming.IN_EFFECT }
-    val shown = current.filter {
-        when (filter) {
-            NotamFilter.ALL -> true
-            NotamFilter.IN_EFFECT -> NotamDisplay.timing(it, now) == NotamTiming.IN_EFFECT
-            NotamFilter.UPCOMING -> NotamDisplay.timing(it, now) == NotamTiming.UPCOMING
-        }
+    val subjects = remember(current) { current.map { it.subject }.distinct().sorted() }
+    // None chosen once a refresh leaves none about it
+    val subject = chosenSubject?.takeIf { it in subjects }
+    fun NotamItem.passes(filter: NotamFilter) = when (filter) {
+        NotamFilter.ALL -> true
+        NotamFilter.IN_EFFECT -> NotamDisplay.timing(this, now) == NotamTiming.IN_EFFECT
+        NotamFilter.UPCOMING -> NotamDisplay.timing(this, now) == NotamTiming.UPCOMING
     }
+    // Each chip counts what it would show, with the other row's choice
+    val ofSubject = current.filter { subject == null || it.subject == subject }
+    val bySubject = current.filter { it.passes(filter) }.groupingBy { it.subject }.eachCount()
+    val shown = ofSubject.filter { it.passes(filter) }
     val groups = remember(shown, now) { NotamDisplay.arrange(shown, now) }
 
     // The chips stay put above the list as it scrolls, set off from it by a
     // line once NOTAMs have scrolled under them
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = padding, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        ChipRow(Modifier.padding(top = 8.dp, bottom = if (subjects.size > 1) 0.dp else 8.dp)) {
             NotamFilter.entries.forEach {
-                val count = when (it) {
-                    NotamFilter.ALL -> current.size
-                    NotamFilter.IN_EFFECT -> inEffect
-                    NotamFilter.UPCOMING -> current.size - inEffect
-                }
                 FilterChip(
                     selected = filter == it,
                     onClick = { filter = it },
-                    label = { Text("${it.label} $count") },
+                    label = { Text("${it.label} ${ofSubject.count { item -> item.passes(it) }}") },
                 )
+            }
+        }
+        if (subjects.size > 1) {
+            ChipRow(Modifier.padding(bottom = 8.dp)) {
+                subjects.forEach {
+                    FilterChip(
+                        selected = subject == it,
+                        // Again to show them all
+                        onClick = { chosenSubject = if (subject == it) null else it },
+                        label = { Text("${it.title} ${bySubject[it] ?: 0}") },
+                    )
+                }
             }
         }
         HorizontalDivider(
@@ -187,6 +194,19 @@ private fun LoadedNotams(
         )
         NotamList(state, zone, plainLanguage, groups, current.isEmpty(), filter, folded, { folded = it }, listState, now, onCopy, onShare)
     }
+}
+
+/** A row of chips, scrolling sideways when they don't fit */
+@Composable
+private fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Row(
+        Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = dimensionResource(R.dimen.item_padding))
+            .then(modifier),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) { content() }
 }
 
 /** The NOTAMs below the filter chips, by subject */
@@ -316,7 +336,10 @@ private fun NotamCard(
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (isNew) Badge("New", colors.primary, colors.onPrimary)
-                    item.restriction?.let { Badge(it.label, colors.errorContainer, colors.onErrorContainer) }
+                    item.restriction?.let {
+                        if (it.serious) Badge(it.label, colors.errorContainer, colors.onErrorContainer)
+                        else Badge(it.label, colors.surfaceContainerHighest, colors.onSurfaceVariant)
+                    }
                     val upcoming = NotamDisplay.timing(item, now) == NotamTiming.UPCOMING
                     Badge(
                         NotamDisplay.status(item, now),

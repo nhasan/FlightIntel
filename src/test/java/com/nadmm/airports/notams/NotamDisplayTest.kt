@@ -176,6 +176,13 @@ class NotamDisplayTest {
         assertEquals("NAVIGATION VOR/DME RUNWAY 06 OTS/TEST", NotamPlainLanguage.decode("NAV VOR/DME RWY 06 OTS/TEST"))
         assertEquals("SURFACE-400FT ABOVE GROUND LEVEL MONDAY-FRIDAY 1300-2100",
             NotamPlainLanguage.decode("SFC-400FT AGL MON-FRI 1300-2100"))
+        assertEquals("RUNWAY 09/27 WORK IN PROGRESS SNOW REMOVAL", NotamPlainLanguage.decode("RWY 09/27 WIP SN REMOVAL"))
+        assertEquals(
+            "RUNWAY 27 FIELD CONDITION 5/5/5 50 PERCENT 1/8IN DRY SNOW PLOWED AND SWEPT 150FT WIDE 24IN BERMS OBSERVED AT 2612122343.",
+            NotamPlainLanguage.decode(
+                "RWY 27 FICON 5/5/5 50 PCT 1/8IN DRY SN PLOWED AND SWEPT 150FT WID 24IN BERMS OBS AT 2612122343.",
+            ),
+        )
     }
 
     @Test
@@ -187,10 +194,10 @@ class NotamDisplayTest {
     @Test
     fun subtitle() {
         val fetched = now.minusSeconds(200)
-        assertEquals("Trenton Mercer Airport · 27 · 3 min ago", NotamDisplay.subtitle("Trenton Mercer Airport", 27, fetched, now))
+        assertEquals("Trenton Mercer Airport · 3 min ago", NotamDisplay.subtitle("Trenton Mercer Airport", fetched, now))
         // While loading, only the name
-        assertEquals("Trenton Mercer Airport", NotamDisplay.subtitle("Trenton Mercer Airport", null, null, now))
-        assertEquals("0 · just now", NotamDisplay.subtitle(" ", 0, now.minusSeconds(30), now))
+        assertEquals("Trenton Mercer Airport", NotamDisplay.subtitle("Trenton Mercer Airport", null, now))
+        assertEquals("just now", NotamDisplay.subtitle(" ", now.minusSeconds(30), now))
         assertEquals("2 h ago", NotamDisplay.age(now.minusSeconds(2 * 3600 + 120), now))
     }
 
@@ -234,5 +241,58 @@ class NotamDisplayTest {
         assertNull(NotamDisplay.qLineDetails(base.copy(lowerFl = 0, upperFl = 999, traffic = "IV", radiusNm = 5)))
         assertEquals("SAT 1730-2359", NotamDisplay.schedule("SAT 1730-2359"))
         assertNull(NotamDisplay.schedule(" "))
+    }
+
+    private fun item(qCode: String?, text: String) =
+        NotamItem.from(Notam().apply { notamID = "1/1"; selectionCode = qCode; this.text = text }, "TTN")
+
+    @Test
+    fun subjectsFromTheQCode() {
+        // The Q-code wins over the first word, which abroad may be any word
+        assertEquals(NotamSubject.RUNWAYS, item("QMRLC", "RSC 13/31 DRY").subject)
+        assertEquals(NotamSubject.AIRSPACE, item("QWULW", "UNMANNED ACFT WILL TAKE PLACE").subject)
+        assertEquals(NotamSubject.TAXIWAYS, item("QLXAS", "TWY C CL LGT U/S").subject)
+        assertEquals(NotamSubject.TAXIWAYS, item("qmnlc", "APRON 2 CLSD").subject)
+        assertEquals(NotamSubject.OBSTACLES, item("QOLAS", "TOWER LGT U/S").subject)
+        assertEquals(NotamSubject.NAVAIDS, item("QICAS", "ILS RWY 06 U/S").subject)
+        assertEquals(NotamSubject.PROCEDURES, item("QARAU", "ROUTE V16 NOT AVBL").subject)
+        assertEquals(NotamSubject.AIRSPACE, item("QACCA", "CLASS D ACT").subject)
+        assertEquals(NotamSubject.SERVICES, item("QFUAU", "FUEL NOT AVBL").subject)
+        assertEquals(NotamSubject.AERODROME, item("QFALC", "AD CLSD").subject)
+        // When it doesn't say, the first word does
+        assertEquals(NotamSubject.OBSTACLES, item("QXXXX", "OBST CRANE").subject)
+        assertEquals(NotamSubject.RUNWAYS, item(null, "RWY 06/24 CLSD").subject)
+        assertEquals(NotamSubject.RUNWAYS, item("Q123", "RWY 06/24 CLSD").subject)
+        // Words that start NOTAMs from abroad
+        assertEquals(NotamSubject.AIRSPACE, item(null, "UNMANNED ACFT WILL BE RELEASED").subject)
+        assertEquals(NotamSubject.PROCEDURES, item(null, "TRIGGER NOTAM - PERM AIRAC AIP AMDT").subject)
+        assertEquals(NotamSubject.OTHER, item(null, "CHECKLIST YEAR=2026").subject)
+    }
+
+    @Test
+    fun badgesFromTheQCode() {
+        assertEquals(NotamRestriction.CLOSED, item("QMXLC", "TWY C CLSD").restriction)
+        assertEquals(NotamRestriction.OUT_OF_SERVICE, item("QICAS", "ILS RWY 06 U/S").restriction)
+        assertEquals(NotamRestriction.ACTIVE, item("QRRCA", "R5002 ACT").restriction)
+        assertEquals(NotamRestriction.WORK_IN_PROGRESS, item("QMRHW", "RWY 06/24 WIP").restriction)
+        // Closed only to some is limited, whatever the words
+        assertEquals(NotamRestriction.LIMITED, item("QMRLT", "RWY 06/24 CLSD TO ACFT WINGSPAN MORE THAN 79FT").restriction)
+        // A condition with no badge of its own leaves it to the words
+        assertEquals(NotamRestriction.CLOSED, item("QMRXX", "RWY 06/24 CLSD").restriction)
+        assertEquals(NotamRestriction.OUT_OF_SERVICE, item("QMRCH", "RWY 06 REIL U/S").restriction)
+        // Back to normal: no badge, though the words name what it was
+        assertNull(item("QMRAK", "RWY 06/24 PREVIOUSLY CLSD NOW OPEN").restriction)
+        assertEquals(true, NotamRestriction.CLOSED.serious)
+        assertEquals(false, NotamRestriction.LIMITED.serious)
+    }
+
+    @Test
+    fun onlySeriousBadgesComeFirst() {
+        val start = Instant.parse("2026-12-01T00:00:00Z")
+        val base = items[1].copy(restriction = null)
+        val older = base.copy(key = "older", start = start, restriction = NotamRestriction.OUT_OF_SERVICE)
+        val newer = base.copy(key = "newer", start = start.plusSeconds(3600), restriction = NotamRestriction.LIMITED)
+        val arranged = NotamDisplay.arrange(listOf(newer, older), now)
+        assertEquals(listOf("older", "newer"), arranged.getValue(NotamSubject.RUNWAYS).map { it.key })
     }
 }
