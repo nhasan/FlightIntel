@@ -38,6 +38,7 @@ import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
 import com.nadmm.airports.clocks.CountDownService.CountDownBinder
+import com.nadmm.airports.utils.ServiceStarter
 import java.util.*
 
 class CountDownFragment : FragmentBase(), CountDownService.OnTickHandler {
@@ -67,7 +68,7 @@ class CountDownFragment : FragmentBase(), CountDownService.OnTickHandler {
         super.onCreate(savedInstanceState)
         val activity: Activity? = activity
         val service = Intent(activity, CountDownService::class.java)
-        activity!!.startService(service)
+        ServiceStarter.start(activity!!, service)
         retainInstance = true
     }
 

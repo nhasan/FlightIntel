@@ -72,6 +72,7 @@ import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.utils.UiUtils
@@ -183,14 +184,14 @@ class AirportDetailsFragment : FragmentBase() {
         service.action = AeroNavService.ACTION_GET_AFD
         service.putExtra(AeroNavService.CYCLE_NAME, afdCycle)
         service.putExtra(AeroNavService.PDF_NAME, pdfName)
-        activityBase.startService(service)
+        ServiceStarter.start(activityBase, service)
     }
 
     private fun getClassBGraphic(faaCode: String) {
         val service = Intent(activity, ClassBService::class.java)
         service.action = ClassBService.ACTION_GET_CLASSB_GRAPHIC
         service.putExtra(Airports.FAA_CODE, faaCode)
-        activityBase.startService(service)
+        ServiceStarter.start(activityBase, service)
     }
 
     private fun showDetails(result: Array<Cursor?>) {
@@ -800,7 +801,7 @@ class AirportDetailsFragment : FragmentBase() {
             } else if (cacheOnly) {
                 service.putExtra(NoaaService.CACHE_ONLY, true)
             }
-            it.startService(service)
+            ServiceStarter.start(it, service)
         }
     }
 

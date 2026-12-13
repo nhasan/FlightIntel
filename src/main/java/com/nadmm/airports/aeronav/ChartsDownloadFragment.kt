@@ -43,6 +43,7 @@ import com.nadmm.airports.data.DatabaseManager.Dtpp
 import com.nadmm.airports.data.DatabaseManager.DtppCycle
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.utils.forEach
@@ -356,7 +357,7 @@ class ChartsDownloadFragment : FragmentBase() {
             service.putExtra(AeroNavService.CYCLE_NAME, mTppCycle)
             service.putExtra(AeroNavService.TPP_VOLUME, mTppVolume)
             service.putExtra(AeroNavService.PDF_NAMES, pdfNames)
-            activity.startService(service)
+            ServiceStarter.start(activity, service)
         }
     }
 
@@ -405,7 +406,7 @@ class ChartsDownloadFragment : FragmentBase() {
             service.putExtra(AeroNavService.CYCLE_NAME, mTppCycle)
             service.putExtra(AeroNavService.TPP_VOLUME, mTppVolume)
             service.putExtra(AeroNavService.PDF_NAMES, pdfNames)
-            activity.startService(service)
+            ServiceStarter.start(activity, service)
         }
     }
 
@@ -428,7 +429,7 @@ class ChartsDownloadFragment : FragmentBase() {
             service.action = AeroNavService.ACTION_COUNT_CHARTS
             service.putExtra(AeroNavService.CYCLE_NAME, tppCycle)
             service.putExtra(AeroNavService.TPP_VOLUME, tppVolume)
-            activity.startService(service)
+            ServiceStarter.start(activity, service)
         }
     }
 

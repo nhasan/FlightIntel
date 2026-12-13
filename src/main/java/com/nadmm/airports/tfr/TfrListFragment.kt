@@ -35,6 +35,7 @@ import com.nadmm.airports.databinding.TfrListViewBinding
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.FilterChips
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.UiUtils
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
@@ -131,7 +132,7 @@ class TfrListFragment : FragmentBase() {
         val service = Intent(activity, TfrService::class.java)
         service.action = TfrService.ACTION_GET_TFR_LIST
         service.putExtra(TfrService.FORCE_REFRESH, force)
-        requireActivity().startService(service)
+        ServiceStarter.start(requireActivity(), service)
     }
 
     private fun setUpFilters() {

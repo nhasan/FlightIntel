@@ -24,6 +24,7 @@ import android.location.Location
 import android.text.format.DateUtils.HOUR_IN_MILLIS
 import android.text.format.DateUtils.MINUTE_IN_MILLIS
 import androidx.core.content.IntentCompat
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.UiUtils.showToast
 import java.util.Locale
 
@@ -94,7 +95,7 @@ class WindsAloftService : NoaaService("windsaloft", CACHE_MAX_AGE) {
             context: Context, stationId: String, location: Location,
             elevationFt: Int, refresh: Boolean
         ) {
-            context.startService(Intent(context, WindsAloftService::class.java).apply {
+            ServiceStarter.start(context, Intent(context, WindsAloftService::class.java).apply {
                 action = ACTION_GET_WINDS_ALOFT
                 putExtra(STATION_ID, stationId)
                 putExtra(LOCATION, location)

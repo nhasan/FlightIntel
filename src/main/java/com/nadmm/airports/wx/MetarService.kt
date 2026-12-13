@@ -22,6 +22,7 @@ import android.content.Context
 import android.content.Intent
 import android.text.format.DateUtils
 import android.util.Log
+import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.UiUtils.showToast
 import java.io.File
 
@@ -112,7 +113,7 @@ class MetarService : NoaaService("metar", CACHE_MAX_AGE) {
                 putExtra(FORCE_REFRESH, force)
                 putExtra(CACHE_ONLY, cacheOnly)
             }
-            context.startService(intent)
+            ServiceStarter.start(context, intent)
         }
     }
 }
