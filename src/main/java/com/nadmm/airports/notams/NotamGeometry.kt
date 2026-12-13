@@ -20,6 +20,7 @@
 package com.nadmm.airports.notams
 
 import java.io.Serializable
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -54,6 +55,15 @@ sealed interface NotamShape : Serializable {
         override val positions get() = listOf(position)
     }
 }
+
+/** A point a NOTAM may be measured from: an airport, or a navaid such as HLN VORTAC */
+data class NotamReference(val name: String, val position: NotamPosition, val airport: Boolean) : Serializable
+
+/**
+ * What a NOTAM's text says it's measured from, as (2.76NM SW HLN) after a
+ * [position]: [distanceNm] from the airport or navaid [ident]
+ */
+data class StatedReference(val position: NotamPosition, val distanceNm: Double, val ident: String) : Serializable
 
 /**
  * Where a NOTAM is. For US NOTAMs the Q-line usually gives only the
@@ -170,6 +180,39 @@ object NotamGeometry {
         val msl = m.groupValues[1].toDoubleOrNull() ?: return null
         val agl = m.groupValues[2].toDoubleOrNull() ?: return null
         return Math.round(msl).toInt() to Math.round(agl).toInt()
+    }
+
+    /** (2.76NM SW HLN) or (0.29NM E LIT): how far, which way, and from what */
+    private val stated = Regex("\\((\\d*\\.?\\d+) ?NM ([NSEW]{1,3}) ([A-Z0-9]{2,5})\\)")
+
+    /**
+     * What [text] says its first position is measured from, in the note after
+     * it, (2.76NM SW HLN), or null when it doesn't say
+     */
+    fun statedReference(text: String): StatedReference? {
+        val note = stated.find(text) ?: return null
+        // The position the note follows
+        val match = position.findAll(text.substring(0, note.range.first)).lastOrNull() ?: return null
+        val at = toPosition(match) ?: return null
+        val nm = note.groupValues[1].toDoubleOrNull()?.takeIf { it > 0 } ?: return null
+        return StatedReference(at, nm, note.groupValues[3])
+    }
+
+    /** How closely a point's distance must match what a NOTAM states: 5%, at least this */
+    private const val STATED_TOLERANCE_NM = 0.15
+
+    /**
+     * Of [candidates], those named as [stated] names them, the one at the
+     * distance it states: an airport first when both it and a navaid are,
+     * as at a field with a navaid on it; else the closest match. Null when
+     * none is, within 5% or [STATED_TOLERANCE_NM].
+     */
+    fun matchReference(stated: StatedReference, candidates: List<NotamReference>): NotamReference? {
+        val tolerance = maxOf(STATED_TOLERANCE_NM, stated.distanceNm * 0.05)
+        val matches = candidates
+            .map { it to abs(distanceNm(it.position, stated.position) - stated.distanceNm) }
+            .filter { it.second <= tolerance }
+        return (matches.filter { it.first.airport }.ifEmpty { matches }).minByOrNull { it.second }?.first
     }
 
     /** Whether [reference] is within [NEAR_NM] of the [middle] of the [shapes] */

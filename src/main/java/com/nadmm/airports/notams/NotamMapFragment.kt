@@ -26,6 +26,7 @@ import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Typeface
 import android.location.Location
+import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.LayoutInflater
@@ -33,8 +34,12 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.core.os.BundleCompat
+import androidx.lifecycle.lifecycleScope
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
+import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.DatabaseManager.Nav1
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.util.BoundingBox
@@ -45,6 +50,9 @@ import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 
 /**
@@ -56,9 +64,8 @@ class NotamMapFragment : FragmentBase() {
     // What the NOTAM covers
     private val notamColor by lazy { ContextCompat.getColor(requireContext(), R.color.red_700) }
     private var title: String? = null
-    private var location: String? = null
-    // From the airport, such as 10.1 NM S of 2GC, heading 185° M
-    private var offset: String? = null
+    // The title bar's second line: the airport's name, such as Helena Rgnl, else its ident
+    private var subtitle: String? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -77,7 +84,7 @@ class NotamMapFragment : FragmentBase() {
         val shapes = BundleCompat.getSerializable(args, EXTRA_SHAPES, ArrayList::class.java)
             .orEmpty().filterIsInstance<NotamShape>()
         val number = args.getString(EXTRA_NUMBER).orEmpty()
-        location = args.getString(EXTRA_LOCATION)
+        subtitle = args.getString(EXTRA_LOCATION_NAME)?.takeIf { it.isNotBlank() } ?: args.getString(EXTRA_LOCATION)
         val obstacle = args.getBoolean(EXTRA_OBSTACLE)
         val agl = args.getInt(EXTRA_HEIGHT_AGL, -1).takeIf { it >= 0 }
         // Heights belong to the one obstacle a NOTAM names
@@ -124,59 +131,114 @@ class NotamMapFragment : FragmentBase() {
             }
         }
 
-        // The airport, to see where the NOTAM is from it, when it's near
-        val reference = BundleCompat.getSerializable(args, EXTRA_REFERENCE, NotamPosition::class.java)
-        val referenceName = args.getString(EXTRA_REFERENCE_NAME)
+        // The airport, and what the NOTAM is measured from, are drawn once
+        // the point the NOTAM names is looked up, under the scale bar
+        val airport = BundleCompat.getSerializable(args, EXTRA_REFERENCE, NotamPosition::class.java)?.let {
+            NotamReference(args.getString(EXTRA_REFERENCE_NAME).orEmpty(), it, airport = true)
+        }
+        val stated = BundleCompat.getSerializable(args, EXTRA_STATED, StatedReference::class.java)
+        val referencesAt = map.overlays.size
+        // The title bar names the NOTAM and its location
+        OsmMaps.addScaleAndAttribution(map)
+        OsmMaps.runUnderSystemBars(map)
+        OsmMaps.showWhenOffline(map, viewLifecycleOwner)
+
+        setFragmentContentShown(true)
+        val db = if (stated != null) getDatabase(DatabaseManager.DB_FADDS) else null
+        viewLifecycleOwner.lifecycleScope.launch {
+            val candidates = if (stated == null || db == null) emptyList()
+            else withContext(Dispatchers.IO) { referencesNamed(db, stated.ident) }
+            val named = stated?.let { NotamGeometry.matchReference(it, candidates) }
+            fit += drawReferences(map, referencesAt, shapes, airport, named, stated)
+            zoomTo(map, fit)
+            map.invalidate()
+        }
+    }
+
+    /**
+     * Draws the airport, when it's near, and how far and which way the NOTAM
+     * is from what it's measured from: the point it [named], at the
+     * [stated] position, else the airport, with a dashed line under the rest.
+     * Returns the points drawn, for the map to fit.
+     */
+    private fun drawReferences(
+        map: MapView, at: Int, shapes: List<NotamShape>, airport: NotamReference?, named: NotamReference?,
+        stated: StatedReference?,
+    ): List<GeoPoint> {
+        val metrics = resources.displayMetrics
+        val density = metrics.density
         val referenceColor = ContextCompat.getColor(requireContext(), R.color.blue_800)
-        if (reference != null && NotamGeometry.near(reference, shapes)) {
-            val point = reference.geoPoint()
-            // How far and which way from the airport, as the obstacles screen
-            // gives it, with a dashed line to the NOTAM, under the rest
-            val target = NotamGeometry.middle(shapes)
-            val nm = target?.let { NotamGeometry.distanceNm(reference, it) } ?: 0.0
-            if (target != null && nm >= MIN_OFFSET_NM) {
-                val from = Location("").apply {
-                    latitude = reference.latitude
-                    longitude = reference.longitude
+        var index = at
+        val drawn = ArrayList<GeoPoint>()
+        val nearAirport = airport?.takeIf { NotamGeometry.near(it.position, shapes) }
+        val from = named ?: nearAirport
+        val target = if (named != null) stated?.position else NotamGeometry.middle(shapes)
+        if (from != null && target != null) {
+            val nm = NotamGeometry.distanceNm(from.position, target)
+            if (nm >= MIN_OFFSET_NM) {
+                val location = Location("").apply {
+                    latitude = from.position.latitude
+                    longitude = from.position.longitude
                 }
                 val heading = GeoUtils.applyDeclination(
-                    NotamGeometry.bearing(reference, target), GeoUtils.getMagneticDeclination(from).toDouble(),
+                    NotamGeometry.bearing(from.position, target), GeoUtils.getMagneticDeclination(location).toDouble(),
                 )
                 val short = String.format(Locale.US, "%.1f NM %s", nm, GeoUtils.getCardinalDirection(heading.toFloat()))
-                offset = String.format(Locale.US, "%s of %s, heading %.0f\u00B0 M", short, referenceName, heading)
                 map.overlays.add(0, Polyline(map).apply {
-                    setPoints(listOf(point, target.geoPoint()))
+                    setPoints(listOf(from.position.geoPoint(), target.geoPoint()))
                     // Lighter than the airport and the label, so the line stays in the background
                     outlinePaint.color = ContextCompat.getColor(requireContext(), R.color.blue_300)
                     outlinePaint.strokeWidth = OFFSET_LINE_DP * density
                     outlinePaint.pathEffect = DashPathEffect(floatArrayOf(8 * density, 6 * density), 0f)
                     infoWindow = null
                 })
-                val halfway = GeoPoint((reference.latitude + target.latitude) / 2,
-                    (reference.longitude + target.longitude) / 2)
-                map.overlays.add(TextOverlay(halfway, short, referenceColor, density, metrics.scaledDensity()))
-            }
-            map.overlays.add(PointOverlay(point, referenceColor, referenceName, density, metrics.scaledDensity()))
-            fit += point
-        }
-
-        // The title bar names the NOTAM and its location
-        OsmMaps.addScaleAndAttribution(map)
-        OsmMaps.runUnderSystemBars(map)
-        OsmMaps.showWhenOffline(map, viewLifecycleOwner)
-
-        if (fit.isNotEmpty()) {
-            val box = atLeast(BoundingBox.fromGeoPointsSafe(fit), MIN_SPAN_NM).let {
-                // Room about it, clear of the scale bar and the system bars the map runs under
-                it.increaseByScale(1 + 2 * MARGIN)
-            }
-            val padding = (ZOOM_PADDING_DP * density).toInt()
-            // Zooming needs the map's size, which is known only after layout
-            map.addOnFirstLayoutListener { _, _, _, _, _ ->
-                map.zoomToBoundingBox(box, false, padding)
+                index++
+                val halfway = GeoPoint((from.position.latitude + target.latitude) / 2,
+                    (from.position.longitude + target.longitude) / 2)
+                map.overlays.add(index++, TextOverlay(halfway, short, referenceColor, density, metrics.scaledDensity()))
             }
         }
-        setFragmentContentShown(true)
+        // The navaid or other airport it's measured from, and the airport asked about
+        for (reference in listOfNotNull(from, nearAirport).distinctBy { it.position }) {
+            map.overlays.add(index++, PointOverlay(reference.position.geoPoint(), referenceColor, reference.name, density,
+                metrics.scaledDensity()))
+            drawn += reference.position.geoPoint()
+        }
+        return drawn
+    }
+
+    /** The airports and navaids called [ident], as points a NOTAM may be measured from */
+    private fun referencesNamed(db: SQLiteDatabase, ident: String): List<NotamReference> {
+        val found = ArrayList<NotamReference>()
+        db.query(Airports.TABLE_NAME, arrayOf(Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES),
+            "${Airports.FAA_CODE} = ?", arrayOf(ident), null, null, null).use { c ->
+            while (c.moveToNext()) {
+                if (!c.isNull(0) && !c.isNull(1)) found += NotamReference(ident, NotamPosition(c.getDouble(0), c.getDouble(1)), true)
+            }
+        }
+        db.query(Nav1.TABLE_NAME, arrayOf(Nav1.NAVAID_TYPE, Nav1.REF_LATTITUDE_DEGREES, Nav1.REF_LONGITUDE_DEGREES),
+            "${Nav1.NAVAID_ID} = ?", arrayOf(ident), null, null, null).use { c ->
+            while (c.moveToNext()) {
+                if (c.isNull(1) || c.isNull(2)) continue
+                // Such as HLN VORTAC
+                val name = listOfNotNull(ident, c.getString(0)?.trim()?.ifEmpty { null }).joinToString(" ")
+                found += NotamReference(name, NotamPosition(c.getDouble(1), c.getDouble(2)), false)
+            }
+        }
+        return found
+    }
+
+    /** Fits the map to [fit], with room about it, once it has its size */
+    private fun zoomTo(map: MapView, fit: List<GeoPoint>) {
+        if (fit.isEmpty()) return
+        val box = atLeast(BoundingBox.fromGeoPointsSafe(fit), MIN_SPAN_NM).let {
+            // Room about it, clear of the scale bar and the system bars the map runs under
+            it.increaseByScale(1 + 2 * MARGIN)
+        }
+        val padding = (ZOOM_PADDING_DP * resources.displayMetrics.density).toInt()
+        // Zooming needs the map's size, which is known only after layout
+        if (map.width > 0 && map.height > 0) map.zoomToBoundingBox(box, false, padding)
+        else map.addOnFirstLayoutListener { _, _, _, _, _ -> map.zoomToBoundingBox(box, false, padding) }
     }
 
     private fun area(map: MapView, points: List<GeoPoint>) = Polygon(map).apply {
@@ -190,7 +252,7 @@ class NotamMapFragment : FragmentBase() {
     override fun onResume() {
         super.onResume()
         mapView?.onResume()
-        title?.let { setActionBarTitle(it, offset ?: location.orEmpty()) }
+        title?.let { setActionBarTitle(it, subtitle.orEmpty()) }
     }
 
     override fun onPause() {
@@ -380,9 +442,11 @@ class NotamMapFragment : FragmentBase() {
     companion object {
         const val EXTRA_NUMBER = "NOTAM_NUMBER"
         const val EXTRA_LOCATION = "NOTAM_LOCATION"
+        const val EXTRA_LOCATION_NAME = "NOTAM_LOCATION_NAME"
         const val EXTRA_SHAPES = "NOTAM_SHAPES"
         const val EXTRA_REFERENCE = "NOTAM_REFERENCE"
         const val EXTRA_REFERENCE_NAME = "NOTAM_REFERENCE_NAME"
+        const val EXTRA_STATED = "NOTAM_STATED"
         const val EXTRA_OBSTACLE = "NOTAM_OBSTACLE"
         const val EXTRA_HEIGHT_MSL = "NOTAM_HEIGHT_MSL"
         const val EXTRA_HEIGHT_AGL = "NOTAM_HEIGHT_AGL"

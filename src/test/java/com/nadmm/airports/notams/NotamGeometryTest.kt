@@ -166,4 +166,30 @@ class NotamGeometryTest {
         )
         assertEquals(null, NotamGeometry.middle(emptyList()))
     }
+
+    @Test
+    fun whatANotamSaysItsMeasuredFrom() {
+        val stated = NotamGeometry.statedReference(
+            "OBST CRANE (ASN UNKNOWN) 463545N1120106W (2.76NM SW HLN) UNKNOWN (170FT AGL) FLAGGED AND LGTD",
+        )!!
+        assertEquals("HLN", stated.ident)
+        assertEquals(2.76, stated.distanceNm, 0.0)
+        assertNear(NotamPosition(46 + 35 / 60.0 + 45 / 3600.0, -(112 + 1 / 60.0 + 6 / 3600.0)), stated.position)
+        // The position just before the note, and a note without one isn't one
+        assertEquals("7B4", NotamGeometry.statedReference(
+            "AIRSPACE UAS WI AN AREA DEFINED AS 6.5NM RADIUS OF 395714N0824240W (7.1NM NW 7B4) SFC-400FT AGL")!!.ident)
+        assertEquals(null, NotamGeometry.statedReference("RWY 06/24 CLSD (2.0NM S TTN)"))
+        assertEquals(null, NotamGeometry.statedReference("OBST TOWER 381759N0902415W 1049FT"))
+
+        // HLN's airport and its VORTAC, 1.2 NM apart: the crane is 2.76 NM from the VORTAC
+        val airport = NotamReference("HLN", NotamPosition(46.606806, -111.982751), airport = true)
+        val vortac = NotamReference("HLN VORTAC", NotamPosition(46.6068, -111.9533), airport = false)
+        assertEquals(vortac, NotamGeometry.matchReference(stated, listOf(airport, vortac)))
+        // A navaid on the field: both match, and the airport is taken
+        val onField = vortac.copy(position = NotamPosition(46.6060, -111.9840))
+        val near = stated.copy(distanceNm = NotamGeometry.distanceNm(airport.position, stated.position))
+        assertEquals(airport, NotamGeometry.matchReference(near, listOf(onField, airport)))
+        // Neither at the distance stated
+        assertEquals(null, NotamGeometry.matchReference(stated.copy(distanceNm = 9.0), listOf(airport, vortac)))
+    }
 }
