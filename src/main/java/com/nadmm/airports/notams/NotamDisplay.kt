@@ -232,6 +232,8 @@ data class NotamItem(
     val restriction: NotamRestriction?,
     /** Item D: when, within its period, it's in effect, such as SAT 1730-2359 */
     val schedule: String? = null,
+    /** [schedule] understood, to tell when it's active; null when it isn't, or there's none */
+    val activity: NotamSchedule? = null,
     /** From the Q-line: I, V or IV, for IFR, VFR or both */
     val traffic: String? = null,
     /** From the Q-line: the lower and upper flight levels, 0 and 999 for all */
@@ -267,6 +269,10 @@ data class NotamItem(
                 updated = notam.lastUpdated?.toInstant(),
                 restriction = NotamRestriction.of(notam.selectionCode, text),
                 schedule = NotamDisplay.schedule(notam.schedule),
+                activity = NotamSchedule.parse(
+                    NotamDisplay.schedule(notam.schedule), notam.effectiveStart?.toInstant(),
+                    notam.effectiveEnd?.toInstant(), NotamGeometry.qLinePosition(notam.coordinates),
+                ),
                 traffic = notam.traffic?.trim()?.ifEmpty { null },
                 lowerFl = notam.minimumFL,
                 upperFl = notam.maximumFL,
@@ -300,7 +306,8 @@ object NotamDisplay {
      */
     fun arrange(items: List<NotamItem>, now: Instant): Map<NotamSubject, List<NotamItem>> {
         val order = compareBy<NotamItem> { timing(it, now) }
-            .thenBy { if (timing(it, now) == NotamTiming.IN_EFFECT && it.restriction?.serious == true) 0 else 1 }
+            // What closes or puts out of service now: not a closure outside its scheduled hours
+            .thenBy { if (activeNow(it, now) && it.restriction?.serious == true) 0 else 1 }
             .thenComparator { a, b ->
                 if (timing(a, now) == NotamTiming.UPCOMING) compareValues(a.start, b.start)
                 else compareValues(b.start, a.start)
@@ -308,9 +315,29 @@ object NotamDisplay {
         return items.sortedWith(order).groupBy { it.subject }.toSortedMap()
     }
 
-    /** Starts in 3 h, Ends in 40 min, Permanent or In effect */
+    /**
+     * Whether [item] applies at [now]: in effect, and when it has a schedule
+     * that's understood, within one of its times
+     */
+    fun activeNow(item: NotamItem, now: Instant): Boolean {
+        if (timing(item, now) != NotamTiming.IN_EFFECT) return false
+        val schedule = item.activity ?: return true
+        return schedule.windowAt(now)?.contains(now) == true
+    }
+
+    /**
+     * Starts in 3 h, Ends in 40 min, Permanent or In effect; for one with a
+     * schedule that's understood, Active for 2 h, or Next in 3 h
+     */
     fun status(item: NotamItem, now: Instant): String = when {
         timing(item, now) == NotamTiming.UPCOMING -> "Starts in ${duration(Duration.between(now, item.start))}"
+        item.activity != null -> item.activity.windowAt(now).let { w ->
+            when {
+                w == null -> "Not active again"
+                w.contains(now) -> "Active for ${duration(Duration.between(now, w.end))}"
+                else -> "Next in ${duration(Duration.between(now, w.start))}"
+            }
+        }
         item.end == null -> "Permanent"
         Duration.between(now, item.end) <= Duration.ofDays(1) -> "Ends in ${duration(Duration.between(now, item.end))}"
         else -> "In effect"
@@ -384,6 +411,20 @@ object NotamDisplay {
      * form, Daily:1100-0001~DLY 1100-0001, of which this keeps DLY 1100-0001.
      */
     fun schedule(raw: String?): String? = raw?.substringAfter('~')?.trim()?.ifEmpty { null }
+
+    /**
+     * The schedule as shown, its times in UTC as item D gives them, and when
+     * it's understood, the window now or next in UTC or [zone]: Schedule: DLY
+     * 0900-1800Z, until 13 Dec 13:00 EST; or next 14 Dec 04:00 EST
+     */
+    fun scheduleText(item: NotamItem, zone: ZoneId?, now: Instant): String? {
+        val schedule = item.schedule ?: return null
+        val window = item.activity?.windowAt(now) ?: return "Schedule: $schedule"
+        // Its clock times are UTC; sunrise and sunset need no zone
+        val utc = if (Regex("\\d{4}").containsMatchIn(schedule)) "Schedule: $schedule UTC" else "Schedule: $schedule"
+        return if (window.contains(now)) "$utc, until ${time(window.end, zone, now)}"
+        else "$utc, next ${time(window.start, zone, now)}"
+    }
 
     /**
      * What the Q-line tells beyond the usual, or null when nothing does:

@@ -352,7 +352,8 @@ private fun NotamCard(
                         if (it.serious) Badge(it.label, colors.errorContainer, colors.onErrorContainer)
                         else Badge(it.label, colors.surfaceContainerHighest, colors.onSurfaceVariant)
                     }
-                    val upcoming = NotamDisplay.timing(item, now) == NotamTiming.UPCOMING
+                    // Yet to start, or outside its scheduled times
+                    val upcoming = !NotamDisplay.activeNow(item, now)
                     Badge(
                         NotamDisplay.status(item, now),
                         if (upcoming) colors.tertiaryContainer else colors.secondaryContainer,
@@ -368,7 +369,7 @@ private fun NotamCard(
                 }
                 if (showIcao) item.icaoText?.let { IcaoText(it) }
                 Column {
-                    item.schedule?.let { Detail("Schedule: $it") }
+                    NotamDisplay.scheduleText(item, zone, now)?.let { Detail(it) }
                     NotamDisplay.qLineDetails(item)?.let { Detail(it) }
                     Detail(NotamDisplay.period(item, zone, now))
                     item.issued?.let { issued ->

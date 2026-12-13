@@ -329,4 +329,39 @@ class NotamDisplayTest {
         val dom = NotamItem.from(Notam().apply { classification = "DOM"; notamID = "12/1"; text = "TRENTON MERCER, TRENTON, NJ. AMDT" }, "TTN")
         assertEquals(NotamSubject.OTHER, dom.subject)
     }
+
+    private fun scheduled(schedule: String, key: String = "s", restriction: NotamRestriction? = null) = items[1].copy(
+        key = key,
+        start = Instant.parse("2026-12-01T00:00:00Z"),
+        end = Instant.parse("2027-01-31T00:00:00Z"),
+        restriction = restriction,
+        schedule = schedule,
+        activity = NotamSchedule.parse(schedule, Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2027-01-31T00:00:00Z"), null),
+    )
+
+    @Test
+    fun scheduledNotams() {
+        // now is 12 Dec 04:30Z
+        val day = scheduled("DLY 0900-1800")
+        assertEquals("Next in 4 h", NotamDisplay.status(day, now))
+        assertEquals(false, NotamDisplay.activeNow(day, now))
+        val night = scheduled("DLY 0000-0600")
+        assertEquals("Active for 1 h", NotamDisplay.status(night, now))
+        assertEquals(true, NotamDisplay.activeNow(night, now))
+        // Its times in UTC, and the window now or next in UTC or local time
+        assertEquals("Schedule: DLY 0900-1800 UTC, next 12 Dec 09:00Z", NotamDisplay.scheduleText(day, null, now))
+        assertEquals("Schedule: DLY 0000-0600 UTC, until 12 Dec 01:00 EST",
+            NotamDisplay.scheduleText(night, ZoneId.of("America/New_York"), now))
+        // A schedule not understood is shown as it is, and the NOTAM as in effect
+        val other = scheduled("MON-FRI 1300-2100 EXC HOL")
+        assertEquals(null, other.activity)
+        assertEquals("Schedule: MON-FRI 1300-2100 EXC HOL", NotamDisplay.scheduleText(other, null, now))
+        assertEquals(true, NotamDisplay.activeNow(other, now))
+        // A closure outside its hours doesn't come first
+        val closedLater = scheduled("DLY 0900-1800", "later", NotamRestriction.CLOSED)
+        val closedNow = scheduled("DLY 0000-0600", "now", NotamRestriction.CLOSED)
+        val plain = items[1].copy(key = "plain", restriction = null, start = Instant.parse("2026-12-11T00:00:00Z"))
+        assertEquals(listOf("now", "plain", "later"),
+            NotamDisplay.arrange(listOf(closedLater, plain, closedNow), now).getValue(NotamSubject.RUNWAYS).map { it.key })
+    }
 }
