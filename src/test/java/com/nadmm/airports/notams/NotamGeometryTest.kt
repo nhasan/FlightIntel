@@ -150,4 +150,20 @@ class NotamGeometryTest {
         assertEquals(1901 to 291, NotamGeometry.obstacleHeights("OBST TOWER LGT 472437.30N1191527.90W (6.0NM W 5W1) 1900.9FT (291.0FT AGL) U/S"))
         assertEquals(null, NotamGeometry.obstacleHeights("OBST CRANE (ASN UNKNOWN) 344353N0921203W (0.29NM E LIT) UNKNOWN"))
     }
+
+    @Test
+    fun whereFromTheAirport() {
+        val ttn = NotamPosition(40.0, -75.0)
+        assertEquals(0.0, NotamGeometry.bearing(ttn, NotamPosition(41.0, -75.0)), 1e-9)
+        assertEquals(180.0, NotamGeometry.bearing(ttn, NotamPosition(39.0, -75.0)), 1e-9)
+        assertEquals(90.0, NotamGeometry.bearing(NotamPosition(0.0, 0.0), NotamPosition(0.0, 1.0)), 1e-9)
+        assertEquals(270.0, NotamGeometry.bearing(NotamPosition(0.0, 0.0), NotamPosition(0.0, -1.0)), 1e-9)
+        // A point's position, a circle's center, the middle of the rest
+        assertEquals(NotamPosition(39.0, -75.0), NotamGeometry.middle(listOf(NotamShape.Circle(NotamPosition(39.0, -75.0), 1.0))))
+        assertEquals(
+            NotamPosition(40.5, -74.5),
+            NotamGeometry.middle(listOf(NotamShape.Line(listOf(NotamPosition(40.0, -75.0), NotamPosition(41.0, -74.0))))),
+        )
+        assertEquals(null, NotamGeometry.middle(emptyList()))
+    }
 }

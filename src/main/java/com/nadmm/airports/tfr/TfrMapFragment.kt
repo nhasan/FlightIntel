@@ -37,6 +37,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.graphics.withTranslation
+import androidx.core.content.ContextCompat
 import androidx.core.os.BundleCompat
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
@@ -83,6 +84,7 @@ class TfrMapFragment : FragmentBase() {
         // The innermost area that starts at the surface gets a thicker outline
         // when another area encloses it, drawn last so the thinner outlines of
         // other areas do not cross it
+        val tfrColor = ContextCompat.getColor(requireContext(), R.color.red_700)
         val surface = shapes.indices
             .filter { shapes[it].minAltitude?.feet == 0 }
             .minByOrNull { TfrMapLabels.area(shapes[it]) }
@@ -92,10 +94,10 @@ class TfrMapFragment : FragmentBase() {
             val outlineWidth = if (i == surface) SURFACE_OUTLINE_WIDTH_DP else OUTLINE_WIDTH_DP
             map.overlays.add(Polygon(map).apply {
                 setPoints(points[i])
-                outlinePaint.color = TFR_COLOR
+                outlinePaint.color = tfrColor
                 outlinePaint.strokeWidth = outlineWidth * resources.displayMetrics.density
-                fillPaint.color = Color.argb(FILL_ALPHA, Color.red(TFR_COLOR),
-                    Color.green(TFR_COLOR), Color.blue(TFR_COLOR))
+                fillPaint.color = Color.argb(FILL_ALPHA, Color.red(tfrColor),
+                    Color.green(tfrColor), Color.blue(tfrColor))
                 infoWindow = null
             })
         }
@@ -175,7 +177,6 @@ class TfrMapFragment : FragmentBase() {
     }
 
     companion object {
-        private val TFR_COLOR = Color.rgb(0xD3, 0x2F, 0x2F)
         private const val FILL_ALPHA = 0x40
         private const val OUTLINE_WIDTH_DP = 2f
         private const val SURFACE_OUTLINE_WIDTH_DP = 4f

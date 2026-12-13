@@ -21,6 +21,7 @@ package com.nadmm.airports.notams
 
 import java.io.Serializable
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -171,12 +172,31 @@ object NotamGeometry {
         return Math.round(msl).toInt() to Math.round(agl).toInt()
     }
 
-    /** Whether [reference] is within [NEAR_NM] of the middle of the [shapes]' positions */
+    /** Whether [reference] is within [NEAR_NM] of the [middle] of the [shapes] */
     fun near(reference: NotamPosition, shapes: List<NotamShape>): Boolean {
-        val positions = shapes.flatMap { it.positions }
-        if (positions.isEmpty()) return false
-        val middle = NotamPosition(positions.map { it.latitude }.average(), positions.map { it.longitude }.average())
+        val middle = middle(shapes) ?: return false
         return distanceNm(reference, middle) <= NEAR_NM
+    }
+
+    /**
+     * Where the [shapes] are, to measure to: the average of their positions,
+     * so a point's position, a circle's center, or the middle of an area or
+     * line; null for none.
+     */
+    fun middle(shapes: List<NotamShape>): NotamPosition? {
+        val positions = shapes.flatMap { it.positions }
+        if (positions.isEmpty()) return null
+        return NotamPosition(positions.map { it.latitude }.average(), positions.map { it.longitude }.average())
+    }
+
+    /** The initial true bearing from [a] to [b], in degrees from 0 to 360 */
+    fun bearing(a: NotamPosition, b: NotamPosition): Double {
+        val lat1 = Math.toRadians(a.latitude)
+        val lat2 = Math.toRadians(b.latitude)
+        val dLon = Math.toRadians(b.longitude - a.longitude)
+        val y = sin(dLon) * cos(lat2)
+        val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+        return (Math.toDegrees(atan2(y, x)) + 360) % 360
     }
 
     /** The great-circle distance between [a] and [b], in NM */
