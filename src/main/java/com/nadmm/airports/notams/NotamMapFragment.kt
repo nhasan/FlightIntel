@@ -20,18 +20,22 @@
 package com.nadmm.airports.notams
 
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Typeface
+import android.location.Location
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.core.os.BundleCompat
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
+import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -49,8 +53,12 @@ import kotlin.math.cos
  */
 class NotamMapFragment : FragmentBase() {
     private var mapView: MapView? = null
+    // What the NOTAM covers
+    private val notamColor by lazy { ContextCompat.getColor(requireContext(), R.color.red_700) }
     private var title: String? = null
     private var location: String? = null
+    // From the airport, such as 10.1 NM S of 2GC, heading 185° M
+    private var offset: String? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -99,7 +107,7 @@ class NotamMapFragment : FragmentBase() {
                 val points = shape.points.map { it.geoPoint() }
                 map.overlays.add(Polyline(map).apply {
                     setPoints(points)
-                    outlinePaint.color = NOTAM_COLOR
+                    outlinePaint.color = notamColor
                     outlinePaint.strokeWidth = LINE_WIDTH_DP * density
                     infoWindow = null
                 })
@@ -108,9 +116,9 @@ class NotamMapFragment : FragmentBase() {
             is NotamShape.Point -> {
                 val point = shape.position.geoPoint()
                 map.overlays.add(
-                    if (obstacle) ObstacleSymbolOverlay(point, heights, (agl ?: 0) >= TALL_AGL_FT, density,
+                    if (obstacle) ObstacleSymbolOverlay(point, notamColor, heights, (agl ?: 0) >= TALL_AGL_FT, density,
                         metrics.scaledDensity())
-                    else PointOverlay(point, NOTAM_COLOR, null, density, metrics.scaledDensity())
+                    else PointOverlay(point, notamColor, null, density, metrics.scaledDensity())
                 )
                 fit += point
             }
@@ -118,10 +126,37 @@ class NotamMapFragment : FragmentBase() {
 
         // The airport, to see where the NOTAM is from it, when it's near
         val reference = BundleCompat.getSerializable(args, EXTRA_REFERENCE, NotamPosition::class.java)
+        val referenceName = args.getString(EXTRA_REFERENCE_NAME)
+        val referenceColor = ContextCompat.getColor(requireContext(), R.color.blue_800)
         if (reference != null && NotamGeometry.near(reference, shapes)) {
             val point = reference.geoPoint()
-            map.overlays.add(PointOverlay(point, REFERENCE_COLOR, args.getString(EXTRA_REFERENCE_NAME), density,
-                metrics.scaledDensity()))
+            // How far and which way from the airport, as the obstacles screen
+            // gives it, with a dashed line to the NOTAM, under the rest
+            val target = NotamGeometry.middle(shapes)
+            val nm = target?.let { NotamGeometry.distanceNm(reference, it) } ?: 0.0
+            if (target != null && nm >= MIN_OFFSET_NM) {
+                val from = Location("").apply {
+                    latitude = reference.latitude
+                    longitude = reference.longitude
+                }
+                val heading = GeoUtils.applyDeclination(
+                    NotamGeometry.bearing(reference, target), GeoUtils.getMagneticDeclination(from).toDouble(),
+                )
+                val short = String.format(Locale.US, "%.1f NM %s", nm, GeoUtils.getCardinalDirection(heading.toFloat()))
+                offset = String.format(Locale.US, "%s of %s, heading %.0f\u00B0 M", short, referenceName, heading)
+                map.overlays.add(0, Polyline(map).apply {
+                    setPoints(listOf(point, target.geoPoint()))
+                    // Lighter than the airport and the label, so the line stays in the background
+                    outlinePaint.color = ContextCompat.getColor(requireContext(), R.color.blue_300)
+                    outlinePaint.strokeWidth = OFFSET_LINE_DP * density
+                    outlinePaint.pathEffect = DashPathEffect(floatArrayOf(8 * density, 6 * density), 0f)
+                    infoWindow = null
+                })
+                val halfway = GeoPoint((reference.latitude + target.latitude) / 2,
+                    (reference.longitude + target.longitude) / 2)
+                map.overlays.add(TextOverlay(halfway, short, referenceColor, density, metrics.scaledDensity()))
+            }
+            map.overlays.add(PointOverlay(point, referenceColor, referenceName, density, metrics.scaledDensity()))
             fit += point
         }
 
@@ -146,17 +181,16 @@ class NotamMapFragment : FragmentBase() {
 
     private fun area(map: MapView, points: List<GeoPoint>) = Polygon(map).apply {
         setPoints(points)
-        outlinePaint.color = NOTAM_COLOR
+        outlinePaint.color = notamColor
         outlinePaint.strokeWidth = OUTLINE_WIDTH_DP * resources.displayMetrics.density
-        fillPaint.color = Color.argb(FILL_ALPHA, Color.red(NOTAM_COLOR), Color.green(NOTAM_COLOR),
-            Color.blue(NOTAM_COLOR))
+        fillPaint.color = Color.argb(FILL_ALPHA, Color.red(notamColor), Color.green(notamColor), Color.blue(notamColor))
         infoWindow = null
     }
 
     override fun onResume() {
         super.onResume()
         mapView?.onResume()
-        title?.let { setActionBarTitle(it, location.orEmpty()) }
+        title?.let { setActionBarTitle(it, offset ?: location.orEmpty()) }
     }
 
     override fun onPause() {
@@ -172,6 +206,41 @@ class NotamMapFragment : FragmentBase() {
         mapView?.onDetach()
         mapView = null
         super.onDestroyView()
+    }
+
+    /** [text] centered on [position], with a halo for contrast with the tiles */
+    private class TextOverlay(
+        private val position: GeoPoint,
+        private val text: String,
+        color: Int,
+        density: Float,
+        scaledDensity: Float,
+    ) : Overlay() {
+        private val point = Point()
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            textSize = LABEL_SP * scaledDensity
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        private val halo = Paint(fill).apply {
+            this.color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = HALO_DP * density
+        }
+
+        override fun draw(canvas: Canvas, projection: Projection) {
+            projection.toPixels(position, point)
+            val baseline = point.y - (fill.ascent() + fill.descent()) / 2
+            canvas.drawText(text, point.x.toFloat(), baseline, halo)
+            canvas.drawText(text, point.x.toFloat(), baseline, fill)
+        }
+
+        private companion object {
+            const val LABEL_SP = 13f
+            const val HALO_DP = 3f
+        }
     }
 
     /** A dot at [position], with [label] above it when given */
@@ -233,6 +302,7 @@ class NotamMapFragment : FragmentBase() {
      */
     private class ObstacleSymbolOverlay(
         private val position: GeoPoint,
+        private val color: Int,
         private val heights: String?,
         private val tall: Boolean,
         private val density: Float,
@@ -241,7 +311,7 @@ class NotamMapFragment : FragmentBase() {
         private val point = Point()
         private val path = android.graphics.Path()
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = NOTAM_COLOR
+            color = color
             style = Paint.Style.STROKE
             strokeWidth = LINE_DP * density
             strokeJoin = Paint.Join.ROUND
@@ -253,7 +323,7 @@ class NotamMapFragment : FragmentBase() {
         }
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = NOTAM_COLOR
+            color = color
             textSize = LABEL_SP * scaledDensity
             typeface = Typeface.DEFAULT_BOLD
         }
@@ -279,7 +349,7 @@ class NotamMapFragment : FragmentBase() {
             val dot = DOT_DP * density
             fill.color = Color.WHITE
             canvas.drawCircle(x, y, dot + HALO_DP * density, fill)
-            fill.color = NOTAM_COLOR
+            fill.color = color
             canvas.drawCircle(x, y, dot, fill)
             heights?.let {
                 // To the right, or the left when it wouldn't fit there
@@ -316,6 +386,10 @@ class NotamMapFragment : FragmentBase() {
         const val EXTRA_HEIGHT_MSL = "NOTAM_HEIGHT_MSL"
         const val EXTRA_HEIGHT_AGL = "NOTAM_HEIGHT_AGL"
 
+        /** Closer than this, the NOTAM is at the airport: no distance or direction */
+        private const val MIN_OFFSET_NM = 0.5
+        private const val OFFSET_LINE_DP = 2f
+
         /** As on the chart, a taller symbol from this height AGL, in feet */
         private const val TALL_AGL_FT = 1000
 
@@ -324,8 +398,6 @@ class NotamMapFragment : FragmentBase() {
         private const val MIN_SPAN_NM = 2.0
         // Each side, as a share of what the map fits
         private const val MARGIN = 0.15f
-        private val NOTAM_COLOR = Color.rgb(0xD3, 0x2F, 0x2F)
-        private val REFERENCE_COLOR = Color.rgb(0x15, 0x65, 0xC0)
         private const val FILL_ALPHA = 0x40
         private const val OUTLINE_WIDTH_DP = 2f
         private const val LINE_WIDTH_DP = 4f
