@@ -64,7 +64,6 @@ abstract class LocationFragmentBase : FragmentBase() {
     protected var lastLocation: Location? = null
         private set
 
-    private var mRequestingLocationUpdates = false
     // Set once this fragment has shown the request, so onResume does not
     // show it again by itself
     private var mPermissionAsked = false
@@ -125,7 +124,9 @@ abstract class LocationFragmentBase : FragmentBase() {
     override fun onPause() {
         super.onPause()
 
-        if (mRequestingLocationUpdates) {
+        // Always: updates may have been asked for after the flag was last
+        // read, by a settings check that finished as the screen was leaving
+        if (isLocationUpdateEnabled) {
             stopLocationUpdates()
         }
     }
@@ -213,6 +214,9 @@ abstract class LocationFragmentBase : FragmentBase() {
         client.checkLocationSettings(builder.build())
             // If location is enabled then register for location updates
             .addOnSuccessListener(requireActivity()) {
+                // The check finished after the screen was left, as on
+                // switching tabs: updates would go on with no one to stop them
+                if (!isResumed) return@addOnSuccessListener
                 try {
                     mFusedLocationClient.lastLocation
                         .addOnSuccessListener(requireActivity()) { updateLocation(it) }
@@ -220,7 +224,6 @@ abstract class LocationFragmentBase : FragmentBase() {
                         mLocationRequest,
                         mLocationCallback, Looper.getMainLooper()
                     )
-                    mRequestingLocationUpdates = true
                 } catch (_: SecurityException) {
                     // Ignore exception
                 }
@@ -259,10 +262,12 @@ abstract class LocationFragmentBase : FragmentBase() {
 
     private fun stopLocationUpdates() {
         mFusedLocationClient.removeLocationUpdates(mLocationCallback)
-            .addOnCompleteListener(requireActivity()) { mRequestingLocationUpdates = false }
     }
 
     private fun updateLocation(location: Location?) {
+        // A result already on its way when updates were removed, or one after
+        // the view went: its task needs the view (viewLifecycleOwner)
+        if (!isResumed || view == null) return
         location?.let {
             onLocationUpdate(it)
             if (lastLocation == null || it.distanceTo(lastLocation!!) > refreshDistanceMeters) {
