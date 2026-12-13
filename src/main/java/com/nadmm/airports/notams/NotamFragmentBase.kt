@@ -184,8 +184,12 @@ abstract class NotamFragmentBase : FragmentBase() {
         val intent = Intent(requireContext(), NotamMapActivity::class.java)
             .putExtra(NotamMapFragment.EXTRA_NUMBER, item.number)
             .putExtra(NotamMapFragment.EXTRA_LOCATION, item.otherLocation ?: location)
+            // Its name, Helena Rgnl, when the NOTAM is at the location shown
+            .putExtra(NotamMapFragment.EXTRA_LOCATION_NAME, locationName.takeIf { item.otherLocation == null })
             .putExtra(NotamMapFragment.EXTRA_SHAPES, ArrayList(item.shapes))
             .putExtra(NotamMapFragment.EXTRA_OBSTACLE, item.subject == NotamSubject.OBSTACLES)
+        // What the NOTAM says it's measured from, (2.76NM SW HLN), for the map to match
+        NotamGeometry.statedReference(item.text)?.let { intent.putExtra(NotamMapFragment.EXTRA_STATED, it) }
         NotamGeometry.obstacleHeights(item.text)?.let { [msl, agl] ->
             intent.putExtra(NotamMapFragment.EXTRA_HEIGHT_MSL, msl).putExtra(NotamMapFragment.EXTRA_HEIGHT_AGL, agl)
         }
