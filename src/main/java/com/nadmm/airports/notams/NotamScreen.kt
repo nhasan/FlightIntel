@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -41,6 +42,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -99,6 +102,7 @@ fun NotamScreen(
     onRetry: () -> Unit,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    onShowMap: (NotamItem) -> Unit = {},
     showLocalTime: Boolean = false,
     plainLanguage: Boolean = false,
     onScrolledDown: (Boolean) -> Unit = {},
@@ -121,6 +125,7 @@ fun NotamScreen(
             plainLanguage = plainLanguage,
             onCopy = onCopy,
             onShare = onShare,
+            onShowMap = onShowMap,
             onScrolledDown = onScrolledDown,
         )
     }
@@ -133,6 +138,7 @@ private fun LoadedNotams(
     plainLanguage: Boolean,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    onShowMap: (NotamItem) -> Unit,
     onScrolledDown: (Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -192,7 +198,10 @@ private fun LoadedNotams(
         HorizontalDivider(
             color = if (listState.canScrollBackward) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
         )
-        NotamList(state, zone, plainLanguage, groups, current.isEmpty(), filter, folded, { folded = it }, listState, now, onCopy, onShare)
+        NotamList(
+            state, zone, plainLanguage, groups, current.isEmpty(), filter, folded, { folded = it }, listState, now,
+            onCopy, onShare, onShowMap,
+        )
     }
 }
 
@@ -224,6 +233,7 @@ private fun NotamList(
     now: Instant,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    onShowMap: (NotamItem) -> Unit,
 ) {
     val padding = dimensionResource(R.dimen.item_padding)
     LazyColumn(
@@ -263,6 +273,7 @@ private fun NotamList(
                         now = now,
                         onCopy = onCopy,
                         onShare = onShare,
+                        onShowMap = { onShowMap(item) },
                         modifier = Modifier.padding(horizontal = padding, vertical = 4.dp),
                     )
                 }
@@ -305,6 +316,7 @@ private fun NotamCard(
     now: Instant,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    onShowMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -367,6 +379,20 @@ private fun NotamCard(
                             }
                         })
                     }
+                }
+                // Where it is, for the NOTAMs that say
+                if (item.shapes.isNotEmpty()) {
+                    AssistChip(
+                        onClick = onShowMap,
+                        label = { Text("Show on map") },
+                        leadingIcon = {
+                            Icon(
+                                painterResource(R.drawable.ic_outline_map_24),
+                                contentDescription = null,
+                                modifier = Modifier.size(AssistChipDefaults.IconSize),
+                            )
+                        },
+                    )
                 }
             }
         }

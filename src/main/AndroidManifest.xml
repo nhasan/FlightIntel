@@ -77,6 +77,15 @@
         </activity>
 
         <activity
+            android:label=""
+            android:name=".notams.NotamMapActivity"
+            android:parentActivityName=".afd.AfdMainActivity">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value=".afd.AfdMainActivity" />
+        </activity>
+
+        <activity
             android:label="@string/airport_notams"
             android:name=".notams.AirportNotamActivity"
             android:parentActivityName=".afd.AfdMainActivity">
