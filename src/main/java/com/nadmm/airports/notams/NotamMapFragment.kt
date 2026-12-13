@@ -302,7 +302,8 @@ class NotamMapFragment : FragmentBase() {
      */
     private class ObstacleSymbolOverlay(
         private val position: GeoPoint,
-        private val color: Int,
+        // Not "color": in a Paint().apply { }, that would be the paint's own
+        private val symbolColor: Int,
         private val heights: String?,
         private val tall: Boolean,
         private val density: Float,
@@ -311,7 +312,7 @@ class NotamMapFragment : FragmentBase() {
         private val point = Point()
         private val path = android.graphics.Path()
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = color
+            color = symbolColor
             style = Paint.Style.STROKE
             strokeWidth = LINE_DP * density
             strokeJoin = Paint.Join.ROUND
@@ -323,7 +324,7 @@ class NotamMapFragment : FragmentBase() {
         }
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = color
+            color = symbolColor
             textSize = LABEL_SP * scaledDensity
             typeface = Typeface.DEFAULT_BOLD
         }
@@ -349,7 +350,7 @@ class NotamMapFragment : FragmentBase() {
             val dot = DOT_DP * density
             fill.color = Color.WHITE
             canvas.drawCircle(x, y, dot + HALO_DP * density, fill)
-            fill.color = color
+            fill.color = symbolColor
             canvas.drawCircle(x, y, dot, fill)
             heights?.let {
                 // To the right, or the left when it wouldn't fit there
