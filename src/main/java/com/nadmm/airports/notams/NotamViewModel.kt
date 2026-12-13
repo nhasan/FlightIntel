@@ -94,6 +94,8 @@ class NotamViewModel(application: Application) : AndroidViewModel(application) {
     private fun load(force: Boolean) {
         val location = location ?: return
         val subjects = subjects
+        // Without NOTAMs on screen, a try again shows the screen's own progress
+        if (_state.value is NotamState.Failed) _state.value = NotamState.Loading
         viewModelScope.launch {
             _refreshing.value = true
             _state.value = when (val result = repository.load(location, force)) {

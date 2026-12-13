@@ -51,6 +51,7 @@ import com.nadmm.airports.ui.composeView
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A screen of NOTAMs at one location. Subclasses find the location, and
@@ -75,13 +76,15 @@ abstract class NotamFragmentBase : FragmentBase() {
     ): View = composeView {
         val state by model.state.collectAsStateWithLifecycle()
         val refreshing by model.refreshing.collectAsStateWithLifecycle()
-        LaunchedEffect(refreshing) { isRefreshing = refreshing }
+        // Pull-to-refresh's spinner only while NOTAMs shown are refreshed: the
+        // first load, or one after a failure, shows the screen's own progress
+        LaunchedEffect(refreshing, state) { isRefreshing = refreshing && state is NotamState.Loaded }
         // "updated 3 min ago" keeps up with the clock
         LaunchedEffect(state, locationName) {
             while (true) {
                 val loaded = state as? NotamState.Loaded
                 showSubtitle(locationName, NotamDisplay.subtitleDetails(loaded?.fetchedAt, Instant.now()))
-                delay(60_000)
+                delay(60_000.milliseconds)
             }
         }
         NotamScreen(
@@ -183,7 +186,7 @@ abstract class NotamFragmentBase : FragmentBase() {
             .putExtra(NotamMapFragment.EXTRA_LOCATION, item.otherLocation ?: location)
             .putExtra(NotamMapFragment.EXTRA_SHAPES, ArrayList(item.shapes))
             .putExtra(NotamMapFragment.EXTRA_OBSTACLE, item.subject == NotamSubject.OBSTACLES)
-        NotamGeometry.obstacleHeights(item.text)?.let { (msl, agl) ->
+        NotamGeometry.obstacleHeights(item.text)?.let { [msl, agl] ->
             intent.putExtra(NotamMapFragment.EXTRA_HEIGHT_MSL, msl).putExtra(NotamMapFragment.EXTRA_HEIGHT_AGL, agl)
         }
         reference?.let {
@@ -197,6 +200,8 @@ abstract class NotamFragmentBase : FragmentBase() {
 
     override fun requestDataRefresh() = model.refresh()
 
+    // primaryClip can't be set as a property: its getter is nullable, its setter not
+    @Suppress("UsePropertyAccessSyntax")
     private fun copy(text: String) {
         val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("NOTAM", text))
