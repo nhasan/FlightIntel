@@ -189,6 +189,8 @@ data class NotamItem(
     val radiusNm: Int? = null,
     /** The whole NOTAM in ICAO format, when it's given */
     val icaoText: String? = null,
+    /** Where it is, to show on a map; none when that isn't known */
+    val shapes: List<NotamShape> = emptyList(),
 ) {
     companion object {
         /** [notam], one of those at [location] */
@@ -215,6 +217,7 @@ data class NotamItem(
                 upperFl = notam.maximumFL,
                 radiusNm = notam.radius,
                 icaoText = notam.icaoText?.trim()?.ifEmpty { null },
+                shapes = NotamGeometry.of(text, notam.coordinates, notam.radius),
             )
         }
     }

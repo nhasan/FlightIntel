@@ -64,6 +64,8 @@ abstract class NotamFragmentBase : FragmentBase() {
     // The setting may change in Settings while this screen is behind it
     private var showLocalTime by mutableStateOf(false)
     private var locationName by mutableStateOf<String?>(null)
+    private var location: String? = null
+    private var reference: NotamPosition? = null
     private var plainLanguage by mutableStateOf(false)
     private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(requireContext()) }
 
@@ -87,6 +89,7 @@ abstract class NotamFragmentBase : FragmentBase() {
             onRetry = model::refresh,
             onCopy = ::copy,
             onShare = ::share,
+            onShowMap = ::showMap,
             showLocalTime = showLocalTime,
             plainLanguage = plainLanguage,
             onScrolledDown = { listScrolledDown = it },
@@ -155,12 +158,39 @@ abstract class NotamFragmentBase : FragmentBase() {
     /**
      * Shows the NOTAMs at [location], called [name], only those about
      * [subjects] when given. [zone] is where their local times are, when the
-     * setting asks for them.
+     * setting asks for them. [reference], where the location is, is marked on
+     * a NOTAM's map.
      */
-    protected fun showNotams(location: String, name: String?, zone: ZoneId?, subjects: Set<NotamSubject>? = null) {
+    protected fun showNotams(
+        location: String,
+        name: String?,
+        zone: ZoneId?,
+        subjects: Set<NotamSubject>? = null,
+        reference: NotamPosition? = null,
+    ) {
         setActionBarTitle("$location NOTAMs")
         locationName = name
+        this.location = location
+        this.reference = reference
         model.start(location, zone, subjects)
+    }
+
+    private fun showMap(item: NotamItem) {
+        if (item.shapes.isEmpty()) return
+        val location = location ?: return
+        val intent = Intent(requireContext(), NotamMapActivity::class.java)
+            .putExtra(NotamMapFragment.EXTRA_NUMBER, item.number)
+            .putExtra(NotamMapFragment.EXTRA_LOCATION, item.otherLocation ?: location)
+            .putExtra(NotamMapFragment.EXTRA_SHAPES, ArrayList(item.shapes))
+            .putExtra(NotamMapFragment.EXTRA_OBSTACLE, item.subject == NotamSubject.OBSTACLES)
+        NotamGeometry.obstacleHeights(item.text)?.let { (msl, agl) ->
+            intent.putExtra(NotamMapFragment.EXTRA_HEIGHT_MSL, msl).putExtra(NotamMapFragment.EXTRA_HEIGHT_AGL, agl)
+        }
+        reference?.let {
+            intent.putExtra(NotamMapFragment.EXTRA_REFERENCE, it)
+                .putExtra(NotamMapFragment.EXTRA_REFERENCE_NAME, location)
+        }
+        startActivity(intent)
     }
 
     override fun isRefreshable() = true

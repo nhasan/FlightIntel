@@ -18,6 +18,7 @@
  */
 package com.nadmm.airports.notams
 
+import android.database.Cursor
 import android.os.Bundle
 import android.view.View
 import androidx.lifecycle.lifecycleScope
@@ -30,7 +31,7 @@ import java.time.ZoneId
 
 /** The NOTAMs at an airport; local times are in the airport's time zone */
 class AirportNotamFragment : NotamFragmentBase() {
-    private class Airport(val faaCode: String, val name: String?, val zone: ZoneId?)
+    private class Airport(val faaCode: String, val name: String?, val zone: ZoneId?, val position: NotamPosition?)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -46,10 +47,19 @@ class AirportNotamFragment : NotamFragmentBase() {
                         faaCode = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE)),
                         name = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME)),
                         zone = zone,
+                        position = position(c),
                     )
                 }
             } ?: return@launch
-            showNotams(airport.faaCode, airport.name, airport.zone)
+            showNotams(airport.faaCode, airport.name, airport.zone, reference = airport.position)
         }
+    }
+
+    /** The airport's reference point, when the database gives one */
+    private fun position(c: Cursor): NotamPosition? {
+        val lat = c.getColumnIndex(Airports.REF_LATTITUDE_DEGREES)
+        val lon = c.getColumnIndex(Airports.REF_LONGITUDE_DEGREES)
+        if (lat < 0 || lon < 0 || c.isNull(lat) || c.isNull(lon)) return null
+        return NotamPosition(c.getDouble(lat), c.getDouble(lon))
     }
 }
