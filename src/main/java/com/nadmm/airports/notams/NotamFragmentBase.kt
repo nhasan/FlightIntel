@@ -78,9 +78,7 @@ abstract class NotamFragmentBase : FragmentBase() {
         LaunchedEffect(state, locationName) {
             while (true) {
                 val loaded = state as? NotamState.Loaded
-                val now = Instant.now()
-                val count = loaded?.let { NotamDisplay.current(it.items, now).size }
-                showSubtitle(locationName, NotamDisplay.subtitleDetails(count, loaded?.fetchedAt, now))
+                showSubtitle(locationName, NotamDisplay.subtitleDetails(loaded?.fetchedAt, Instant.now()))
                 delay(60_000)
             }
         }
@@ -100,7 +98,7 @@ abstract class NotamFragmentBase : FragmentBase() {
     /**
      * Sets the title bar's second line to [name] and [details]. When it's
      * too long for the bar, only the name is shortened, so the details, how
-     * many NOTAMs and how fresh, always show; the title names the location.
+     * fresh the NOTAMs are, always show; the title names the location.
      */
     private fun showSubtitle(name: String?, details: List<String>) {
         val full = (listOfNotNull(name?.takeIf { it.isNotBlank() }) + details).joinToString(NotamDisplay.SEPARATOR)
