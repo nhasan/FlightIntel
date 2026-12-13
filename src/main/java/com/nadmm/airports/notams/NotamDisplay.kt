@@ -50,6 +50,58 @@ enum class NotamSubject(val title: String, vararg val keywords: String) {
     companion object {
         fun of(keyword: String): NotamSubject = entries.firstOrNull { keyword in it.keywords } ?: OTHER
 
+        /** Keywords an FDC NOTAM may give after a location, AK..ROUTE or OI95 IAP */
+        private val fdcKeywords = setOf(
+            "IAP", "ODP", "SID", "STAR", "VFP", "CHART", "DATA", "ROUTE", "AIRSPACE", "SPECIAL", "SECURITY", "LASER",
+        )
+        private val words = Regex("[A-Z0-9]+")
+
+        /** An instrument procedure's NOTAM: AIRPORT, CITY, ST. then the procedure, perhaps after U.S. DOD */
+        private val procedureHeading = Regex("^(?:U\\.S\\. DOD )?[^.]+, [A-Z]{2}\\.\\s")
+        private val procedureWords =
+            Regex("\\bAMDT\\b|\\bORIG\\b|DEPARTURE|ARRIVAL|TAKEOFF MINIMUMS|PROCEDURE NA")
+
+        /** An airway's minimums: an ARTCC first, ZME. or ZAN ZAK., or V441 and an MEA or the like */
+        private val airwayHeading = Regex("^(?:Z[A-Z]{2} ?)+\\.\\s")
+        private val airwayMinimums = Regex("\\b[VJTQ]\\d+\\b.*\\b(?:MEA|MOCA|MRA|MCA)\\b")
+
+        private val flightRestriction = Regex("\\bFLIGHT RESTRICTIONS?\\b")
+        private val surveillance = Regex("\\b(?:ADS-B|ADS-R|TIS-B|FIS-B)\\b")
+        private val satellites = Regex("\\b(?:GPS|GNSS|WAAS)\\b")
+
+        /**
+         * The subject of an FDC NOTAM whose text doesn't start with its
+         * keyword, as NMS gives many: a keyword among its first words, after a
+         * location (AK..ROUTE, OI95 IAP, MILFORD, MI..LASER); an instrument
+         * procedure's, which starts with the airport, city and state; an
+         * airway's minimums; a flight restriction; ADS-B services, as ICAO's Q-code CB has them
+         * under communications; or GPS, as G has them under navaids. Null
+         * when none of these.
+         */
+        fun ofFdcText(text: String): NotamSubject? {
+            val first = words.findAll(text).take(FDC_KEYWORD_WORDS).map { it.value }.toList()
+            first.forEachIndexed { i, word ->
+                if (word in fdcKeywords) {
+                    // A special instrument approach procedure: SPECIAL IAP
+                    val keyword = if (word == "SPECIAL" && first.getOrNull(i + 1) == "IAP") "IAP" else word
+                    return if (keyword == "LASER") AIRSPACE else of(keyword)
+                }
+            }
+            val head = text.take(FDC_HEAD_LENGTH)
+            return when {
+                procedureHeading.containsMatchIn(text) || procedureWords.containsMatchIn(head) -> PROCEDURES
+                airwayHeading.containsMatchIn(text) || airwayMinimums.containsMatchIn(head) -> PROCEDURES
+                flightRestriction.containsMatchIn(head) -> AIRSPACE
+                surveillance.containsMatchIn(head) -> COMMUNICATIONS
+                satellites.containsMatchIn(head) -> NAVAIDS
+                else -> null
+            }
+        }
+
+        /** How far into an FDC NOTAM's text its keyword or its kind is looked for */
+        private const val FDC_KEYWORD_WORDS = 6
+        private const val FDC_HEAD_LENGTH = 200
+
         /**
          * The subject of a Q-code, from its second and third letters, MR in
          * QMRLC, as ICAO's Doc 8126 defines them; null when it doesn't say,
@@ -203,7 +255,10 @@ data class NotamItem(
                 icaoNumber = notam.xovernotamID?.trim()?.ifEmpty { null },
                 otherLocation = notam.location?.takeIf { it != location },
                 subject = NotamSubject.ofQCode(notam.selectionCode)
-                    ?: NotamSubject.of(text.substringBefore(' ').trim()),
+                    ?: NotamSubject.of(text.substringBefore(' ').trim()).let {
+                        // Many FDC NOTAMs give their keyword later, or none
+                        if (it == NotamSubject.OTHER && fdc) NotamSubject.ofFdcText(text) ?: it else it
+                    },
                 text = text,
                 start = notam.effectiveStart?.toInstant(),
                 end = notam.effectiveEnd?.toInstant(),
