@@ -38,9 +38,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,9 +70,6 @@ import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
 import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.composeView
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
 
 /**
  * The Charts screen: the AeroNav cycle's volumes of terminal procedures,
@@ -126,7 +120,7 @@ private fun ChartsScreen(model: ChartsViewModel, onSettings: () -> Unit, onDownl
             contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                 .asPaddingValues(),
         ) {
-            item(key = "cycle") { CycleCard(model, onDownloads) }
+            item(key = "cycle") { TppCycleCard(model.cycle, model.starts, model.expires, onDownloads) }
             if (model.network != DownloadNetwork.OK && !model.expired) {
                 item(key = "network") {
                     DownloadNetworkNote(
@@ -167,7 +161,7 @@ private fun ChartsScreen(model: ChartsViewModel, onSettings: () -> Unit, onDownl
         val needed = (volume.total - have).coerceAtLeast(0)
         Confirm(
             title = "Download ${volume.code}?",
-            text = "${count(needed)} to download${if (have > 0) ", of ${volume.total}" else ""}. " +
+            text = "${chartCount(needed)} to download${if (have > 0) ", of ${volume.total}" else ""}. " +
                 "The screen stays on while they download. Leaving this screen stops the download, " +
                 "and the volume carries on from there next time.",
             action = "Download",
@@ -178,46 +172,12 @@ private fun ChartsScreen(model: ChartsViewModel, onSettings: () -> Unit, onDownl
     deleting?.let { volume ->
         Confirm(
             title = "Delete ${volume.code}'s charts?",
-            text = "Its ${count(model.downloaded[volume.code] ?: 0)} on this device will be deleted. " +
+            text = "Its ${chartCount(model.downloaded[volume.code] ?: 0)} on this device will be deleted. " +
                 "You can download them again.",
             action = "Delete",
             onConfirm = { model.delete(volume) },
             onDismiss = { deleting = null },
         )
-    }
-}
-
-/** The cycle and its 28 days; once it has ended, a way to the new one */
-@Composable
-private fun CycleCard(model: ChartsViewModel, onDownloads: () -> Unit) {
-    val expired = model.expired
-    val start = model.starts?.let { dateFormat.format(it) }
-    val end = model.expires?.let { dateFormat.format(it) }
-    Card(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (expired) MaterialTheme.colorScheme.errorContainer
-            else MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-    ) {
-        Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Cycle ${model.cycle ?: "unknown"}", style = MaterialTheme.typography.titleMedium)
-                // A line each, so neither wraps
-                start?.let {
-                    Text((if (model.upcoming) "Effective from " else "Effective ") + it,
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-                end?.let {
-                    Text((if (expired) "Expired " else "Expires ") + it, style = MaterialTheme.typography.bodyMedium)
-                }
-                if (expired) {
-                    Text("Install the new cycle from Downloads.", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            if (expired) TextButton(onClick = onDownloads) { Text("Downloads") }
-        }
     }
 }
 
@@ -242,7 +202,7 @@ private fun VolumeRow(model: ChartsViewModel, volume: TppVolume, onDownload: () 
             val region = volume.region?.let { "$it · " }.orEmpty()
             when {
                 mine && work is VolumeWork.Downloading -> Column {
-                    Text("${region}Downloading ${work.done} of ${count(work.total)}",
+                    Text("${region}Downloading ${work.done} of ${chartCount(work.total)}",
                         style = MaterialTheme.typography.bodySmall, color = quiet)
                     LinearProgressIndicator(
                         progress = { if (work.total > 0) work.done.toFloat() / work.total else 0f },
@@ -255,9 +215,9 @@ private fun VolumeRow(model: ChartsViewModel, volume: TppVolume, onDownload: () 
                 }
                 else -> Text(
                     region + when {
-                        have == null || have == 0 -> count(volume.total)
-                        all -> "All ${count(volume.total)} on this device"
-                        else -> "$have of ${count(volume.total)} on this device"
+                        have == null || have == 0 -> chartCount(volume.total)
+                        all -> "All ${chartCount(volume.total)} on this device"
+                        else -> "$have of ${chartCount(volume.total)} on this device"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = quiet,
@@ -298,21 +258,3 @@ private fun VolumeRow(model: ChartsViewModel, volume: TppVolume, onDownload: () 
         },
     )
 }
-
-@Composable
-private fun Confirm(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(action) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-private fun count(charts: Int) = if (charts == 1) "1 chart" else String.format(Locale.US, "%,d charts", charts)
-
-private val dateFormat = SimpleDateFormat("d MMM yyyy HH:mm'Z'", Locale.US).apply {
-    timeZone = TimeZone.getTimeZone("UTC")
-}
-

@@ -489,19 +489,6 @@ object DataUtils {
     }
 
     @JvmStatic
-    fun decodeUserAction(userAction: String?): String {
-        if (!userAction.isNullOrEmpty()) {
-            return when (userAction[0]) {
-                'C' -> "Changed"
-                'A' -> "Added"
-                'D' -> "Deleted"
-                else -> ""
-            }
-        }
-        return ""
-    }
-
-    @JvmStatic
     fun isDirectionalNavaid(type: String): Boolean {
         return type == "VOR" || type == "VOR/DME" || type == "DME"
                 || type == "VORTAC" || type == "VOT" || type == "TACAN"
