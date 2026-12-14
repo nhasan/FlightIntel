@@ -245,6 +245,8 @@ data class NotamItem(
     val icaoText: String? = null,
     /** Where it is, to show on a map; none when that isn't known */
     val shapes: List<NotamShape> = emptyList(),
+    /** A field condition report it gives, FICON, read */
+    val fieldCondition: NotamFieldCondition? = null,
 ) {
     companion object {
         /** [notam], one of those at [location] */
@@ -279,6 +281,7 @@ data class NotamItem(
                 radiusNm = notam.radius,
                 icaoText = notam.icaoText?.trim()?.ifEmpty { null },
                 shapes = NotamGeometry.of(text, notam.coordinates, notam.radius),
+                fieldCondition = NotamFieldCondition.parse(text),
             )
         }
     }
@@ -313,6 +316,30 @@ object NotamDisplay {
                 else compareValues(b.start, a.start)
             }
         return items.sortedWith(order).groupBy { it.subject }.toSortedMap()
+    }
+
+    /**
+     * A key NOTAM as an airport's screen gives it, for a field condition
+     * report its summary, RWY 27: 5/5/5, 20% compacted snow; else null, for
+     * the NOTAM's own text
+     */
+    fun keyText(item: NotamItem): String? =
+        item.fieldCondition?.let { f -> f.summary.takeIf { it.isNotEmpty() }?.let { "${f.surface}: $it" } }
+
+    /**
+     * A field condition report's lines on its NOTAM: Field condition: 5/5/5,
+     * 20% compacted snow; and Observed 13 Dec 12:27Z, 10 h ago, in UTC or
+     * [zone], with until when it's not monitored
+     */
+    fun fieldConditionText(item: NotamItem, zone: ZoneId?, now: Instant): List<String> {
+        val f = item.fieldCondition ?: return emptyList()
+        return listOfNotNull(
+            f.summary.takeIf { it.isNotEmpty() }?.let { "Field condition: $it" },
+            f.observed?.let { at ->
+                "Observed ${time(at, zone, now)}, ${age(at, now)}" +
+                    (f.notMonitoredUntil?.let { "; not monitored until ${time(it, zone, now)}" } ?: "")
+            },
+        )
     }
 
     /** The subjects whose closures and outages an airport's screen shows */
@@ -366,6 +393,8 @@ object NotamDisplay {
      * Until 16 Dec 16:00Z, Permanent, or From 15 Dec 14:00Z, in UTC or [zone]
      */
     fun keyStatus(item: NotamItem, zone: ZoneId?, now: Instant): String {
+        // A report's age matters more than when its NOTAM ends
+        item.fieldCondition?.observed?.let { return "Observed ${age(it, now)}" }
         if (!activeNow(item, now)) return nextApplies(item, now)?.let { "From ${time(it, zone, now)}" } ?: "In effect"
         item.activity?.windowAt(now)?.let { return "Active for ${duration(Duration.between(now, it.end))}" }
         return item.end?.let { "Until ${time(it, zone, now)}" } ?: "Permanent"

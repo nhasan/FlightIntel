@@ -369,6 +369,7 @@ private fun NotamCard(
                 }
                 if (showIcao) item.icaoText?.let { IcaoText(it) }
                 Column {
+                    NotamDisplay.fieldConditionText(item, zone, now).forEach { Detail(it) }
                     NotamDisplay.scheduleText(item, zone, now)?.let { Detail(it) }
                     NotamDisplay.qLineDetails(item)?.let { Detail(it) }
                     Detail(NotamDisplay.period(item, zone, now))
