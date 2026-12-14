@@ -25,10 +25,17 @@ package com.nadmm.airports.notams
  * HOLDING POSITION SIGN LIGHT UNSERVICEABLE. Only words of their own are
  * written out, so idents, coordinates and heights such as 183FT are kept as
  * they are, and so is the case, as a word that isn't known may be an ident.
+ * So are the parts of an obstruction study's number, such as the AGL, the
+ * FAA's Great Lakes region, in ASN 2024-AGL-12377-NRA, or the PERM in
+ * 2024-ASO-14465 THRU 14468-OE-PERM, while other words joined by hyphens,
+ * such as SFC-400FT, MON-FRI or TWY-CL-LGT, are written out.
  * Terms pilots know as they are, such as ILS, DA or PAPI, are kept too.
  */
 object NotamPlainLanguage {
     private val word = Regex("(?<![A-Z0-9/])[A-Z]+(?:/[A-Z]+)?(?![A-Z0-9/])")
+    // An obstruction study's number: its year, the FAA region and a number,
+    // then its kind, 2024-AGL-12377-NRA; and the end of a range, 14468-OE-PERM
+    private val identifier = Regex("\\b\\d{4}-[A-Z]{3}-\\d+(?:-[A-Z0-9]+)*|\\b\\d+-(?:OE|NRA)\\b(?:-[A-Z]+)*")
 
     private val contractions = mapOf(
         "ABN" to "AERODROME BEACON",
@@ -167,5 +174,11 @@ object NotamPlainLanguage {
         "XNG" to "CROSSING",
     )
 
-    fun decode(text: String): String = word.replace(text) { contractions[it.value] ?: it.value }
+    fun decode(text: String): String {
+        val identifiers = identifier.findAll(text).map { it.range }.toList()
+        return word.replace(text) { match ->
+            if (identifiers.any { match.range.first in it }) match.value
+            else contractions[match.value] ?: match.value
+        }
+    }
 }
