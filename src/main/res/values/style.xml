@@ -91,20 +91,6 @@
 
 
 
-    <style name="TextClock">
-        <item name="android:textColor">?android:attr/textColorSecondary</item>
-        <item name="android:textSize">@dimen/clock_text_size</item>
-        <item name="android:textStyle">bold</item>
-    </style>
-
-    <style name="TextClock.Light" parent="@style/TextClock">
-        <item name="android:textStyle">normal</item>
-    </style>
-
-    <style name="TextClock.Light.Tenths" parent="@style/TextClock.Light">
-        <item name="android:textSize">@dimen/clock_tenths_text_size</item>
-    </style>
-
     <style name="DetailPanel">
         <item name="android:background">@drawable/rounded_rectangle</item>
         <item name="android:textColor">?attr/colorOnTertiary</item>

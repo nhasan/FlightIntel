@@ -18,19 +18,38 @@
  */
 package com.nadmm.airports.clocks
 
-import android.database.Cursor
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.os.bundleOf
+import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.MenuEntry
+import com.nadmm.airports.ui.MenuList
+import com.nadmm.airports.ui.composeView
 
-class ClocksMenuFragment : ListMenuFragment() {
-    companion object {
-        private val mDispatchMap: HashMap<Int, Class<*>> = HashMap()
+/** The Clocks screen: the current time, a stop watch and a countdown timer */
+class ClocksMenuFragment : FragmentBase() {
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View = composeView {
+        MenuList(listOf(
+            entry(R.id.TIME_CLOCKS, "Current Time", "Display UTC clock, local clock",
+                R.drawable.ic_outline_access_time_40, ClockFragment::class.java),
+            entry(R.id.TIME_STOPWATCH, "Stop Watch", "Stop watch for timing legs and approaches",
+                R.drawable.ic_outline_timer_40, StopWatchFragment::class.java),
+            entry(R.id.TIME_COUNTDOWN, "Countdown Timer", "Countdown timer for timing approaches and holds",
+                R.drawable.ic_outline_timelapse_40, CountDownFragment::class.java),
+        ))
+    }
 
-        init {
-            mDispatchMap[R.id.TIME_CLOCKS] = ClockFragment::class.java
-            mDispatchMap[R.id.TIME_STOPWATCH] = StopWatchFragment::class.java
-            mDispatchMap[R.id.TIME_COUNTDOWN] = CountDownFragment::class.java
-        }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        supportActionBar?.subtitle = arguments?.getString(ListMenuFragment.SUBTITLE_TEXT)
     }
 
     override fun onResume() {
@@ -38,28 +57,12 @@ class ClocksMenuFragment : ListMenuFragment() {
         activityBase.setDrawerIndicatorEnabled(true)
     }
 
-    override fun getItemFragmentClass(id: Int): Class<*>? {
-        return mDispatchMap[id]
-    }
-
-    override fun getMenuCursor(id: Int): Cursor {
-        return ClocksMenuCursor()
-    }
-
-    class ClocksMenuCursor : ListMenuCursor(0) {
-        override fun populateMenuItems(id: Int) {
-            newRow().add(R.id.TIME_CLOCKS)
-                .add(R.drawable.ic_outline_access_time_40)
-                .add("Current Time")
-                .add("Display UTC clock, local clock")
-            newRow().add(R.id.TIME_STOPWATCH)
-                .add(R.drawable.ic_outline_timer_40)
-                .add("Stop Watch")
-                .add("Stop watch for timing legs and approaches")
-            newRow().add(R.id.TIME_COUNTDOWN)
-                .add(R.drawable.ic_outline_timelapse_40)
-                .add("Countdown Timer")
-                .add("Countdown timer for timing approaches and holds")
+    /** A clock in the menu, which opens with its title below the screen's */
+    private fun entry(id: Int, title: String, summary: String, icon: Int, fragment: Class<*>) =
+        MenuEntry(title, summary, icon) {
+            activityBase.replaceFragment(fragment, bundleOf(
+                ActivityBase.FRAGMENT_TAG_EXTRA to id.toString(),
+                ListMenuFragment.SUBTITLE_TEXT to title,
+            ))
         }
-    }
 }

@@ -22,229 +22,171 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.IBinder
-import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.core.view.isVisible
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
 import com.nadmm.airports.clocks.StopWatchService.StopWatchBinder
+import com.nadmm.airports.ui.FragmentColumn
+import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.ServiceStarter
-import java.util.*
 
+/**
+ * A stop watch for timing legs and approaches. [StopWatchService] keeps the
+ * time, so it runs on while the screen is off or another app is in front;
+ * leaving the screen with Back stops it.
+ */
 class StopWatchFragment : FragmentBase(), StopWatchService.OnTickHandler {
-    private val _blinkDelay = 500
-    private var mBtnAction: Button? = null
-    private var mBtnReset: Button? = null
-    private var mBtnLeg: Button? = null
-    private var mTimeMinutes: TextView? = null
-    private var mTimeColon: TextView? = null
-    private var mTimeSeconds: TextView? = null
-    private var mTimeTenths: TextView? = null
-    private var mLegsLayout: LinearLayout? = null
     private var mService: StopWatchService? = null
     private val mConnection = StopWatchConnection()
-    private val mHandler = Handler(Looper.getMainLooper())
-    private val mBlink = Runnable { blink() }
+
+    // What the screen shows, from the service
+    private var connected by mutableStateOf(false)
+    private var elapsed by mutableLongStateOf(0L)
+    private var running by mutableStateOf(false)
+    private var legs by mutableStateOf(emptyList<Long>())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val activity = activityBase
-        val service = Intent(activity, StopWatchService::class.java)
-        ServiceStarter.start(activity, service)
+        ServiceStarter.start(activityBase, Intent(activityBase, StopWatchService::class.java))
+        @Suppress("DEPRECATION")
         retainInstance = true
     }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        val view = inflater.inflate(R.layout.clocks_stopwatch_view, container, false)
-        return createContentView(view)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        if (mService != null) {
-            mService!!.stopSelf()
+    ): View = composeView {
+        // From Start until Reset, paused too
+        KeepScreenOn(running || elapsed > 0)
+        FragmentColumn {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                ClockPanel {
+                    TimerDigits(formatTimer(elapsed), blinking = !running && elapsed > 0)
+                }
+                Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    when {
+                        running -> {
+                            Button(::actionPressed) { Text(stringResource(R.string.pause)) }
+                            OutlinedButton(::legPressed) { Text(stringResource(R.string.leg)) }
+                        }
+                        elapsed > 0 -> {
+                            Button(::actionPressed) { Text(stringResource(R.string.resume)) }
+                            OutlinedButton(::resetPressed) { Text(stringResource(R.string.reset)) }
+                        }
+                        else -> Button(::actionPressed, enabled = connected) { Text(stringResource(R.string.start)) }
+                    }
+                }
+                if (legs.isNotEmpty()) Legs(legs)
+            }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        val activity = activityBase
-        activity.setDrawerIndicatorEnabled(false)
-        val service = Intent(activity, StopWatchService::class.java)
-        activity.bindService(service, mConnection, 0)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        setKeepScreenOn(false)
-        requireActivity().unbindService(mConnection)
-        mHandler.removeCallbacks(mBlink)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        mTimeMinutes = findViewById(R.id.stopwatch_mins)
-        mTimeColon = findViewById(R.id.stopwatch_colon)
-        mTimeSeconds = findViewById(R.id.stopwatch_secs)
-        mTimeTenths = findViewById(R.id.stopwatch_tenths)
-        mBtnAction = findViewById(R.id.stopwatch_action)
-        mBtnAction!!.setOnClickListener { actionPressed() }
-        mBtnReset = findViewById(R.id.stopwatch_reset)
-        mBtnReset!!.setOnClickListener { resetPressed() }
-        mBtnLeg = findViewById(R.id.stopwatch_leg)
-        mBtnLeg!!.setOnClickListener { legPressed() }
-        mLegsLayout = findViewById(R.id.legs_view)
-
-        arguments?.getString(ListMenuFragment.SUBTITLE_TEXT)
-            ?.let { supportActionBar?.subtitle = it }
-        setFragmentContentShown(true)
+        arguments?.getString(ListMenuFragment.SUBTITLE_TEXT)?.let { supportActionBar?.subtitle = it }
     }
 
-    private fun actionPressed() {
-        if (!mService!!.isRunning) {
-            mService!!.startTimimg()
-            setKeepScreenOn(true)
-        } else {
-            mService!!.stopTimimg()
-        }
-        updateUiState()
+    override fun onDestroy() {
+        super.onDestroy()
+        mService?.stopSelf()
     }
 
-    private fun resetPressed() {
-        setKeepScreenOn(false)
-        mService!!.reset()
-        updateUiState()
+    override fun onResume() {
+        super.onResume()
+        activityBase.setDrawerIndicatorEnabled(false)
+        activityBase.bindService(Intent(activityBase, StopWatchService::class.java), mConnection, 0)
     }
 
-    private fun legPressed() {
-        mService!!.addLeg()
-        showLegs()
+    override fun onPause() {
+        super.onPause()
+        requireActivity().unbindService(mConnection)
     }
 
     override fun onTick(millis: Long) {
-        showElapsedTime()
+        elapsed = millis
     }
 
-    private fun setKeepScreenOn(keepScreenOn: Boolean) {
-        if (view != null) {
-            view?.keepScreenOn = keepScreenOn
-        }
-    }
-
-    private fun blink() {
-        mHandler.postDelayed(mBlink, _blinkDelay.toLong())
-        val visible =
-            if (mTimeSeconds!!.isVisible) View.INVISIBLE else View.VISIBLE
-        mTimeMinutes!!.visibility = visible
-        mTimeColon!!.visibility = visible
-        mTimeSeconds!!.visibility = visible
-        mTimeTenths!!.visibility = visible
-    }
-
-    private fun startBlink() {
-        mHandler.postDelayed(mBlink, _blinkDelay.toLong())
-    }
-
-    private fun stopBlink() {
-        mTimeMinutes!!.visibility = View.VISIBLE
-        mTimeColon!!.visibility = View.VISIBLE
-        mTimeSeconds!!.visibility = View.VISIBLE
-        mTimeTenths!!.visibility = View.VISIBLE
-        mHandler.removeCallbacks(mBlink)
-    }
-
-    private fun updateUiState() {
-        if (mService != null && mService!!.isRunning) {
-            mBtnAction!!.setText(R.string.pause)
-            mBtnReset!!.visibility = View.GONE
-            mBtnLeg!!.visibility = View.VISIBLE
-            stopBlink()
+    private fun actionPressed() {
+        val service = mService ?: return
+        if (!service.isRunning) {
+            service.startTimimg()
         } else {
-            mBtnReset!!.visibility = if (mService!!.elapsedTime > 0) View.VISIBLE else View.GONE
-            mBtnLeg!!.visibility = View.GONE
-            if (mService!!.elapsedTime > 0) {
-                mBtnAction!!.setText(R.string.resume)
-                mBtnReset!!.visibility = View.VISIBLE
-                startBlink()
-            } else {
-                mBtnAction!!.setText(R.string.start)
-                mBtnReset!!.visibility = View.GONE
-                stopBlink()
+            service.stopTimimg()
+        }
+        showState()
+    }
+
+    private fun resetPressed() {
+        mService?.reset()
+        showState()
+    }
+
+    private fun legPressed() {
+        mService?.addLeg()
+        showState()
+    }
+
+
+    /** Shows the service's time, whether it runs, and its legs */
+    private fun showState() {
+        val service = mService
+        connected = service != null
+        elapsed = service?.elapsedTime ?: 0
+        running = service?.isRunning == true
+        legs = service?.legs?.toList().orEmpty()
+    }
+
+    /** The legs, newest first: each one's own time and the total when it ended */
+    @Composable
+    private fun Legs(legs: List<Long>) {
+        ClockPanel {
+            legs.indices.reversed().forEach { i ->
+                val leg = legs[i]
+                val previous = if (i == 0) 0 else legs[i - 1]
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    val style = MaterialTheme.typography.titleMedium
+                    Text("Leg ${i + 1}", Modifier.weight(1f), style = style, fontWeight = FontWeight.Bold)
+                    Text(formatTimer(leg - previous), Modifier.weight(1f), style = style, textAlign = TextAlign.Center)
+                    Text(formatTimer(leg), Modifier.weight(1f), style = style, textAlign = TextAlign.End)
+                }
             }
         }
-        showElapsedTime()
-        showLegs()
-    }
-
-    private fun showElapsedTime() {
-        val time = formatElapsedTime(mService!!.elapsedTime)
-        mTimeMinutes!!.text = time.substring(0, 2)
-        mTimeSeconds!!.text = time.substring(3, 5)
-        mTimeTenths!!.text = time.substring(5)
-    }
-
-    private fun formatElapsedTime(millis: Long): String {
-        val hrs = millis / DateUtils.HOUR_IN_MILLIS
-        val mins = millis % DateUtils.HOUR_IN_MILLIS / DateUtils.MINUTE_IN_MILLIS
-        val secs = millis % DateUtils.MINUTE_IN_MILLIS / DateUtils.SECOND_IN_MILLIS
-        val tenths = millis % DateUtils.SECOND_IN_MILLIS / (DateUtils.SECOND_IN_MILLIS / 10)
-        return if (hrs > 0) {
-            String.format(Locale.US, "%02d:%02d:%02d.%01d", hrs, mins, secs, tenths)
-        } else {
-            String.format(Locale.US, "%02d:%02d.%01d", mins, secs, tenths)
-        }
-    }
-
-    private fun showLegs() {
-        val legs = mService!!.legs
-        if (legs != null && legs.size > 0) {
-            var count = mLegsLayout!!.childCount
-            while (count < legs.size) {
-                val leg = legs[count]
-                val prev = if (count == 0) 0 else legs[count - 1]
-                addLeg(++count, leg, prev)
-            }
-            mLegsLayout!!.visibility = View.VISIBLE
-        } else {
-            mLegsLayout!!.removeAllViews()
-            mLegsLayout!!.visibility = View.GONE
-        }
-    }
-
-    private fun addLeg(count: Int, leg: Long, prev: Long) {
-        val delta = leg - prev
-        val view = inflate<View>(R.layout.leg_item_view)
-        var tv = view.findViewById<TextView>(R.id.leg_label)
-        tv.text = String.format(Locale.US, "Leg %d", count)
-        tv = view.findViewById(R.id.leg_delta)
-        tv.text = formatElapsedTime(delta)
-        tv = view.findViewById(R.id.leg_total)
-        tv.text = formatElapsedTime(leg)
-        mLegsLayout!!.addView(view, 0)
     }
 
     private inner class StopWatchConnection : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
-            val binder = service as StopWatchBinder
-            mService = binder.service
-            mService?.setOnTickHandler(this@StopWatchFragment)
-            updateUiState()
+            mService = (service as StopWatchBinder).service.also { it.setOnTickHandler(this@StopWatchFragment) }
+            showState()
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
             mService?.setOnTickHandler(null)
             mService = null
+            showState()
         }
     }
 }
