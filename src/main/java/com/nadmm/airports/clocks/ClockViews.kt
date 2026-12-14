@@ -28,16 +28,18 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
@@ -48,7 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import kotlinx.coroutines.delay
 import java.util.Locale
 
 /** A timer's time, mm:ss.t, or hh:mm:ss.t once it passes an hour */
@@ -79,18 +80,16 @@ fun ClockPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 /**
  * A timer's time, large: its first part bold, its tenths small, as
  * **04**:04.8. While [blinking], as when it's paused or has run out, it
- * shows and hides every half second.
+ * fades nearly out and back in.
  */
 @Composable
 fun TimerDigits(time: String, blinking: Boolean, modifier: Modifier = Modifier) {
-    var shown by remember { mutableStateOf(true) }
-    LaunchedEffect(blinking) {
-        shown = true
-        while (blinking) {
-            delay(BLINK_MILLIS)
-            shown = !shown
-        }
-    }
+    val fade by rememberInfiniteTransition(label = "fade").animateFloat(
+        initialValue = 1f,
+        targetValue = FADED_ALPHA,
+        animationSpec = infiniteRepeatable(tween(FADE_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "fade",
+    )
     // The sizes the views had: 64 sp, and the tenths 36 sp
     val digitsSize = with(LocalDensity.current) { dimensionResource(R.dimen.clock_text_size).toSp() }
     val tenthsSize = with(LocalDensity.current) { dimensionResource(R.dimen.clock_tenths_text_size).toSp() }
@@ -102,7 +101,8 @@ fun TimerDigits(time: String, blinking: Boolean, modifier: Modifier = Modifier) 
             append(time.substring(colon, dot))
             withStyle(SpanStyle(fontSize = tenthsSize)) { append(time.substring(dot)) }
         },
-        modifier.alpha(if (shown) 1f else 0f),
+        // Read while drawing, so the fade doesn't recompose the text
+        modifier.graphicsLayer { alpha = if (blinking) fade else 1f },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = digitsSize,
         textAlign = TextAlign.Center,
@@ -123,4 +123,7 @@ fun KeepScreenOn(on: Boolean) {
     }
 }
 
-private const val BLINK_MILLIS = 500L
+/** How long the time takes to fade out, and again to fade back in */
+private const val FADE_MILLIS = 700
+/** How faint it gets: nearly gone, but still there */
+private const val FADED_ALPHA = 0.1f
