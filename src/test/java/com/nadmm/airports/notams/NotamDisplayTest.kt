@@ -435,8 +435,9 @@ class NotamDisplayTest {
         val report = ficon.copy(fieldCondition = NotamFieldCondition.parse(ficon.text))
         assertEquals("RWY 27: 5/5/5, 100% wet", NotamDisplay.keyText(report))
         assertEquals("Observed 30 min ago", NotamDisplay.keyStatus(report, null, now))
-        assertEquals(listOf("Field condition: 5/5/5, 100% wet", "Observed 12 Dec 04:00Z, 30 min ago"),
-            NotamDisplay.fieldConditionText(report, null, now))
+        // On its NOTAM, only when it was observed: the text says the conditions
+        assertEquals("Observed 12 Dec 04:00Z, 30 min ago", NotamDisplay.fieldConditionObserved(report, null, now))
+        assertEquals(null, NotamDisplay.fieldConditionObserved(rwy, null, now))
         assertEquals(null, NotamDisplay.keyText(rwy))
         assertEquals("Permanent", NotamDisplay.keyStatus(ils, null, now))
         assertEquals("Active for 1 h", NotamDisplay.keyStatus(nightly, null, now))

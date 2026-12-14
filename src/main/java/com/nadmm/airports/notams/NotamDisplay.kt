@@ -339,19 +339,17 @@ object NotamDisplay {
         item.fieldCondition?.let { f -> f.summary.takeIf { it.isNotEmpty() }?.let { "${f.surface}: $it" } }
 
     /**
-     * A field condition report's lines on its NOTAM: Field condition: 5/5/5,
-     * 20% compacted snow; and Observed 13 Dec 12:27Z, 10 h ago, in UTC or
-     * [zone], with until when it's not monitored
+     * When a field condition report was observed, for its NOTAM: Observed
+     * 13 Dec 12:27Z, 10 h ago, in UTC or [zone], with until when it's not
+     * monitored. Its conditions are left to the NOTAM's text, which says
+     * them; its times there are bare YYMMDDhhmm.
      */
-    fun fieldConditionText(item: NotamItem, zone: ZoneId?, now: Instant): List<String> {
-        val f = item.fieldCondition ?: return emptyList()
-        return listOfNotNull(
-            f.summary.takeIf { it.isNotEmpty() }?.let { "Field condition: $it" },
-            f.observed?.let { at ->
-                "Observed ${time(at, zone, now)}, ${age(at, now)}" +
-                    (f.notMonitoredUntil?.let { "; not monitored until ${time(it, zone, now)}" } ?: "")
-            },
-        )
+    fun fieldConditionObserved(item: NotamItem, zone: ZoneId?, now: Instant): String? {
+        val f = item.fieldCondition ?: return null
+        return f.observed?.let { at ->
+            "Observed ${time(at, zone, now)}, ${age(at, now)}" +
+                (f.notMonitoredUntil?.let { "; not monitored until ${time(it, zone, now)}" } ?: "")
+        }
     }
 
     /** The subjects whose closures and outages an airport's screen shows */
