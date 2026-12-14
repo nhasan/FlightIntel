@@ -388,7 +388,8 @@ class DtppFragment : FragmentBase() {
     }
 
     private fun doQuery(siteNumber: String): Array<Cursor?> {
-        val result = arrayOfNulls<Cursor>(11)
+        // The airport, the cycle, its volume, then a group of charts each
+        val result = arrayOfNulls<Cursor>(3 + CHART_GROUPS.size)
         var index = 0
         val apt = getAirportDetails(siteNumber)
         result[index++] = apt
@@ -416,17 +417,15 @@ class DtppFragment : FragmentBase() {
         result[index++] = c
         c.moveToFirst()
         tppVolume = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Dtpp.TPP_VOLUME))
-        for (chartCode in arrayOf(
-            "APD", "MIN", "STAR", "IAP",
-            "DP", "DPO", "LAH", "HOT"
-        )) {
+        for (codes in CHART_GROUPS) {
             builder = SQLiteQueryBuilder()
             builder.tables = DatabaseManager.Dtpp.TABLE_NAME
             c = builder.query(
                 db,
                 arrayOf("*"),
-                DatabaseManager.Dtpp.FAA_CODE + "=? AND " + DatabaseManager.Dtpp.CHART_CODE + "=?",
-                arrayOf(faaCode, chartCode),
+                DatabaseManager.Dtpp.FAA_CODE + "=? AND " +
+                    DatabaseManager.Dtpp.CHART_CODE + " IN (" + codes.joinToString(",") { "?" } + ")",
+                arrayOf(faaCode, *codes.toTypedArray()),
                 null,
                 null,
                 null,
@@ -435,6 +434,26 @@ class DtppFragment : FragmentBase() {
             result[index++] = c
         }
         return result
+    }
+
+    companion object {
+        /**
+         * The groups of charts, in the order shown, each by its chart codes.
+         * The d-TPP data gives arrivals as STR and obstacle departures as
+         * ODP; STAR and DPO, which this screen once looked for, are kept in
+         * case older data has them.
+         */
+        val CHART_GROUPS = listOf(
+            listOf("APD"),
+            listOf("MIN"),
+            listOf("STR", "STAR"),
+            listOf("IAP"),
+            listOf("DP"),
+            listOf("DAU"),
+            listOf("ODP", "DPO"),
+            listOf("LAH"),
+            listOf("HOT"),
+        )
     }
 
     private fun showDetails(result: Array<Cursor?>) {
