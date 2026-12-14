@@ -18,292 +18,229 @@
  */
 package com.nadmm.airports.clocks
 
-import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.Handler
-import android.os.Looper
 import android.os.IBinder
+import android.os.Looper
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.ImageButton
-import android.widget.TextView
-import androidx.core.view.isVisible
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
 import com.nadmm.airports.clocks.CountDownService.CountDownBinder
+import com.nadmm.airports.ui.FragmentColumn
+import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.ServiceStarter
-import java.util.*
 
+/**
+ * A countdown timer for timing approaches and holds: set with plus and
+ * minus buttons for the minutes and seconds, then started. [CountDownService]
+ * keeps the time, so it runs on while the screen is off or another app is in
+ * front; leaving the screen with Back stops it.
+ */
 class CountDownFragment : FragmentBase(), CountDownService.OnTickHandler {
-    private val _blinkDelay = 500
-    private val _countdownMode = 1
-    private val _editMode = 2
+    private enum class Mode { SETTING, RUNNING, PAUSED, FINISHED }
 
-    private var mBtnAction: Button? = null
-    private var mBtnReset: Button? = null
-    private var mBtnRestart: Button? = null
-    private var mBtnMinsPlus: ImageButton? = null
-    private var mBtnMinsMinus: ImageButton? = null
-    private var mBtnSecsPlus: ImageButton? = null
-    private var mBtnSecsMinus: ImageButton? = null
-    private var mTimeMinutes: TextView? = null
-    private var mTimeColon: TextView? = null
-    private var mTimeSeconds: TextView? = null
-    private var mTimeTenths: TextView? = null
-    private var mLastMillis: Long = 0
-    private var mRemainMillis: Long = 0
-    private var mMode = _editMode
     private var mService: CountDownService? = null
     private val mConnection = CountDownConnection()
     private val mHandler = Handler(Looper.getMainLooper())
-    private val mBlink = Runnable { blink() }
+
+    // The time set, to restart from or go back to
+    private var mLastMillis: Long = 0
+
+    // What the screen shows
+    private var remaining by mutableLongStateOf(0L)
+    private var mode by mutableStateOf(Mode.SETTING)
+    private var connected by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val activity: Activity? = activity
-        val service = Intent(activity, CountDownService::class.java)
-        ServiceStarter.start(activity!!, service)
+        ServiceStarter.start(activityBase, Intent(activityBase, CountDownService::class.java))
+        @Suppress("DEPRECATION")
         retainInstance = true
     }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        val view = inflater.inflate(R.layout.clocks_countdown_view, container, false)
-        return createContentView(view)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        if (mService != null) {
-            mService!!.stopSelf()
+    ): View = composeView {
+        // From Start until Reset, paused or blinking at zero too
+        KeepScreenOn(mode != Mode.SETTING)
+        FragmentColumn {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                ClockPanel {
+                    // The time is set with these, and they keep their place while it runs
+                    val setting = mode == Mode.SETTING
+                    Row(Modifier.alpha(if (setting) 1f else 0f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Step(R.drawable.ic_outline_add_24, "Add a minute", setting) { addMinute() }
+                        Step(R.drawable.ic_outline_add_24, "Add a second", setting) { addSecond() }
+                    }
+                    TimerDigits(formatTimer(remaining), blinking = mode == Mode.PAUSED || mode == Mode.FINISHED)
+                    Row(Modifier.alpha(if (setting) 1f else 0f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Step(R.drawable.ic_outline_remove_24, "Take away a minute", setting) { takeMinute() }
+                        Step(R.drawable.ic_outline_remove_24, "Take away a second", setting) { takeSecond() }
+                    }
+                }
+                Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    when (mode) {
+                        Mode.SETTING -> {
+                            Button(::actionPressed, enabled = connected && remaining > 0) {
+                                Text(stringResource(R.string.start))
+                            }
+                            if (remaining > 0) OutlinedButton(::resetPressed) { Text(stringResource(R.string.reset)) }
+                        }
+                        Mode.RUNNING -> Button(::actionPressed) { Text(stringResource(R.string.pause)) }
+                        Mode.PAUSED -> {
+                            Button(::actionPressed) { Text(stringResource(R.string.resume)) }
+                            if (remaining > 0) OutlinedButton(::resetPressed) { Text(stringResource(R.string.reset)) }
+                        }
+                        Mode.FINISHED -> {
+                            Button(::restartPressed) { Text(stringResource(R.string.restart)) }
+                            OutlinedButton(::resetPressed) { Text(stringResource(R.string.reset)) }
+                        }
+                    }
+                }
+            }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        val activity = activityBase
-        activity.setDrawerIndicatorEnabled(false)
-        val service = Intent(activity, CountDownService::class.java)
-        activity.bindService(service, mConnection, 0)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        setKeepScreenOn(false)
-        val activity: Activity? = activity
-        activity!!.unbindService(mConnection)
-        stopBlink()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        mTimeMinutes = findViewById(R.id.countdown_mins)
-        mTimeColon = findViewById(R.id.countdown_colon)
-        mTimeSeconds = findViewById(R.id.countdown_secs)
-        mTimeTenths = findViewById(R.id.countdown_tenths)
-        mBtnMinsPlus = findViewById(R.id.countdown_mins_plus)
-        mBtnMinsPlus!!.setOnClickListener {
-            mRemainMillis += DateUtils.MINUTE_IN_MILLIS
-            if (mRemainMillis >= DateUtils.HOUR_IN_MILLIS) {
-                mRemainMillis -= DateUtils.HOUR_IN_MILLIS
-            }
-            updateUiState()
-        }
-        mBtnMinsMinus = findViewById(R.id.countdown_mins_minus)
-        mBtnMinsMinus!!.setOnClickListener {
-            mRemainMillis -= DateUtils.MINUTE_IN_MILLIS
-            if (mRemainMillis < 0) {
-                mRemainMillis += DateUtils.HOUR_IN_MILLIS
-            }
-            updateUiState()
-        }
-        mBtnSecsPlus = findViewById(R.id.countdown_secs_plus)
-        mBtnSecsPlus!!.setOnClickListener {
-            if (mRemainMillis % DateUtils.MINUTE_IN_MILLIS
-                / DateUtils.SECOND_IN_MILLIS < 59
-            ) {
-                mRemainMillis += DateUtils.SECOND_IN_MILLIS
-            } else {
-                mRemainMillis = (mRemainMillis / DateUtils.MINUTE_IN_MILLIS
-                        * DateUtils.MINUTE_IN_MILLIS)
-            }
-            updateUiState()
-        }
-        mBtnSecsMinus = findViewById(R.id.countdown_secs_minus)
-        mBtnSecsMinus!!.setOnClickListener {
-            if (mRemainMillis % DateUtils.MINUTE_IN_MILLIS > 0) {
-                mRemainMillis -= DateUtils.SECOND_IN_MILLIS
-            } else {
-                mRemainMillis = ((mRemainMillis / DateUtils.MINUTE_IN_MILLIS + 1)
-                        * DateUtils.MINUTE_IN_MILLIS) - DateUtils.SECOND_IN_MILLIS
-            }
-            updateUiState()
-        }
-        mBtnAction = findViewById(R.id.countdown_action)
-        mBtnAction!!.setOnClickListener { actionPressed() }
-        mBtnReset = findViewById(R.id.countdown_reset)
-        mBtnReset!!.setOnClickListener { resetPressed() }
-        mBtnRestart = findViewById(R.id.countdown_restart)
-        mBtnRestart!!.setOnClickListener { restartPressed() }
+        arguments?.getString(ListMenuFragment.SUBTITLE_TEXT)?.let { supportActionBar?.subtitle = it }
+    }
 
-        arguments?.getString(ListMenuFragment.SUBTITLE_TEXT)
-            ?.let { supportActionBar?.subtitle = it }
-        setFragmentContentShown(true)
+    override fun onDestroy() {
+        super.onDestroy()
+        mService?.stopSelf()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        activityBase.setDrawerIndicatorEnabled(false)
+        activityBase.bindService(Intent(activityBase, CountDownService::class.java), mConnection, 0)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        requireActivity().unbindService(mConnection)
+        mHandler.removeCallbacksAndMessages(null)
     }
 
     override fun onTick(millis: Long) {
-        mRemainMillis = millis
-        showRemainingTime()
-        if (millis == 0L) {
-            showRemainingTime()
-            mHandler.postDelayed({ updateUiState() }, DateUtils.SECOND_IN_MILLIS)
+        remaining = millis
+        // At zero, it shows 00:00.0 for a moment before it blinks
+        if (millis == 0L) mHandler.postDelayed({ showState() }, DateUtils.SECOND_IN_MILLIS)
+    }
+
+    @Composable
+    private fun Step(@DrawableRes icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
+        FilledTonalIconButton(onClick = onClick, enabled = enabled) {
+            Icon(painterResource(icon), contentDescription = description)
+        }
+    }
+
+    // Setting the time: minutes wrap within the hour, seconds within the minute
+    private fun addMinute() {
+        remaining = (remaining + DateUtils.MINUTE_IN_MILLIS) % DateUtils.HOUR_IN_MILLIS
+    }
+
+    private fun takeMinute() {
+        remaining = (remaining - DateUtils.MINUTE_IN_MILLIS + DateUtils.HOUR_IN_MILLIS) % DateUtils.HOUR_IN_MILLIS
+    }
+
+    private fun addSecond() {
+        remaining = if (remaining % DateUtils.MINUTE_IN_MILLIS / DateUtils.SECOND_IN_MILLIS < 59) {
+            remaining + DateUtils.SECOND_IN_MILLIS
+        } else {
+            remaining / DateUtils.MINUTE_IN_MILLIS * DateUtils.MINUTE_IN_MILLIS
+        }
+    }
+
+    private fun takeSecond() {
+        remaining = if (remaining % DateUtils.MINUTE_IN_MILLIS > 0) {
+            remaining - DateUtils.SECOND_IN_MILLIS
+        } else {
+            (remaining / DateUtils.MINUTE_IN_MILLIS + 1) * DateUtils.MINUTE_IN_MILLIS - DateUtils.SECOND_IN_MILLIS
         }
     }
 
     private fun actionPressed() {
-        if (!mService!!.isRunning) {
-            if (mService!!.isReset) {
-                mLastMillis = mRemainMillis
-            }
-            mService!!.startCountDown(mRemainMillis)
-            setKeepScreenOn(true)
+        val service = mService ?: return
+        if (!service.isRunning) {
+            if (service.isReset) mLastMillis = remaining
+            service.startCountDown(remaining)
         } else {
-            mService!!.stopCountDown()
+            service.stopCountDown()
         }
-        updateUiState()
+        showState()
     }
 
     private fun resetPressed() {
-        if (mMode == _countdownMode) {
-            mService!!.resetCountDown()
-            mRemainMillis = mLastMillis
-            setKeepScreenOn(false)
+        if (mode == Mode.SETTING) {
+            remaining = 0
         } else {
-            mRemainMillis = 0
+            mService?.resetCountDown()
+            remaining = mLastMillis
         }
-        updateUiState()
+        showState()
     }
 
     private fun restartPressed() {
-        setKeepScreenOn(false)
-        mRemainMillis = mLastMillis
-        mService!!.startCountDown(mRemainMillis)
-        updateUiState()
+        remaining = mLastMillis
+        mService?.startCountDown(remaining)
+        showState()
     }
 
-    private fun setKeepScreenOn(keepScreenOn: Boolean) {
-        if (view != null) {
-            view?.keepScreenOn = keepScreenOn
-        }
-    }
 
-    private fun startBlink() {
-        mHandler.postDelayed(mBlink, _blinkDelay.toLong())
-    }
-
-    private fun stopBlink() {
-        mHandler.removeCallbacks(mBlink)
-        setTimeVisibility(View.VISIBLE)
-    }
-
-    private fun blink() {
-        mHandler.postDelayed(mBlink, _blinkDelay.toLong())
-        val visibility =
-            if (mTimeSeconds!!.isVisible) View.INVISIBLE else View.VISIBLE
-        setTimeVisibility(visibility)
-    }
-
-    private fun setTimeVisibility(visibility: Int) {
-        mTimeMinutes!!.visibility = visibility
-        mTimeColon!!.visibility = visibility
-        mTimeSeconds!!.visibility = visibility
-        mTimeTenths!!.visibility = visibility
-    }
-
-    private fun showRemainingTime() {
-        val time = formatElapsedTime(mRemainMillis)
-        mTimeMinutes!!.text = time.substring(0, 2)
-        mTimeSeconds!!.text = time.substring(3, 5)
-        mTimeTenths!!.text = time.substring(5)
-    }
-
-    private fun formatElapsedTime(millis: Long): String {
-        val mins = millis / DateUtils.MINUTE_IN_MILLIS
-        val secs = millis % DateUtils.MINUTE_IN_MILLIS / DateUtils.SECOND_IN_MILLIS
-        val tenths = millis % DateUtils.SECOND_IN_MILLIS / (DateUtils.SECOND_IN_MILLIS / 10)
-        return String.format(Locale.US, "%02d:%02d.%01d", mins, secs, tenths)
-    }
-
-    private fun setCountdownMode() {
-        mMode = _countdownMode
-        mBtnMinsPlus!!.visibility = View.INVISIBLE
-        mBtnMinsMinus!!.visibility = View.INVISIBLE
-        mBtnSecsPlus!!.visibility = View.INVISIBLE
-        mBtnSecsMinus!!.visibility = View.INVISIBLE
-    }
-
-    private fun setEditMode() {
-        mMode = _editMode
-        mBtnMinsPlus!!.visibility = View.VISIBLE
-        mBtnMinsMinus!!.visibility = View.VISIBLE
-        mBtnSecsPlus!!.visibility = View.VISIBLE
-        mBtnSecsMinus!!.visibility = View.VISIBLE
-    }
-
-    private fun updateUiState() {
-        showRemainingTime()
-        if (mService!!.isRunning) {
-            stopBlink()
-            setCountdownMode()
-            mBtnAction!!.setText(R.string.pause)
-            mBtnAction!!.visibility = View.VISIBLE
-            mBtnAction!!.isEnabled = true
-            mBtnReset!!.visibility = View.GONE
-            mBtnRestart!!.visibility = View.GONE
-        } else if (mService!!.isReset) {
-            stopBlink()
-            setEditMode()
-            mBtnAction!!.setText(R.string.start)
-            mBtnAction!!.visibility = View.VISIBLE
-            mBtnAction!!.isEnabled = mRemainMillis > 0
-            mBtnReset!!.visibility = if (mRemainMillis > 0) View.VISIBLE else View.GONE
-            mBtnRestart!!.visibility = View.GONE
-        } else if (mService!!.isFinished) {
-            startBlink()
-            setCountdownMode()
-            mBtnAction!!.visibility = View.GONE
-            mBtnReset!!.visibility = View.VISIBLE
-            mBtnRestart!!.visibility = View.VISIBLE
-        } else {
-            startBlink()
-            setCountdownMode()
-            mBtnAction!!.setText(R.string.resume)
-            mBtnAction!!.visibility = View.VISIBLE
-            mBtnAction!!.isEnabled = true
-            mBtnReset!!.visibility = if (mRemainMillis > 0) View.VISIBLE else View.GONE
-            mBtnRestart!!.visibility = View.GONE
+    /** Shows what the service is doing */
+    private fun showState() {
+        val service = mService
+        connected = service != null
+        mode = when {
+            service == null || service.isReset -> Mode.SETTING
+            service.isRunning -> Mode.RUNNING
+            service.isFinished -> Mode.FINISHED
+            else -> Mode.PAUSED
         }
     }
 
     private inner class CountDownConnection : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
-            val binder = service as CountDownBinder
-            mService = binder.service
-            mService?.setOnTickHandler(this@CountDownFragment)
-            updateUiState()
+            mService = (service as CountDownBinder).service.also { it.setOnTickHandler(this@CountDownFragment) }
+            showState()
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
             mService?.setOnTickHandler(null)
             mService = null
+            showState()
         }
     }
 }
