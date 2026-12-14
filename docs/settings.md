@@ -76,5 +76,6 @@ underneath, and changes take effect as soon as you make them.
 **Show local time**
 :   When on, times show in your phone's time zone. When off, the default,
     they show in UTC. It applies to the times of TFRs, weather reports and
-    forecasts, D-ATIS and the chart cycle. The Clocks and an airport's
-    sunrise and sunset show both, whatever you choose.
+    forecasts, D-ATIS and the chart cycle; an airport's NOTAMs show in the
+    airport's own time zone. The Clocks and an airport's sunrise and sunset
+    show both, whatever you choose.
