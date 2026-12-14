@@ -19,18 +19,19 @@
 package com.nadmm.airports.scratchpad
 
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.Bitmap.CompressFormat
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
 import android.widget.ImageButton
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.snackbar.Snackbar
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.utils.SystemUtils
@@ -44,17 +45,27 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
+/**
+ * A scratch pad to write on, kept as strokes (see [FreeHandDrawView]):
+ * draw, erase whole strokes, undo, clear (undoable for a while), share as an
+ * image. The screen stays on while it's shown, for copying a clearance.
+ */
 class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     private var mDrawView: FreeHandDrawView? = null
     private var mToolbar: View? = null
+    private var mDraw: ImageButton? = null
+    private var mErase: ImageButton? = null
+    private var mUndo: ImageButton? = null
+    private var mSnackbar: Snackbar? = null
     private lateinit var mFadeIn: Animation
     private lateinit var mFadeOut: Animation
-    private lateinit var mImgFile: File
+    private lateinit var mDir: File
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mFadeIn = AnimationUtils.loadAnimation(activity, R.anim.fade_in)
         mFadeOut = AnimationUtils.loadAnimation(activity, R.anim.fade_out)
-        mImgFile = SystemUtils.getExternalFile(requireContext(), DIR_NAME, FILE_NAME)
+        mDir = SystemUtils.getExternalFile(requireContext(), DIR_NAME, STROKES_FILE).parentFile!!
     }
 
     override fun onCreateView(
@@ -67,45 +78,41 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         mToolbar = findViewById(R.id.toolbar)
-        mDrawView = findViewById(R.id.drawing)
-        mDrawView!!.setEventListener(this)
-        val draw = findViewById<ImageButton>(R.id.action_draw)
-        draw!!.setOnClickListener { v: View? -> mDrawView!!.setDrawMode() }
-        val erase = findViewById<ImageButton>(R.id.action_erase)
-        erase!!.setOnClickListener { v: View? -> mDrawView!!.setEraseMode() }
-        val discard = findViewById<ImageButton>(R.id.action_discard)
-        discard!!.setOnClickListener { v: View? ->
-            mDrawView!!.discardBitmap()
-            val file = mImgFile
-            sFileScope.launch { file.delete() }
+        val drawView = findViewById<FreeHandDrawView>(R.id.drawing)!!
+        mDrawView = drawView
+        drawView.setEventListener(this)
+        mDraw = findViewById<ImageButton>(R.id.action_draw)!!.apply {
+            setOnClickListener { setMode(FreeHandDrawView.Mode.DRAW) }
         }
-        val share = findViewById<ImageButton>(R.id.action_share)
-        share!!.setOnClickListener { v: View? ->
-            val saved = saveBitmap()
-            viewLifecycleOwner.lifecycleScope.launch {
-                // The other app reads the file, so it has to be written first
-                saved.join()
-                val intent = Intent(Intent.ACTION_SEND)
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                intent.type = "image/*"
-                val uri = FileProvider.getUriForFile(requireContext(),
-                    "com.nadmm.airports.fileprovider", mImgFile)
-                intent.putExtra(Intent.EXTRA_STREAM, uri)
-                startActivity(Intent.createChooser(intent, "Share Scratchpad"))
-            }
+        mErase = findViewById<ImageButton>(R.id.action_erase)!!.apply {
+            setOnClickListener { setMode(FreeHandDrawView.Mode.ERASE) }
         }
-        loadBitmap()
+        mUndo = findViewById<ImageButton>(R.id.action_undo)!!.apply {
+            setOnClickListener { drawView.undo() }
+        }
+        findViewById<ImageButton>(R.id.action_discard)!!.setOnClickListener { clear() }
+        findViewById<ImageButton>(R.id.action_share)!!.setOnClickListener { share() }
+        setMode(drawView.mode)
+        changed()
+        load()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // For copying a clearance: the screen shouldn't sleep part way
+        requireActivity().window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onPause() {
         super.onPause()
-        saveBitmap()
+        requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        save()
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        val bitmap = mDrawView!!.bitmap
-        bitmap!!.recycle()
+    override fun onDestroyView() {
+        mSnackbar?.dismiss()
+        mDrawView = null
+        super.onDestroyView()
     }
 
     override fun actionDown() {
@@ -122,54 +129,119 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
         }
     }
 
+    override fun changed() {
+        val canUndo = mDrawView?.strokes?.canUndo == true
+        mUndo?.isEnabled = canUndo
+        mUndo?.alpha = if (canUndo) 1f else DISABLED_ALPHA
+    }
+
+    /** Draws or erases, the button for it shown as chosen */
+    private fun setMode(mode: FreeHandDrawView.Mode) {
+        mDrawView?.mode = mode
+        mDraw?.isSelected = mode == FreeHandDrawView.Mode.DRAW
+        mErase?.isSelected = mode == FreeHandDrawView.Mode.ERASE
+    }
+
+    /** Clears the pad, with a while to undo it */
+    private fun clear() {
+        val drawView = mDrawView ?: return
+        if (drawView.strokes.isEmpty) return
+        drawView.clear()
+        mSnackbar = Snackbar.make(drawView, "Scratch pad cleared", Snackbar.LENGTH_LONG)
+            .setAction("Undo") { mDrawView?.undo() }
+            .apply { show() }
+    }
+
+    private fun share() {
+        val image = mDrawView?.render() ?: return
+        val file = File(mDir, SHARE_FILE)
+        val context = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            // The other app reads the file, so it has to be written first
+            val written = withContext(sFileDispatcher) {
+                try {
+                    file.outputStream().use { image.compress(CompressFormat.PNG, 0, it) }
+                    true
+                } catch (_: IOException) {
+                    false
+                } finally {
+                    image.recycle()
+                }
+            }
+            if (!written) {
+                showToast(context, "Unable to share the scratch pad")
+                return@launch
+            }
+            val uri = FileProvider.getUriForFile(context, "com.nadmm.airports.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+            startActivity(Intent.createChooser(intent, "Share Scratchpad"))
+        }
+    }
+
     /**
-     * Writes a copy of the drawing to the file off the main thread. The copy
-     * lets drawing carry on, and outlives the view if it is destroyed first.
+     * Writes the strokes to their file off the main thread, through a
+     * temporary file so it's never seen half written; and once what an image
+     * saved before strokes showed has been cleared, deletes that image.
      */
-    private fun saveBitmap(): Job {
-        val snapshot = mDrawView!!.bitmap!!.copy(Bitmap.Config.ARGB_8888, false)
-        val file = mImgFile
+    private fun save(): Job {
+        val pad = mDrawView?.strokes ?: return Job().apply { complete() }
+        val text = pad.save()
+        val keepImage = pad.background
+        val dir = mDir
         val context = requireContext().applicationContext
         return sFileScope.launch {
             try {
-                // Write to a temporary file first, so the file is never seen half written
-                val tmp = File(file.parentFile, "$FILE_NAME.tmp")
-                tmp.outputStream().use { snapshot.compress(CompressFormat.PNG, 0, it) }
-                if (!tmp.renameTo(file)) throw IOException("Unable to rename $tmp")
+                val tmp = File(dir, "$STROKES_FILE.tmp")
+                tmp.writeText(text)
+                if (!tmp.renameTo(File(dir, STROKES_FILE))) throw IOException("Unable to rename $tmp")
+                if (!keepImage) File(dir, IMAGE_FILE).delete()
             } catch (_: IOException) {
                 showToast(context, "Unable to save scratchpad data")
-            } finally {
-                snapshot.recycle()
             }
         }
     }
 
     /**
-     * Reads the drawing back when the view is created. It runs after any save
-     * still in progress, such as the one from before a rotation.
+     * Reads the pad back when the view is created, after any save still in
+     * progress, such as the one from before a rotation: its strokes, and an
+     * image saved before strokes, as ink.
      */
-    private fun loadBitmap() {
-        val file = mImgFile
+    private fun load() {
+        val dir = mDir
         val context = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
-            val bitmap = withContext(sFileDispatcher) {
-                if (!file.exists()) return@withContext null
-                BitmapFactory.decodeFile(file.path) ?: run {
-                    file.delete()
-                    showToast(context, "Unable to restore scratchpad data")
-                    null
-                }
+            val (strokes, ink) = withContext(sFileDispatcher) {
+                val strokesFile = File(dir, STROKES_FILE)
+                val strokes = if (strokesFile.exists()) ScratchPadStrokes.parse(strokesFile.readText()) else emptyList()
+                val image = File(dir, IMAGE_FILE)
+                val ink = if (image.exists()) {
+                    BitmapFactory.decodeFile(image.path)?.let { bitmap ->
+                        FreeHandDrawView.inkOf(bitmap).also { bitmap.recycle() }
+                    } ?: run {
+                        image.delete()
+                        showToast(context, "Unable to restore scratchpad data")
+                        null
+                    }
+                } else null
+                strokes to ink
             }
-            bitmap?.let {
-                mDrawView!!.bitmap = it
-                it.recycle()
-            }
+            val drawView = mDrawView ?: return@launch
+            drawView.strokes.load(strokes, background = ink != null)
+            drawView.backgroundInk = ink
+            changed()
         }
     }
 
     companion object {
         private const val DIR_NAME = "tmp"
-        private const val FILE_NAME = "scratchpad.png"
+        private const val STROKES_FILE = "scratchpad.strokes"
+        /** The pad as saved before strokes, an image; kept, as ink, until cleared */
+        private const val IMAGE_FILE = "scratchpad.png"
+        private const val SHARE_FILE = "scratchpad-share.png"
+        private const val DISABLED_ALPHA = 0.38f
 
         /**
          * Runs the file reads and writes one at a time, in order, and keeps a
