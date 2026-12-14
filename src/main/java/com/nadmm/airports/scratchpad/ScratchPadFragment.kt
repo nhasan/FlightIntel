@@ -26,11 +26,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.Animation
-import android.view.animation.AnimationUtils
 import android.widget.ImageButton
+import android.widget.PopupMenu
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.PreferenceManager
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
@@ -48,24 +49,24 @@ import java.io.IOException
 /**
  * A scratch pad to write on, kept as strokes (see [FreeHandDrawView]):
  * draw, erase whole strokes, undo, clear (undoable for a while), share as an
- * image. The screen stays on while it's shown, for copying a clearance.
+ * image. A template, a clearance or an ATIS form, can be written into, each
+ * on its own pad. The screen stays on while it's shown, for copying a clearance.
  */
 class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     private var mDrawView: FreeHandDrawView? = null
-    private var mToolbar: View? = null
     private var mDraw: ImageButton? = null
     private var mErase: ImageButton? = null
     private var mUndo: ImageButton? = null
+    private var mTemplateButton: MaterialButton? = null
+    private var mTemplate = ScratchPadTemplate.BLANK
+    // The pads read so far, by template; each keeps its own undo
+    private val mPads = HashMap<ScratchPadTemplate, ScratchPadStrokes>()
     private var mSnackbar: Snackbar? = null
-    private lateinit var mFadeIn: Animation
-    private lateinit var mFadeOut: Animation
     private lateinit var mDir: File
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mFadeIn = AnimationUtils.loadAnimation(activity, R.anim.fade_in)
-        mFadeOut = AnimationUtils.loadAnimation(activity, R.anim.fade_out)
-        mDir = SystemUtils.getExternalFile(requireContext(), DIR_NAME, STROKES_FILE).parentFile!!
+        mDir = SystemUtils.getExternalFile(requireContext(), DIR_NAME, IMAGE_FILE).parentFile!!
     }
 
     override fun onCreateView(
@@ -77,7 +78,6 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        mToolbar = findViewById(R.id.toolbar)
         val drawView = findViewById<FreeHandDrawView>(R.id.drawing)!!
         mDrawView = drawView
         drawView.setEventListener(this)
@@ -92,9 +92,54 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
         }
         findViewById<ImageButton>(R.id.action_discard)!!.setOnClickListener { clear() }
         findViewById<ImageButton>(R.id.action_share)!!.setOnClickListener { share() }
+        mTemplateButton = findViewById<MaterialButton>(R.id.action_template)!!.apply {
+            setOnClickListener { chooseTemplate(it) }
+        }
         setMode(drawView.mode)
-        changed()
-        load()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+        showTemplate(ScratchPadTemplate.of(prefs.getString(TEMPLATE_KEY, null)))
+    }
+
+    private fun chooseTemplate(anchor: View) {
+        PopupMenu(requireContext(), anchor).apply {
+            ScratchPadTemplate.entries.forEach { template ->
+                menu.add(0, template.ordinal, template.ordinal, template.title).apply {
+                    isCheckable = true
+                    isChecked = template == mTemplate
+                }
+            }
+            menu.setGroupCheckable(0, true, true)
+            setOnMenuItemClickListener { item ->
+                val template = ScratchPadTemplate.entries[item.itemId]
+                if (template != mTemplate) {
+                    PreferenceManager.getDefaultSharedPreferences(requireContext()).edit()
+                        .putString(TEMPLATE_KEY, template.name).apply()
+                    showTemplate(template)
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    /** Shows [template] and its pad, reading the pad the first time */
+    private fun showTemplate(template: ScratchPadTemplate) {
+        val drawView = mDrawView ?: return
+        // Its undo would act on the pad shown before
+        mSnackbar?.dismiss()
+        mTemplate = template
+        drawView.template = template
+        mTemplateButton?.text = template.title
+        val pad = mPads[template]
+        if (pad != null) {
+            drawView.strokes = pad
+            changed()
+        } else {
+            // Nothing to draw on until it's read
+            drawView.strokes = ScratchPadStrokes()
+            changed()
+            load(template)
+        }
     }
 
     override fun onResume() {
@@ -116,17 +161,8 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     }
 
     override fun actionDown() {
-        mToolbar?.run {
-            startAnimation(mFadeOut)
-            visibility = View.INVISIBLE
-        }
-    }
-
-    override fun actionUp() {
-        mToolbar?.run {
-            startAnimation(mFadeIn)
-            visibility = View.VISIBLE
-        }
+        // Its undo would take what's being drawn now, not what was cleared
+        mSnackbar?.dismiss()
     }
 
     override fun changed() {
@@ -147,7 +183,8 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
         val drawView = mDrawView ?: return
         if (drawView.strokes.isEmpty) return
         drawView.clear()
-        mSnackbar = Snackbar.make(drawView, "Scratch pad cleared", Snackbar.LENGTH_LONG)
+        val message = if (mTemplate == ScratchPadTemplate.BLANK) "Scratch pad cleared" else "${mTemplate.title} cleared"
+        mSnackbar = Snackbar.make(drawView, message, Snackbar.LENGTH_LONG)
             .setAction("Undo") { mDrawView?.undo() }
             .apply { show() }
     }
@@ -182,22 +219,24 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     }
 
     /**
-     * Writes the strokes to their file off the main thread, through a
+     * Writes each pad read to its file off the main thread, through a
      * temporary file so it's never seen half written; and once what an image
      * saved before strokes showed has been cleared, deletes that image.
      */
     private fun save(): Job {
-        val pad = mDrawView?.strokes ?: return Job().apply { complete() }
-        val text = pad.save()
-        val keepImage = pad.background
+        val texts = mPads.map { (template, pad) -> template.fileName to pad.save() }
+        val blank = mPads[ScratchPadTemplate.BLANK]
+        val deleteImage = blank != null && !blank.background
         val dir = mDir
         val context = requireContext().applicationContext
         return sFileScope.launch {
             try {
-                val tmp = File(dir, "$STROKES_FILE.tmp")
-                tmp.writeText(text)
-                if (!tmp.renameTo(File(dir, STROKES_FILE))) throw IOException("Unable to rename $tmp")
-                if (!keepImage) File(dir, IMAGE_FILE).delete()
+                for ((name, text) in texts) {
+                    val tmp = File(dir, "$name.tmp")
+                    tmp.writeText(text)
+                    if (!tmp.renameTo(File(dir, name))) throw IOException("Unable to rename $tmp")
+                }
+                if (deleteImage) File(dir, IMAGE_FILE).delete()
             } catch (_: IOException) {
                 showToast(context, "Unable to save scratchpad data")
             }
@@ -205,19 +244,19 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     }
 
     /**
-     * Reads the pad back when the view is created, after any save still in
-     * progress, such as the one from before a rotation: its strokes, and an
+     * Reads [template]'s pad, after any save still in progress, such as the
+     * one from before a rotation: its strokes and, for the blank pad, an
      * image saved before strokes, as ink.
      */
-    private fun load() {
+    private fun load(template: ScratchPadTemplate) {
         val dir = mDir
         val context = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             val (strokes, ink) = withContext(sFileDispatcher) {
-                val strokesFile = File(dir, STROKES_FILE)
+                val strokesFile = File(dir, template.fileName)
                 val strokes = if (strokesFile.exists()) ScratchPadStrokes.parse(strokesFile.readText()) else emptyList()
                 val image = File(dir, IMAGE_FILE)
-                val ink = if (image.exists()) {
+                val ink = if (template == ScratchPadTemplate.BLANK && image.exists()) {
                     BitmapFactory.decodeFile(image.path)?.let { bitmap ->
                         FreeHandDrawView.inkOf(bitmap).also { bitmap.recycle() }
                     } ?: run {
@@ -228,16 +267,20 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
                 } else null
                 strokes to ink
             }
-            val drawView = mDrawView ?: return@launch
-            drawView.strokes.load(strokes, background = ink != null)
-            drawView.backgroundInk = ink
-            changed()
+            val pad = ScratchPadStrokes().apply { load(strokes, background = ink != null) }
+            mPads[template] = pad
+            if (ink != null) mDrawView?.backgroundInk = ink
+            // Shown if it's still the template chosen
+            if (template == mTemplate) {
+                mDrawView?.strokes = pad
+                changed()
+            }
         }
     }
 
     companion object {
         private const val DIR_NAME = "tmp"
-        private const val STROKES_FILE = "scratchpad.strokes"
+        private const val TEMPLATE_KEY = "scratchpad_template"
         /** The pad as saved before strokes, an image; kept, as ink, until cleared */
         private const val IMAGE_FILE = "scratchpad.png"
         private const val SHARE_FILE = "scratchpad-share.png"
