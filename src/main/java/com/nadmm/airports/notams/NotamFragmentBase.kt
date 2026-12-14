@@ -222,6 +222,6 @@ abstract class NotamFragmentBase : FragmentBase() {
 
     companion object {
         /** Whether NOTAMs are shown with their contractions written out */
-        private const val KEY_PLAIN_LANGUAGE = "notam_plain_language"
+        const val KEY_PLAIN_LANGUAGE = "notam_plain_language"
     }
 }
