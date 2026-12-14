@@ -516,8 +516,9 @@ class AirportDetailsFragment : FragmentBase() {
         layout.removeAllViews()
         val notams = Intent(activity, AirportNotamActivity::class.java)
         notams.putExtra(Airports.SITE_NUMBER, mSiteNumber)
+        // The status below the NOTAM, so the NOTAM has the row's width
         for ((text, status) in keyNotams) {
-            addClickableRow(layout, text, status, notams)
+            addClickableTwoLineRow(layout, text, status, notams)
         }
         addClickableRow(layout, "View NOTAMs", notams)
         if (mIcaoCode.isNotBlank() && DataUtils.isDatisAvailable(mIcaoCode)) {
