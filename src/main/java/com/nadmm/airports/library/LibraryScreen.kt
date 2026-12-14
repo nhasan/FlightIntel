@@ -211,7 +211,14 @@ private fun BookRow(model: LibraryViewModel, book: Book, title: String, detail: 
                 BookState.Queued -> "Waiting to download"
                 else -> Formatter.formatShortFileSize(context, book.size)
             }
-            Text("$detail · $size", maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Quieter than the title: smaller, and lighter
+            Text(
+                "$detail · $size",
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline,
+            )
         },
         trailingContent = {
             when (state) {
