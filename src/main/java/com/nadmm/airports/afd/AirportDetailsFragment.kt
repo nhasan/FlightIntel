@@ -33,6 +33,7 @@ import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
@@ -66,6 +67,12 @@ import com.nadmm.airports.databinding.RunwayDetailItemBinding
 import com.nadmm.airports.datis.DatisFragment
 import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.notams.AirportNotamActivity
+import com.nadmm.airports.notams.NotamDisplay
+import com.nadmm.airports.notams.NotamFragmentBase
+import com.nadmm.airports.notams.NotamItem
+import com.nadmm.airports.notams.NotamPlainLanguage
+import com.nadmm.airports.notams.NotamRepository
+import com.nadmm.airports.notams.NotamResult
 import com.nadmm.airports.utils.ClassBUtils
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.DataUtils
@@ -83,6 +90,9 @@ import com.nadmm.airports.wx.NearbyWxActivity
 import com.nadmm.airports.wx.NearbyWxCursor
 import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.WxDetailActivity
+import java.time.DateTimeException
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
@@ -93,6 +103,9 @@ import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.round
 import kotlin.math.roundToInt
+
+/** About how long a key NOTAM is shown on an airport's screen, in characters */
+private const val KEY_NOTAM_CHARS = 70
 
 class AirportDetailsFragment : FragmentBase() {
     private val mAwosViews = HashSet<LinearLayout>()
@@ -198,6 +211,7 @@ class AirportDetailsFragment : FragmentBase() {
         val apt = result[0] ?: return
 
         showAirportTitle(apt, binding.airportTitle)
+        showKeyNotams(apt)
 
         showCommunicationsDetails(result)
         showRunwayDetails(result)
@@ -457,11 +471,54 @@ class AirportDetailsFragment : FragmentBase() {
         addClickableRow(layout, "Obstacles", obstacles)
     }
 
-    private fun showAirportInfo() {
+    /**
+     * The NOTAMs that matter most here, such as a runway closed or an ILS
+     * out of service, added to Airport Info once they're in; nothing when
+     * there are none, or they can't be had.
+     */
+    private fun showKeyNotams(apt: Cursor) {
+        val faaCode = apt.getString(apt.getColumnIndexOrThrow(Airports.FAA_CODE)) ?: return
+        val zone = if (activityBase.prefShowLocalTime) {
+            apt.getString(apt.getColumnIndexOrThrow(Airports.TIMEZONE_ID))?.takeIf { it.isNotBlank() }
+                ?.let { try { ZoneId.of(it) } catch (_: DateTimeException) { null } } ?: ZoneId.systemDefault()
+        } else null
+        val plainLanguage = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            .getBoolean(NotamFragmentBase.KEY_PLAIN_LANGUAGE, false)
+        val repository = NotamRepository(requireContext())
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = repository.load(faaCode, force = false) as? NotamResult.Loaded ?: return@launch
+            val now = Instant.now()
+            val items = result.notams.map { NotamItem.from(it, faaCode) }
+            val key = NotamDisplay.keyNotams(items, now)
+            if (key.isEmpty()) return@launch
+            showAirportInfo(key.map { item ->
+                val text = if (plainLanguage) NotamPlainLanguage.decode(item.text) else item.text
+                shorten(text) to NotamDisplay.keyStatus(item, zone, now)
+            })
+        }
+    }
+
+    /** [text] on one line, cut at a word to about [KEY_NOTAM_CHARS] */
+    private fun shorten(text: String): String {
+        val line = text.replace(Regex("\\s+"), " ").trim()
+        if (line.length <= KEY_NOTAM_CHARS) return line
+        val cut = line.lastIndexOf(' ', KEY_NOTAM_CHARS).takeIf { it > KEY_NOTAM_CHARS / 2 } ?: KEY_NOTAM_CHARS
+        return line.take(cut).trimEnd(',', '.', ';') + "…"
+    }
+
+    /**
+     * The airport's NOTAMs, first the [keyNotams] that matter most, each a
+     * NOTAM and its status, then the way to all of them; and its D-ATIS
+     */
+    private fun showAirportInfo(keyNotams: List<Pair<String, String>> = emptyList()) {
         val layout = binding.detailAirportInfoLayout
-        val intent = Intent(activity, AirportNotamActivity::class.java)
-        intent.putExtra(Airports.SITE_NUMBER, mSiteNumber)
-        addClickableRow(layout, "View NOTAMs", intent)
+        layout.removeAllViews()
+        val notams = Intent(activity, AirportNotamActivity::class.java)
+        notams.putExtra(Airports.SITE_NUMBER, mSiteNumber)
+        for ((text, status) in keyNotams) {
+            addClickableRow(layout, text, status, notams)
+        }
+        addClickableRow(layout, "View NOTAMs", notams)
         if (mIcaoCode.isNotBlank() && DataUtils.isDatisAvailable(mIcaoCode)) {
             addClickableRow(layout, "View D-ATIS", DatisFragment::class.java, arguments)
         }

@@ -364,4 +364,45 @@ class NotamDisplayTest {
         assertEquals(listOf("now", "plain", "later"),
             NotamDisplay.arrange(listOf(closedLater, plain, closedNow), now).getValue(NotamSubject.RUNWAYS).map { it.key })
     }
+
+    private fun key(key: String, subject: NotamSubject, text: String, restriction: NotamRestriction?,
+                    start: String = "2026-12-01T00:00:00Z", end: String? = "2026-12-20T00:00:00Z") =
+        items[1].copy(key = key, subject = subject, text = text, restriction = restriction,
+            start = Instant.parse(start), end = end?.let { Instant.parse(it) })
+
+    @Test
+    fun keyNotamsForTheAirportScreen() {
+        // now is 12 Dec 04:30Z
+        val rwy = key("rwy", NotamSubject.RUNWAYS, "RWY 06/24 CLSD", NotamRestriction.CLOSED)
+        val ils = key("ils", NotamSubject.NAVAIDS, "NAV ILS RWY 06 U/S", NotamRestriction.OUT_OF_SERVICE, end = null)
+        val ficon = key("ficon", NotamSubject.RUNWAYS, "RWY 27 FICON 5/5/5 100 PCT WET OBS AT 2612120400.", null)
+        val soon = key("soon", NotamSubject.AERODROME, "AD AP CLSD", NotamRestriction.CLOSED, start = "2026-12-12T20:00:00Z")
+        // Not key: a taxiway, a limit, later than a day, and ended
+        val twy = key("twy", NotamSubject.TAXIWAYS, "TWY A CLSD", NotamRestriction.CLOSED)
+        val limited = key("limited", NotamSubject.RUNWAYS, "RWY 06/24 CLSD TO ACFT WINGSPAN MORE THAN 79FT", NotamRestriction.LIMITED)
+        val later = key("later", NotamSubject.RUNWAYS, "RWY 16/34 CLSD", NotamRestriction.CLOSED, start = "2026-12-15T00:00:00Z")
+        val ended = key("ended", NotamSubject.RUNWAYS, "RWY 16/34 CLSD", NotamRestriction.CLOSED, end = "2026-12-12T00:00:00Z")
+        // Scheduled: active now, and not until tomorrow night
+        val nightly = scheduled("DLY 0000-0600", "nightly", NotamRestriction.CLOSED)
+        // An outage of the runway's lights, after its closure
+        val papi = key("papi", NotamSubject.RUNWAYS, "RWY 23 PAPI U/S", NotamRestriction.OUT_OF_SERVICE)
+        val daily = scheduled("DLY 0900-1800", "daily", NotamRestriction.CLOSED)
+        val key = NotamDisplay.keyNotams(listOf(papi, ficon, twy, soon, limited, later, ended, ils, rwy, nightly, daily), now)
+        // Applying now first: closures, then outages, then field conditions, by subject; then the soonest
+        assertEquals(listOf("rwy", "nightly", "papi", "ils", "ficon", "daily"), key.map { it.key })
+
+        assertEquals("Until 20 Dec 00:00Z", NotamDisplay.keyStatus(rwy, null, now))
+        assertEquals("Permanent", NotamDisplay.keyStatus(ils, null, now))
+        assertEquals("Active for 1 h", NotamDisplay.keyStatus(nightly, null, now))
+        assertEquals("From 12 Dec 09:00Z", NotamDisplay.keyStatus(daily, null, now))
+        assertEquals("From 12 Dec 15:00 EST", NotamDisplay.keyStatus(soon, ZoneId.of("America/New_York"), now))
+        // Not the lights of signs or taxiways, but a closure that names a taxiway
+        val sign = key("sign", NotamSubject.RUNWAYS, "RWY 04R HLDG PSN SIGN S SIDE LGT U/S", NotamRestriction.OUT_OF_SERVICE)
+        val twyLights = key("twyl", NotamSubject.RUNWAYS, "RWY 22L TWY B CL LGT U/S", NotamRestriction.OUT_OF_SERVICE)
+        val crossing = key("xing", NotamSubject.RUNWAYS, "RWY 04/22 CLSD EXC XNG AT TWY A", NotamRestriction.CLOSED)
+        assertEquals(listOf("xing", "papi"), NotamDisplay.keyNotams(listOf(sign, twyLights, papi, crossing), now).map { it.key })
+        // At most six
+        val many = (1..9).map { key("r$it", NotamSubject.RUNWAYS, "RWY $it CLSD", NotamRestriction.CLOSED) }
+        assertEquals(NotamDisplay.KEY_MAX, NotamDisplay.keyNotams(many, now).size)
+    }
 }

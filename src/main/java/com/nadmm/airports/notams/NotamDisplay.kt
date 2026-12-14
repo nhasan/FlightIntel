@@ -315,6 +315,62 @@ object NotamDisplay {
         return items.sortedWith(order).groupBy { it.subject }.toSortedMap()
     }
 
+    /** The subjects whose closures and outages an airport's screen shows */
+    private val keySubjects = setOf(NotamSubject.RUNWAYS, NotamSubject.AERODROME, NotamSubject.NAVAIDS)
+
+    /**
+     * An outage of a sign's or a taxiway's lights, minor beside a closed
+     * runway: RWY 04R HLDG PSN SIGN S SIDE LGT U/S
+     */
+    private val minorOutage = Regex("\\b(SIGNS?|HLDG PSN|TWY)\\b")
+
+    /** A field condition report: RWY 27 FICON 5/5/5 … */
+    private val fieldCondition = Regex("\\bFICON\\b")
+
+    /** How soon a NOTAM yet to apply still counts as key */
+    private val KEY_AHEAD: Duration = Duration.ofDays(1)
+
+    /** How many key NOTAMs an airport's screen shows at most */
+    const val KEY_MAX = 6
+
+    /**
+     * The NOTAMs that matter most at an airport, for its screen: closures and
+     * outages of its runways, the aerodrome and its navaids, and runway field
+     * conditions, that apply now or will within a day, at most [KEY_MAX];
+     * not outages of signs or taxiway lights.
+     * Those that apply now come first, then closures, outages and field
+     * conditions, in the subjects' order, the soonest to apply first.
+     */
+    fun keyNotams(items: List<NotamItem>, now: Instant): List<NotamItem> = current(items, now)
+        .filter { it.subject in keySubjects }
+        .filter { it.restriction?.serious == true || (it.subject == NotamSubject.RUNWAYS && fieldCondition.containsMatchIn(it.text)) }
+        .filterNot { it.restriction == NotamRestriction.OUT_OF_SERVICE && minorOutage.containsMatchIn(it.text) }
+        .filter { activeNow(it, now) || nextApplies(it, now)?.let { at -> Duration.between(now, at) <= KEY_AHEAD } == true }
+        .sortedWith(
+            compareBy<NotamItem> { if (activeNow(it, now)) 0 else 1 }
+                // Closures, then outages, then field conditions
+                .thenBy { it.restriction?.takeIf { r -> r.serious }?.ordinal ?: Int.MAX_VALUE }
+                .thenBy { it.subject }
+                .thenBy { nextApplies(it, now) ?: now }
+        )
+        .take(KEY_MAX)
+
+    /** When [item] next applies, if it doesn't now: its start, or its schedule's next window */
+    private fun nextApplies(item: NotamItem, now: Instant): Instant? = when {
+        timing(item, now) == NotamTiming.UPCOMING -> item.activity?.windowAt(now)?.start ?: item.start
+        else -> item.activity?.windowAt(now)?.start?.takeIf { it.isAfter(now) }
+    }
+
+    /**
+     * A key NOTAM's status, short, for an airport's screen: Active for 2 h,
+     * Until 16 Dec 16:00Z, Permanent, or From 15 Dec 14:00Z, in UTC or [zone]
+     */
+    fun keyStatus(item: NotamItem, zone: ZoneId?, now: Instant): String {
+        if (!activeNow(item, now)) return nextApplies(item, now)?.let { "From ${time(it, zone, now)}" } ?: "In effect"
+        item.activity?.windowAt(now)?.let { return "Active for ${duration(Duration.between(now, it.end))}" }
+        return item.end?.let { "Until ${time(it, zone, now)}" } ?: "Permanent"
+    }
+
     /**
      * Whether [item] applies at [now]: in effect, and when it has a schedule
      * that's understood, within one of its times
