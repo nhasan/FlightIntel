@@ -200,6 +200,7 @@ class PreferencesActivity : FragmentActivityBase() {
         const val KEY_AUTO_DOWNLOAD_ON_3G: String = "auto_download_on_3G"
         const val KEY_DISCLAIMER_AGREED: String = "disclaimer_agreed"
         const val KEY_SHOW_LOCAL_TIME: String = "show_local_time"
+        const val KEY_NOTAM_PLAIN_LANGUAGE: String = "notam_plain_language"
         const val KEY_HOME_SCREEN: String = "home_screen"
         const val KEY_ALWAYS_SHOW_NEARBY: String = "always_show_nearby"
         const val KEY_FCM_ENABLE: String = "fcm_enable"
