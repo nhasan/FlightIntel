@@ -434,6 +434,13 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         }
     }
 
+    /** A two-line row, [line2] smaller below [line1], that opens [tag] as other rows do */
+    protected fun addClickableTwoLineRow(layout: LinearLayout, line1: String, line2: String, tag: Any): View {
+        val row = addTwoLineRow(layout, line1, line2)
+        makeRowClickable(row, tag)
+        return row
+    }
+
     protected fun addSeparator(layout: LinearLayout) {
         val separator = View(activityBase)
         separator.setBackgroundColor(
