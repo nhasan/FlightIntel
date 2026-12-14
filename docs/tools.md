@@ -31,7 +31,7 @@ The Clocks screen has three timers. Tap one to open it.
 ![The Current Time clock](images/clocks.webp#only-light){ .screenshot }
 ![The Current Time clock](images/clocks-dark.webp#only-dark){ .screenshot }
 
-The time and date in UTC and in your phone's time zone, with the zone's
+The time and date in UTC and in your device's time zone, with the zone's
 abbreviation, such as *01:09:13 EST*. If you've set a
 [home airport](settings.md#home-airport), it also shows the time and date
 there, in the airport's own time zone. The clocks tick every second.

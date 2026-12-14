@@ -33,7 +33,7 @@ request.
 
 ## Screenshots
 
-Screenshots go in `docs/images/` as WebP files at the phone's full resolution,
+Screenshots go in `docs/images/` as WebP files at the device's full resolution,
 named after the screen. Each screen has two: one in the light theme, such as
 `airports-nearby.webp`, and one in the dark theme, such as
 `airports-nearby-dark.webp`. The page shows the one that matches the reader's
@@ -51,7 +51,7 @@ illustrate. Clicking a screenshot opens it full size.
 
 ### Taking them
 
-Use a phone or an emulator with the app's data installed. Turn on System UI
+Use a device or an emulator with the app's data installed. Turn on System UI
 demo mode, so the status bar shows a fixed time, full battery and no
 notifications:
 

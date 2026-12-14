@@ -24,7 +24,7 @@ The **Add checklist** button at the bottom right offers:
 
 - **New:** write a checklist in the [editor](#writing-a-checklist)
 - **Import from file:** read a checklist from a file, such as one shared from
-  another phone
+  another device
 - **Add example:** add *Example: Cessna 172S*, written for FlightIntel along
   the lines of a C172S checklist, to see how one works. It isn't from the POH;
   replace every item with your aircraft's own.
@@ -104,7 +104,7 @@ When you edit a checklist, items you don't change stay checked.
 **Share** sends a checklist as a text file, such as
 *N12345 Cessna 172S.checklist.txt*, to another app. **Save to file** saves it
 where you choose. Either file can be read back with **Import from file**, on
-this phone or another one, and edited in any text editor.
+this device or another one, and edited in any text editor.
 
 Checklists are part of the app's data, so Android's backup keeps them along
 with your favorites, if your device backs up apps.
