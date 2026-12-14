@@ -492,7 +492,8 @@ class AirportDetailsFragment : FragmentBase() {
             val key = NotamDisplay.keyNotams(items, now)
             if (key.isEmpty()) return@launch
             showAirportInfo(key.map { item ->
-                val text = if (plainLanguage) NotamPlainLanguage.decode(item.text) else item.text
+                val text = NotamDisplay.keyText(item)
+                    ?: if (plainLanguage) NotamPlainLanguage.decode(item.text) else item.text
                 shorten(text) to NotamDisplay.keyStatus(item, zone, now)
             })
         }

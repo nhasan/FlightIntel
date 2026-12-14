@@ -392,6 +392,13 @@ class NotamDisplayTest {
         assertEquals(listOf("rwy", "nightly", "papi", "ils", "ficon", "daily"), key.map { it.key })
 
         assertEquals("Until 20 Dec 00:00Z", NotamDisplay.keyStatus(rwy, null, now))
+        // A field condition report: its summary, and how old it is
+        val report = ficon.copy(fieldCondition = NotamFieldCondition.parse(ficon.text))
+        assertEquals("RWY 27: 5/5/5, 100% wet", NotamDisplay.keyText(report))
+        assertEquals("Observed 30 min ago", NotamDisplay.keyStatus(report, null, now))
+        assertEquals(listOf("Field condition: 5/5/5, 100% wet", "Observed 12 Dec 04:00Z, 30 min ago"),
+            NotamDisplay.fieldConditionText(report, null, now))
+        assertEquals(null, NotamDisplay.keyText(rwy))
         assertEquals("Permanent", NotamDisplay.keyStatus(ils, null, now))
         assertEquals("Active for 1 h", NotamDisplay.keyStatus(nightly, null, now))
         assertEquals("From 12 Dec 09:00Z", NotamDisplay.keyStatus(daily, null, now))
