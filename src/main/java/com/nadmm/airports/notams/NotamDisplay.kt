@@ -440,10 +440,10 @@ object NotamDisplay {
         else -> "In effect"
     }
 
-    /** 40 min, 5 h or 3 d, rounded down, at least 1 min */
+    /** 40 min under an hour, 5 h under a day, then 1 d, 3 d; rounded down, at least 1 min */
     fun duration(d: Duration): String = when {
         d < Duration.ofHours(1) -> "${maxOf(1, d.toMinutes())} min"
-        d < Duration.ofHours(48) -> "${d.toHours()} h"
+        d < Duration.ofDays(1) -> "${d.toHours()} h"
         else -> "${d.toDays()} d"
     }
 

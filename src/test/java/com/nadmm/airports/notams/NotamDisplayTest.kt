@@ -96,7 +96,10 @@ class NotamDisplayTest {
         val permanent = items[2].copy(start = Instant.parse("2026-12-01T00:00:00Z"))
         assertEquals("Permanent", NotamDisplay.status(permanent, now))
         assertEquals("1 min", NotamDisplay.duration(Duration.ofSeconds(20)))
-        assertEquals("47 h", NotamDisplay.duration(Duration.ofMinutes(47 * 60 + 59)))
+        // Hours under a day, then days
+        assertEquals("23 h", NotamDisplay.duration(Duration.ofMinutes(23 * 60 + 59)))
+        assertEquals("1 d", NotamDisplay.duration(Duration.ofHours(24)))
+        assertEquals("1 d", NotamDisplay.duration(Duration.ofMinutes(47 * 60 + 59)))
         assertEquals("2 d", NotamDisplay.duration(Duration.ofHours(48)))
     }
 
