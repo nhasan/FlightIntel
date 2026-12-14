@@ -20,150 +20,283 @@ package com.nadmm.airports.scratchpad
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.util.AttributeSet
-import android.view.View
 import android.view.MotionEvent
+import android.view.View
 import androidx.core.content.withStyledAttributes
 import androidx.core.graphics.createBitmap
-import com.nadmm.airports.utils.UiUtils
-import android.graphics.*
 import com.nadmm.airports.R
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.sqrt
 
+/**
+ * A pad to write on with a finger. What's written is kept as strokes, in
+ * [strokes], so it's drawn in the theme's pen and paper colours, the eraser
+ * takes whole strokes away, and each change can be undone. A pad saved as an
+ * image before strokes is shown, as ink, behind them.
+ */
 class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     interface EventListener {
+        /** A finger went down: the toolbar makes way */
         fun actionDown()
         fun actionUp()
+        /** The strokes changed, so undo may now be possible or not */
+        fun changed()
     }
 
-    private val mPaperColor: Int
-    private val mPenColor: Int
-    private val mBitmap: Bitmap
-    private val mCanvas: Canvas
-    private val mPath: Path
-    private val mFingerPaint: Paint
-    private val mBitmapPaint: Paint
-    private var mLastX = 0f
-    private var mLastY = 0f
-    private val mBlurFilter: MaskFilter
-    private var mEventListener: EventListener? = null
-    private val mStrokeWidth: Int
-    private val mEraseWidth: Int
+    enum class Mode { DRAW, ERASE }
+
+    val strokes = ScratchPadStrokes()
+
+    var mode = Mode.DRAW
+
+    private val penColor: Int
+    private val paperColor: Int
+    private val density = resources.displayMetrics.density
+
+    // What's drawn so far, kept to draw quickly; rebuilt when strokes go
+    private var cache: Bitmap? = null
+    private var cacheCanvas: Canvas? = null
+
+    /** The image saved before strokes, as ink: an alpha mask, drawn in the pen colour */
+    var backgroundInk: Bitmap? = null
+        set(value) {
+            field = value
+            redraw()
+        }
+
+    private val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val maskPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val eraserPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density
+    }
+
+    // The stroke being drawn, in px
+    private val points = ArrayList<Float>()
+    private val path = Path()
+    private var lastX = 0f
+    private var lastY = 0f
+    // Where the eraser is, while it's down
+    private var eraserX = -1f
+    private var eraserY = -1f
+
+    private var listener: EventListener? = null
+
+    fun setEventListener(listener: EventListener?) {
+        this.listener = listener
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        cache?.recycle()
+        if (w > 0 && h > 0) {
+            cache = createBitmap(w, h).also { cacheCanvas = Canvas(it) }
+        }
+        redraw()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        cache?.recycle()
+        cache = null
+        cacheCanvas = null
+    }
+
     override fun onDraw(canvas: Canvas) {
-        canvas.drawBitmap(mBitmap, 0f, 0f, mBitmapPaint)
-        canvas.drawPath(mPath, mFingerPaint)
+        canvas.drawColor(paperColor)
+        cache?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        if (mode == Mode.DRAW) {
+            canvas.drawPath(path, inkPaint.withWidth(STROKE_DP))
+        } else if (eraserX >= 0) {
+            canvas.drawCircle(eraserX, eraserY, ERASER_DP * density, eraserPaint)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val x = event.x
         val y = event.y
-        when (event.action) {
+        when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                touchStart(x, y)
-                invalidate()
+                listener?.actionDown()
+                if (mode == Mode.DRAW) startStroke(x, y) else startErase(x, y)
             }
-            MotionEvent.ACTION_MOVE -> {
-                touchMove(x, y)
-                invalidate()
-            }
-            MotionEvent.ACTION_UP -> {
-                touchUp()
-                invalidate()
+            MotionEvent.ACTION_MOVE -> if (mode == Mode.DRAW) moveStroke(x, y) else moveErase(x, y)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (mode == Mode.DRAW) endStroke() else endErase()
+                listener?.actionUp()
             }
         }
+        invalidate()
         return true
     }
 
-    private fun touchStart(x: Float, y: Float) {
-        mEventListener?.actionDown()
-        mPath.reset()
-        mPath.moveTo(x, y)
-        mLastX = x
-        mLastY = y
+    private fun startStroke(x: Float, y: Float) {
+        points.clear()
+        points += x
+        points += y
+        path.reset()
+        path.moveTo(x, y)
+        lastX = x
+        lastY = y
     }
 
-    private fun touchMove(x: Float, y: Float) {
-        val dx = abs(x - mLastX)
-        val dy = abs(y - mLastY)
-        if (dx >= mStrokeWidth || dy >= mStrokeWidth) {
-            mPath.quadTo(mLastX, mLastY, (x + mLastX) / 2, (y + mLastY) / 2)
-            mLastX = x
-            mLastY = y
+    private fun moveStroke(x: Float, y: Float) {
+        // Only so far apart, as before, so the line is smooth
+        val step = STROKE_DP * density
+        if (abs(x - lastX) < step && abs(y - lastY) < step) return
+        path.quadTo(lastX, lastY, (x + lastX) / 2, (y + lastY) / 2)
+        points += x
+        points += y
+        lastX = x
+        lastY = y
+    }
+
+    private fun endStroke() {
+        path.reset()
+        if (points.isEmpty()) return
+        val stroke = Stroke(FloatArray(points.size) { points[it] / density }, STROKE_DP)
+        points.clear()
+        strokes.add(stroke)
+        cacheCanvas?.let { drawStroke(it, stroke) }
+        listener?.changed()
+    }
+
+    private fun startErase(x: Float, y: Float) {
+        strokes.startErase()
+        moveErase(x, y)
+    }
+
+    private fun moveErase(x: Float, y: Float) {
+        eraserX = x
+        eraserY = y
+        if (strokes.eraseAt(x / density, y / density, ERASER_DP)) redraw()
+    }
+
+    private fun endErase() {
+        eraserX = -1f
+        strokes.endErase()
+        listener?.changed()
+    }
+
+    /** Undoes the last change: a stroke, an erase or a clear */
+    fun undo() {
+        if (strokes.undo()) {
+            redraw()
+            listener?.changed()
         }
     }
 
-    private fun touchUp() {
-        mEventListener?.actionUp()
-        if (mPath.isEmpty) {
-            // If this was just a touch, make sure to draw a point
-            mPath.addCircle(mLastX, mLastY, (mStrokeWidth / 2).toFloat(), Path.Direction.CW)
-        } else {
-            // Finish up the path
-            mPath.lineTo(mLastX, mLastY)
-        }
-        mCanvas.drawPath(mPath, mFingerPaint)
-        mPath.reset()
+    /** Takes everything away; undoable */
+    fun clear() {
+        strokes.clear()
+        redraw()
+        listener?.changed()
     }
 
-    var bitmap: Bitmap?
-        get() = mBitmap
-        set(bitmap) {
-            mCanvas.drawBitmap(bitmap!!, 0f, 0f, mBitmapPaint)
-            // The drawing is read back after the view may have drawn, as when
-            // it's recreated after a rotation, so draw it again to show it
-            invalidate()
-        }
-
-    fun discardBitmap() {
-        mBitmap.eraseColor(mPaperColor)
+    /** Draws everything again, as after strokes were taken away or put back */
+    fun redraw() {
+        val canvas = cacheCanvas ?: return
+        cache?.eraseColor(Color.TRANSPARENT)
+        if (strokes.background) backgroundInk?.let { canvas.drawBitmap(it, 0f, 0f, maskPaint.apply { color = penColor }) }
+        strokes.strokes.forEach { drawStroke(canvas, it) }
         invalidate()
     }
 
-    fun setDrawMode() {
-        mFingerPaint.color = mPenColor
-        mFingerPaint.maskFilter = null
-        mFingerPaint.strokeWidth = mStrokeWidth.toFloat()
+    /** The pad as an image, on its paper, to share */
+    fun render(): Bitmap {
+        val bitmap = createBitmap(max(width, 1), max(height, 1))
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(paperColor)
+        cache?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        return bitmap
     }
 
-    fun setEraseMode() {
-        mFingerPaint.color = mPaperColor
-        mFingerPaint.maskFilter = mBlurFilter
-        mFingerPaint.strokeWidth = mEraseWidth.toFloat()
+    private fun drawStroke(canvas: Canvas, stroke: Stroke) {
+        val pts = stroke.points
+        if (stroke.size == 1) {
+            dotPaint.color = penColor
+            canvas.drawCircle(pts[0] * density, pts[1] * density, stroke.width * density / 2, dotPaint)
+            return
+        }
+        // As it was drawn: halfway points joined by curves
+        val p = Path()
+        p.moveTo(pts[0] * density, pts[1] * density)
+        for (i in 1 until stroke.size) {
+            val px = pts[2 * i - 2] * density
+            val py = pts[2 * i - 1] * density
+            val x = pts[2 * i] * density
+            val y = pts[2 * i + 1] * density
+            p.quadTo(px, py, (x + px) / 2, (y + py) / 2)
+        }
+        p.lineTo(pts[pts.size - 2] * density, pts[pts.size - 1] * density)
+        canvas.drawPath(p, inkPaint.withWidth(stroke.width))
     }
 
-    fun setEventListener(listener: EventListener?) {
-        mEventListener = listener
+    private fun Paint.withWidth(dp: Float) = apply {
+        color = penColor
+        strokeWidth = dp * density
     }
 
     init {
-        var penColor = Color.WHITE
-        var paperColor = Color.DKGRAY
+        var pen = Color.WHITE
+        var paper = Color.DKGRAY
         context.withStyledAttributes(attrs, R.styleable.FreeHandDrawView) {
-            penColor = getColor(R.styleable.FreeHandDrawView_penColor, penColor)
-            paperColor = getColor(R.styleable.FreeHandDrawView_paperColor, paperColor)
+            pen = getColor(R.styleable.FreeHandDrawView_penColor, pen)
+            paper = getColor(R.styleable.FreeHandDrawView_paperColor, paper)
         }
-        mPenColor = penColor
-        mPaperColor = paperColor
-        mPath = Path()
-        mBitmapPaint = Paint(Paint.DITHER_FLAG)
-        mBlurFilter = BlurMaskFilter(8F, BlurMaskFilter.Blur.SOLID)
-        mStrokeWidth = UiUtils.convertDpToPx(context, 2f)
-        mEraseWidth = 10 * mStrokeWidth
-        mFingerPaint = Paint()
-        mFingerPaint.isAntiAlias = true
-        mFingerPaint.isDither = true
-        mFingerPaint.style = Paint.Style.STROKE
-        mFingerPaint.strokeJoin = Paint.Join.ROUND
-        mFingerPaint.strokeCap = Paint.Cap.ROUND
-        setDrawMode()
-        val res = context.resources
-        val dm = res.displayMetrics
-        val w = dm.widthPixels
-        val h = dm.heightPixels
-        val size = w.coerceAtLeast(h)
-        mBitmap = createBitmap(size, size)
-        mBitmap.eraseColor(mPaperColor)
-        mCanvas = Canvas(mBitmap)
+        penColor = pen
+        paperColor = paper
+        eraserPaint.color = pen
+    }
+
+    companion object {
+        /** A stroke's width, as before */
+        const val STROKE_DP = 2f
+        /** How far the eraser reaches from the finger, as the old eraser's 20 dp width */
+        const val ERASER_DP = 10f
+
+        /**
+         * A pad saved as an image before strokes, as ink alone: an alpha mask
+         * where it differs from its paper, the colour in its top left corner,
+         * so it can be drawn in the theme's pen colour on its paper.
+         */
+        fun inkOf(image: Bitmap): Bitmap {
+            val w = image.width
+            val h = image.height
+            val paper = image.getPixel(0, 0)
+            val pr = Color.red(paper)
+            val pg = Color.green(paper)
+            val pb = Color.blue(paper)
+            val ink = createBitmap(w, h, Bitmap.Config.ALPHA_8)
+            val row = IntArray(w)
+            val alpha = IntArray(w)
+            for (y in 0 until h) {
+                image.getPixels(row, 0, w, 0, y, w, 1)
+                for (x in 0 until w) {
+                    val c = row[x]
+                    val dr = Color.red(c) - pr
+                    val dg = Color.green(c) - pg
+                    val db = Color.blue(c) - pb
+                    // How far from the paper, as a share of the furthest a colour can be
+                    val d = sqrt((dr * dr + dg * dg + db * db).toFloat()) / 441.7f
+                    alpha[x] = Color.argb(((d * 2f).coerceAtMost(1f) * 255).toInt(), 0, 0, 0)
+                }
+                ink.setPixels(alpha, 0, w, 0, y, w, 1)
+            }
+            return ink
+        }
     }
 }
