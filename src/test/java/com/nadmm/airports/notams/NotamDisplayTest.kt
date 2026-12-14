@@ -170,8 +170,18 @@ class NotamDisplayTest {
         assertEquals(
             "OBSTACLE CRANE (ASN 2025-ANE-1558-NRA) 422208N0710112W (0.7NM WNW BOS) 183FT (170FT AGL) FLAGGED AND LIGHTED",
             NotamPlainLanguage.decode("OBST CRANE (ASN 2025-ANE-1558-NRA) 422208N0710112W (0.7NM WNW BOS) 183FT (170FT AGL) FLAGGED AND LGTD")
-                .replace("ABOVE GROUND LEVEL", "AGL"),
+                .replace("(170FT ABOVE GROUND LEVEL)", "(170FT AGL)"),
         )
+        // An obstruction study's number stays, even a part that's a contraction, as AGL or PERM is
+        assertEquals(
+            "OBSTACLE CRANE (ASN 2024-AGL-12377-NRA) 415849N0875621W (1.4NM W ORD) 811FT (150FT ABOVE GROUND LEVEL)",
+            NotamPlainLanguage.decode("OBST CRANE (ASN 2024-AGL-12377-NRA) 415849N0875621W (1.4NM W ORD) 811FT (150FT AGL)"),
+        )
+        assertEquals("67FT MEAN SEA LEVEL (2024-ASO-14465 THROUGH 14468-OE-PERM). RUNWAY 32",
+            NotamPlainLanguage.decode("67FT MSL (2024-ASO-14465 THRU 14468-OE-PERM). RWY 32"))
+        // Other words joined by hyphens are written out
+        assertEquals("TAXIWAY-CENTERLINE-LIGHT UNSERVICEABLE THURSDAY-FRIDAY-SATURDAY",
+            NotamPlainLanguage.decode("TWY-CL-LGT U/S THU-FRI-SAT"))
         assertEquals("LNAV/VNAV DA 364/HAT 353", NotamPlainLanguage.decode("LNAV/VNAV DA 364/HAT 353"))
         assertEquals("NAVIGATION VOR/DME RUNWAY 06 OTS/TEST", NotamPlainLanguage.decode("NAV VOR/DME RWY 06 OTS/TEST"))
         assertEquals("SURFACE-400FT ABOVE GROUND LEVEL MONDAY-FRIDAY 1300-2100",
