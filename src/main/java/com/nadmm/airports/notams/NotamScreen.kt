@@ -46,9 +46,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -334,13 +333,10 @@ private fun NotamCard(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                NotamMenu(
-                    text = { NotamDisplay.asText(item, location, zone, now) },
-                    onCopy = onCopy,
-                    onShare = onShare,
-                    icaoShown = if (item.icaoText != null) showIcao else null,
-                    onToggleIcao = { showIcao = !showIcao },
-                )
+                // Copy and Share give the text as issued, its times as shown
+                val asText = { NotamDisplay.asText(item, location, zone, now) }
+                CardAction(R.drawable.ic_outline_content_copy_24, "Copy NOTAM") { onCopy(asText()) }
+                CardAction(R.drawable.ic_outline_share_24, "Share NOTAM") { onShare(asText()) }
             }
             Column(
                 Modifier.padding(end = 12.dp),
@@ -382,53 +378,55 @@ private fun NotamCard(
                         })
                     }
                 }
-                // Where it is, for the NOTAMs that say
-                if (item.shapes.isNotEmpty()) {
-                    AssistChip(
-                        onClick = onShowMap,
-                        label = { Text("Show on map") },
-                        leadingIcon = {
-                            Icon(
-                                painterResource(R.drawable.ic_outline_map_24),
-                                contentDescription = null,
-                                modifier = Modifier.size(AssistChipDefaults.IconSize),
+                // Where it is, for the NOTAMs that say, and the ICAO format, for those that have it
+                if (item.shapes.isNotEmpty() || item.icaoText != null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (item.shapes.isNotEmpty()) {
+                            AssistChip(
+                                onClick = onShowMap,
+                                label = { Text("Show on map") },
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(R.drawable.ic_outline_map_24),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(AssistChipDefaults.IconSize),
+                                    )
+                                },
                             )
-                        },
-                    )
+                        }
+                        if (item.icaoText != null) {
+                            // Checked while it shows
+                            FilterChip(
+                                selected = showIcao,
+                                onClick = { showIcao = !showIcao },
+                                label = { Text("ICAO format") },
+                                leadingIcon = if (showIcao) {
+                                    {
+                                        Icon(
+                                            painterResource(R.drawable.ic_outline_check_24),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                        )
+                                    }
+                                } else null,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/** One of a card's actions, as an icon at its top right */
 @Composable
-private fun NotamMenu(
-    text: () -> String,
-    onCopy: (String) -> Unit,
-    onShare: (String) -> Unit,
-    /** Whether the ICAO format shows, or null when there's none to show */
-    icaoShown: Boolean?,
-    onToggleIcao: () -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(
-                painterResource(R.drawable.ic_outline_more_vert_24),
-                contentDescription = "More for this NOTAM",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Copy") }, onClick = { open = false; onCopy(text()) })
-            DropdownMenuItem(text = { Text("Share") }, onClick = { open = false; onShare(text()) })
-            icaoShown?.let { shown ->
-                DropdownMenuItem(
-                    text = { Text(if (shown) "Hide ICAO format" else "Show ICAO format") },
-                    onClick = { open = false; onToggleIcao() },
-                )
-            }
-        }
+private fun CardAction(icon: Int, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            painterResource(icon),
+            contentDescription = description,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
