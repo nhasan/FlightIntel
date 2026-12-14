@@ -472,27 +472,20 @@ object DataUtils {
         return value
     }
 
+    /** A group of terminal procedures' title, by its d-TPP chart code, such as Terminal Arrivals (STAR) for STR */
     @JvmStatic
-    fun decodeChartCode(chartCode: String): String {
-        return if (chartCode.equals("APD", ignoreCase = true)) {
-            "Airport Diagram (APD)"
-        } else if (chartCode.equals("MIN", ignoreCase = true)) {
-            "Minimums (MIN)"
-        } else if (chartCode.equals("STAR", ignoreCase = true)) {
-            "Terminal Arrivals (STAR)"
-        } else if (chartCode.equals("IAP", ignoreCase = true)) {
-            "Approach Procedures (IAP)"
-        } else if (chartCode.equals("DP", ignoreCase = true)) {
-            "Departure Procedures (DP)"
-        } else if (chartCode.equals("DPO", ignoreCase = true)) {
-            "Obstacle Departures (DPO)"
-        } else if (chartCode.equals("LAH", ignoreCase = true)) {
-            "LAHSO Operations (LAH)"
-        } else if (chartCode.equals("HOT", ignoreCase = true)) {
-            "Airport Hot Spots (HOT)"
-        } else {
-            "Other"
-        }
+    fun decodeChartCode(chartCode: String): String = when (chartCode.uppercase()) {
+        "APD" -> "Airport Diagram (APD)"
+        "MIN" -> "Minimums (MIN)"
+        "STR", "STAR" -> "Terminal Arrivals (STAR)"
+        "IAP" -> "Approach Procedures (IAP)"
+        "DP" -> "Departure Procedures (DP)"
+        // Attention All Users Pages: the notes for an airport's RNAV departures
+        "DAU" -> "RNAV Departure Notes (AAUP)"
+        "ODP", "DPO" -> "Obstacle Departures (ODP)"
+        "LAH" -> "LAHSO Operations (LAH)"
+        "HOT" -> "Airport Hot Spots (HOT)"
+        else -> "Other"
     }
 
     @JvmStatic
