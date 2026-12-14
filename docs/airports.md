@@ -269,14 +269,87 @@ The bottom of the screen shows the dates the airport's data is effective.
 ![An airport's NOTAMs](images/notams-dark.webp#only-dark){ .screenshot }
 
 **View NOTAMs**, on an airport's or a navaid's details, opens its current
-NOTAMs. The top says how many there are and how long ago the list was
-fetched. Each NOTAM is written out as the FAA publishes it: its number (with
-*FDC* in front of an FDC NOTAM) and its ICAO number in parentheses, its text, when it's in effect from and until
-(*PERM* if it's permanent, and *ESTIMATED* if the end time is an estimate),
-and when it was created and last updated.
+NOTAMs. The title bar names the location and says how long ago the list was
+fetched, such as *Mineta San Jose Intl · just now*. FlightIntel keeps a list
+for 15 minutes before it fetches it again. Tap the refresh button, or pull
+down, to fetch the latest at any time.
 
-FlightIntel keeps a list for 15 minutes before it fetches it again. Pull
-down to fetch the latest at any time.
+### Finding the ones that matter
+
+NOTAMs are grouped by what they're about: **Runways**, **Taxiways and
+aprons**, **Aerodrome**, **Procedures and charts**, **Navaids**,
+**Airspace**, **Communications**, **Obstacles**, **Services** and **Other**.
+FDC NOTAMs go in the group they're about too, such as an instrument
+procedure's in **Procedures and charts**. Tap a group's heading to fold it
+away, and again to open it. A navaid's screen shows its **Navaids** NOTAMs.
+
+Two rows of chips at the top narrow the list, each with how many NOTAMs it
+holds:
+
+- **All**, **In effect** and **Upcoming:** every NOTAM, only those in
+  effect now, or only those yet to start
+- **The groups:** tap one to see only that group, and tap it again to see
+  them all
+
+Badges at the top of each NOTAM say what to look for first:
+
+- **New:** it wasn't there the last time you opened this location's NOTAMs.
+  FlightIntel remembers what you saw at each location for 30 days.
+- **Closure** and **Out of service**, in red, and **Limited**, **Active** and
+  **Work in progress:** what's become of what the NOTAM is about
+- **When it applies:** **In effect**; **Ends in 18 h** when it ends within a
+  day; **Permanent**; or **Starts in 2 d** for one yet to start
+
+Then come its number, with its ICAO number in parentheses, such as
+*12/020 (A1904/26)*, and *FDC* in front of an FDC NOTAM; its text; and,
+below:
+
+- **Schedule:** the times it applies, for a NOTAM that applies only at
+  certain times, such as *Schedule: DLY 1500-0600*
+- **Levels and limits** when they're out of the ordinary: the levels it
+  covers, such as *SFC – FL030*, *IFR only* or *VFR only*, and a radius
+  other than the usual 5 NM
+- **When it's in effect**, such as *4 Dec 17:10Z – 30 Jan 2027 23:59Z est.*,
+  with *est.* when the end time is an estimate and *permanent* when it has
+  none
+- **When it was issued,** and last updated
+
+Times are in UTC. With **Show local time** turned on in
+[Settings](settings.md#miscellaneous), an airport's NOTAMs show its own local
+time instead, such as *13 Dec 20:56 PST*.
+
+### Plain language and the ICAO format
+
+![A NOTAM in plain language, with its ICAO format](images/notam-details.webp#only-light){ .screenshot }
+![A NOTAM in plain language, with its ICAO format](images/notam-details-dark.webp#only-dark){ .screenshot }
+
+**Plain language**, in the screen's menu, writes out the contractions
+NOTAMs use: *NAV ILS RWY 28R U/S* reads *NAVIGATION ILS RUNWAY 28R
+UNSERVICEABLE*. FlightIntel remembers your choice.
+
+Each NOTAM has its own menu, the three dots at its top right:
+
+- **Copy** and **Share:** the NOTAM as text, as it was issued, even when it
+  shows in plain language
+- **Show ICAO format:** the NOTAM as it's published internationally, with
+  its Q-line and lettered items, for NOTAMs that have one. **Hide ICAO
+  format** puts it away.
+
+### On the map
+
+![A NOTAM on the map](images/notam-map.webp#only-light){ .screenshot }
+![A NOTAM on the map](images/notam-map-dark.webp#only-dark){ .screenshot }
+
+**Show on map**, on a NOTAM that says where it is, such as an obstacle, a
+drone area or an airspace, opens a map with what it covers in red: its
+circle, area, route or points. An obstacle shows its height above sea level
+and, in parentheses, above the ground, as on the [Obstacles](obstacles.md)
+map.
+
+When it's near the airport, the airport is on the map too, with a dashed line
+to the NOTAM and its distance and direction from the airport, such as
+*8.6 NM N*. When the NOTAM gives its position from another place, such as
+*6.6NM NE PAO*, the line starts there instead.
 
 ## D-ATIS
 
