@@ -344,6 +344,8 @@ private fun NotamCard(
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (isNew) Badge("New", colors.primary, colors.onPrimary)
+                    // Not confirmed by the airport: a caution, as a closure is
+                    if (item.unverified) Badge("Unverified", colors.errorContainer, colors.onErrorContainer)
                     item.restriction?.let {
                         if (it.serious) Badge(it.label, colors.errorContainer, colors.onErrorContainer)
                         else Badge(it.label, colors.surfaceContainerHighest, colors.onSurfaceVariant)

@@ -20,7 +20,9 @@
 package com.nadmm.airports.notams
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -159,6 +161,26 @@ class NotamDisplayTest {
     }
 
     @Test
+    fun unverifiedInformationIsMarkedAndKeepsItsKeyword() {
+        // As FAA Order JO 7930.2 Appendix A has it: (U) before the keyword
+        val item = NotamItem.from(Notam().apply { notamID = "12/9"; text = "(U) RWY 07/25 UNSAFE ABANDONED VEHICLE" }, "TTN")
+        assertTrue(item.unverified)
+        assertEquals(NotamSubject.RUNWAYS, item.subject)
+        assertEquals("(U) RWY 07/25 UNSAFE ABANDONED VEHICLE", item.text)
+        assertFalse(NotamItem.from(Notam().apply { notamID = "12/8"; text = "RWY 07/25 CLSD" }, "TTN").unverified)
+    }
+
+    @Test
+    fun aDiverseVectorAreaIsAProcedure() {
+        val fdc = NotamItem.from(
+            Notam().apply { classification = "FDC"; notamID = "6/2"; text = "ABQ DVA ALBUQUERQUE INTL SUNPORT, ALBUQUERQUE, NM. RWY 3: HEADING AS ASSIGNED" },
+            "ABQ",
+        )
+        assertEquals(NotamSubject.PROCEDURES, fdc.subject)
+        assertEquals(NotamSubject.PROCEDURES, NotamSubject.of("DVA"))
+    }
+
+    @Test
     fun plainLanguage() {
         assertEquals(
             "TAXIWAY D HOLDING POSITION SIGN SOUTHEAST SIDE FOR APPROACH END RUNWAY 35 LIGHT UNSERVICEABLE",
@@ -183,6 +205,10 @@ class NotamDisplayTest {
         assertEquals("TAXIWAY-CENTERLINE-LIGHT UNSERVICEABLE THURSDAY-FRIDAY-SATURDAY",
             NotamPlainLanguage.decode("TWY-CL-LGT U/S THU-FRI-SAT"))
         assertEquals("LNAV/VNAV DA 364/HAT 353", NotamPlainLanguage.decode("LNAV/VNAV DA 364/HAT 353"))
+        // FAA Order JO 7930.2: NOT MNT is not monitored, as COND NOT MNT; MNT alone, as MNT CTAF, monitor
+        assertEquals("NAVIGATION VOR/DME UNMONITORED", NotamPlainLanguage.decode("NAV VOR/DME NOT MNT"))
+        assertEquals("CONDITION UNMONITORED", NotamPlainLanguage.decode("COND NOT MNT"))
+        assertEquals("SERVICE TOWER CLOSED MONITOR CTAF 122.8", NotamPlainLanguage.decode("SVC TWR CLSD MNT CTAF 122.8"))
         assertEquals("NAVIGATION VOR/DME RUNWAY 06 OTS/TEST", NotamPlainLanguage.decode("NAV VOR/DME RWY 06 OTS/TEST"))
         assertEquals("SURFACE-400FT ABOVE GROUND LEVEL MONDAY-FRIDAY 1300-2100",
             NotamPlainLanguage.decode("SFC-400FT AGL MON-FRI 1300-2100"))

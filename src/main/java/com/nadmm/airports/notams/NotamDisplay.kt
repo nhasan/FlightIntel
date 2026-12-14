@@ -37,7 +37,8 @@ enum class NotamSubject(val title: String, vararg val keywords: String) {
     RUNWAYS("Runways", "RWY"),
     TAXIWAYS("Taxiways and aprons", "TWY", "APRON"),
     AERODROME("Aerodrome", "AD", "AERODROME"),
-    PROCEDURES("Procedures and charts", "IAP", "ODP", "SID", "STAR", "VFP", "CHART", "DATA", "ROUTE", "TRIGGER"),
+    // DVA, a diverse vector area, as FAA Order JO 7930.2 §7-1 lists it
+    PROCEDURES("Procedures and charts", "IAP", "ODP", "SID", "STAR", "VFP", "CHART", "DATA", "ROUTE", "DVA", "TRIGGER"),
     NAVAIDS("Navaids", "NAV", "ILS"),
     COMMUNICATIONS("Communications", "COM"),
     AIRSPACE(
@@ -52,7 +53,7 @@ enum class NotamSubject(val title: String, vararg val keywords: String) {
 
         /** Keywords an FDC NOTAM may give after a location, AK..ROUTE or OI95 IAP */
         private val fdcKeywords = setOf(
-            "IAP", "ODP", "SID", "STAR", "VFP", "CHART", "DATA", "ROUTE", "AIRSPACE", "SPECIAL", "SECURITY", "LASER",
+            "IAP", "ODP", "SID", "STAR", "VFP", "CHART", "DATA", "ROUTE", "DVA", "AIRSPACE", "SPECIAL", "SECURITY", "LASER",
         )
         private val words = Regex("[A-Z0-9]+")
 
@@ -247,21 +248,31 @@ data class NotamItem(
     val shapes: List<NotamShape> = emptyList(),
     /** A field condition report it gives, FICON, read */
     val fieldCondition: NotamFieldCondition? = null,
+    /**
+     * Not confirmed by the airport's management: (U) before its keyword, as
+     * FAA Order JO 7930.2 §5-1-2 has Flight Service issue such information
+     */
+    val unverified: Boolean = false,
 ) {
     companion object {
+        private val UNVERIFIED = Regex("^\\(U\\)\\s*")
+
         /** [notam], one of those at [location] */
         fun from(notam: Notam, location: String): NotamItem {
             val text = notam.text?.trim().orEmpty()
             val fdc = notam.classification == "FDC"
+            // Its keyword follows the (U) of unverified information
+            val unverified = UNVERIFIED.containsMatchIn(text)
+            val keywordText = text.replace(UNVERIFIED, "")
             return NotamItem(
                 key = "${notam.classification}:${notam.notamID}",
                 number = if (fdc) "FDC ${notam.notamID}" else notam.notamID.orEmpty(),
                 icaoNumber = notam.xovernotamID?.trim()?.ifEmpty { null },
                 otherLocation = notam.location?.takeIf { it != location },
                 subject = NotamSubject.ofQCode(notam.selectionCode)
-                    ?: NotamSubject.of(text.substringBefore(' ').trim()).let {
+                    ?: NotamSubject.of(keywordText.substringBefore(' ').trim()).let {
                         // Many FDC NOTAMs give their keyword later, or none
-                        if (it == NotamSubject.OTHER && fdc) NotamSubject.ofFdcText(text) ?: it else it
+                        if (it == NotamSubject.OTHER && fdc) NotamSubject.ofFdcText(keywordText) ?: it else it
                     },
                 text = text,
                 start = notam.effectiveStart?.toInstant(),
@@ -282,6 +293,7 @@ data class NotamItem(
                 icaoText = notam.icaoText?.trim()?.ifEmpty { null },
                 shapes = NotamGeometry.of(text, notam.coordinates, notam.radius),
                 fieldCondition = NotamFieldCondition.parse(text),
+                unverified = unverified,
             )
         }
     }

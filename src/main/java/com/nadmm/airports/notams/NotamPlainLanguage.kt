@@ -64,6 +64,7 @@ object NotamPlainLanguage {
         "CLSD" to "CLOSED",
         "COM" to "COMMUNICATIONS",
         "CONC" to "CONCRETE",
+        "COND" to "CONDITION",
         "CONT" to "CONTINUOUS",
         "CRS" to "COURSE",
         "CTC" to "CONTACT",
@@ -106,6 +107,8 @@ object NotamPlainLanguage {
         "LIRL" to "LOW INTENSITY RUNWAY LIGHTS",
         "MAINT" to "MAINTENANCE",
         "MIRL" to "MEDIUM INTENSITY RUNWAY LIGHTS",
+        // As in MNT CTAF; NOT MNT reads as one, UNMONITORED
+        "MNT" to "MONITOR",
         "MON" to "MONDAY",
         "MSL" to "MEAN SEA LEVEL",
         "NA" to "NOT AUTHORIZED",
@@ -174,9 +177,16 @@ object NotamPlainLanguage {
         "XNG" to "CROSSING",
     )
 
+    /** Contractions that read differently together than apart */
+    private val PHRASES = mapOf(
+        Regex("(?<![A-Z0-9/])NOT MNT(?![A-Z0-9/])") to "UNMONITORED",
+    )
+
     fun decode(text: String): String {
-        val identifiers = identifier.findAll(text).map { it.range }.toList()
-        return word.replace(text) { match ->
+        // Phrases first: NOT MNT is unmonitored (FAA Order JO 7930.2, as COND NOT MNT), MNT alone monitor
+        val phrased = PHRASES.entries.fold(text) { s, [phrase, meaning] -> phrase.replace(s, meaning) }
+        val identifiers = identifier.findAll(phrased).map { it.range }.toList()
+        return word.replace(phrased) { match ->
             if (identifiers.any { match.range.first in it }) match.value
             else contractions[match.value] ?: match.value
         }
