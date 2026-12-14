@@ -19,7 +19,7 @@
 
 package com.nadmm.airports.utils
 
-import com.nadmm.airports.aeronav.DtppFragment
+import com.nadmm.airports.aeronav.DtppViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -41,7 +41,7 @@ class ChartCodeTest {
     fun everyCodeInTheDataIsShownWithATitle() {
         // The chart codes in cycle 2612's d-TPP data
         val inData = listOf("IAP", "MIN", "STR", "DP", "APD", "ODP", "HOT", "LAH", "DAU")
-        val shown = DtppFragment.CHART_GROUPS.flatten()
+        val shown = DtppViewModel.CHART_GROUPS.flatten()
         for (code in inData) {
             assertEquals(true, code in shown)
             assertNotEquals("Other", DataUtils.decodeChartCode(code))

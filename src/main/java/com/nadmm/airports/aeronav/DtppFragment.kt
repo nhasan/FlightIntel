@@ -18,452 +18,325 @@
  */
 package com.nadmm.airports.aeronav
 
-import android.annotation.SuppressLint
-import android.content.DialogInterface
 import android.content.Intent
-import android.database.Cursor
-import android.database.sqlite.SQLiteQueryBuilder
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.RelativeLayout
-import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.viewModels
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
-import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.utils.CoroutineIntentService
-import com.nadmm.airports.utils.DataUtils.decodeChartCode
-import com.nadmm.airports.utils.DataUtils.decodeUserAction
-import com.nadmm.airports.utils.NetworkUtils.checkNetworkAndDownload
-import com.nadmm.airports.utils.ServiceStarter
+import com.nadmm.airports.data.DownloadActivity
+import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.DownloadNetworkNote
+import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.SystemUtils
-import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.utils.UiUtils.setDefaultTintedTextViewDrawable
-import com.nadmm.airports.utils.UiUtils.showToast
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.text.ParseException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 
+/**
+ * An airport's instrument procedures: its cycle and volume, then its charts
+ * by type, each to open, downloading it first if need be, and all of them
+ * to download or delete at once.
+ */
 class DtppFragment : FragmentBase() {
-    private val dtppRowMap = HashMap<String?, View>()
-    private var pendingCharts = ArrayList<String?>()
-    private var tppCycle: String? = null
-    private var tppVolume: String? = null
-    private var expired = false
-    private lateinit var mOnClickListener: View.OnClickListener
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        mOnClickListener = View.OnClickListener { v: View ->
-            val path = v.getTag(R.id.DTPP_PDF_PATH) as String?
-            if (path == null) {
-                val pdfName = v.getTag(R.id.DTPP_PDF_NAME) as String
-                getTppChart(pdfName)
-            } else {
-                startPdfViewer(path)
-            }
-        }
-    }
+    private val model: DtppViewModel by viewModels()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        val view = inflater.inflate(R.layout.dtpp_detail_view, container, false)
-        val btnDownload = view.findViewById<Button>(R.id.btnDownload)
-        btnDownload.setOnClickListener { aptCharts }
-        val btnDelete = view.findViewById<Button>(R.id.btnDelete)
-        btnDelete.setOnClickListener { checkDelete() }
-        return createContentView(view)
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        arguments?.getString(DatabaseManager.Airports.SITE_NUMBER)?.let {
-            viewLifecycleOwner.lifecycleScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    doQuery(it)
-                }
-                showDetails(result)
-            }
+    ): View = composeView {
+        LaunchedEffect(model.faaCode) {
+            model.faaCode?.let { setActionBarTitle("$it Procedures", model.airportName.orEmpty()) }
         }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                CoroutineIntentService.Events.events.filterIsInstance<DtppService.Result>().collect { result ->
-                    handleDtppResult(result)
-                }
-            }
-        }
-    }
-
-    private fun showDtppSummary(result: Array<Cursor?>) {
-        val topLayout = findViewById<LinearLayout>(R.id.dtpp_detail_layout)
-        val cycle = result[1] ?: return
-        cycle.moveToFirst()
-        tppCycle = cycle.getString(cycle.getColumnIndexOrThrow(DatabaseManager.DtppCycle.TPP_CYCLE))
-        val to = cycle.getString(cycle.getColumnIndexOrThrow(DatabaseManager.DtppCycle.TO_DATE))
-        val item = inflate<RelativeLayout>(R.layout.grouped_detail_item)
-        val tv = item.findViewById<TextView>(R.id.group_name)
-        tv.visibility = View.GONE
-        val layout = item.findViewById<LinearLayout>(R.id.group_details)
-        addRow(layout, "Cycle", tppCycle)
-
-        // Parse chart cycle effective dates
-        val df = SimpleDateFormat("HHmm'Z' MM/dd/yy", Locale.US)
-        df.timeZone = TimeZone.getTimeZone("UTC")
-        var toDate: Date? = null
-        try {
-            toDate = df.parse(to)
-        } catch (_: ParseException) {
-        }
-        if (toDate != null) {
-            addRow(
-                layout, "Valid", TimeUtils.formatDateTime(
-                    activityBase,
-                    toDate.time
-                )
-            )
-            val dtpp = result[2]
-            dtpp!!.moveToFirst()
-            val tppVolume = dtpp.getString(0)
-            addRow(layout, "Volume", tppVolume)
-
-            // Determine if chart cycle has expired
-            val now = Date()
-            if (now.time > toDate.time) {
-                expired = true
-                addRow(layout, "WARNING: This chart cycle has expired.")
-            }
-        }
-        topLayout!!.addView(
-            item, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+        DtppScreen(
+            model,
+            onRead = { SystemUtils.startPDFViewer(requireContext(), it) },
+            onDownloads = { startActivity(Intent(requireContext(), DownloadActivity::class.java)) },
         )
     }
 
-    private fun showDtppCharts(result: Array<Cursor?>) {
-        val topLayout = findViewById<LinearLayout>(R.id.dtpp_detail_layout)
-        var index = 3
-        while (index < result.size) {
-            showChartGroup(topLayout, result[index])
-            ++index
-        }
-        showOtherCharts(topLayout)
+    override fun onResume() {
+        super.onResume()
+        model.refreshNetwork()
+    }
+}
 
-        // Check the chart availability
-        val pdfNames = ArrayList(dtppRowMap.keys)
-        checkTppCharts(pdfNames, false)
+@Composable
+private fun DtppScreen(model: DtppViewModel, onRead: (String) -> Unit, onDownloads: () -> Unit) {
+    val snackbar = remember { SnackbarHostState() }
+    // A chart from an expired cycle, to open once the pilot says so
+    var expiredChart by remember { mutableStateOf<String?>(null) }
+    var confirmingDownload by remember { mutableStateOf(false) }
+    var confirmingDelete by remember { mutableStateOf(false) }
+    // The groups folded away, by title, kept when the screen is turned
+    var folded by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(model) {
+        model.events.collect { event ->
+            when (event) {
+                is DtppEvent.Open -> if (event.expired) expiredChart = event.path else onRead(event.path)
+                is DtppEvent.Message -> snackbar.showSnackbar(event.text)
+            }
+        }
     }
 
-    private fun showChartGroup(layout: LinearLayout?, c: Cursor?) {
-        if (c!!.moveToFirst()) {
-            val chartCode = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Dtpp.CHART_CODE))
-            val item = inflate<RelativeLayout>(R.layout.grouped_detail_item)
-            val tv = item.findViewById<TextView>(R.id.group_name)
-            tv.text = decodeChartCode(chartCode)
-            val group = item.findViewById<LinearLayout>(R.id.group_details)
-            do {
-                val chartName = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Dtpp.CHART_NAME))
-                val pdfName = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Dtpp.PDF_NAME))
-                val userAction = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Dtpp.USER_ACTION))
-                val faanfd18 = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Dtpp.FAANFD18_CODE))
-                addChartRow(group, chartCode, chartName, pdfName, userAction, faanfd18)
-            } while (c.moveToNext())
-            layout!!.addView(
-                item, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
+    Box(Modifier.fillMaxSize()) {
+        if (!model.loaded) {
+            CircularProgressIndicator(Modifier.align(Alignment.Center))
+        } else LazyColumn(
+            Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
+            contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                .asPaddingValues(),
+        ) {
+            item(key = "cycle") {
+                TppCycleCard(model.cycle, model.starts, model.expires, onDownloads, volume = model.volume)
+            }
+            if (model.network == DownloadNetwork.OFFLINE) {
+                item(key = "network") {
+                    DownloadNetworkNote(
+                        model.network,
+                        offline = "No internet connection. Charts on this device can still be opened.",
+                        metered = "",
+                        onSettings = {},
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            item(key = "actions") {
+                Actions(
+                    model,
+                    onDownloadAll = {
+                        // On mobile data, ask first, as a whole airport's charts add up
+                        if (model.network == DownloadNetwork.METERED) confirmingDownload = true else model.downloadAll()
+                    },
+                    onDeleteAll = { confirmingDelete = true },
                 )
-            )
+            }
+            model.groups.forEach { group ->
+                val open = group.title !in folded
+                item(key = "group-${group.title}") {
+                    GroupHeader(group.title, group.charts.size, open) {
+                        folded = if (open) folded + group.title else folded - group.title
+                    }
+                }
+                if (open) {
+                    itemsIndexed(group.charts, key = { i, chart -> "${group.title}/$i/${chart.pdfName}" }) { _, chart ->
+                        ChartRow(model, chart)
+                    }
+                }
+            }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
-    @SuppressLint("SetTextI18n")
-    private fun showOtherCharts(layout: LinearLayout?) {
-        val item = inflate<RelativeLayout>(R.layout.grouped_detail_item)
-        val tv = item.findViewById<TextView>(R.id.group_name)
-        val group = item.findViewById<LinearLayout>(R.id.group_details)
-        tv.text = "Other"
-        addChartRow(group, "", "Legends & General Information", "frntmatter.pdf", "", "")
-        layout!!.addView(
-            item, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+    expiredChart?.let { path ->
+        Confirm(
+            title = "This chart has expired",
+            text = "Cycle ${model.cycle} ended ${model.expires?.let { tppDate(it) } ?: ""}, so this chart may be " +
+                "out of date. Install the new cycle from Downloads.",
+            action = "Open anyway",
+            onConfirm = { onRead(path) },
+            onDismiss = { expiredChart = null },
         )
     }
+    if (confirmingDownload) {
+        Confirm(
+            title = "Download on mobile data?",
+            text = "${chartCount(model.missing)} to download for ${model.faaCode}.",
+            action = "Download",
+            onConfirm = { model.downloadAll() },
+            onDismiss = { confirmingDownload = false },
+        )
+    }
+    if (confirmingDelete) {
+        Confirm(
+            title = "Delete ${model.faaCode}'s charts?",
+            text = "Its ${chartCount(model.downloadedCount)} on this device will be deleted. You can download them again.",
+            action = "Delete",
+            onConfirm = { model.deleteAll() },
+            onDismiss = { confirmingDelete = false },
+        )
+    }
+}
 
-    private fun addChartRow(
-        layout: LinearLayout, chartCode: String, chartName: String,
-        pdfName: String, userAction: String, faanfd18: String
+/** A group's heading, with how many charts it has; tapped, it folds the group away or opens it */
+@Composable
+private fun GroupHeader(title: String, count: Int, open: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val row: View = if (userAction.isNotEmpty()) {
-            addRow(layout, chartName, decodeUserAction(userAction))
-        } else {
-            addRow(layout, chartName, faanfd18)
-        }
-        if (userAction != "D") {
-            row.setOnClickListener(mOnClickListener)
-            row.setTag(R.id.DTPP_CHART_CODE, chartCode)
-            row.setTag(R.id.DTPP_PDF_NAME, pdfName)
-            showChartAvailability(row, false)
-            dtppRowMap[pdfName] = row
-        }
-        row.setTag(R.id.DTPP_USER_ACTION, userAction)
-    }
-
-    private fun checkTppCharts(pdfNames: ArrayList<String?>, download: Boolean) {
-        pendingCharts = pdfNames
-        val service = makeServiceIntent(AeroNavService.ACTION_CHECK_CHARTS)
-        service.putExtra(AeroNavService.DOWNLOAD_IF_MISSING, download)
-        ServiceStarter.start(requireActivity(), service)
-    }
-
-    private fun getTppChart(pdfName: String) {
-        pendingCharts.add(pdfName)
-        val service = makeServiceIntent(AeroNavService.ACTION_GET_CHARTS)
-        ServiceStarter.start(requireActivity(), service)
-    }
-
-    private fun deleteCharts() {
-        for (pdfName in dtppRowMap.keys) {
-            val v = dtppRowMap[pdfName]
-            if (v != null) {
-                val userAction = v.getTag(R.id.DTPP_USER_ACTION) as String?
-                val chartCode = v.getTag(R.id.DTPP_CHART_CODE) as String?
-                val path = v.getTag(R.id.DTPP_PDF_PATH) as String?
-                if (chartCode != null) {
-                    if (userAction != "D" && chartCode.isNotEmpty() && path != null) {
-                        pendingCharts.add(pdfName)
-                    }
-                }
-            }
-        }
-        val service = makeServiceIntent(AeroNavService.ACTION_DELETE_CHARTS)
-        ServiceStarter.start(requireActivity(), service)
-    }
-
-    private fun makeServiceIntent(action: String): Intent {
-        val service = Intent(activity, DtppService::class.java)
-        service.action = action
-        service.putExtra(AeroNavService.CYCLE_NAME, tppCycle)
-        service.putExtra(AeroNavService.TPP_VOLUME, tppVolume)
-        service.putExtra(AeroNavService.PDF_NAMES, pendingCharts)
-        return service
-    }// This PDF is not available on the device
-
-    // Skip deleted and downloaded charts
-    private val missingCharts: Unit
-        get() {
-            val pdfNames = ArrayList<String?>()
-            for (pdfName in dtppRowMap.keys) {
-                val v = dtppRowMap[pdfName]
-                if (v != null) {
-                    val userAction = v.getTag(R.id.DTPP_USER_ACTION) as String
-                    val path = v.getTag(R.id.DTPP_PDF_PATH) as String?
-                    // Skip deleted and downloaded charts
-                    if (userAction != "D" && path == null) {
-                        // This PDF is not available on the device
-                        pdfNames.add(pdfName)
-                    }
-                }
-            }
-            showToast(
-                requireActivity(), String.format(
-                    Locale.US,
-                    "Downloading %d charts in the background", pdfNames.size
-                ), Toast.LENGTH_LONG
-            )
-            checkTppCharts(pdfNames, true)
-        }
-
-    private fun handleDtppResult(result: DtppService.Result) {
-        with (result) {
-            val view = dtppRowMap[pdfName] ?: return
-
-            if (pdfPath.isNotEmpty()) {
-                showChartAvailability(view, true)
-                view.setTag(R.id.DTPP_PDF_PATH, pdfPath)
-                if (action == AeroNavService.ACTION_GET_CHARTS) {
-                    startPdfViewer(pdfPath)
-                }
-            } else {
-                showChartAvailability(view, false)
-                view.setTag(R.id.DTPP_PDF_PATH, null)
-            }
-
-            pendingCharts.remove(pdfName)
-            if (pendingCharts.isEmpty()) {
-                updateButtonState()
-            }
-        }
-    }
-
-    private fun showChartAvailability(view: View, available: Boolean) {
-        val tv = view.findViewById<TextView>(R.id.item_label)
-        if (available) {
-            setDefaultTintedTextViewDrawable(
-                tv, R.drawable.ic_outline_check_box_24
-            )
-        } else {
-            setDefaultTintedTextViewDrawable(
-                tv, R.drawable.ic_outline_check_box_outline_blank_24
-            )
-        }
-    }
-
-    private fun updateButtonState() {
-        // Check if we have all the charts for this airport
-        var all = true
-        var none = true
-        for (key in dtppRowMap.keys) {
-            val v = dtppRowMap[key]
-            if (v != null) {
-                val path = v.getTag(R.id.DTPP_PDF_PATH) as String?
-                val chartCode = v.getTag(R.id.DTPP_CHART_CODE) as String?
-                if (chartCode != null) {
-                    if (chartCode.isNotEmpty()) {
-                        if (path == null) {
-                            all = false
-                        } else {
-                            none = false
-                        }
-                    }
-                }
-            }
-        }
-        val btnDownload = findViewById<Button>(R.id.btnDownload)
-        if (all) {
-            btnDownload!!.visibility = View.GONE
-        } else {
-            btnDownload!!.visibility = View.VISIBLE
-        }
-        val btnDelete = findViewById<Button>(R.id.btnDelete)
-        if (none) {
-            btnDelete!!.visibility = View.GONE
-        } else {
-            btnDelete!!.visibility = View.VISIBLE
-        }
-    }
-
-    private val aptCharts: Unit
-        get() {
-            checkNetworkAndDownload(requireActivity()) { missingCharts }
-        }
-
-    private fun startPdfViewer(path: String) {
-        if (expired) {
-            showToast(requireActivity(), "WARNING: This chart has expired!", Toast.LENGTH_LONG)
-        }
-        SystemUtils.startPDFViewer(requireContext(), path)
-    }
-
-    private fun checkDelete() {
-        if (activity != null) {
-            val builder = AlertDialog.Builder(requireActivity())
-            builder.setMessage("Delete all downloaded charts for this airport?")
-                .setPositiveButton("Yes") { _: DialogInterface?, _: Int -> deleteCharts() }
-                .setNegativeButton("No") { _: DialogInterface?, _: Int -> }
-            val alert = builder.create()
-            alert.show()
-        }
-    }
-
-    private fun doQuery(siteNumber: String): Array<Cursor?> {
-        // The airport, the cycle, its volume, then a group of charts each
-        val result = arrayOfNulls<Cursor>(3 + CHART_GROUPS.size)
-        var index = 0
-        val apt = getAirportDetails(siteNumber)
-        result[index++] = apt
-        val faaCode = apt!!.getString(apt.getColumnIndexOrThrow(DatabaseManager.Airports.FAA_CODE))
-        val db = getDatabase(DatabaseManager.DB_DTPP)
-        var builder = SQLiteQueryBuilder()
-        builder.tables = DatabaseManager.DtppCycle.TABLE_NAME
-        var c = builder.query(
-            db, arrayOf("*"),
-            null, null, null, null, null, null
+        Text(
+            title,
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleSmall,
         )
-        result[index++] = c
-        builder = SQLiteQueryBuilder()
-        builder.tables = DatabaseManager.Dtpp.TABLE_NAME
-        c = builder.query(
-            db,
-            arrayOf(DatabaseManager.Dtpp.TPP_VOLUME),
-            DatabaseManager.Dtpp.FAA_CODE + "=?",
-            arrayOf(faaCode),
-            DatabaseManager.Dtpp.TPP_VOLUME,
-            null,
-            null,
-            null
+        Text(
+            count.toString(),
+            Modifier.padding(horizontal = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelLarge,
         )
-        result[index++] = c
-        c.moveToFirst()
-        tppVolume = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Dtpp.TPP_VOLUME))
-        for (codes in CHART_GROUPS) {
-            builder = SQLiteQueryBuilder()
-            builder.tables = DatabaseManager.Dtpp.TABLE_NAME
-            c = builder.query(
-                db,
-                arrayOf("*"),
-                DatabaseManager.Dtpp.FAA_CODE + "=? AND " +
-                    DatabaseManager.Dtpp.CHART_CODE + " IN (" + codes.joinToString(",") { "?" } + ")",
-                arrayOf(faaCode, *codes.toTypedArray()),
-                null,
-                null,
-                null,
-                null
-            )
-            result[index++] = c
-        }
-        return result
-    }
-
-    companion object {
-        /**
-         * The groups of charts, in the order shown, each by its chart codes.
-         * The d-TPP data gives arrivals as STR and obstacle departures as
-         * ODP; STAR and DPO, which this screen once looked for, are kept in
-         * case older data has them.
-         */
-        val CHART_GROUPS = listOf(
-            listOf("APD"),
-            listOf("MIN"),
-            listOf("STR", "STAR"),
-            listOf("IAP"),
-            listOf("DP"),
-            listOf("DAU"),
-            listOf("ODP", "DPO"),
-            listOf("LAH"),
-            listOf("HOT"),
+        Icon(
+            painterResource(R.drawable.ic_outline_expand_more_24),
+            contentDescription = if (open) "Fold $title" else "Show $title",
+            modifier = Modifier.rotate(if (open) 180f else 0f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
 
-    private fun showDetails(result: Array<Cursor?>) {
-        val apt = result[0] ?: return
-        try {
-            showAirportTitle(apt)
-            showDtppSummary(result)
-            showDtppCharts(result)
-            setFragmentContentShown(true)
-        } catch (_: Exception) {
+/** Download all, with how many and then its progress and a way to stop; and Delete all */
+@Composable
+private fun Actions(model: DtppViewModel, onDownloadAll: () -> Unit, onDeleteAll: () -> Unit) {
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+    val done = model.allDone
+    when {
+        done != null -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Downloading $done of ${chartCount(model.allTotal)}", style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(
+                    progress = { if (model.allTotal > 0) done.toFloat() / model.allTotal else 0f },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
+            }
+            IconButton(onClick = model::stopAll) {
+                Icon(painterResource(R.drawable.ic_outline_stop_circle_24), contentDescription = "Stop download")
+            }
+        }
+        model.deleting -> Column(modifier) {
+            Text("Deleting", style = MaterialTheme.typography.bodyMedium)
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+        }
+        else -> Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val missing = model.missing
+            if (missing > 0) {
+                FilledTonalButton(onClick = onDownloadAll) {
+                    Icon(painterResource(R.drawable.ic_outline_download_24), contentDescription = null,
+                        modifier = Modifier.size(18.dp))
+                    Text("Download all ($missing)", Modifier.padding(start = 8.dp))
+                }
+            }
+            if (model.downloadedCount > 0) {
+                OutlinedButton(onClick = onDeleteAll) { Text("Delete all") }
+            }
         }
     }
 }
+
+/**
+ * A chart: its name, its procedure's code and whether it's new or changed
+ * this cycle; at its end, a download button, its progress, or a check mark
+ * once on this device. One deleted from the cycle is shown, faded, but
+ * can't be opened.
+ */
+@Composable
+private fun ChartRow(model: DtppViewModel, chart: TppChart) {
+    val state = model.state(chart)
+    val action = ChartChange.of(chart.userAction)
+    ListItem(
+        modifier = Modifier
+            .clickable(enabled = !chart.deleted) { model.open(chart) }
+            .alpha(if (chart.deleted) 0.5f else 1f),
+        headlineContent = { Text(chart.name) },
+        supportingContent = if (chart.code.isNotEmpty() || action != null) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    action?.let { ActionBadge(it) }
+                    if (chart.code.isNotEmpty()) {
+                        Text(chart.code, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline)
+                    }
+                }
+            }
+        } else null,
+        trailingContent = if (chart.deleted) null else {
+            {
+                when (state) {
+                    TppChartState.NotDownloaded -> IconButton(onClick = { model.open(chart) }) {
+                        Icon(painterResource(R.drawable.ic_outline_download_24), contentDescription = "Download and open")
+                    }
+                    TppChartState.Downloading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    is TppChartState.Downloaded -> Icon(
+                        painterResource(R.drawable.ic_outline_check_circle_24),
+                        contentDescription = "On this device",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
+                }
+            }
+        },
+    )
+}
+
+/** What's become of a chart this cycle */
+private enum class ChartChange(val label: String) {
+    ADDED("Added"), CHANGED("Changed"), DELETED("Deleted");
+
+    companion object {
+        fun of(userAction: String) = when (userAction.take(1)) {
+            "A" -> ADDED
+            "C" -> CHANGED
+            "D" -> DELETED
+            else -> null
+        }
+    }
+}
+
+@Composable
+private fun ActionBadge(action: ChartChange) {
+    val colors = MaterialTheme.colorScheme
+    val [container, content] = when (action) {
+        ChartChange.DELETED -> colors.errorContainer to colors.onErrorContainer
+        else -> colors.tertiaryContainer to colors.onTertiaryContainer
+    }
+    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small) {
+        Text(action.label, Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall)
+    }
+}
+

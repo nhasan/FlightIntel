@@ -112,8 +112,6 @@ class ChartsViewModel(application: Application) : AndroidViewModel(application) 
     val network get() = monitor.network
 
     val expired get() = expires?.let { it.time < System.currentTimeMillis() } == true
-    /** Installed ahead of its start, as a new cycle can be */
-    val upcoming get() = starts?.let { it.time > System.currentTimeMillis() } == true
 
     private val _events = MutableSharedFlow<ChartsEvent>(extraBufferCapacity = 8)
     val events = _events.asSharedFlow()
