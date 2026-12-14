@@ -350,7 +350,7 @@ object DataUtils {
         }
         return try {
             offset.substring(0, end).toInt()
-        } catch (e: NumberFormatException) {
+        } catch (_: NumberFormatException) {
             0
         }
     }
@@ -545,62 +545,6 @@ object DataUtils {
         }
     }
 
-    // Defines the order in which NOTAMs will be displayed by subject
-    val notamSubjects: Array<String>
-        get() =// Defines the order in which NOTAMs will be displayed by subject
-            arrayOf(
-                "Aerodrome",
-                "Obstructions",
-                "Movement and Landing Area",
-                "Navigation",
-                "Communications",
-                "Airspace",
-                "Services",
-                "Flight Data Center",
-                "Other"
-            )
-
-    fun getNotamSubjectFromKeyword(keyword: String): String {
-        return when (keyword) {
-            "RWY" -> {
-                "Movement and Landing Area"
-            }
-            "TWY" -> {
-                "Movement and Landing Area"
-            }
-            "APRON" -> {
-                "Movement and Landing Area"
-            }
-            "RAMP" -> {
-                "Movement and Landing Area"
-            }
-            "AD" -> {
-                "Aerodrome"
-            }
-            "AIRSPACE" -> {
-                "Airspace"
-            }
-            "OBST" -> {
-                "Obstructions"
-            }
-            "NAV" -> {
-                "Navigation"
-            }
-            "COM" -> {
-                "Communications"
-            }
-            "SVC" -> {
-                "Services"
-            }
-            "FDC" -> {
-                "Flight Data Center"
-            }
-            else -> {
-                "Other"
-            }
-        }
-    }
-
     fun getAtcFacilityId(name: String): Array<String>? {
         return if (sAtcNameToId.containsKey(name)) sAtcNameToId[name]!!
             .split(":").toTypedArray() else null
@@ -625,7 +569,7 @@ object DataUtils {
         var heading = 0
         try {
             heading = Integer.valueOf(runwayId.substring(0, index)) * 10
-        } catch (ignored: Exception) {
+        } catch (_: Exception) {
         }
         return heading
     }
