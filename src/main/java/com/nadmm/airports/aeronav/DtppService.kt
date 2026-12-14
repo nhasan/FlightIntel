@@ -21,6 +21,7 @@ package com.nadmm.airports.aeronav
 import android.content.Intent
 import android.os.IBinder
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 class DtppService : AeroNavService("dtpp") {
 
@@ -55,6 +56,8 @@ class DtppService : AeroNavService("dtpp") {
         val pdfNames = intent.getStringArrayListExtra(PDF_NAMES) ?: return
         val dir = getVolumeDir(tppCycle, tppVolume)
         for (pdfName in pdfNames) {
+            // Asked to stop, as when the pilot stops a volume's download
+            if (stopping.remove(tppVolume)) break
             val pdfFile: File = if (pdfName == "legendAD.pdf" || pdfName == "frntmatter.pdf") {
                 File(getCycleDir(tppCycle), pdfName)
             } else {
@@ -92,7 +95,9 @@ class DtppService : AeroNavService("dtpp") {
             Events.post(Result(
                     action = ACTION_CHECK_CHARTS,
                     cycle = tppCycle,
-                    volume = tppVolume
+                    volume = tppVolume,
+                    // Named, so the screen showing it marks it as no longer downloaded
+                    pdfName = pdfName
                 )
             )
         }
@@ -125,6 +130,21 @@ class DtppService : AeroNavService("dtpp") {
             dir.mkdir()
         }
         return dir
+    }
+
+    companion object {
+        // The volumes whose download is to stop before its next chart
+        private val stopping: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** Stops [volume]'s download before its next chart; those downloaded are kept */
+        fun stop(volume: String) {
+            stopping += volume
+        }
+
+        /** Forgets a stop asked for earlier, before [volume] downloads again */
+        fun clearStop(volume: String) {
+            stopping -= volume
+        }
     }
 
     data class Result(

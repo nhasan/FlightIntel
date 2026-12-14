@@ -51,6 +51,7 @@ import com.nadmm.airports.ListMenuFragment
 import com.nadmm.airports.R
 import com.nadmm.airports.clocks.StopWatchService.StopWatchBinder
 import com.nadmm.airports.ui.FragmentColumn
+import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.ServiceStarter
 

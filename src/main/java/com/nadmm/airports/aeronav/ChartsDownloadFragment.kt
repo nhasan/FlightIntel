@@ -18,462 +18,301 @@
  */
 package com.nadmm.airports.aeronav
 
-import android.annotation.SuppressLint
-import android.content.DialogInterface
 import android.content.Intent
-import android.database.Cursor
-import android.database.sqlite.SQLiteQueryBuilder
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.RelativeLayout
-import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
-import androidx.core.view.isNotEmpty
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.viewModels
 import com.nadmm.airports.FragmentBase
+import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
-import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DatabaseManager.Dtpp
-import com.nadmm.airports.data.DatabaseManager.DtppCycle
-import com.nadmm.airports.utils.CoroutineIntentService
-import com.nadmm.airports.utils.NetworkUtils
-import com.nadmm.airports.utils.ServiceStarter
-import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.utils.UiUtils
-import com.nadmm.airports.utils.forEach
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.text.ParseException
+import com.nadmm.airports.data.DownloadActivity
+import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.DownloadNetworkNote
+import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.composeView
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
+/**
+ * The Charts screen: the AeroNav cycle's volumes of terminal procedures,
+ * each to download at once, so a whole area's charts are on this device
+ * before the connection is lost, or to delete.
+ */
 class ChartsDownloadFragment : FragmentBase() {
-    private var mTppCycle: String? = null
-    private var mTppVolume: String? = null
-    private var mCursor: Cursor? = null
-    private var mSelectedRow: View? = null
-    private var mProgressBar: ProgressBar? = null
-    private lateinit var mOnClickListener: View.OnClickListener
-    private var mExpired = false
-    private var mIsOk = false
-    private var mStop = false
-    private val mVolumeRowMap = HashMap<String?, View>()
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        mOnClickListener = View.OnClickListener { v: View ->
-            if (mSelectedRow == null) {
-                mStop = false
-                val total = v.getTag(R.id.DTPP_CHART_TOTAL) as Int
-                val avail = v.getTag(R.id.DTPP_CHART_AVAIL) as Int
-                if (avail < total) {
-                    if (mIsOk && !mExpired) {
-                        confirmStartDownload(v)
-                    } else {
-                        activity?.let { UiUtils.showToast(it, "Cannot start download") }
-                    }
-                } else {
-                    confirmChartDelete(v)
-                }
-            } else if (v === mSelectedRow) {
-                confirmStopDownload()
-            }
-        }
-    }
+    private val model: ChartsViewModel by viewModels()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        val v = inflate<View>(R.layout.charts_download_view)
-        return createContentView(v)
+    ): View = composeView {
+        ChartsScreen(
+            model,
+            onSettings = { startActivity(Intent(requireContext(), PreferencesActivity::class.java)) },
+            onDownloads = { startActivity(Intent(requireContext(), DownloadActivity::class.java)) },
+        )
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
+    override fun onResume() {
+        super.onResume()
+        // The mobile data setting may have changed in Settings
+        model.refreshNetwork()
+    }
+}
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                doQuery()
+@Composable
+private fun ChartsScreen(model: ChartsViewModel, onSettings: () -> Unit, onDownloads: () -> Unit) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(model) {
+        model.events.collect { event ->
+            when (event) {
+                is ChartsEvent.Message -> snackbar.showSnackbar(event.text)
             }
-            showChartInfo(result)
         }
+    }
+    // So the device doesn't lock part way through a volume
+    KeepScreenOn(model.work is VolumeWork.Downloading)
+    var downloading by remember { mutableStateOf<TppVolume?>(null) }
+    var deleting by remember { mutableStateOf<TppVolume?>(null) }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                CoroutineIntentService.Events.events.filterIsInstance<DtppService.Result>().collect { result ->
-                    when (result.action) {
-                        AeroNavService.ACTION_GET_CHARTS -> onChartDownload()
-                        AeroNavService.ACTION_CHECK_CHARTS -> onChartDelete()
-                        AeroNavService.ACTION_COUNT_CHARTS -> onChartCount(result)
-                    }
+    Box(Modifier.fillMaxSize()) {
+        if (!model.loaded) {
+            CircularProgressIndicator(Modifier.align(Alignment.Center))
+        } else LazyColumn(
+            Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
+            contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                .asPaddingValues(),
+        ) {
+            item(key = "cycle") { CycleCard(model, onDownloads) }
+            if (model.network != DownloadNetwork.OK && !model.expired) {
+                item(key = "network") {
+                    DownloadNetworkNote(
+                        model.network,
+                        offline = "No internet connection. Charts on this device can still be opened.",
+                        metered = "On mobile data, charts download only if Use mobile data freely is on.",
+                        onSettings = onSettings,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
                 }
             }
-        }
-    }
-
-    override fun onPause() {
-        super.onPause()
-
-        finishOperation()
-    }
-
-    private fun confirmStartDownload(v: View) {
-        activity?.let { activity ->
-            val total = v.getTag(R.id.DTPP_CHART_TOTAL) as Int
-            val avail = v.getTag(R.id.DTPP_CHART_AVAIL) as Int
-            val tppVolume = v.getTag(R.id.DTPP_VOLUME_NAME) as String
-            val builder = AlertDialog.Builder(activity)
-            builder.setTitle("Start Download")
-            builder.setMessage(
-                String.format(
-                    Locale.US,
-                    "Do you want to download %d charts for %s volume?",
-                    total - avail, tppVolume
+            item(key = "header") {
+                Text(
+                    "Volumes",
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall,
                 )
-            )
-            builder.setPositiveButton("Yes") { _: DialogInterface?, _: Int ->
-                startChartDownload(v)
             }
-            builder.setNegativeButton("No", null)
-            builder.show()
-        }
-    }
-
-    private fun startChartDownload(v: View) {
-        mSelectedRow = v
-        val tppVolume = v.getTag(R.id.DTPP_VOLUME_NAME) as String
-        viewLifecycleOwner.lifecycleScope.launch {
-            val c = withContext(Dispatchers.IO) {
-                doQueryVolume(tppVolume)
+            items(model.volumes, key = { it.code }) { volume ->
+                VolumeRow(model, volume, onDownload = { downloading = volume }, onDelete = { deleting = volume })
             }
-            downloadCharts(c)
-        }
-    }
-
-    private fun confirmChartDelete(v: View) {
-        activity?.let { activity ->
-            val avail = v.getTag(R.id.DTPP_CHART_AVAIL) as Int
-            val tppVolume = v.getTag(R.id.DTPP_VOLUME_NAME) as String
-            val builder = AlertDialog.Builder(activity)
-            builder.setTitle("Confirm Delete")
-            builder.setMessage(
-                String.format(
-                    Locale.US,
-                    "Are you sure you want to delete all %d charts for %s volume?",
-                    avail, tppVolume
+            item(key = "footer") {
+                Text(
+                    "A volume is about 150 to 250 MB. Its charts are deleted when the cycle ends.",
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
                 )
-            )
-            builder.setPositiveButton(
-                android.R.string.ok
-            ) { _: DialogInterface?, _: Int -> startChartDelete(v) }
-            builder.setNegativeButton(android.R.string.cancel, null)
-            builder.show()
-        }
-    }
-
-    private fun startChartDelete(v: View) {
-        mSelectedRow = v
-        val tppVolume = v.getTag(R.id.DTPP_VOLUME_NAME) as String
-        viewLifecycleOwner.lifecycleScope.launch {
-            val c = withContext(Dispatchers.IO) {
-                doQueryDelete(tppVolume)
             }
-            deleteCharts(c)
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
-    private fun confirmStopDownload() {
-        activity?.let { activity ->
-            val builder = AlertDialog.Builder(activity)
-            builder.setTitle("Stop Download")
-            builder.setMessage("Do you want to stop the chart download?")
-            builder.setPositiveButton("Yes") { _: DialogInterface?, _: Int ->
-                mStop = true
-            }
-            builder.setNegativeButton("No", null)
-            builder.show()
-        }
-    }
-
-    private fun doQuery(): Array<Cursor> {
-        val db = getDatabase(DatabaseManager.DB_DTPP)
-        var builder = SQLiteQueryBuilder()
-        builder.tables = DtppCycle.TABLE_NAME
-        val c1 = builder.query(
-            db, arrayOf("*"),
-            null, null, null, null, null, null
+    downloading?.let { volume ->
+        val have = model.downloaded[volume.code] ?: 0
+        val needed = (volume.total - have).coerceAtLeast(0)
+        Confirm(
+            title = "Download ${volume.code}?",
+            text = "${count(needed)} to download${if (have > 0) ", of ${volume.total}" else ""}. " +
+                "The screen stays on while they download. Leaving this screen stops the download, " +
+                "and the volume carries on from there next time.",
+            action = "Download",
+            onConfirm = { model.download(volume) },
+            onDismiss = { downloading = null },
         )
-        builder = SQLiteQueryBuilder()
-        builder.tables = Dtpp.TABLE_NAME
-        val c2 = builder.query(
-            db, arrayOf(
-                Dtpp.TPP_VOLUME,
-                "count(DISTINCT " + Dtpp.PDF_NAME + ") AS total"
-            ),
-            Dtpp.USER_ACTION + "!='D'",
-            null, Dtpp.TPP_VOLUME, null, null, null
-        )
-        return arrayOf(c1, c2)
     }
+    deleting?.let { volume ->
+        Confirm(
+            title = "Delete ${volume.code}'s charts?",
+            text = "Its ${count(model.downloaded[volume.code] ?: 0)} on this device will be deleted. " +
+                "You can download them again.",
+            action = "Delete",
+            onConfirm = { model.delete(volume) },
+            onDismiss = { deleting = null },
+        )
+    }
+}
 
-    @SuppressLint("SetTextI18n")
-    private fun showChartInfo(result: Array<Cursor>) {
-        result[0].forEach { c ->
-            mTppCycle = c.getString(c.getColumnIndexOrThrow(DtppCycle.TPP_CYCLE))
-            supportActionBar?.let { actionbar ->
-                actionbar.subtitle = String.format("AeroNav Cycle %s", mTppCycle)
-            }
-            val expiry = c.getString(c.getColumnIndexOrThrow(DtppCycle.TO_DATE))
-            val df = SimpleDateFormat("HHmm'Z' MM/dd/yy", Locale.US)
-            df.timeZone = TimeZone.getTimeZone("UTC")
-            val endDate: Date = try {
-                df.parse(expiry) ?: Date()
-            } catch (_: ParseException) {
-                Date()
-            }
-
-            // Determine if chart cycle has expired
-            val now = Date()
-            if (now.time > endDate.time) {
-                mExpired = true
-            }
-            findViewById<TextView>(R.id.charts_cycle_expiry)?.let { tv ->
-                if (mExpired) {
-                    tv.text = String.format(
-                        Locale.US, "Expired on %s",
-                        TimeUtils.formatDateTime(activityBase, endDate.time)
-                    )
-                } else {
-                    tv.text = String.format(
-                        Locale.US, "Expires on %s",
-                        TimeUtils.formatDateTime(activityBase, endDate.time)
-                    )
+/** The cycle and its 28 days; once it has ended, a way to the new one */
+@Composable
+private fun CycleCard(model: ChartsViewModel, onDownloads: () -> Unit) {
+    val expired = model.expired
+    val start = model.starts?.let { dateFormat.format(it) }
+    val end = model.expires?.let { dateFormat.format(it) }
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (expired) MaterialTheme.colorScheme.errorContainer
+            else MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Cycle ${model.cycle ?: "unknown"}", style = MaterialTheme.typography.titleMedium)
+                // A line each, so neither wraps
+                start?.let {
+                    Text((if (model.upcoming) "Effective from " else "Effective ") + it,
+                        style = MaterialTheme.typography.bodyMedium)
+                }
+                end?.let {
+                    Text((if (expired) "Expired " else "Expires ") + it, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (expired) {
+                    Text("Install the new cycle from Downloads.", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            findViewById<TextView>(R.id.charts_download_msg)?.let { tv ->
-                tv.text = """
-                Each TPP volume is about 150-250MB in size. The Instrument Procedure charts are in PDF format and stored on the external SD card storage. These are not the sectional charts. Press 'Back' button to stop a running download.
-                
-                All charts for a cycle are automatically deleted at the end of that cycle
-                """.trimIndent()
-            }
-
-            findViewById<TextView>(R.id.charts_download_warning)?.let { tv ->
-                val msg: String
-                mIsOk = when {
-                    mExpired -> {
-                        msg = "Chart cycle has expired"
-                        false
-                    }
-                    !NetworkUtils.isNetworkAvailable(activityBase) -> {
-                        msg = "Not connected to the internet"
-                        false
-                    }
-                    NetworkUtils.canDownloadData(activityBase) -> {
-                        msg = "Connected to an unmetered network"
-                        true
-                    }
-                    else -> {
-                        msg = "Connected to a metered network"
-                        false
-                    }
-                }
-                tv.text = msg
-
-                val d = activity?.let {
-                    UiUtils.getDefaultTintedDrawable(it,
-                        if (mIsOk) R.drawable.ic_outline_check_circle_24
-                        else R.drawable.ic_outline_cancel_24
-                    )
-                }
-                UiUtils.setTextViewDrawable(tv, d)
-            }
-        }
-
-        findViewById<LinearLayout>(R.id.vol_chart_details)?.let { layout ->
-            result[1].forEach { c ->
-                val tppVolume = c.getString(c.getColumnIndexOrThrow(Dtpp.TPP_VOLUME))
-                val total = c.getInt(c.getColumnIndexOrThrow("total"))
-                addTppVolumeRow(layout, tppVolume, total)
-            }
-        }
-
-        setFragmentContentShown(true)
-    }
-
-    private fun doQueryVolume(volume: String): Cursor {
-        mTppVolume = volume
-        val db = getDatabase(DatabaseManager.DB_DTPP)
-        val builder = SQLiteQueryBuilder()
-        builder.tables = Dtpp.TABLE_NAME
-        return builder.query(
-            db, arrayOf(Dtpp.PDF_NAME),
-            Dtpp.TPP_VOLUME + "=? AND " + Dtpp.USER_ACTION + "!=?", arrayOf(mTppVolume, "D"),
-            Dtpp.PDF_NAME + "," + Dtpp.TPP_VOLUME,
-            null, null
-        )
-    }
-
-    private fun onChartDownload() {
-        if (mCursor != null) {
-            mProgressBar!!.progress = mCursor!!.position
-            if (!mStop && mCursor!!.moveToNext()) {
-                nextChart()
-            } else {
-                getChartCount(mTppCycle, mTppVolume)
-                finishOperation()
-            }
-        }
-    }
-
-    private fun downloadCharts(c: Cursor) {
-        mCursor = c
-        c.moveToFirst()
-        mProgressBar = mSelectedRow?.findViewById(R.id.progress)
-        mProgressBar?.max = c.count
-        mProgressBar?.progress = 0
-        mProgressBar?.visibility = View.VISIBLE
-        nextChart()
-    }
-
-    private fun nextChart() {
-        activity?.let { activity ->
-            val pdfName = mCursor!!.getString(mCursor!!.getColumnIndexOrThrow(Dtpp.PDF_NAME))
-            val pdfNames = ArrayList<String>()
-            pdfNames.add(pdfName)
-            val service = Intent(activity, DtppService::class.java)
-            service.action = AeroNavService.ACTION_GET_CHARTS
-            service.putExtra(AeroNavService.CYCLE_NAME, mTppCycle)
-            service.putExtra(AeroNavService.TPP_VOLUME, mTppVolume)
-            service.putExtra(AeroNavService.PDF_NAMES, pdfNames)
-            ServiceStarter.start(activity, service)
-        }
-    }
-
-    private fun doQueryDelete(volume: String): Cursor {
-        mTppVolume = volume
-        val db = getDatabase(DatabaseManager.DB_DTPP)
-        val builder = SQLiteQueryBuilder()
-        builder.tables = Dtpp.TABLE_NAME
-        return builder.query(
-            db, arrayOf(Dtpp.PDF_NAME),
-            Dtpp.TPP_VOLUME + "=? AND " + Dtpp.USER_ACTION + "!=?", arrayOf(mTppVolume, "D"),
-            Dtpp.PDF_NAME + "," + Dtpp.TPP_VOLUME,
-            null, null
-        )
-    }
-
-    private fun onChartDelete() {
-        if (mCursor != null) {
-            mProgressBar!!.progress = mCursor!!.position
-            if (!mStop && mCursor!!.moveToNext()) {
-                deleteNextChart()
-            } else {
-                getChartCount(mTppCycle, mTppVolume)
-                finishOperation()
-            }
-        }
-    }
-
-    private fun deleteCharts(c: Cursor) {
-        mCursor = c
-        c.moveToFirst()
-        mProgressBar = mSelectedRow?.findViewById(R.id.progress)
-        mProgressBar?.max = c.count
-        mProgressBar?.progress = 0
-        mProgressBar?.visibility = View.VISIBLE
-        deleteNextChart()
-    }
-
-    private fun deleteNextChart() {
-        activity?.let { activity ->
-            val pdfName = mCursor!!.getString(mCursor!!.getColumnIndexOrThrow(Dtpp.PDF_NAME))
-            val pdfNames = ArrayList<String>()
-            pdfNames.add(pdfName)
-            val service = Intent(activity, DtppService::class.java)
-            service.action = AeroNavService.ACTION_DELETE_CHARTS
-            service.putExtra(AeroNavService.CYCLE_NAME, mTppCycle)
-            service.putExtra(AeroNavService.TPP_VOLUME, mTppVolume)
-            service.putExtra(AeroNavService.PDF_NAMES, pdfNames)
-            ServiceStarter.start(activity, service)
-        }
-    }
-
-    private fun finishOperation() {
-        mTppVolume = null
-        mSelectedRow = null
-        if (mProgressBar != null) {
-            mProgressBar!!.visibility = View.GONE
-            mProgressBar = null
-        }
-        if (mCursor != null) {
-            mCursor!!.close()
-            mCursor = null
-        }
-    }
-
-    private fun getChartCount(tppCycle: String?, tppVolume: String?) {
-        activity?.let { activity ->
-            val service = Intent(activity, DtppService::class.java)
-            service.action = AeroNavService.ACTION_COUNT_CHARTS
-            service.putExtra(AeroNavService.CYCLE_NAME, tppCycle)
-            service.putExtra(AeroNavService.TPP_VOLUME, tppVolume)
-            ServiceStarter.start(activity, service)
-        }
-    }
-
-    private fun addTppVolumeRow(layout: LinearLayout, tppVolume: String, total: Int) {
-        if (layout.isNotEmpty()) {
-            addSeparator(layout)
-        }
-        val row = inflate<RelativeLayout>(R.layout.list_item_with_progressbar)
-        var tv = row.findViewById<TextView>(R.id.item_label)
-        tv.text = tppVolume
-        tv = row.findViewById(R.id.item_value)
-        tv.text = String.format(Locale.US, "%d charts", total)
-        row.setTag(R.id.DTPP_VOLUME_NAME, tppVolume)
-        row.setTag(R.id.DTPP_CHART_TOTAL, total)
-        showStatus(row, 0, total)
-        layout.addView(
-            row, RelativeLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        mVolumeRowMap[tppVolume] = row
-        getChartCount(mTppCycle, tppVolume)
-    }
-
-    private fun onChartCount(result: DtppService.Result) {
-        val row = mVolumeRowMap[result.volume]
-        if (row != null) {
-            activity?.let {
-                row.setOnClickListener(mOnClickListener)
-                val background = UiUtils.getSelectableItemBackgroundResource(it)
-                row.setBackgroundResource(background)
-                row.setTag(R.id.DTPP_CHART_AVAIL, result.count)
-                val total = row.getTag(R.id.DTPP_CHART_TOTAL) as Int
-                showStatus(row, result.count, total)
-            }
-        }
-    }
-
-    private fun showStatus(row: View, avail: Int, total: Int) {
-        val tv = row.findViewById<TextView>(R.id.item_label)
-        if (avail == total) {
-            UiUtils.setTextViewDrawable(tv, R.drawable.ic_outline_check_box_24)
-        } else {
-            UiUtils.setTextViewDrawable(tv, R.drawable.ic_outline_check_box_outline_blank_24)
+            if (expired) TextButton(onClick = onDownloads) { Text("Downloads") }
         }
     }
 }
+
+/**
+ * A volume: its code and region, how many of its charts are on this device
+ * or how far its download has got, and at its end, buttons to download,
+ * stop or delete.
+ */
+@Composable
+private fun VolumeRow(model: ChartsViewModel, volume: TppVolume, onDownload: () -> Unit, onDelete: () -> Unit) {
+    val work = model.work
+    val mine = work?.volume == volume.code
+    val busy = work != null
+    val have = model.downloaded[volume.code]
+    val all = have != null && have >= volume.total
+    ListItem(
+        modifier = Modifier.clickable(enabled = !busy && !all && have != null, onClick = onDownload),
+        headlineContent = { Text(volume.code) },
+        supportingContent = {
+            val quiet = MaterialTheme.colorScheme.outline
+            // The region first, as Alaska · 601 charts
+            val region = volume.region?.let { "$it · " }.orEmpty()
+            when {
+                mine && work is VolumeWork.Downloading -> Column {
+                    Text("${region}Downloading ${work.done} of ${count(work.total)}",
+                        style = MaterialTheme.typography.bodySmall, color = quiet)
+                    LinearProgressIndicator(
+                        progress = { if (work.total > 0) work.done.toFloat() / work.total else 0f },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    )
+                }
+                mine && work is VolumeWork.Deleting -> Column {
+                    Text("${region}Deleting", style = MaterialTheme.typography.bodySmall, color = quiet)
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                }
+                else -> Text(
+                    region + when {
+                        have == null || have == 0 -> count(volume.total)
+                        all -> "All ${count(volume.total)} on this device"
+                        else -> "$have of ${count(volume.total)} on this device"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = quiet,
+                )
+            }
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    mine && work is VolumeWork.Downloading -> IconButton(onClick = model::stop) {
+                        Icon(painterResource(R.drawable.ic_outline_stop_circle_24), contentDescription = "Stop download")
+                    }
+                    mine -> {}
+                    have == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    else -> {
+                        if (all) {
+                            Icon(
+                                painterResource(R.drawable.ic_outline_check_circle_24),
+                                contentDescription = "All on this device",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(end = 12.dp),
+                            )
+                        } else {
+                            IconButton(onClick = onDownload, enabled = !busy) {
+                                Icon(painterResource(R.drawable.ic_outline_download_24),
+                                    contentDescription = if (have > 0) "Download the rest" else "Download")
+                            }
+                        }
+                        if (have > 0) {
+                            IconButton(onClick = onDelete, enabled = !busy) {
+                                Icon(painterResource(R.drawable.ic_outline_delete_24),
+                                    contentDescription = "Delete from this device")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun Confirm(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(action) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private fun count(charts: Int) = if (charts == 1) "1 chart" else String.format(Locale.US, "%,d charts", charts)
+
+private val dateFormat = SimpleDateFormat("d MMM yyyy HH:mm'Z'", Locale.US).apply {
+    timeZone = TimeZone.getTimeZone("UTC")
+}
+
