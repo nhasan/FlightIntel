@@ -2,9 +2,9 @@
 
 FlightIntel downloads the FAA's terminal procedures, Chart Supplement pages
 and handbooks so you can read them offline. They're PDFs and open in your
-phone's PDF viewer, so you'll need one installed, such as Google Drive's.
+device's PDF viewer, so you'll need one installed, such as Google Drive's.
 
-Once downloaded, a chart or book stays on your phone. Opening it again opens
+Once downloaded, a chart or book stays on your device. Opening it again opens
 the saved copy, with no download.
 
 ## Terminal procedures
@@ -33,7 +33,7 @@ The procedures are grouped by type:
 At the bottom, **Legends & General Information** has the front matter of the
 publication: its legends, abbreviations and general information.
 
-Each procedure has a checkbox, checked once it's on your phone. A procedure
+Each procedure has a checkbox, checked once it's on your device. A procedure
 that's new or changed in this cycle is marked *Added* or *Changed*. One marked
 *Deleted* is no longer published and can't be opened.
 
@@ -73,7 +73,7 @@ The screen also shows whether a download can start:
 - *Not connected to the internet*, or *Chart cycle has expired*: it can't.
 
 Under **Select Charts Volume**, each volume shows how many charts it has. Its
-checkbox is checked once all of them are on your phone.
+checkbox is checked once all of them are on your device.
 
 - **To download a volume,** tap it. FlightIntel asks you to confirm, saying
   how many charts it still needs, such as *Do you want to download 543 charts
@@ -101,7 +101,7 @@ you're on a network FlightIntel can download on, as on the Charts screen.
 
 - **To read a book,** tap it. If it isn't downloaded yet, a spinner shows on
   the row while it downloads, then it opens. Its checkbox is checked once
-  it's on your phone.
+  it's on your device.
 - **To delete a downloaded book,** press and hold it, then tap **Delete**.
 
 Books download one at a time; tapping another while one is downloading says

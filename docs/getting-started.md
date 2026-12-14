@@ -19,7 +19,7 @@ shows the disclaimer again the next time you open it.
 
 ### 2. Download the data
 
-FlightIntel keeps the FAA's data on your phone, so the airport details,
+FlightIntel keeps the FAA's data on your device, so the airport details,
 procedures and obstacles work without a connection. Until the data is
 installed, opening the app takes you straight to the **Downloads** screen with
 the message *Please download the required database*.
@@ -29,7 +29,7 @@ the message *Please download the required database*.
 
 The screen has two lists:
 
-- **Currently installed:** the data on your phone, each with the dates it's
+- **Currently installed:** the data on your device, each with the dates it's
   effective. Data past its end date is marked **(Expired)**.
 - **Available for download:** newer data you don't have yet, each with its
   dates and size.
@@ -68,7 +68,7 @@ app.
 
 The first time a screen needs your location, such as the Nearby list of
 airports, Android asks whether FlightIntel may use it. Allowing either precise
-or approximate location is enough. Your location stays on your phone; see
+or approximate location is enough. Your location stays on your device; see
 [Data and privacy](data-privacy.md#privacy).
 
 If you don't allow it, the Nearby lists say why they're empty, and a bar at
@@ -77,7 +77,7 @@ the bottom offers a way to fix it:
 - **Allow** asks again, while Android still lets the app ask.
 - **Settings** opens FlightIntel's page in Android's settings, once Android
   stops asking. Turn on the location permission there.
-- **Turn on** appears when location is turned off on your phone, and opens
+- **Turn on** appears when location is turned off on your device, and opens
   the setting to turn it on.
 
 Without your location you can still search for airports, use favorites, and
@@ -127,7 +127,7 @@ loads.
 ### Phone numbers
 
 A phone number with a phone icon next to it can be tapped. FlightIntel opens
-your phone's dialer with the number filled in; it never places a call by
+your device's dialer with the number filled in; it never places a call by
 itself. Phone numbers can't be tapped on a tablet without phone service.
 
 ## How the Nearby lists update
