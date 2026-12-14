@@ -38,13 +38,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.edit
 import androidx.core.view.MenuProvider
 import androidx.core.view.children
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.composeView
@@ -68,7 +66,6 @@ abstract class NotamFragmentBase : FragmentBase() {
     private var location: String? = null
     private var reference: NotamPosition? = null
     private var plainLanguage by mutableStateOf(false)
-    private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(requireContext()) }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -132,19 +129,9 @@ abstract class NotamFragmentBase : FragmentBase() {
                 menuInflater.inflate(R.menu.notam_menu, menu)
             }
 
-            override fun onPrepareMenu(menu: Menu) {
-                menu.findItem(R.id.menu_notam_plain_language)?.isChecked = plainLanguage
-            }
-
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean = when (menuItem.itemId) {
                 R.id.menu_notam_refresh -> {
                     model.refresh()
-                    true
-                }
-                R.id.menu_notam_plain_language -> {
-                    plainLanguage = !plainLanguage
-                    prefs.edit { putBoolean(KEY_PLAIN_LANGUAGE, plainLanguage) }
-                    menuItem.isChecked = plainLanguage
                     true
                 }
                 else -> false
@@ -155,7 +142,8 @@ abstract class NotamFragmentBase : FragmentBase() {
     override fun onResume() {
         super.onResume()
         showLocalTime = activityBase.prefShowLocalTime
-        plainLanguage = prefs.getBoolean(KEY_PLAIN_LANGUAGE, false)
+        // Both may have changed in Settings while this screen was behind it
+        plainLanguage = activityBase.prefNotamPlainLanguage
     }
 
     /**
@@ -218,10 +206,5 @@ abstract class NotamFragmentBase : FragmentBase() {
     private fun share(text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         startActivity(Intent.createChooser(send, "Share NOTAM"))
-    }
-
-    companion object {
-        /** Whether NOTAMs are shown with their contractions written out */
-        const val KEY_PLAIN_LANGUAGE = "notam_plain_language"
     }
 }

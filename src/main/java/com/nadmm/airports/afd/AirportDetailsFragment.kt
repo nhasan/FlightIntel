@@ -33,7 +33,6 @@ import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
@@ -68,7 +67,6 @@ import com.nadmm.airports.datis.DatisFragment
 import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.notams.AirportNotamActivity
 import com.nadmm.airports.notams.NotamDisplay
-import com.nadmm.airports.notams.NotamFragmentBase
 import com.nadmm.airports.notams.NotamItem
 import com.nadmm.airports.notams.NotamPlainLanguage
 import com.nadmm.airports.notams.NotamRepository
@@ -482,8 +480,7 @@ class AirportDetailsFragment : FragmentBase() {
             apt.getString(apt.getColumnIndexOrThrow(Airports.TIMEZONE_ID))?.takeIf { it.isNotBlank() }
                 ?.let { try { ZoneId.of(it) } catch (_: DateTimeException) { null } } ?: ZoneId.systemDefault()
         } else null
-        val plainLanguage = PreferenceManager.getDefaultSharedPreferences(requireContext())
-            .getBoolean(NotamFragmentBase.KEY_PLAIN_LANGUAGE, false)
+        val plainLanguage = activityBase.prefNotamPlainLanguage
         val repository = NotamRepository(requireContext())
         viewLifecycleOwner.lifecycleScope.launch {
             val result = repository.load(faaCode, force = false) as? NotamResult.Loaded ?: return@launch
