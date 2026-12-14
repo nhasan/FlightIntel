@@ -396,6 +396,11 @@ class NotamDisplayTest {
         assertEquals("Active for 1 h", NotamDisplay.keyStatus(nightly, null, now))
         assertEquals("From 12 Dec 09:00Z", NotamDisplay.keyStatus(daily, null, now))
         assertEquals("From 12 Dec 15:00 EST", NotamDisplay.keyStatus(soon, ZoneId.of("America/New_York"), now))
+        // Not the lights of signs or taxiways, but a closure that names a taxiway
+        val sign = key("sign", NotamSubject.RUNWAYS, "RWY 04R HLDG PSN SIGN S SIDE LGT U/S", NotamRestriction.OUT_OF_SERVICE)
+        val twyLights = key("twyl", NotamSubject.RUNWAYS, "RWY 22L TWY B CL LGT U/S", NotamRestriction.OUT_OF_SERVICE)
+        val crossing = key("xing", NotamSubject.RUNWAYS, "RWY 04/22 CLSD EXC XNG AT TWY A", NotamRestriction.CLOSED)
+        assertEquals(listOf("xing", "papi"), NotamDisplay.keyNotams(listOf(sign, twyLights, papi, crossing), now).map { it.key })
         // At most six
         val many = (1..9).map { key("r$it", NotamSubject.RUNWAYS, "RWY $it CLSD", NotamRestriction.CLOSED) }
         assertEquals(NotamDisplay.KEY_MAX, NotamDisplay.keyNotams(many, now).size)

@@ -318,6 +318,12 @@ object NotamDisplay {
     /** The subjects whose closures and outages an airport's screen shows */
     private val keySubjects = setOf(NotamSubject.RUNWAYS, NotamSubject.AERODROME, NotamSubject.NAVAIDS)
 
+    /**
+     * An outage of a sign's or a taxiway's lights, minor beside a closed
+     * runway: RWY 04R HLDG PSN SIGN S SIDE LGT U/S
+     */
+    private val minorOutage = Regex("\\b(SIGNS?|HLDG PSN|TWY)\\b")
+
     /** A field condition report: RWY 27 FICON 5/5/5 … */
     private val fieldCondition = Regex("\\bFICON\\b")
 
@@ -330,13 +336,15 @@ object NotamDisplay {
     /**
      * The NOTAMs that matter most at an airport, for its screen: closures and
      * outages of its runways, the aerodrome and its navaids, and runway field
-     * conditions, that apply now or will within a day, at most [KEY_MAX].
+     * conditions, that apply now or will within a day, at most [KEY_MAX];
+     * not outages of signs or taxiway lights.
      * Those that apply now come first, then closures, outages and field
      * conditions, in the subjects' order, the soonest to apply first.
      */
     fun keyNotams(items: List<NotamItem>, now: Instant): List<NotamItem> = current(items, now)
         .filter { it.subject in keySubjects }
         .filter { it.restriction?.serious == true || (it.subject == NotamSubject.RUNWAYS && fieldCondition.containsMatchIn(it.text)) }
+        .filterNot { it.restriction == NotamRestriction.OUT_OF_SERVICE && minorOutage.containsMatchIn(it.text) }
         .filter { activeNow(it, now) || nextApplies(it, now)?.let { at -> Duration.between(now, at) <= KEY_AHEAD } == true }
         .sortedWith(
             compareBy<NotamItem> { if (activeNow(it, now)) 0 else 1 }
