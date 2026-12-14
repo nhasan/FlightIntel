@@ -20,22 +20,18 @@
 package com.nadmm.airports.library
 
 import android.app.Application
-import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.provider.BaseColumns
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.preference.PreferenceManager
-import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.ui.DownloadNetworkMonitor
+import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.data.DatabaseManager.BookCategories
 import com.nadmm.airports.data.DatabaseManager.Library
 import com.nadmm.airports.utils.CoroutineIntentService
@@ -47,9 +43,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** Whether books can be downloaded now, and if not, why */
-enum class LibraryNetwork { OK, OFFLINE, METERED }
 
 /** What the screen does for the library that it can't do itself */
 sealed interface LibraryEvent {
@@ -72,8 +65,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val books = mutableStateMapOf<String, List<Book>>()
     /** Each book's state, by [Book.key]; a book not here isn't downloaded */
     val states = mutableStateMapOf<String, BookState>()
-    var network by mutableStateOf(LibraryNetwork.OK)
-        private set
+    private val monitor = DownloadNetworkMonitor(application)
+    val network get() = monitor.network
     /** Whether the library has been read, so an empty one shows as such */
     var loaded by mutableStateOf(false)
         private set
@@ -84,12 +77,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     // The book to open once it's downloaded: the one asked for last
     private var openWhenDone: String? = null
 
-    private val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = refreshLater()
-        override fun onLost(network: Network) = refreshLater()
-    }
-
     init {
         // Listen before asking, so no answer is missed
         viewModelScope.launch {
@@ -99,12 +86,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             load()
             categories.forEach { checkBooks(it.code) }
         }
-        connectivity.registerDefaultNetworkCallback(networkCallback)
-        refreshNetwork()
     }
 
     override fun onCleared() {
-        connectivity.unregisterNetworkCallback(networkCallback)
+        monitor.close()
     }
 
     fun state(book: Book): BookState = states[book.key] ?: BookState.NotDownloaded
@@ -126,36 +111,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Reads the network and the mobile data setting again, as when coming back from Settings */
-    fun refreshNetwork() {
-        val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-        val freely = PreferenceManager.getDefaultSharedPreferences(app)
-            .getBoolean(PreferencesActivity.KEY_AUTO_DOWNLOAD_ON_3G, false)
-        network = when {
-            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true -> LibraryNetwork.OFFLINE
-            !freely && !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ->
-                LibraryNetwork.METERED
-            else -> LibraryNetwork.OK
-        }
-    }
-
-    // Network callbacks come on another thread
-    private fun refreshLater() {
-        viewModelScope.launch(Dispatchers.Main) { refreshNetwork() }
-    }
+    fun refreshNetwork() = monitor.refresh()
 
     private fun download(book: Book) {
         refreshNetwork()
         when (network) {
-            LibraryNetwork.OFFLINE -> {
+            DownloadNetwork.OFFLINE -> {
                 _events.tryEmit(LibraryEvent.Message("No internet connection: ${book.title} can't be downloaded now"))
                 return
             }
-            LibraryNetwork.METERED -> {
+            DownloadNetwork.METERED -> {
                 _events.tryEmit(LibraryEvent.Message("Books download on Wi-Fi unless Use mobile data freely is on",
                     toSettings = true))
                 return
             }
-            LibraryNetwork.OK -> {}
+            DownloadNetwork.OK -> {}
         }
         states[book.key] = BookState.Queued
         openWhenDone = book.key
@@ -213,7 +183,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun load() {
-        val (cats, all) = withContext(Dispatchers.IO) {
+        val [cats, all] = withContext(Dispatchers.IO) {
             val db = DatabaseManager.instance(app).getDatabase(DatabaseManager.DB_LIBRARY)
                 ?: return@withContext emptyList<Category>() to emptyMap<String, List<Book>>()
             val cats = ArrayList<Category>()

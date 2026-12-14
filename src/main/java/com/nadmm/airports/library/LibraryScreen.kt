@@ -39,8 +39,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +72,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.DownloadNetworkNote
 import kotlinx.coroutines.launch
 
 /**
@@ -162,8 +162,16 @@ private fun CategoryPage(model: LibraryViewModel, category: Category, onSettings
         contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             .asPaddingValues(),
     ) {
-        if (model.network != LibraryNetwork.OK) {
-            item(key = "network") { NetworkNote(model.network, onSettings) }
+        if (model.network != DownloadNetwork.OK) {
+            item(key = "network") {
+                DownloadNetworkNote(
+                    model.network,
+                    offline = "No internet connection. Books on this device can still be read.",
+                    metered = "On mobile data, books download only if Use mobile data freely is on.",
+                    onSettings = onSettings,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
         }
         groups.forEach { group ->
             if (group.single) {
@@ -281,29 +289,6 @@ private fun NewBadge() {
             color = MaterialTheme.colorScheme.onPrimary,
             style = MaterialTheme.typography.labelSmall,
         )
-    }
-}
-
-/** Why books can't be downloaded now, shown only then */
-@Composable
-private fun NetworkNote(network: LibraryNetwork, onSettings: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_outline_error_outline_24), contentDescription = null)
-            Text(
-                when (network) {
-                    LibraryNetwork.OFFLINE -> "No internet connection. Books on this device can still be read."
-                    else -> "On mobile data, books download only if Use mobile data freely is on."
-                },
-                Modifier.weight(1f).padding(horizontal = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (network == LibraryNetwork.METERED) TextButton(onClick = onSettings) { Text("Settings") }
-        }
     }
 }
 

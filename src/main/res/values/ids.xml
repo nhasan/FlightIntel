@@ -23,9 +23,6 @@
     <item type="id" name="DTPP_PDF_NAME" />
     <item type="id" name="DAFD_PDF_NAME" />
     <item type="id" name="DAFD_CYCLE" />
-    <item type="id" name="DTPP_VOLUME_NAME" />
-    <item type="id" name="DTPP_CHART_TOTAL" />
-    <item type="id" name="DTPP_CHART_AVAIL" />
     <item type="id" name="CATEGORY_MAIN" />
     <item type="id" name="TIME_CLOCKS" />
     <item type="id" name="TIME_STOPWATCH" />

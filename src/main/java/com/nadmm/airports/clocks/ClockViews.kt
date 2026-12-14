@@ -36,12 +36,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -107,20 +105,6 @@ fun TimerDigits(time: String, blinking: Boolean, modifier: Modifier = Modifier) 
         fontSize = digitsSize,
         textAlign = TextAlign.Center,
     )
-}
-
-/**
- * Keeps the screen on while [on], as while a timer is in use, so it doesn't
- * lock part way through an approach; set again whenever the screen is
- * rebuilt, as after it's turned.
- */
-@Composable
-fun KeepScreenOn(on: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(view, on) {
-        view.keepScreenOn = on
-        onDispose { view.keepScreenOn = false }
-    }
 }
 
 /** How long the time takes to fade out, and again to fade back in */
