@@ -25,11 +25,14 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.withStyledAttributes
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
+import androidx.preference.PreferenceManager
 import com.nadmm.airports.R
 import kotlin.math.abs
 import kotlin.math.max
@@ -39,20 +42,32 @@ import kotlin.math.sqrt
  * A pad to write on with a finger. What's written is kept as strokes, in
  * [strokes], so it's drawn in the theme's pen and paper colours, the eraser
  * takes whole strokes away, and each change can be undone. A pad saved as an
- * image before strokes is shown, as ink, behind them.
+ * image before strokes is shown, as ink, behind them, and a [template], a
+ * form to write into, is drawn faintly behind it all.
  */
 class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     interface EventListener {
-        /** A finger went down: the toolbar makes way */
+        /** A finger went down, to draw or erase */
         fun actionDown()
-        fun actionUp()
         /** The strokes changed, so undo may now be possible or not */
         fun changed()
     }
 
     enum class Mode { DRAW, ERASE }
 
-    val strokes = ScratchPadStrokes()
+    /** What's written on the pad shown; each template has its own */
+    var strokes = ScratchPadStrokes()
+        set(value) {
+            field = value
+            redraw()
+        }
+
+    var template = ScratchPadTemplate.BLANK
+        set(value) {
+            field = value
+            layoutTemplate()
+        }
+    private var boxes = emptyList<ScratchPadTemplate.Box>()
 
     var mode = Mode.DRAW
 
@@ -92,6 +107,17 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
     private var eraserX = -1f
     private var eraserY = -1f
 
+    private val lineColor: Int
+    private val linePaint = Paint().apply { strokeWidth = density }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12 * resources.displayMetrics.scaledDensity
+    }
+    private val letterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 32 * resources.displayMetrics.scaledDensity
+        typeface = Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+    }
+
     private var listener: EventListener? = null
 
     fun setEventListener(listener: EventListener?) {
@@ -103,6 +129,7 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
         cache?.recycle()
         if (w > 0 && h > 0) {
             cache = createBitmap(w, h).also { cacheCanvas = Canvas(it) }
+            measurePage(w, h)
         }
         redraw()
     }
@@ -116,6 +143,7 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(paperColor)
+        drawTemplate(canvas)
         cache?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         if (mode == Mode.DRAW) {
             canvas.drawPath(path, inkPaint.withWidth(STROKE_DP))
@@ -136,7 +164,6 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
             MotionEvent.ACTION_MOVE -> if (mode == Mode.DRAW) moveStroke(x, y) else moveErase(x, y)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (mode == Mode.DRAW) endStroke() else endErase()
-                listener?.actionUp()
             }
         }
         invalidate()
@@ -220,8 +247,63 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
         val bitmap = createBitmap(max(width, 1), max(height, 1))
         val canvas = Canvas(bitmap)
         canvas.drawColor(paperColor)
+        drawTemplate(canvas)
         cache?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         return bitmap
+    }
+
+    // The page the template is laid out on, in dp: the pad as it is upright
+    private var pageWidth = 0f
+    private var pageHeight = 0f
+
+    /**
+     * The page is the pad's size upright, kept from when it was last seen
+     * so, so that turned on its side, the template stays where the ink in
+     * it was written; it's estimated if the pad hasn't been seen upright.
+     */
+    private fun measurePage(w: Int, h: Int) {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        if (h >= w) {
+            pageWidth = w / density
+            pageHeight = h / density
+            prefs.edit().putString(PAGE_KEY, "$pageWidth,$pageHeight").apply()
+        } else {
+            val saved = prefs.getString(PAGE_KEY, null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
+            if (saved?.size == 2) {
+                pageWidth = saved[0]
+                pageHeight = saved[1]
+            } else {
+                // Upright, the pad is as wide as the screen is high, and the
+                // bars above it take as much of the screen's height as now
+                val dm = resources.displayMetrics
+                pageWidth = dm.heightPixels / density
+                pageHeight = (dm.widthPixels - (dm.heightPixels - h)) / density
+            }
+        }
+        layoutTemplate()
+    }
+
+    private fun layoutTemplate() {
+        boxes = template.layout(pageWidth, pageHeight, 0f)
+        invalidate()
+    }
+
+    /** The template, faintly: its boxes' lines, their labels, and the rows' letters */
+    private fun drawTemplate(canvas: Canvas) {
+        val pad = 6 * density
+        for (box in boxes) {
+            val left = box.left * density
+            val top = box.top * density
+            canvas.drawLine(0f, top, max(box.right * density, width.toFloat()), top, linePaint)
+            if (box.left > 0 && box.letter == null) {
+                canvas.drawLine(left, top, left, box.bottom * density, linePaint)
+            }
+            canvas.drawText(box.label, left + pad, top + pad - labelPaint.ascent(), labelPaint)
+            box.letter?.let {
+                canvas.drawText(it, ScratchPadTemplate.LETTER_MARGIN * density / 2,
+                    top + pad - letterPaint.ascent(), letterPaint)
+            }
+        }
     }
 
     private fun drawStroke(canvas: Canvas, stroke: Stroke) {
@@ -260,6 +342,11 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
         penColor = pen
         paperColor = paper
         eraserPaint.color = pen
+        // Faint, so it doesn't compete with what's written
+        lineColor = ColorUtils.setAlphaComponent(pen, 0x40)
+        linePaint.color = lineColor
+        labelPaint.color = ColorUtils.setAlphaComponent(pen, 0x99)
+        letterPaint.color = ColorUtils.setAlphaComponent(pen, 0x33)
     }
 
     companion object {
@@ -267,6 +354,7 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
         const val STROKE_DP = 2f
         /** How far the eraser reaches from the finger, as the old eraser's 20 dp width */
         const val ERASER_DP = 10f
+        private const val PAGE_KEY = "scratchpad_page"
 
         /**
          * A pad saved as an image before strokes, as ink alone: an alpha mask

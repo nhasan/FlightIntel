@@ -50,6 +50,7 @@
     <string name="scratchpad_undo">Undo</string>
     <string name="scratchpad_clear">Clear</string>
     <string name="scratchpad_share">Share</string>
+    <string name="scratchpad_template">Template</string>
     <string name="airport_communications">Airport Communications</string>
     <string name="airport_services">Airport Services</string>
     <string name="weather_stations">Weather Stations</string>
