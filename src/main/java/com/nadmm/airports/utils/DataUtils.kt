@@ -472,19 +472,19 @@ object DataUtils {
         return value
     }
 
-    /** A group of terminal procedures' title, by its d-TPP chart code, such as Terminal Arrivals (STAR) for STR */
+    /** A group of terminal procedures' title, by its d-TPP chart code, such as Terminal Arrivals for STR */
     @JvmStatic
     fun decodeChartCode(chartCode: String): String = when (chartCode.uppercase()) {
-        "APD" -> "Airport Diagram (APD)"
-        "MIN" -> "Minimums (MIN)"
-        "STR", "STAR" -> "Terminal Arrivals (STAR)"
-        "IAP" -> "Approach Procedures (IAP)"
-        "DP" -> "Departure Procedures (DP)"
+        "APD" -> "Airport Diagram"
+        "MIN" -> "Minimums"
+        "STR", "STAR" -> "Terminal Arrivals"
+        "IAP" -> "Approach Procedures"
+        "DP" -> "Departure Procedures"
         // Attention All Users Pages: the notes for an airport's RNAV departures
-        "DAU" -> "RNAV Departure Notes (AAUP)"
-        "ODP", "DPO" -> "Obstacle Departures (ODP)"
-        "LAH" -> "LAHSO Operations (LAH)"
-        "HOT" -> "Airport Hot Spots (HOT)"
+        "DAU" -> "RNAV Departure Notes"
+        "ODP", "DPO" -> "Obstacle Departures"
+        "LAH" -> "LAHSO Operations"
+        "HOT" -> "Airport Hot Spots"
         else -> "Other"
     }
 

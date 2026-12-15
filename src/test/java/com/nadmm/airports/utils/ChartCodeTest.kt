@@ -28,12 +28,12 @@ class ChartCodeTest {
     @Test
     fun theDataCodesHaveTheirTitles() {
         // As the d-TPP data gives them
-        assertEquals("Terminal Arrivals (STAR)", DataUtils.decodeChartCode("STR"))
-        assertEquals("Obstacle Departures (ODP)", DataUtils.decodeChartCode("ODP"))
-        assertEquals("RNAV Departure Notes (AAUP)", DataUtils.decodeChartCode("DAU"))
+        assertEquals("Terminal Arrivals", DataUtils.decodeChartCode("STR"))
+        assertEquals("Obstacle Departures", DataUtils.decodeChartCode("ODP"))
+        assertEquals("RNAV Departure Notes", DataUtils.decodeChartCode("DAU"))
         // As older data may
-        assertEquals("Terminal Arrivals (STAR)", DataUtils.decodeChartCode("STAR"))
-        assertEquals("Obstacle Departures (ODP)", DataUtils.decodeChartCode("DPO"))
+        assertEquals("Terminal Arrivals", DataUtils.decodeChartCode("STAR"))
+        assertEquals("Obstacle Departures", DataUtils.decodeChartCode("DPO"))
         assertEquals("Other", DataUtils.decodeChartCode("XYZ"))
     }
 
