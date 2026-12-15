@@ -22,9 +22,8 @@ import android.app.SearchManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.database.Cursor
-import android.graphics.drawable.LayerDrawable
+import android.graphics.Rect
 import android.view.View
-import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.SearchView
@@ -104,11 +103,13 @@ class SearchSuggestionsAdapter(context: Context) :
 
         /**
          * The suggestions' background: a raised surface with rounded corners
-         * and an outline, its rows inset from the corners
+         * and an outline. No padding: the list sizes itself to the room below
+         * the box but adds a background's padding on top, and a list taller
+         * than the room is moved up over the box.
          */
-        private fun card(view: View): LayerDrawable {
-            val shape = MaterialShapeDrawable(
-                ShapeAppearanceModel.builder().setAllCornerSizes(view.dp(16).toFloat()).build()
+        private fun card(view: View) =
+            MaterialShapeDrawable(
+                ShapeAppearanceModel.builder().setAllCornerSizes(view.dp(12).toFloat()).build()
             ).apply {
                 fillColor = ColorStateList.valueOf(
                     MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurfaceContainerHigh)
@@ -118,8 +119,6 @@ class SearchSuggestionsAdapter(context: Context) :
                     MaterialColors.getColor(view, com.google.android.material.R.attr.colorOutlineVariant)
                 )
             }
-            return LayerDrawable(arrayOf(shape)).apply { setPadding(0, view.dp(8), 0, view.dp(8)) }
-        }
 
         /**
          * Gives [searchView] these suggestions, on a card across its window, and
@@ -173,6 +172,20 @@ class SearchSuggestionsAdapter(context: Context) :
                 box.dropDownHorizontalOffset = left - location[0]
             }
             frame?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> widen() }
+
+            // The list is sized to the room below the box when it opens, often
+            // before the keyboard is up; once the keyboard takes that room, a
+            // list left as it was is moved up over the box. Measure it again
+            // whenever the room the keyboard leaves changes.
+            val visible = Rect()
+            var visibleBottom = -1
+            box.viewTreeObserver.addOnGlobalLayoutListener {
+                box.getWindowVisibleDisplayFrame(visible)
+                if (visible.bottom != visibleBottom) {
+                    visibleBottom = visible.bottom
+                    if (box.isPopupShowing) box.showDropDown()
+                }
+            }
         }
     }
 }
