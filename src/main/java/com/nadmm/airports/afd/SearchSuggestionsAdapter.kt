@@ -22,13 +22,15 @@ import android.app.SearchManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.database.Cursor
+import android.graphics.Rect
 import android.view.View
-import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.SearchView
 import androidx.cursoradapter.widget.ResourceCursorAdapter
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.shape.MaterialShapeDrawable
+import com.google.android.material.shape.ShapeAppearanceModel
 import com.nadmm.airports.R
 import com.nadmm.airports.providers.AirportsProvider
 
@@ -91,8 +93,35 @@ class SearchSuggestionsAdapter(context: Context) :
     companion object {
         private const val LIMIT = "50"
 
+        /** The suggestions' widest, in dp, in landscape and on tablets */
+        private const val MAX_WIDTH = 480
+
+        /** Between the suggestions and the window's edges, in dp */
+        private const val MARGIN = 8
+
+        private fun View.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
         /**
-         * Gives [searchView] these suggestions, across its window, and
+         * The suggestions' background: a raised surface with rounded corners
+         * and an outline. No padding: the list sizes itself to the room below
+         * the box but adds a background's padding on top, and a list taller
+         * than the room is moved up over the box.
+         */
+        private fun card(view: View) =
+            MaterialShapeDrawable(
+                ShapeAppearanceModel.builder().setAllCornerSizes(view.dp(12).toFloat()).build()
+            ).apply {
+                fillColor = ColorStateList.valueOf(
+                    MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurfaceContainerHigh)
+                )
+                setStroke(
+                    view.dp(1).toFloat(),
+                    MaterialColors.getColor(view, com.google.android.material.R.attr.colorOutlineVariant)
+                )
+            }
+
+        /**
+         * Gives [searchView] these suggestions, on a card across its window, and
          * clears the recent searches
          * where they're shown when that row is picked.
          */
@@ -121,19 +150,42 @@ class SearchSuggestionsAdapter(context: Context) :
                     getColumnIndex(column).takeIf { it >= 0 }?.let { getString(it) }
             })
 
+            // A card over the screen, not the screen's own background, which
+            // the list behind it would seem to continue
+            box.setDropDownBackgroundDrawable(card(box))
+            box.dropDownVerticalOffset = box.dp(4)
+
             // The list stays anchored to the search box, as the search view
-            // places it, but spans the window: as wide as it, and moved left
-            // by the box's distance from its edge. The search view fits the
-            // list to the box whenever the box is laid out; this runs after.
+            // places it, but spans the window less a margin, up to MAX_WIDTH
+            // in landscape and on tablets, starting where the box does and
+            // kept inside the window. The search view fits the list to the
+            // box whenever the box is laid out; this runs after.
             val frame = searchView.findViewById<View>(androidx.appcompat.R.id.search_edit_frame)
             val location = IntArray(2)
             fun widen() {
                 val window = box.rootView.width.takeIf { it > 0 } ?: return
+                val margin = box.dp(MARGIN)
+                val width = minOf(window - 2 * margin, box.dp(MAX_WIDTH))
                 frame.getLocationInWindow(location)
-                box.dropDownWidth = window
-                box.dropDownHorizontalOffset = -location[0]
+                val left = location[0].coerceIn(margin, window - margin - width)
+                box.dropDownWidth = width
+                box.dropDownHorizontalOffset = left - location[0]
             }
             frame?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> widen() }
+
+            // The list is sized to the room below the box when it opens, often
+            // before the keyboard is up; once the keyboard takes that room, a
+            // list left as it was is moved up over the box. Measure it again
+            // whenever the room the keyboard leaves changes.
+            val visible = Rect()
+            var visibleBottom = -1
+            box.viewTreeObserver.addOnGlobalLayoutListener {
+                box.getWindowVisibleDisplayFrame(visible)
+                if (visible.bottom != visibleBottom) {
+                    visibleBottom = visible.bottom
+                    if (box.isPopupShowing) box.showDropDown()
+                }
+            }
         }
     }
 }
