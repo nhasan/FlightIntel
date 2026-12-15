@@ -200,7 +200,7 @@ private fun DtppScreen(model: DtppViewModel, onRead: (String) -> Unit, onDownloa
     }
 }
 
-/** A group's heading, with how many charts it has; tapped, it folds the group away or opens it */
+/** A group's heading, with how many charts it has: Approach Procedures (12); tapped, it folds the group away or opens it */
 @Composable
 private fun GroupHeader(title: String, count: Int, open: Boolean, onToggle: () -> Unit) {
     Row(
@@ -211,16 +211,10 @@ private fun GroupHeader(title: String, count: Int, open: Boolean, onToggle: () -
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            title,
-            Modifier.weight(1f),
+            "$title ($count)",
+            Modifier.weight(1f).padding(end = 8.dp),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall,
-        )
-        Text(
-            count.toString(),
-            Modifier.padding(horizontal = 8.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge,
         )
         Icon(
             painterResource(R.drawable.ic_outline_expand_more_24),
