@@ -152,6 +152,21 @@ Tap a station for its full [weather](weather.md). If there are more than five
 stations, **More...** lists them all. If there are none, it says *No Wx
 stations found nearby.*
 
+### Airport Info
+
+![Key NOTAMs below Weather Stations](images/airport-info.webp#only-light){ .screenshot }
+![Key NOTAMs below Weather Stations](images/airport-info-dark.webp#only-dark){ .screenshot }
+
+Below **Weather Stations**, look for runway conditions and selected closures
+and outages affecting the airport, its runways or its navaids. FlightIntel
+lists those that apply now first, followed by those due within 24 hours.
+The second line shows the timing, such as *Active for 2 h*, or the age of a
+field condition report.
+
+Tap a summary or **View NOTAMs** for the [full list](#notams). Check the list
+even if the overview shows no notices. At airports with digital ATIS, tap
+**View D-ATIS** for the [latest message](#d-atis).
+
 ### Remarks
 
 The airport's most important remarks, such as those about the traffic
@@ -193,12 +208,6 @@ What's around this airport, within your nearby radius:
 
 - **Obstacles:** the [Obstacles](obstacles.md) map and list, centered on the
   airport
-
-### Airport Info
-
-- **View NOTAMs:** the airport's current NOTAMs. See [NOTAMs](#notams).
-- **View D-ATIS:** the digital ATIS, at airports that have one. See
-  [D-ATIS](#d-atis).
 
 ### AeroNav Digital Products
 
@@ -272,7 +281,9 @@ The bottom of the screen shows the dates the airport's data is effective.
 NOTAMs. The title bar names the location and says how long ago the list was
 fetched, such as *Mineta San Jose Intl · just now*. FlightIntel keeps a list
 for 15 minutes before it fetches it again. Tap the refresh button, or pull
-down, to fetch the latest at any time.
+down, to fetch the latest at any time. If a refresh fails, FlightIntel
+shows a warning and keeps the last readable list when available. Check its
+age in the title bar.
 
 ### Finding the ones that matter
 
@@ -283,66 +294,69 @@ FDC NOTAMs go in the group they're about too, such as an instrument
 procedure's in **Procedures and charts**. Tap a group's heading to fold it
 away, and again to open it. A navaid's screen shows its **Navaids** NOTAMs.
 
-Two rows of chips at the top narrow the list, each with how many NOTAMs it
-holds:
+Tap the search icon in the title bar to find a number, subject or phrase.
+Search checks the original, plain-language and ICAO text, so you can try
+either `RWY` or `runway`. Combine the results with the filters below.
 
-- **All**, **In effect** and **Upcoming:** every NOTAM, only those in
-  effect now, or only those yet to start
-- **The groups:** tap one to see only that group, and tap it again to see
-  them all
+- Choose **Now**, **+2h** or **+6h**. For another time, tap **Custom**,
+  pick a date, tap **Next**, enter a future time in the zone shown and tap
+  **Preview**. The preview uses the notices already fetched.
+- Choose **Active** for notices that apply at the selected time or
+  **Upcoming** for those due to start or resume later. **All** includes both.
+- Tap **New** for notices added since your last visit to this location,
+  **Closures & outages** for just those restrictions, or both. Swipe the row
+  sideways to choose a subject. Tap a selected filter again to turn it off.
 
-Badges at the top of each NOTAM say what to look for first:
+For example, to check runway restrictions two hours from now, choose **+2h**,
+**Active**, **Closures & outages** and **Runways**. The counts update as you
+choose. Tap **Now** to return to live time and keep your other filters.
 
-- **New:** it wasn't there the last time you opened this location's NOTAMs.
-  FlightIntel remembers what you saw at each location for 30 days.
-- **Closure** and **Out of service**, in red, and **Limited**, **Active** and
-  **Work in progress:** what's become of what the NOTAM is about
-- **When it applies:** **In effect**; **Ends in 18 h** when it ends within a
-  day; **Permanent**; or **Starts in 2 d** for one yet to start
+To start over, tap **All** while it's already selected. This clears the
+search and filters, returns to **Now** and opens any folded groups.
 
-Then come its number, with its ICAO number in parentheses, such as
-*12/020 (A1904/26)*, and *FDC* in front of an FDC NOTAM; its text; and,
-below:
+### Reading a notice
 
-- **Schedule:** the times it applies, for a NOTAM that applies only at
-  certain times, such as *Schedule: DLY 1500-0600*
-- **Levels and limits** when they're out of the ordinary: the levels it
-  covers, such as *SFC – FL030*, *IFR only* or *VFR only*, and a radius
-  other than the usual 5 NM
-- **When it's in effect**, such as *4 Dec 17:10Z – 30 Jan 2027 23:59Z est.*,
-  with *est.* when the end time is an estimate and *permanent* when it has
-  none
-- **When it was issued,** and last updated
+The top of each card shows the identifier and, when available, the runway
+or taxiway and the ICAO number. Badges flag restrictions such as **Closure**
+and **Out of service**. Look for **Unverified** on reports that still need
+confirmation.
 
-Times are in UTC. With **Show local time** turned on in
-[Settings](settings.md#miscellaneous), an airport's NOTAMs show its own local
-time instead, such as *13 Dec 20:56 PST*.
+Timing badges use the time you selected. A scheduled notice might say
+*Active for 2 h* or *Next in 3 h*. If FlightIntel can't interpret the
+schedule, it shows **Check schedule** and the original schedule. Such a
+notice can appear under **Active** throughout its effective period. Read
+the schedule to check when it applies.
+
+The dates below the text show the full effective period. *est.* marks an
+estimated end date. Times are in UTC unless you turn on **Show local time**
+in [Settings](settings.md#miscellaneous), which uses the airport's time zone
+for its NOTAMs.
 
 ### Plain language and the ICAO format
 
-![A NOTAM in plain language, with its ICAO format](images/notam-details.webp#only-light){ .screenshot }
-![A NOTAM in plain language, with its ICAO format](images/notam-details-dark.webp#only-dark){ .screenshot }
+![A NOTAM with ICAO and Details selected](images/notam-details.webp#only-light){ .screenshot }
+![A NOTAM with ICAO and Details selected](images/notam-details-dark.webp#only-dark){ .screenshot }
 
-**Plain language**, in the screen's menu, writes out the contractions
-NOTAMs use: *NAV ILS RWY 28R U/S* reads *NAVIGATION ILS RUNWAY 28R
-UNSERVICEABLE*. FlightIntel remembers your choice.
+Turn on [Plain language](settings.md#notams) in **Settings → NOTAMs** to
+write out contractions. Each card has its own controls. You can open several
+at once and tap each again to close it.
 
-Each NOTAM has its own menu, the three dots at its top right:
+- **Raw** shows the text as issued when plain language is on.
+- **ICAO** shows the international message, including the Q-line and lettered
+  items, when available.
+- **Details** shows the issue and update times, plus any schedule, field
+  condition observation time and applicable levels or limits.
 
-- **Copy** and **Share:** the NOTAM as text, as it was issued, even when it
-  shows in plain language
-- **Show ICAO format:** the NOTAM as it's published internationally, with
-  its Q-line and lettered items, for NOTAMs that have one. **Hide ICAO
-  format** puts it away.
+The copy and share icons at the top right use the original text even when
+you're reading it in plain language.
 
 ### On the map
 
 ![A NOTAM on the map](images/notam-map.webp#only-light){ .screenshot }
 ![A NOTAM on the map](images/notam-map-dark.webp#only-dark){ .screenshot }
 
-**Show on map**, on a NOTAM that says where it is, such as an obstacle, a
-drone area or an airspace, opens a map with what it covers in red: its
-circle, area, route or points. An obstacle shows its height above sea level
+Tap **Map** on a notice with location information to see its circle, area,
+route or points in red. An obstacle shows its height above sea level
 and, in parentheses, above the ground, as on the [Obstacles](obstacles.md)
 map.
 

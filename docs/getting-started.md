@@ -166,8 +166,8 @@ left of the search box to close it.
 ![Airports suggested for KSJ](images/search-suggestions.webp#only-light){ .screenshot }
 ![Airports suggested for KSJ](images/search-suggestions-dark.webp#only-dark){ .screenshot }
 
-From the third character you type, matching airports are listed below the
-search box, with their code and city. Here a code only has to start with what
+After you type three characters, a card below the search box lists matching
+airports with their codes and cities. A code only has to start with what
 you've typed, so `KSJ` finds KSJC. Codes that match in full come first, then
 codes that start with what you've typed, then airports whose name has it or
 whose city starts with it. Tap one to open its details straight away, or

@@ -53,6 +53,13 @@ underneath, and changes take effect as soon as you make them.
     ASDA and LDA), touchdown zone elevation, threshold crossing height, LAHSO
     distance, and centerline and touchdown zone lights. Off by default.
 
+## NOTAMs
+
+**Plain language**
+:   Turn this on to read *RWY 06 CLSD* as *RUNWAY 06 CLOSED*. It's off by
+    default. With it on, tap **Raw** on an individual [NOTAM](airports.md#notams)
+    to see the original wording.
+
 ## Miscellaneous
 
 **Enable app messages**
@@ -70,8 +77,10 @@ underneath, and changes take effect as soon as you make them.
     - Chart volumes and library books don't download.
 
     Turn it on to fetch and download on mobile data as you would on Wi-Fi.
-    Either way, **Download All** on the Downloads screen asks before it uses
-    mobile data.
+    You can still download an individual procedure on mobile data with this
+    setting off. **Download all** on the procedures screen asks first when
+    the connection is metered and this setting is off. **Download All** on
+    the Downloads screen always asks before using mobile data.
 
 **Show local time**
 :   When on, times show in your device's time zone. When off, the default,
