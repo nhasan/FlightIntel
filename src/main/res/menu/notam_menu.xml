@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/menu_notam_search"
+          android:title="@string/search"
+          android:icon="@drawable/ic_outline_search_24"
+          app:showAsAction="always" />
     <item android:id="@+id/menu_notam_refresh"
           android:title="@string/refresh"
           android:icon="@drawable/ic_outline_refresh_24"

@@ -384,6 +384,10 @@ class NotamDisplayTest {
         val day = scheduled("DLY 0900-1800")
         assertEquals("Next in 4 h", NotamDisplay.status(day, now))
         assertEquals(false, NotamDisplay.activeNow(day, now))
+        assertEquals(true, NotamDisplay.upcoming(day, now))
+        val preview = now.plusSeconds(6 * 3600L)
+        assertEquals(false, NotamDisplay.upcoming(day, preview))
+        assertEquals(true, NotamDisplay.activeNow(day, preview))
         val night = scheduled("DLY 0000-0600")
         assertEquals("Active for 1 h", NotamDisplay.status(night, now))
         assertEquals(true, NotamDisplay.activeNow(night, now))
@@ -426,9 +430,12 @@ class NotamDisplayTest {
         // An outage of the runway's lights, after its closure
         val papi = key("papi", NotamSubject.RUNWAYS, "RWY 23 PAPI U/S", NotamRestriction.OUT_OF_SERVICE)
         val daily = scheduled("DLY 0900-1800", "daily", NotamRestriction.CLOSED)
+        assertEquals(true, NotamDisplay.matches(rwy, "rwy 06"))
+        assertEquals(true, NotamDisplay.matches(rwy, "Runway"))
+        assertEquals(false, NotamDisplay.matches(rwy, "taxiway"))
         val key = NotamDisplay.keyNotams(listOf(papi, ficon, twy, soon, limited, later, ended, ils, rwy, nightly, daily), now)
         // Applying now first: closures, then outages, then field conditions, by subject; then the soonest
-        assertEquals(listOf("rwy", "nightly", "papi", "ils", "ficon", "daily"), key.map { it.key })
+        assertEquals(listOf("rwy", "nightly", "papi", "ils", "ficon", "daily", "soon"), key.map { it.key })
 
         assertEquals("Until 20 Dec 00:00Z", NotamDisplay.keyStatus(rwy, null, now))
         // A field condition report: its summary, and how old it is
@@ -448,8 +455,7 @@ class NotamDisplayTest {
         val twyLights = key("twyl", NotamSubject.RUNWAYS, "RWY 22L TWY B CL LGT U/S", NotamRestriction.OUT_OF_SERVICE)
         val crossing = key("xing", NotamSubject.RUNWAYS, "RWY 04/22 CLSD EXC XNG AT TWY A", NotamRestriction.CLOSED)
         assertEquals(listOf("xing", "papi"), NotamDisplay.keyNotams(listOf(sign, twyLights, papi, crossing), now).map { it.key })
-        // At most six
         val many = (1..9).map { key("r$it", NotamSubject.RUNWAYS, "RWY $it CLSD", NotamRestriction.CLOSED) }
-        assertEquals(NotamDisplay.KEY_MAX, NotamDisplay.keyNotams(many, now).size)
+        assertEquals(many, NotamDisplay.keyNotams(many, now))
     }
 }
