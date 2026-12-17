@@ -2,29 +2,30 @@
 
 ## Scratch Pad
 
-![The Scratch Pad with notes written on it](images/scratchpad.webp#only-light){ .screenshot }
-![The Scratch Pad with notes written on it](images/scratchpad-dark.webp#only-dark){ .screenshot }
+![Choosing a Scratch Pad template](images/scratchpad.webp#only-light){ .screenshot }
+![Choosing a Scratch Pad template](images/scratchpad-dark.webp#only-dark){ .screenshot }
 
-A blank page for writing down clearances, frequencies and notes with your
-finger. The toolbar along the top has, from the left:
+Tap the template name in the toolbar to switch pages. Each page keeps its
+own notes, so you can switch between a clearance and the ATIS without
+erasing either one.
 
-- **Draw:** write with a thin pen. This is where it starts.
-- **Erase:** rub out what you wrote with a wide eraser
-- **Share:** send the page as an image to another app, such as messages or
-  email
-- **Discard:** clear the whole page at once. There's no undo.
+- **Blank** gives you an open page.
+- **Clearance** has spaces for the clearance limit, route, altitude,
+  departure frequency, transponder code and notes.
+- **ATIS** has spaces for the information code and time, weather, approach
+  and runway, and remarks or NOTAMs.
 
-The toolbar fades out while your finger is on the page, so it's never in the
-way, and comes back when you lift it.
+Use **Draw** to write with your finger. **Erase** removes a whole stroke
+when you touch it. Tap **Undo** to reverse the last change. **Clear** empties
+the current page. If you clear it by mistake, tap **Undo** in the message
+that appears.
 
-What you write is saved when you leave the Scratch Pad, and is still there
-when you come back, even after the app has been closed. The page uses the
-colors of the app's theme: dark ink on a light page, or light ink on a dark
-page in dark mode.
+Tap **Share** to send the current page as an image. FlightIntel saves your
+notes when you leave and remembers which template you used last.
 
 ## Clocks
 
-The Clocks screen has three timers. Tap one to open it.
+Choose **Current Time**, **Stop Watch** or **Countdown Timer**.
 
 ### Current Time
 
@@ -68,10 +69,9 @@ for the minutes and the seconds, then tap **Start**.
 
 ### While they run
 
-The screen stays on while the stop watch or the countdown timer is running,
-so it doesn't lock in the middle of an approach. They keep running when you
-switch to another app or the screen turns off, and show the right time when
-you come back. Pressing Back to leave the timer's screen stops it.
+The screen stays on from **Start** until **Reset**, even while paused or
+when the countdown reaches zero. Both timers keep running if you switch to
+another app or turn off the screen. Pressing Back to leave the timer stops it.
 
 ## E6B computer
 

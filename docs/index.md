@@ -28,7 +28,7 @@ Open the menu at the top left of any main screen to move between these:
 | [TFR](tfrs.md) | Current temporary flight restrictions, with their text and a map of each area |
 | [Library](charts-library.md#library) | FAA handbooks and manuals to download and read |
 | [Charts](charts-library.md#charts) | Terminal procedures to download by volume for use offline |
-| [Scratch Pad](tools.md#scratch-pad) | A place to jot down clearances by hand |
+| [Scratch Pad](tools.md#scratch-pad) | Handwritten notes and separate clearance and ATIS templates |
 | [Clocks](tools.md#clocks) | UTC and local time, a stopwatch and a countdown timer |
 | [E6B](tools.md#e6b-computer) | Wind, fuel, altimetry, climb and descent calculators |
 | [Checklists](checklists.md) | Your aircraft's own checklists, with Normal and Emergency sections to check off |
