@@ -67,8 +67,8 @@ android {
                 minorApiLevel = 2
             }
         }
-        versionName = "26.12.06"
-        versionCode = 261206
+        versionName = "26.12.07"
+        versionCode = 261207
         buildToolsVersion = "37.0.0"
     }
 
