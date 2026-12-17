@@ -320,11 +320,11 @@ object NotamDisplay {
      * the newest; then those to come, the soonest first.
      */
     fun arrange(items: List<NotamItem>, now: Instant): Map<NotamSubject, List<NotamItem>> {
-        val order = compareBy<NotamItem> { timing(it, now) }
+        val order = compareBy<NotamItem> { !activeNow(it, now) }
             // What closes or puts out of service now: not a closure outside its scheduled hours
             .thenBy { if (activeNow(it, now) && it.restriction?.serious == true) 0 else 1 }
             .thenComparator { a, b ->
-                if (timing(a, now) == NotamTiming.UPCOMING) compareValues(a.start, b.start)
+                if (!activeNow(a, now)) compareValues(nextApplies(a, now), nextApplies(b, now))
                 else compareValues(b.start, a.start)
             }
         return items.sortedWith(order).groupBy { it.subject }.toSortedMap()
@@ -367,13 +367,10 @@ object NotamDisplay {
     /** How soon a NOTAM yet to apply still counts as key */
     private val KEY_AHEAD: Duration = Duration.ofDays(1)
 
-    /** How many key NOTAMs an airport's screen shows at most */
-    const val KEY_MAX = 6
-
     /**
      * The NOTAMs that matter most at an airport, for its screen: closures and
      * outages of its runways, the aerodrome and its navaids, and runway field
-     * conditions, that apply now or will within a day, at most [KEY_MAX];
+     * conditions, that apply now or will within a day;
      * not outages of signs or taxiway lights.
      * Those that apply now come first, then closures, outages and field
      * conditions, in the subjects' order, the soonest to apply first.
@@ -390,7 +387,17 @@ object NotamDisplay {
                 .thenBy { it.subject }
                 .thenBy { nextApplies(it, now) ?: now }
         )
-        .take(KEY_MAX)
+
+
+    fun upcoming(item: NotamItem, now: Instant) =
+        !activeNow(item, now) && nextApplies(item, now) != null
+
+    fun matches(item: NotamItem, query: String): Boolean {
+        val term = query.trim()
+        return term.isEmpty() || listOfNotNull(item.number, item.icaoNumber, item.otherLocation,
+            item.subject.title, item.text, item.icaoText).any { it.contains(term, ignoreCase = true) } ||
+            NotamPlainLanguage.decode(item.text).contains(term, ignoreCase = true)
+    }
 
     /** When [item] next applies, if it doesn't now: its start, or its schedule's next window */
     private fun nextApplies(item: NotamItem, now: Instant): Instant? = when {

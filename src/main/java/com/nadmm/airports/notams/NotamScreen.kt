@@ -44,10 +44,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +75,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
@@ -83,7 +93,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** Which NOTAMs the chips at the top show */
-private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("In effect"), UPCOMING("Upcoming") }
+private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("Active"), UPCOMING("Upcoming") }
 
 /**
  * NOTAMs grouped by what they're about, each group able to fold away, with
@@ -145,11 +155,25 @@ private fun LoadedNotams(
         snapshotFlow { listState.canScrollBackward }.collect(onScrolledDown)
     }
     // Statuses such as "Ends in 40 min" keep up with the clock
-    val now by produceState(Instant.now()) {
+    val live by produceState(Instant.now()) {
         while (true) {
             delay(60_000)
             value = Instant.now()
         }
+    }
+    var preview by rememberSaveable { mutableStateOf<Long?>(null) }
+    var presetHours by rememberSaveable { mutableStateOf<Int?>(null) }
+    val now = preview?.let { Instant.ofEpochMilli(it) } ?: live
+    var query by rememberSaveable { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf(false) }
+    var focusSearch by remember { mutableStateOf(false) }
+    var fresh by rememberSaveable { mutableStateOf(false) }
+    var serious by rememberSaveable { mutableStateOf(false) }
+    var picker by rememberSaveable { mutableStateOf(false) }
+    if (picker) FlightPicker(now, zone ?: java.time.ZoneOffset.UTC, { picker = false }) {
+        presetHours = null
+        preview = it.toEpochMilli()
+        picker = false
     }
     var filter by rememberSaveable { mutableStateOf(NotamFilter.ALL) }
     var chosenSubject by rememberSaveable { mutableStateOf<NotamSubject?>(null) }
@@ -161,18 +185,60 @@ private fun LoadedNotams(
     val subject = chosenSubject?.takeIf { it in subjects }
     fun NotamItem.passes(filter: NotamFilter) = when (filter) {
         NotamFilter.ALL -> true
-        NotamFilter.IN_EFFECT -> NotamDisplay.timing(this, now) == NotamTiming.IN_EFFECT
-        NotamFilter.UPCOMING -> NotamDisplay.timing(this, now) == NotamTiming.UPCOMING
+        NotamFilter.IN_EFFECT -> NotamDisplay.activeNow(this, now)
+        NotamFilter.UPCOMING -> NotamDisplay.upcoming(this, now)
     }
     // Each chip counts what it would show, with the other row's choice
-    val ofSubject = current.filter { subject == null || it.subject == subject }
-    val bySubject = current.filter { it.passes(filter) }.groupingBy { it.subject }.eachCount()
+    val searched = remember(current, query) { current.filter { NotamDisplay.matches(it, query) } }
+    val candidates = searched.filter { (!fresh || it.key in state.newKeys) && (!serious || it.restriction?.serious == true) }
+    val ofSubject = candidates.filter { subject == null || it.subject == subject }
+    val bySubject = candidates.filter { it.passes(filter) }.groupingBy { it.subject }.eachCount()
     val shown = ofSubject.filter { it.passes(filter) }
     val groups = remember(shown, now) { NotamDisplay.arrange(shown, now) }
+    val timed = searched.filter { (subject == null || it.subject == subject) && it.passes(filter) }
+    val newCount = timed.count { it.key in state.newKeys && (!serious || it.restriction?.serious == true) }
+    val seriousCount = timed.count { it.restriction?.serious == true && (!fresh || it.key in state.newKeys) }
 
-    // The chips stay put above the list as it scrolls, set off from it by a
-    // line once NOTAMs have scrolled under them
-    Column(Modifier.fillMaxSize()) {
+    NotamList(
+        state, zone, plainLanguage, groups, current.isEmpty(), folded, { folded = it }, listState, now,
+        onCopy, onShare, onShowMap,
+    ) {
+        ChipRow {
+            FilterChip(preview == null, {
+                presetHours = null
+                preview = null
+            }, { Text("Now") })
+            for (hours in listOf(2, 6)) {
+                FilterChip(presetHours == hours, {
+                    presetHours = hours
+                    preview = Instant.now().plusSeconds(hours * 3600L).toEpochMilli()
+                }, { Text("+${hours}h") })
+            }
+            val custom = preview != null && presetHours == null
+            FilterChip(custom, { picker = true }, {
+                Text(if (custom) NotamDisplay.time(now, zone, live) else "Custom")
+            })
+            FilterChip(search, {
+                search = !search
+                focusSearch = search
+                query = ""
+            }, { Text("Search") })
+        }
+        if (search) {
+            val requester = remember { FocusRequester() }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = padding).focusRequester(requester),
+                label = { Text("Search NOTAMs") },
+                singleLine = true,
+            )
+            // Only focus on opening, not when the controls scroll back into view.
+            if (focusSearch) LaunchedEffect(requester) {
+                requester.requestFocus()
+                focusSearch = false
+            }
+        }
         ChipRow(Modifier.padding(top = 8.dp, bottom = if (subjects.size > 1) 0.dp else 8.dp)) {
             NotamFilter.entries.forEach {
                 FilterChip(
@@ -181,6 +247,18 @@ private fun LoadedNotams(
                     label = { Text("${it.label} ${ofSubject.count { item -> item.passes(it) }}") },
                 )
             }
+        }
+        ChipRow {
+            FilterChip(fresh, { fresh = !fresh }, { Text("New $newCount") })
+            FilterChip(serious, { serious = !serious }, { Text("Closures & outages $seriousCount") })
+            TextButton(onClick = {
+                fresh = false
+                serious = false
+                query = ""
+                chosenSubject = null
+                filter = NotamFilter.ALL
+                folded = emptySet()
+            }) { Text("Clear filters") }
         }
         if (subjects.size > 1) {
             ChipRow(Modifier.padding(bottom = 8.dp)) {
@@ -194,17 +272,9 @@ private fun LoadedNotams(
                 }
             }
         }
-        HorizontalDivider(
-            color = if (listState.canScrollBackward) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
-        )
-        NotamList(
-            state, zone, plainLanguage, groups, current.isEmpty(), filter, folded, { folded = it }, listState, now,
-            onCopy, onShare, onShowMap,
-        )
     }
 }
 
-/** A row of chips, scrolling sideways when they don't fit */
 @Composable
 private fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Row(
@@ -225,7 +295,6 @@ private fun NotamList(
     plainLanguage: Boolean,
     groups: Map<NotamSubject, List<NotamItem>>,
     noneAtAll: Boolean,
-    filter: NotamFilter,
     folded: Set<String>,
     onFold: (Set<String>) -> Unit,
     listState: LazyListState,
@@ -233,6 +302,7 @@ private fun NotamList(
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onShowMap: (NotamItem) -> Unit,
+    controls: @Composable () -> Unit,
 ) {
     val padding = dimensionResource(R.dimen.item_padding)
     LazyColumn(
@@ -246,10 +316,11 @@ private fun NotamList(
                 Note("Couldn't refresh: $it", Modifier.padding(horizontal = padding, vertical = 8.dp))
             }
         }
+        item(key = "controls") { Column { controls() } }
         if (groups.isEmpty()) {
             item(key = "none") {
                 Note(
-                    if (noneAtAll) "No NOTAMs" else "None ${filter.label.lowercase()}",
+                    if (noneAtAll) "No NOTAMs" else "No matching NOTAMs",
                     Modifier.padding(padding),
                 )
             }
@@ -319,17 +390,20 @@ private fun NotamCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    var showRaw by rememberSaveable(item.key) { mutableStateOf(false) }
     var showIcao by rememberSaveable(item.key) { mutableStateOf(false) }
+    var showDetails by rememberSaveable(item.key) { mutableStateOf(false) }
     OutlinedCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     buildString {
+                        append(facility.find(item.text)?.value?.plus(" · ").orEmpty())
                         append(item.number)
                         item.icaoNumber?.let { append(" (").append(it).append(')') }
                         item.otherLocation?.let { append(" · ").append(it) }
                     },
-                    modifier = Modifier.weight(1f).padding(top = 12.dp),
+                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -353,24 +427,48 @@ private fun NotamCard(
                     // Yet to start, or outside its scheduled times
                     val upcoming = !NotamDisplay.activeNow(item, now)
                     Badge(
-                        NotamDisplay.status(item, now),
+                        item.displayStatus(now),
                         if (upcoming) colors.tertiaryContainer else colors.secondaryContainer,
                         if (upcoming) colors.onTertiaryContainer else colors.onSecondaryContainer,
                     )
                 }
                 SelectionContainer {
-                    // Copy and Share give the text as issued
-                    val text = remember(item.text, plainLanguage) {
-                        if (plainLanguage) NotamPlainLanguage.decode(item.text) else item.text
+                    val decode = plainLanguage && !showRaw
+                    val text = remember(item.text, decode) {
+                        if (decode) NotamPlainLanguage.decode(item.text) else item.text
                     }
                     Text(text, style = MaterialTheme.typography.bodyMedium)
                 }
+                Detail(NotamDisplay.period(item, zone, now))
+                // Keep unparsed schedules visible even when details are collapsed.
+                if (!showDetails && item.schedule != null && item.activity == null) Detail(item.schedule)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (plainLanguage) {
+                        FilterChip(showRaw, { showRaw = !showRaw }, { Text("Raw") })
+                    }
+                    if (item.icaoText != null) {
+                        FilterChip(showIcao, { showIcao = !showIcao }, { Text("ICAO") })
+                    }
+                    FilterChip(showDetails, { showDetails = !showDetails }, { Text("Details") })
+                    if (item.shapes.isNotEmpty()) {
+                        AssistChip(
+                            onClick = onShowMap,
+                            label = { Text("Map") },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_outline_map_24),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(AssistChipDefaults.IconSize),
+                                )
+                            },
+                        )
+                    }
+                }
                 if (showIcao) item.icaoText?.let { IcaoText(it) }
-                Column {
+                if (showDetails) Column {
                     NotamDisplay.fieldConditionObserved(item, zone, now)?.let { Detail(it) }
                     NotamDisplay.scheduleText(item, zone, now)?.let { Detail(it) }
                     NotamDisplay.qLineDetails(item)?.let { Detail(it) }
-                    Detail(NotamDisplay.period(item, zone, now))
                     item.issued?.let { issued ->
                         Detail(buildString {
                             append("Issued ").append(NotamDisplay.time(issued, zone, now))
@@ -378,41 +476,6 @@ private fun NotamCard(
                                 append(", updated ").append(NotamDisplay.time(it, zone, now))
                             }
                         })
-                    }
-                }
-                // Where it is, for the NOTAMs that say, and the ICAO format, for those that have it
-                if (item.shapes.isNotEmpty() || item.icaoText != null) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (item.shapes.isNotEmpty()) {
-                            AssistChip(
-                                onClick = onShowMap,
-                                label = { Text("Show on map") },
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(R.drawable.ic_outline_map_24),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(AssistChipDefaults.IconSize),
-                                    )
-                                },
-                            )
-                        }
-                        if (item.icaoText != null) {
-                            // Checked while it shows
-                            FilterChip(
-                                selected = showIcao,
-                                onClick = { showIcao = !showIcao },
-                                label = { Text("ICAO format") },
-                                leadingIcon = if (showIcao) {
-                                    {
-                                        Icon(
-                                            painterResource(R.drawable.ic_outline_check_24),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                        )
-                                    }
-                                } else null,
-                            )
-                        }
                     }
                 }
             }
@@ -467,4 +530,42 @@ private fun Detail(text: String) {
         style = MaterialTheme.typography.bodySmall,
         textAlign = TextAlign.Start,
     )
+}
+
+private val facility = Regex("""\b(?:RWY|TWY) [A-Z0-9]+(?:/[A-Z0-9]+)*\b""")
+
+private fun NotamItem.displayStatus(at: Instant) =
+    if (schedule != null && activity == null) "Check schedule" else NotamDisplay.status(this, at)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FlightPicker(at: Instant, zone: ZoneId, dismiss: () -> Unit, select: (Instant) -> Unit) {
+    val local = at.atZone(zone)
+    val date = rememberDatePickerState(initialSelectedDateMillis = local.toLocalDate().toEpochDay() * 86400000L)
+    val time = rememberTimePickerState(local.hour, local.minute, is24Hour = true)
+    var clock by rememberSaveable { mutableStateOf(false) }
+    if (!clock) {
+        DatePickerDialog(onDismissRequest = dismiss, confirmButton = {
+            TextButton(onClick = { clock = true }, enabled = date.selectedDateMillis != null) { Text("Next") }
+        }, dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } }) {
+            DatePicker(date)
+        }
+    } else {
+        val day = java.time.LocalDate.ofEpochDay(requireNotNull(date.selectedDateMillis) / 86400000L)
+        val chosen = day.atTime(time.hour, time.minute)
+        val offsets = zone.rules.getValidOffsets(chosen)
+        val instant = offsets.singleOrNull()?.let { chosen.toInstant(it) }
+        val valid = instant != null && instant.isAfter(Instant.now())
+        AlertDialog(onDismissRequest = dismiss, title = { Text("$day · ${zone.id}") },
+            text = {
+                Column {
+                    TimeInput(time)
+                    if (!valid) Text("Choose an unambiguous future time.")
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = valid, onClick = { instant?.let(select) }) { Text("Preview") }
+            },
+            dismissButton = { TextButton(onClick = { clock = false }) { Text("Back") } })
+    }
 }

@@ -37,6 +37,13 @@ class NotamScheduleTest {
         parse(text, position = position)!!.windowAt(at(now))
 
     @Test
+    fun overnightPreviewBoundaries() {
+        val active = window("DLY 2300-0200", "2026-12-14T01:00:00Z")!!
+        assertEquals(true, active.contains(at("2026-12-13T23:00:00Z")))
+        assertEquals(false, active.contains(at("2026-12-14T02:00:00Z")))
+    }
+
+    @Test
     fun dailyTimes() {
         // In the window, and before it
         assertEquals(NotamWindow(at("2026-12-14T09:00:00Z"), at("2026-12-14T18:00:00Z")),
