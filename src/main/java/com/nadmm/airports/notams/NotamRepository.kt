@@ -21,6 +21,7 @@ package com.nadmm.airports.notams
 
 import android.content.Context
 import android.text.format.DateUtils
+import android.util.Log
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.SystemUtils
 import kotlinx.coroutines.Dispatchers
@@ -60,8 +61,10 @@ class NotamRepository(private val context: Context) {
             if (!NetworkUtils.doHttpGet(context, url, download, null, null, null)) {
                 throw IOException("No network connection")
             }
+            // Keep the last good response available if the new one can't be parsed.
+            val loaded = readOrNull(download) ?: throw IOException("The NOTAMs couldn't be read")
             if (!download.renameTo(file)) throw IOException("Couldn't keep the NOTAMs")
-            readOrNull(file) ?: throw IOException("The NOTAMs couldn't be read")
+            loaded
         } catch (e: Exception) {
             val reason = e.message?.takeIf { it.isNotBlank() } ?: "The server didn't answer"
             readOrNull(file)?.copy(error = reason) ?: NotamResult.Failed(reason)
@@ -71,7 +74,8 @@ class NotamRepository(private val context: Context) {
     private fun readOrNull(file: File): NotamResult.Loaded? = try {
         if (!file.exists()) null
         else NotamResult.Loaded(file.inputStream().use(NotamParser::parse), Instant.ofEpochMilli(file.lastModified()))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("NotamRepository", "Couldn't read ${file.name}", e)
         null
     }
 

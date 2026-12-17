@@ -18,8 +18,11 @@
  */
 package com.nadmm.airports.notams
 
+import androidx.annotation.Keep
 import java.time.OffsetDateTime
 
+// Gson constructs this class and sets its fields by name through reflection.
+@Keep
 class Notam {
     var id: String? = null
     var notamID: String? = null
