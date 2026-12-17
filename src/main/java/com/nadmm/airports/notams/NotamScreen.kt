@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.notams
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -108,6 +109,8 @@ private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("Activ
 @Composable
 fun NotamScreen(
     state: NotamState,
+    searchOpen: Boolean,
+    onCloseSearch: () -> Unit,
     onRetry: () -> Unit,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
@@ -116,33 +119,60 @@ fun NotamScreen(
     plainLanguage: Boolean = false,
     onScrolledDown: (Boolean) -> Unit = {},
 ) {
-    when (state) {
-        NotamState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+    var query by rememberSaveable(searchOpen) { mutableStateOf("") }
+    BackHandler(enabled = searchOpen, onBack = onCloseSearch)
+    Column(Modifier.fillMaxSize()) {
+        if (searchOpen) {
+            val requester = remember { FocusRequester() }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .padding(horizontal = dimensionResource(R.dimen.item_padding))
+                    .focusRequester(requester),
+                label = { Text("Search NOTAMs") },
+                trailingIcon = {
+                    IconButton(onClick = onCloseSearch) {
+                        Icon(painterResource(R.drawable.ic_cancel_24), contentDescription = "Close search")
+                    }
+                },
+                singleLine = true,
+            )
+            LaunchedEffect(requester) { requester.requestFocus() }
         }
-        is NotamState.Failed -> Column(
-            Modifier.fillMaxSize().padding(dimensionResource(R.dimen.item_padding)),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Note("Couldn't get the NOTAMs: ${state.error}")
-            Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text("Try again") }
+        when (state) {
+            NotamState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            is NotamState.Failed -> Column(
+                Modifier.fillMaxSize().padding(dimensionResource(R.dimen.item_padding)),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Note("Couldn't get the NOTAMs: ${state.error}")
+                Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text("Try again") }
+            }
+            is NotamState.Loaded -> LoadedNotams(
+                state = state,
+                query = query,
+                onClearSearch = onCloseSearch,
+                zone = if (showLocalTime) state.zone ?: ZoneId.systemDefault() else null,
+                plainLanguage = plainLanguage,
+                onCopy = onCopy,
+                onShare = onShare,
+                onShowMap = onShowMap,
+                onScrolledDown = onScrolledDown,
+            )
         }
-        is NotamState.Loaded -> LoadedNotams(
-            state = state,
-            zone = if (showLocalTime) state.zone ?: ZoneId.systemDefault() else null,
-            plainLanguage = plainLanguage,
-            onCopy = onCopy,
-            onShare = onShare,
-            onShowMap = onShowMap,
-            onScrolledDown = onScrolledDown,
-        )
     }
 }
 
 @Composable
 private fun LoadedNotams(
     state: NotamState.Loaded,
+    query: String,
+    onClearSearch: () -> Unit,
     zone: ZoneId?,
     plainLanguage: Boolean,
     onCopy: (String) -> Unit,
@@ -164,9 +194,6 @@ private fun LoadedNotams(
     var preview by rememberSaveable { mutableStateOf<Long?>(null) }
     var presetHours by rememberSaveable { mutableStateOf<Int?>(null) }
     val now = preview?.let { Instant.ofEpochMilli(it) } ?: live
-    var query by rememberSaveable { mutableStateOf("") }
-    var search by rememberSaveable { mutableStateOf(false) }
-    var focusSearch by remember { mutableStateOf(false) }
     var fresh by rememberSaveable { mutableStateOf(false) }
     var serious by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf(false) }
@@ -178,7 +205,6 @@ private fun LoadedNotams(
     var filter by rememberSaveable { mutableStateOf(NotamFilter.ALL) }
     var chosenSubject by rememberSaveable { mutableStateOf<NotamSubject?>(null) }
     var folded by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    val padding = dimensionResource(R.dimen.item_padding)
     val current = remember(state.items, now) { NotamDisplay.current(state.items, now) }
     val subjects = remember(current) { current.map { it.subject }.distinct().sorted() }
     // None chosen once a refresh leaves none about it
@@ -218,56 +244,37 @@ private fun LoadedNotams(
             FilterChip(custom, { picker = true }, {
                 Text(if (custom) NotamDisplay.time(now, zone, live) else "Custom")
             })
-            FilterChip(search, {
-                search = !search
-                focusSearch = search
-                query = ""
-            }, { Text("Search") })
         }
-        if (search) {
-            val requester = remember { FocusRequester() }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = padding).focusRequester(requester),
-                label = { Text("Search NOTAMs") },
-                singleLine = true,
-            )
-            // Only focus on opening, not when the controls scroll back into view.
-            if (focusSearch) LaunchedEffect(requester) {
-                requester.requestFocus()
-                focusSearch = false
-            }
-        }
-        ChipRow(Modifier.padding(top = 8.dp, bottom = if (subjects.size > 1) 0.dp else 8.dp)) {
-            NotamFilter.entries.forEach {
+        ChipRow {
+            NotamFilter.entries.forEach { option ->
                 FilterChip(
-                    selected = filter == it,
-                    onClick = { filter = it },
-                    label = { Text("${it.label} ${ofSubject.count { item -> item.passes(it) }}") },
+                    selected = filter == option,
+                    onClick = {
+                        // Only a second tap on All clears the other filters.
+                        if (option == NotamFilter.ALL && filter == NotamFilter.ALL) {
+                            fresh = false
+                            serious = false
+                            chosenSubject = null
+                            presetHours = null
+                            preview = null
+                            folded = emptySet()
+                            onClearSearch()
+                        }
+                        filter = option
+                    },
+                    label = { Text("${option.label} ${ofSubject.count { it.passes(option) }}") },
                 )
             }
         }
         ChipRow {
             FilterChip(fresh, { fresh = !fresh }, { Text("New $newCount") })
             FilterChip(serious, { serious = !serious }, { Text("Closures & outages $seriousCount") })
-            TextButton(onClick = {
-                fresh = false
-                serious = false
-                query = ""
-                chosenSubject = null
-                filter = NotamFilter.ALL
-                folded = emptySet()
-            }) { Text("Clear filters") }
-        }
-        if (subjects.size > 1) {
-            ChipRow(Modifier.padding(bottom = 8.dp)) {
-                subjects.forEach {
+            if (subjects.size > 1) {
+                subjects.forEach { category ->
                     FilterChip(
-                        selected = subject == it,
-                        // Again to show them all
-                        onClick = { chosenSubject = if (subject == it) null else it },
-                        label = { Text("${it.title} ${bySubject[it] ?: 0}") },
+                        selected = subject == category,
+                        onClick = { chosenSubject = if (subject == category) null else category },
+                        label = { Text("${category.title} ${bySubject[category] ?: 0}") },
                     )
                 }
             }
@@ -276,13 +283,11 @@ private fun LoadedNotams(
 }
 
 @Composable
-private fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun ChipRow(content: @Composable () -> Unit) {
     Row(
         Modifier
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = dimensionResource(R.dimen.item_padding))
-            .then(modifier),
+            .padding(horizontal = dimensionResource(R.dimen.item_padding)),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }

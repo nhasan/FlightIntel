@@ -53,9 +53,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A screen of NOTAMs at one location. Subclasses find the location, and
- * call [showNotams] with it. The title bar names it, and says how many
- * NOTAMs there are and how fresh they are; its button refreshes them, and
- * its menu shows them in plain language.
+ * call [showNotams] with it. The toolbar shows the location and freshness
+ * and provides search and refresh actions.
  */
 abstract class NotamFragmentBase : FragmentBase() {
     private val model: NotamViewModel by viewModels()
@@ -66,6 +65,17 @@ abstract class NotamFragmentBase : FragmentBase() {
     private var location: String? = null
     private var reference: NotamPosition? = null
     private var plainLanguage by mutableStateOf(false)
+    private var searchOpen by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        searchOpen = savedInstanceState?.getBoolean("searchOpen") == true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("searchOpen", searchOpen)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -86,6 +96,8 @@ abstract class NotamFragmentBase : FragmentBase() {
         }
         NotamScreen(
             state,
+            searchOpen = searchOpen,
+            onCloseSearch = { searchOpen = false },
             onRetry = model::refresh,
             onCopy = ::copy,
             onShare = ::share,
@@ -130,6 +142,10 @@ abstract class NotamFragmentBase : FragmentBase() {
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean = when (menuItem.itemId) {
+                R.id.menu_notam_search -> {
+                    searchOpen = !searchOpen
+                    true
+                }
                 R.id.menu_notam_refresh -> {
                     model.refresh()
                     true
