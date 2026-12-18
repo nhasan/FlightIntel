@@ -307,6 +307,9 @@ either `RWY` or `runway`. Combine the results with the filters below.
   **Closures & outages** for just those restrictions, or both. Swipe the row
   sideways to choose a subject. Tap a selected filter again to turn it off.
 
+The filters scroll away with the notices. Swipe down anywhere in the list
+to bring them back without changing your selections.
+
 For example, to check runway restrictions two hours from now, choose **+2h**,
 **Active**, **Closures & outages** and **Runways**. The counts update as you
 choose. Tap **Now** to return to live time and keep your other filters.

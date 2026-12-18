@@ -20,6 +20,8 @@
 package com.nadmm.airports.notams
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +81,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.dimensionResource
@@ -317,7 +320,27 @@ private fun NotamList(
                 Note("Couldn't refresh: $it", Modifier.padding(horizontal = padding, vertical = 8.dp))
             }
         }
-        item(key = "controls") { Column { controls() } }
+        stickyHeader(key = "controls") { index ->
+            val reveal by animateFloatAsState(
+                targetValue = if (listState.lastScrolledBackward) 1f else 0f,
+                animationSpec = tween(150),
+                label = "Reveal NOTAM filters",
+            )
+            Surface(
+                Modifier.fillMaxWidth().graphicsLayer {
+                    // Follow the list until the bar clears the top. Reverse direction
+                    // anywhere in the list to bring it back over the cards.
+                    val distance = when {
+                        listState.firstVisibleItemIndex < index -> 0f
+                        listState.firstVisibleItemIndex == index -> listState.firstVisibleItemScrollOffset.toFloat()
+                        else -> size.height
+                    }
+                    translationY = -minOf(distance, size.height * (1f - reveal))
+                },
+            ) {
+                Column { controls() }
+            }
+        }
         if (groups.isEmpty()) {
             item(key = "none") {
                 Note(
