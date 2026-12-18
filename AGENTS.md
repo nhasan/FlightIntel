@@ -67,7 +67,9 @@ section of `docs/airports.md` for the user-facing behavior.
 - For NOTAM scrolling, use a long list such as SFO. Check small reversals,
   deliberate swipes in both directions, sideways chip scrolling, returning
   to the top and pull-to-refresh. See `NotamFilterScrollTest.kt`.
-- Update the affected user guide page in the same PR as screen changes.
+- Update the affected user guide page with screen changes when the behavior
+  has shipped. For unreleased features, draft the changes and include them
+  in the production release's guide review. Merging guide changes publishes them.
   Follow `docs/README.md` for full-resolution light and dark WebP screenshots.
   Restore the device theme and demo settings after capture. When sharing
   screenshots for review, provide accessible previews or links.
@@ -98,3 +100,79 @@ section of `docs/airports.md` for the user-facing behavior.
   verify the result. Fast-forward local `master` when safe. Report the PR,
   merge commit, verification results and any remaining local changes.
 - A merge does not authorize publishing an app release.
+
+## Release workflow
+
+Use the `flightintel-release` skill when available. Its helper scripts live
+under `scripts/` in the skill directory. Run them from the repository root.
+Limit work to the requested phases. A review is read-only. Guide-only work
+does not include a version bump, Play changes, tagging or release creation.
+
+### Scope and version
+
+1. Fetch remote refs and tags. For a new candidate, start from current
+   `origin/master` in a clean checkout. Identify the previous confirmed
+   production tag and exact target commit. For an existing release, verify
+   its tag against the release record and exclude later changes.
+2. Run `python3 <skill-dir>/scripts/release_scope.py <previous-tag> <target-ref>`.
+   Inspect the first-parent history, PRs and diffs. Summarize user-visible
+   changes, fixes, readiness and affected guide pages.
+3. In root `build.gradle.kts`, `versionName` uses `YY.MM.xx`. The first two
+   parts follow the FAA data cycle and the last is the running release number.
+   Confirm unclear cycle transitions. Remove dots for `versionCode`, e.g.
+   `26.12.07` gives `261207`. Check for conflicts across Play tracks.
+   Use a separate version bump branch and PR.
+
+### Build and verify
+
+1. Build from the exact merged version commit. Run the debug tests and build
+   above, exercise changed screens and run `./gradlew bundleRelease` with
+   local signing configured. Verify the AAB with `jarsigner -verify` and
+   confirm package `com.nadmm.airports`, version name and code. Record the
+   commit and bundle SHA-256. Keep the matching R8 mapping from
+   `build/outputs/mapping/release/mapping.txt` with the artifact.
+2. Before upload, check the minified bundle from that checkout with
+   `python3 <skill-dir>/scripts/check_notam_dex.py <release.aab> --dexdump <sdk>/build-tools/<version>/dexdump`.
+   Investigate failures involving the Gson NOTAM model, constructor or field
+   names before shipping.
+3. Smoke-test the minified build on an emulator or internal test device.
+   Force a refresh at a busy airport. Verify meaningful NOTAM IDs, text and
+   dates with no cached-data warning. Record the variant tested.
+4. Draft en-US Play notes of at most 500 characters. For GitHub, use **New**
+   and **Fixes** where applicable, bold topics, PR numbers and a link to the
+   [user guide](https://nhasan.github.io/FlightIntel/).
+
+### Google Play
+
+- Obtain explicit approval for the exact version, action, track and production
+  rollout percentage before uploading or releasing. Suggest 20% for a staged
+  launch if unspecified. Testing approval covers only the named track.
+  Change, halt or resume an existing rollout only when requested.
+- Use the configured Android Publisher service account through Google's auth
+  library. Keep publishing credentials separate from read-only vitals access.
+  Never print, copy or commit keys or tokens.
+- Prefer promoting an existing verified version code. For a new upload, use
+  one Play edit. Inspect current tracks, upload the signed AAB and matching
+  mapping, set the approved track, status, rollout and notes, then validate
+  before committing. Preserve unrelated releases, edits and store settings.
+- On definite failure discard only this operation's uncommitted edit. If
+  commit status is unclear, check Play before retrying. Verify the actual
+  track, version, rollout and review status. Report pending review separately
+  from availability. Check version-specific crashes and ANRs as data arrives.
+
+### After production launch
+
+1. Once production availability is confirmed, including staged launches,
+   tag the exact build commit with a lightweight `vYY.MM.xx` tag. As part of
+   an authorized release, push the tag and create the matching GitHub release
+   marked Latest. Reuse matching records. Stop on conflicts and never move a
+   published tag silently.
+2. Review the guide for every production release. Use a separate docs branch
+   from current `master` and describe only the shipped revision. Update affected
+   pages, settings, navigation and paired screenshots from the matching app.
+   If nothing changed for users, report that and skip an empty PR.
+3. Run the strict guide build above and inspect pages, links and both themes.
+   After the docs PR merges, verify `.github/workflows/docs.yml` for the merge
+   commit and check the affected pages and images on the live guide.
+4. Report version, build commit, track, rollout, test results, release links,
+   docs PR, live verification and outstanding steps as applicable.
