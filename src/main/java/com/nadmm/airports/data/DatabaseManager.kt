@@ -595,8 +595,13 @@ class DatabaseManager private constructor(private val context: Context) {
         const val LOCATION_ID = "LOCATION_ID"
     }
 
-    fun getDatabaseFile(dbName: String): File =
-        SystemUtils.getExternalFile(context, "databases", dbName)
+    // Android can report mounted storage before the app's primary directory is ready.
+    // Resolve it on each attempt so a retry uses the original database files.
+    val databaseDirectory: File?
+        get() {
+            if (!SystemUtils.isExternalStorageAvailable) return null
+            return context.getExternalFilesDir("databases")?.takeIf { it.isDirectory }
+        }
 
     val catalogDb: SQLiteDatabase
         get() = catalogDbHelper.writableDatabase
@@ -675,13 +680,15 @@ class DatabaseManager private constructor(private val context: Context) {
 
     fun removeFromFavoriteWx(facilityId: String) = removeFavorite(FAVORITE_WX, facilityId)
 
-    /** Opens, read-only, the current database of each type in the catalog. */
+    /** Returns false if storage is unavailable, distinct from an empty catalog. */
     @Synchronized
-    fun openDatabases() {
+    fun openDatabases(): Boolean {
+        val directory = databaseDirectory ?: return false
+        if (databases.isNotEmpty()) return true
         currentFromCatalog?.use { c ->
             while (c.moveToNext()) {
                 val type = c.getString(c.getColumnIndexOrThrow(Catalog.TYPE))
-                val dbFile = getDatabaseFile(c.getString(c.getColumnIndexOrThrow(Catalog.DB_NAME)))
+                val dbFile = File(directory, c.getString(c.getColumnIndexOrThrow(Catalog.DB_NAME)))
                 Log.i(TAG, "Opening db type=$type, path=${dbFile.path}")
                 try {
                     databases[type] = SQLiteDatabase.openDatabase(dbFile.path, null,
@@ -691,6 +698,7 @@ class DatabaseManager private constructor(private val context: Context) {
                 }
             }
         }
+        return true
     }
 
     /**

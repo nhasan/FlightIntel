@@ -147,10 +147,15 @@ class DownloadFragment : FragmentBase() {
             availableData.remove(data)
             updateDownloadList()
         }
-        withContext(Dispatchers.IO) {
+        val storageAvailable = withContext(Dispatchers.IO) {
             cleanupExpiredData()
             dbManager.closeDatabases()
             dbManager.openDatabases()
+        }
+        if (!storageAvailable) {
+            startActivity(Intent(requireContext(), ExternalStorageActivity::class.java))
+            requireActivity().finish()
+            return
         }
         UiUtils.showToast(requireContext(), "Data installation completed successfully")
         updateDownloadList()
@@ -159,7 +164,11 @@ class DownloadFragment : FragmentBase() {
     private fun downloadData(data: DataInfo): Boolean {
         val context = context ?: return false
         return try {
-            val dbFile = dbManager.getDatabaseFile(data.fileName)
+            val directory = dbManager.databaseDirectory ?: run {
+                UiUtils.showToast(context, context.getString(R.string.database_storage_unavailable))
+                return false
+            }
+            val dbFile = File(directory, data.fileName)
             val receiver = object : ResultReceiver(mainHandler) {
                 override fun onReceiveResult(resultCode: Int, resultData: Bundle) {
                     val progress = resultData.getLong(NetworkUtils.CONTENT_PROGRESS)
@@ -216,6 +225,7 @@ class DownloadFragment : FragmentBase() {
     }
 
     private fun deleteAllData(): Boolean {
+        val directory = dbManager.databaseDirectory ?: return false
         var ok = true
         // Make sure all the databases to delete are closed
         dbManager.closeDatabases()
@@ -224,9 +234,13 @@ class DownloadFragment : FragmentBase() {
             while (c.moveToNext()) {
                 val id = c.getInt(c.getColumnIndexOrThrow(BaseColumns._ID))
                 val dbName = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Catalog.DB_NAME))
+                val file = File(directory, dbName)
+                if (!directory.isDirectory || (file.exists() && !file.delete())) {
+                    ok = false
+                    continue
+                }
                 val rows = catalogDb.delete(DatabaseManager.Catalog.TABLE_NAME, "_id=?", arrayOf(id.toString()))
                 if (rows != 1) ok = false
-                dbManager.getDatabaseFile(dbName).takeIf { it.exists() }?.delete()
             }
         }
         return ok
@@ -335,6 +349,7 @@ class DownloadFragment : FragmentBase() {
     }
 
     private fun cleanupExpiredData() {
+        val directory = dbManager.databaseDirectory ?: return
         val catalogDb = dbManager.catalogDb
         val now = Date()
         dbManager.allFromCatalog.use { c ->
@@ -344,7 +359,7 @@ class DownloadFragment : FragmentBase() {
                 if (end != null && end.after(now)) continue
                 val id = c.getInt(c.getColumnIndexOrThrow(BaseColumns._ID))
                 val dbName = c.getString(c.getColumnIndexOrThrow(DatabaseManager.Catalog.DB_NAME))
-                if (catalogDb.isOpen && dbManager.getDatabaseFile(dbName).delete()) {
+                if (catalogDb.isOpen && File(directory, dbName).delete()) {
                     catalogDb.delete(DatabaseManager.Catalog.TABLE_NAME, "${BaseColumns._ID}=?",
                         arrayOf(id.toString()))
                 }
