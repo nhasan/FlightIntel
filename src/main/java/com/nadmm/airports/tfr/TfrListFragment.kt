@@ -18,202 +18,202 @@
  */
 package com.nadmm.airports.tfr
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.os.BundleCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.preference.PreferenceManager
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.MenuProvider
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.FragmentBase
-import com.nadmm.airports.databinding.TfrListViewBinding
+import com.nadmm.airports.R
+import com.nadmm.airports.databinding.TfrFiltersBinding
+import com.nadmm.airports.databinding.TfrListItemBinding
 import com.nadmm.airports.tfr.TfrList.Tfr
-import com.nadmm.airports.utils.CoroutineIntentService
-import com.nadmm.airports.utils.FilterChips
-import com.nadmm.airports.utils.ServiceStarter
-import com.nadmm.airports.utils.UiUtils
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
+import com.nadmm.airports.ui.composeView
+import com.nadmm.airports.utils.GeoUtils
 
-/**
- * Lists the current TFRs, with chips on top to filter them by state, center
- * and type. The filters are remembered from one visit to the next.
- */
+/** The drawer and Airport Info open the same tabs with different search scopes. */
 class TfrListFragment : FragmentBase() {
+    private val model: TfrListViewModel by viewModels()
+    override val scrollsAppBar = false
 
-    private var _binding: TfrListViewBinding? = null
-    private val binding get() = _binding!!
-    val recyclerView get() = binding.recyclerView
-
-    /** What a TFR can be filtered by, and where the choice is remembered. */
-    private enum class Field(val title: String, val prefKey: String) {
-        STATE("State", "tfr_filter_state"),
-        CENTER("Center", "tfr_filter_center"),
-        TYPE("Type", "tfr_filter_type");
-
-        fun keyOf(tfr: Tfr): String = when (this) {
-            STATE -> tfr.state
-            CENTER -> tfr.facility
-            TYPE -> tfr.type
-        }.orEmpty()
-    }
-
-    // Every current TFR, before filtering
-    private var allTfrs: List<Tfr> = emptyList()
-    private var filterChips: FilterChips? = null
-    private var filters: Map<Field, FilterChips.Filter> = emptyMap()
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
+        composeView {
+            val state by model.state.collectAsStateWithLifecycle()
+            TfrScreen(state)
+        }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setActionBarTitle("TFR List")
-        setActionBarSubtitle("Loading...")
-        setUpFilters()
-        requestTfrList(false)
+        setActionBarTitle(model.airport?.let { "TFRs near $it" } ?: "TFR List", "Loading…")
+        requireActivity().addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                menu.add(R.string.refresh).apply {
+                    setIcon(R.drawable.ic_outline_refresh_24)
+                    setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+                    setOnMenuItemClickListener {
+                        model.refresh()
+                        true
+                    }
+                }
+            }
+            override fun onMenuItemSelected(menuItem: MenuItem) = false
+        }, viewLifecycleOwner)
+    }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                CoroutineIntentService.Events.events.filterIsInstance<Bundle>().collect { bundle ->
-                    val action = bundle.getString("ACTION")
-                    if (action == TfrService.ACTION_GET_TFR_LIST) {
-                        val tfrList = BundleCompat.getSerializable(
-                            bundle,
-                            TfrService.TFR_LIST,
-                            TfrList::class.java
-                        ) ?: return@collect
+    private fun open(tfr: Tfr) {
+        startActivity(Intent(requireContext(), TfrDetailActivity::class.java)
+            .putExtra(TfrListActivity.EXTRA_TFR, tfr))
+    }
 
-                        tfrList.entries.removeIf { it.isExpired }
-                        allTfrs = tfrList.entries
-                        showTfrs()
-                        isRefreshing = false
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun TfrScreen(state: TfrListState) {
+        var tab by rememberSaveable { mutableIntStateOf(0) }
+        var selection by rememberSaveable { mutableStateOf<String?>(null) }
+        val scroll = rememberLazyListState()
+        val rows = state.rows
+        val airport = model.airport
+        var visible by remember(rows) { mutableStateOf(rows.orEmpty()) }
+        val range = "within $TFR_RADIUS_NM NM"
+        LaunchedEffect(rows, visible, state.failed) {
+            setActionBarSubtitle(when {
+                rows == null -> if (state.failed) "Couldn't load TFRs" else "Loading…"
+                airport != null -> "${visible.size} ${if (visible.size == 1) "TFR" else "TFRs"} $range"
+                visible.size < rows.size -> "${visible.size} of ${rows.size} TFRs"
+                else -> "${rows.size} TFRs found"
+            })
+        }
+        Column(Modifier.fillMaxSize().windowInsetsPadding(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        )) {
+            PrimaryTabRow(selectedTabIndex = tab) {
+                listOf("List", "Map").forEachIndexed { index, title ->
+                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
+                }
+            }
+            if (airport == null && !rows.isNullOrEmpty()) key(rows) {
+                AndroidView(
+                    factory = {
+                        val binding = TfrFiltersBinding.inflate(layoutInflater)
+                        val filters = TfrFilters(binding, rows.map { it.tfr }) { matches ->
+                            visible = matches.map(::TfrRow)
+                        }
+                        visible = filters.matching().map(::TfrRow)
+                        binding.root
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (state.failed && rows != null) {
+                Text("Couldn't refresh. Showing previous results.", Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.error)
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    rows == null && state.loading -> CircularProgressIndicator()
+                    rows == null -> Text("Couldn't load TFRs. Tap Refresh to try again.")
+                    tab == 1 -> {
+                        TfrMap(activityBase, visible, airport, model.location, selection, { selection = it }, ::open)
+                        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                    }
+                    else -> PullToRefreshBox(state.loading, model::refresh, Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            state = scroll,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                        ) {
+                            if (visible.isEmpty()) item {
+                                val message = when {
+                                    airport != null -> "No TFRs $range of $airport"
+                                    rows.isEmpty() -> "No TFRs found"
+                                    else -> "No TFRs match the filters"
+                                }
+                                Text(message, Modifier.padding(16.dp))
+                            }
+                            items(visible) { row -> TfrListItem(activityBase, row, ::open) }
+                        }
                     }
                 }
             }
         }
     }
+}
 
-    override fun onDestroy() {
-        super.onDestroy()
-        recyclerView.adapter = null
+@Composable
+internal fun TfrListItem(activity: ActivityBase, row: TfrRow, open: (Tfr) -> Unit) {
+    AndroidView(
+        factory = { TfrListItemBinding.inflate(activity.layoutInflater).root },
+        modifier = Modifier.fillMaxWidth(),
+        onReset = { it.isPressed = false },
+        update = { TfrListItemBinding.bind(it).showTfr(activity, row.tfr, row.distance, open) },
+    )
+}
+
+private val TfrRow.distance: String?
+    get() = nearby?.let {
+        if (it.distanceNm == 0.0) "Over airport"
+        else "%.1f NM %s".format(it.distanceNm, GeoUtils.getCardinalDirection(it.bearing.toFloat()))
     }
 
-    @SuppressLint("SetTextI18n")
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View {
-        super.onCreateView(inflater, container, savedInstanceState)
-
-        _binding = TfrListViewBinding.inflate(inflater, container, false)
-
-        recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        UiUtils.setupWindowInsetsListener(recyclerView)
-
-        return binding.root
+private fun TfrListItemBinding.showTfr(
+    activity: ActivityBase,
+    tfr: Tfr,
+    distance: String?,
+    open: (Tfr) -> Unit,
+) {
+    tfrAgency.text = tfr.notamId?.substringBefore(' ', "")
+    tfrName.text = listOfNotNull(tfr.notamId, tfr.name).distinct().joinToString(" - ")
+    tfrLocation.text = tfr.formatLocation()
+    tfrDistance.text = distance
+    tfrTime.text = tfr.formatTimeRange(activity)
+    tfrActive.text = when {
+        tfr.isExpired -> "Expired"
+        tfr.isActive -> "Active"
+        else -> "Inactive"
     }
-
-    override fun isRefreshable(): Boolean {
-        return true
-    }
-
-    override fun requestDataRefresh() {
-        requestTfrList(true)
-    }
-
-    fun onRecyclerItemClick(tfr: Tfr) {
-        val activity = Intent(activity, TfrDetailActivity::class.java)
-        activity.putExtra(TfrListActivity.EXTRA_TFR, tfr)
-        startActivity(activity)
-    }
-
-    private fun requestTfrList(force: Boolean) {
-        val service = Intent(activity, TfrService::class.java)
-        service.action = TfrService.ACTION_GET_TFR_LIST
-        service.putExtra(TfrService.FORCE_REFRESH, force)
-        ServiceStarter.start(requireActivity(), service)
-    }
-
-    private fun setUpFilters() {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
-        val bar = FilterChips(binding.tfrFilters, binding.tfrFilterChips, prefs) { showTfrs() }
-        filters = mapOf(
-            Field.STATE to binding.tfrFilterState,
-            Field.CENTER to binding.tfrFilterCenter,
-            Field.TYPE to binding.tfrFilterType,
-        ).mapValues { (field, chip) ->
-            bar.add(bar.Filter(chip, field.title, field.prefKey,
-                label = { label(field, it) },
-                allCount = { allTfrs.count { matches(it, except = field) } },
-                choices = { choices(field) }))
-        }
-        filterChips = bar
-        bar.update()
-    }
-
-    /** The values of [field] among the TFRs the other filters let through. */
-    private fun choices(field: Field): List<FilterChips.Choice> {
-        val counts = allTfrs.filter { matches(it, except = field) }
-            .groupingBy { field.keyOf(it) }.eachCount()
-        // Alphabetical, with no center or an unknown value last
-        return counts.keys.sortedWith(compareBy(
-            { label(field, it) in setOf(NO_VALUE_CENTER, NO_VALUE) },
-            { label(field, it).lowercase() }))
-            .map { FilterChips.Choice(it, label(field, it), counts[it]) }
-    }
-
-    private fun matches(tfr: Tfr, except: Field? = null): Boolean =
-        filters.all { (field, filter) ->
-            field == except || filter.value == null || field.keyOf(tfr) == filter.value
-        }
-
-    /** How a filter value reads on its chip and in its menu. */
-    private fun label(field: Field, key: String): String = when {
-        field == Field.CENTER && (key.isEmpty() || key == NO_CENTER) -> NO_VALUE_CENTER
-        field == Field.CENTER ->
-            allTfrs.firstOrNull { it.facility == key && !it.facilityName.isNullOrBlank() }
-                ?.facilityName ?: key
-        key.isEmpty() -> NO_VALUE
-        else -> key
-    }
-
-    @SuppressLint("SetTextI18n")
-    private fun showTfrs() {
-        filterChips?.update()
-        val shown = allTfrs.filter { matches(it) }
-        val total = allTfrs.size
-        binding.tfrFilters.visibility = if (total > 0) View.VISIBLE else View.GONE
-        setActionBarSubtitle(when {
-            total == 0 -> ""
-            shown.size < total -> "${shown.size} of $total TFRs"
-            else -> "$total TFRs found"
-        })
-        if (shown.isNotEmpty()) {
-            setListShown(true)
-        } else {
-            binding.tfrListEmpty.text = if (total == 0) "No TFRs found" else "No TFRs match the filters"
-            setListShown(false)
-        }
-        recyclerView.adapter = TfrRecyclerViewAdapter(activityBase, shown, ::onRecyclerItemClick)
-    }
-
-    private fun setListShown(show: Boolean) {
-        if (show) {
-            binding.tfrListEmpty.visibility = View.GONE
-            binding.recyclerView.visibility = View.VISIBLE
-        } else {
-            binding.tfrListEmpty.visibility = View.VISIBLE
-            binding.recyclerView.visibility = View.GONE
-        }
-    }
-
-    companion object {
-        // What the TFR list has for the facility of TFRs with no center, such
-        // as those nationwide
-        private const val NO_CENTER = "Not"
-        // Labels for TFRs with no center, or no state or type
-        private const val NO_VALUE_CENTER = "None"
-        private const val NO_VALUE = "Unknown"
-    }
+    tfrType.text = tfr.type
+    tfrAltitudes.text = tfr.formatAltitudeRange()
+    root.setOnClickListener { open(tfr) }
 }

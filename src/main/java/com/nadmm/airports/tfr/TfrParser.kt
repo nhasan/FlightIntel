@@ -42,19 +42,20 @@ class TfrParser {
     fun parse(xml: File, tfrList: TfrList) {
         try {
             tfrList.fetchTime = xml.lastModified()
-            val input = InputSource(FileReader(xml))
             val factory = SAXParserFactory.newInstance()
             val parser = factory.newSAXParser()
             val handler = TfrHandler(tfrList)
             val xmlReader = parser.xmlReader
             xmlReader.contentHandler = handler
-            xmlReader.parse(input)
+            FileReader(xml).use { xmlReader.parse(InputSource(it)) }
+            tfrList.isValid = handler.hasList
             tfrList.entries.sort()
         } catch (ignored: Exception) {
         }
     }
 
     private inner class TfrHandler(private val tfrList: TfrList) : DefaultHandler() {
+        var hasList = false
         private var tfr: Tfr = Tfr()
         private val text: StringBuilder
         private var shapeMinAlt: TfrList.Altitude? = null
@@ -73,6 +74,7 @@ class TfrParser {
             attributes: Attributes
         ) {
             if (qName.uppercase() == "TFRLIST") {
+                hasList = true
                 tfrList.fetchTime = parseDateTime(attributes.getValue("timestamp"))
             } else if (qName.uppercase() == "TFR") {
                 tfr = Tfr()

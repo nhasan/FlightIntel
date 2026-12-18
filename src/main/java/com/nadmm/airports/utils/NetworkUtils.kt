@@ -51,7 +51,6 @@ object NetworkUtils {
      */
     class NoContentException : Exception("Data not available")
 
-    private val sBuffer = ByteArray(8 * 1024)
     const val CONTENT_PROGRESS = "CONTENT_PROGRESS"
     const val CONTENT_LENGTH = "CONTENT_LENGTH"
     const val CONTENT_NAME = "CONTENT_NAME"
@@ -190,11 +189,12 @@ object NetworkUtils {
             } else {
                 `in`
             }
-            val chunk = max(length / 50, sBuffer.size.toLong())
+            val buffer = ByteArray(8 * 1024)
+            val chunk = max(length / 50, buffer.size.toLong())
             var last: Long = 0
             var count: Int
-            while (f!!.read(sBuffer).also { count = it } != -1) {
-                out.write(sBuffer, 0, count)
+            while (f!!.read(buffer).also { count = it } != -1) {
+                out.write(buffer, 0, count)
                 if (receiver != null) {
                     val current = `in`.byteCount.toLong()
                     val delta = current - last
@@ -293,11 +293,12 @@ object NetworkUtils {
             } else {
                 `in`
             }
-            val chunk = max(length / 50, sBuffer.size)
+            val buffer = ByteArray(8 * 1024)
+            val chunk = max(length / 50, buffer.size)
             var last = 0
             var count = 0
-            while (f!!.read(sBuffer).also { count = it } != -1) {
-                out.write(sBuffer, 0, count)
+            while (f!!.read(buffer).also { count = it } != -1) {
+                out.write(buffer, 0, count)
                 progress?.let { progress ->
                     val current = `in`.byteCount
                     val delta = current - last

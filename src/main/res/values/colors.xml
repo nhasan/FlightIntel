@@ -27,6 +27,8 @@
     <color name="blue_600">#1e88e5</color>
     <color name="blue_800">#1565c0</color>
 
+    <color name="dashed_line">@color/blue_300</color>
+
     <!-- What a TFR or NOTAM covers, on its map -->
     <color name="red_700">#d32f2f</color>
 

@@ -187,7 +187,7 @@ class NotamMapFragment : FragmentBase() {
                 map.overlays.add(0, Polyline(map).apply {
                     setPoints(listOf(from.position.geoPoint(), target.geoPoint()))
                     // Lighter than the airport and the label, so the line stays in the background
-                    outlinePaint.color = ContextCompat.getColor(requireContext(), R.color.blue_300)
+                    outlinePaint.color = ContextCompat.getColor(requireContext(), R.color.dashed_line)
                     outlinePaint.strokeWidth = OFFSET_LINE_DP * density
                     outlinePaint.pathEffect = DashPathEffect(floatArrayOf(8 * density, 6 * density), 0f)
                     infoWindow = null

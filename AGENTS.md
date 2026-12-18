@@ -21,6 +21,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Reuse `FragmentColumn` or `MenuList` where they fit. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
   Use the shared theme for light and dark colors and tablet typography.
+- Always use `R.color.dashed_line` for dashed lines and outlines, including
+  NOTAM reference lines and TFR radius circles.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
   controls in `rememberSaveable` where appropriate and key per-card state by
   stable item ID. Keep business logic testable outside Compose.
