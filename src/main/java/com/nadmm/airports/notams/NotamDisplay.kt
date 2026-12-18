@@ -428,7 +428,7 @@ object NotamDisplay {
     }
 
     /**
-     * Starts in 3 h, Ends in 40 min, Permanent or In effect; for one with a
+     * Starts in 3 h, Permanent or In effect; for one with a
      * schedule that's understood, Active for 2 h, or Next in 3 h
      */
     fun status(item: NotamItem, now: Instant): String = when {
@@ -436,14 +436,36 @@ object NotamDisplay {
         item.activity != null -> item.activity.windowAt(now).let { w ->
             when {
                 w == null -> "Not active again"
-                w.contains(now) -> "Active for ${duration(Duration.between(now, w.end))}"
+                w.contains(now) -> "Active for ${remainingTime(Duration.between(now, w.end))}"
                 else -> "Next in ${duration(Duration.between(now, w.start))}"
             }
         }
         item.end == null -> "Permanent"
-        Duration.between(now, item.end) <= Duration.ofDays(1) -> "Ends in ${duration(Duration.between(now, item.end))}"
         else -> "In effect"
     }
+
+    /** Show final expiration separately from any recurring schedule. Keep shared text absolute. */
+    fun expirationLabel(item: NotamItem, now: Instant): String? {
+        val end = item.end?.takeIf { it.isAfter(now) } ?: return null
+        val remaining = Duration.between(now, end)
+        if (remaining >= Duration.ofDays(30)) return null
+        val label = if (item.estimatedEnd) "Est. end in" else "Ends in"
+        return "$label ${remainingTime(remaining)}"
+    }
+
+    private fun remainingTime(left: Duration): String =
+        when {
+            left.toDays() > 0 -> {
+                val hours = left.toHours() % 24
+                "${left.toDays()} d" + if (hours > 0) " $hours h" else ""
+            }
+            left.toHours() > 0 -> {
+                val minutes = left.toMinutes() % 60
+                "${left.toHours()} h" + if (minutes > 0) " $minutes min" else ""
+            }
+            left.toMinutes() > 0 -> "${left.toMinutes()} min"
+            else -> "<1 min"
+        }
 
     /** 40 min under an hour, 5 h under a day, then 1 d, 3 d; rounded down, at least 1 min */
     fun duration(d: Duration): String = when {

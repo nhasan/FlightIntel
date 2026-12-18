@@ -430,6 +430,9 @@ private fun NotamCard(
                         if (upcoming) colors.tertiaryContainer else colors.secondaryContainer,
                         if (upcoming) colors.onTertiaryContainer else colors.onSecondaryContainer,
                     )
+                    NotamDisplay.expirationLabel(item, now)?.let {
+                        Badge(it, colors.surfaceContainerHighest, colors.onSurfaceVariant)
+                    }
                 }
                 SelectionContainer {
                     val text = remember(item.text, showRaw) {

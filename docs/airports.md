@@ -321,7 +321,9 @@ or taxiway and the ICAO number. Badges flag restrictions such as **Closure**
 and **Out of service**. Look for **Unverified** on reports that still need
 confirmation.
 
-Timing badges use the time you selected. A scheduled notice might say
+Timing badges use the time you selected. When fewer than 30 days remain,
+**Ends in** or **Est. end in** shows the time until final expiration.
+A scheduled notice might also show the current or next window, such as
 *Active for 2 h* or *Next in 3 h*. If FlightIntel can't interpret the
 schedule, it shows **Check schedule** and the original schedule. Such a
 notice can appear under **Active** throughout its effective period. Read
