@@ -244,9 +244,14 @@ class NotamDisplayTest {
     }
 
     @Test
-    fun newSinceTheLastVisit() {
-        assertEquals(emptySet<String>(), NotamDisplay.newKeys(null, setOf("a", "b")))
-        assertEquals(setOf("c"), NotamDisplay.newKeys(setOf("a", "b"), setOf("a", "c")))
+    fun changeFilters() {
+        val states = listOf(NotamChange.NEW, NotamChange.MODIFIED, null)
+        fun selected(fresh: Boolean, modified: Boolean) =
+            states.filter { NotamDisplay.matchesChange(it, fresh, modified) }
+        assertEquals(states, selected(false, false))
+        assertEquals(listOf(NotamChange.NEW), selected(true, false))
+        assertEquals(listOf(NotamChange.MODIFIED), selected(false, true))
+        assertEquals(listOf(NotamChange.NEW, NotamChange.MODIFIED), selected(true, true))
     }
 
     @Test

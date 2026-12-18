@@ -303,9 +303,11 @@ either `RWY` or `runway`. Combine the results with the filters below.
   **Preview**. The preview uses the notices already fetched.
 - Choose **Active** for notices that apply at the selected time or
   **Upcoming** for those due to start or resume later. **All** includes both.
-- Tap **New** for notices added since your last visit to this location,
-  **Closures & outages** for just those restrictions, or both. Swipe the row
-  sideways to choose a subject. Tap a selected filter again to turn it off.
+- Tap **New** for notices with identifiers you didn’t see on your last
+  visit, or **Modified** for notices with the same identifier but changed
+  content. Select both to see either kind of change.
+- Combine these with **Closures & outages** or swipe the row sideways to
+  choose a subject. Tap a selected filter again to turn it off.
 
 The filters scroll away with the notices. Swipe down anywhere in the list
 to bring them back without changing your selections.
@@ -316,6 +318,12 @@ choose. Tap **Now** to return to live time and keep your other filters.
 
 To start over, tap **All** while it's already selected. This clears the
 search and filters, returns to **Now** and opens any folded groups.
+
+The first visit to a location establishes a baseline. **Modified** can
+indicate a change to the text, effective dates, schedule or geographic
+limits. A new update timestamp alone doesn’t count. Refreshing keeps the
+comparison with your previous visit. FlightIntel keeps separate histories
+for airports and navaids and forgets each after 30 days without a visit.
 
 ### Reading a notice
 

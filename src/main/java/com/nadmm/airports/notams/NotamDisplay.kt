@@ -212,6 +212,8 @@ enum class NotamRestriction(val label: String, val serious: Boolean) {
     }
 }
 
+enum class NotamChange { NEW, MODIFIED }
+
 /** A NOTAM as the screen shows it */
 data class NotamItem(
     /** Tells NOTAMs apart, from one visit to the next */
@@ -578,7 +580,8 @@ object NotamDisplay {
         else -> String.format(Locale.US, "FL%03d", level)
     }
 
-    /** NOTAMs not seen on the last visit; none on the first */
-    fun newKeys(seenBefore: Set<String>?, current: Set<String>): Set<String> =
-        if (seenBefore == null) emptySet() else current - seenBefore
+    /** New and Modified are alternatives. With neither selected, show unchanged notices too. */
+    fun matchesChange(change: NotamChange?, fresh: Boolean, modified: Boolean): Boolean =
+        (!fresh && !modified) || (fresh && change == NotamChange.NEW) ||
+            (modified && change == NotamChange.MODIFIED)
 }

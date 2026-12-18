@@ -17,32 +17,81 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+@file:MustUseReturnValues
+
 package com.nadmm.airports.notams
 
 import android.content.Context
 import androidx.core.content.edit
-import java.util.concurrent.TimeUnit
+import java.security.MessageDigest
+import kotlin.time.Duration.Companion.days
 
-/**
- * The NOTAMs seen at each location on the last visit, so the next can
- * mark the new ones. A location not visited for [FORGET_AFTER_DAYS] is
- * forgotten.
- */
-class NotamSeenStore(context: Context) {
+private val whitespace = Regex("\\s+")
+
+/** Compare the published fields, independent of display settings, clock and feed timestamps. */
+internal fun Notam.fingerprint(): String {
+    val content = listOf(
+        text, icaoText, NotamDisplay.schedule(schedule), effectiveStart?.toInstant(),
+        effectiveEnd?.toInstant(), estimatedEnd == "Y", selectionCode, traffic,
+        minimumFL, maximumFL, coordinates, latitude, longitude, radius, location,
+    ).joinToString("\u0000") { field ->
+        if (field is String) field.trim().replace(whitespace, " ") else field?.toString().orEmpty()
+    }
+    return MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).toHexString()
+}
+
+/** Keep the comparison fixed for this visit, even as refreshes update the next visit's history. */
+internal class NotamVisit(
+    saved: Set<String>?,
+    private val save: (Set<String>) -> Unit,
+) {
+    // Older installations stored bare keys. Without a fingerprint we can only identify new notices.
+    private var baseline = saved?.associate { entry ->
+        entry.substringBefore('\t') to entry.substringAfter('\t', "")
+    }
+
+    fun compare(current: Map<String, String>, successful: Boolean): Map<String, NotamChange> {
+        val previous = baseline
+        if (successful) {
+            if (previous == null) {
+                baseline = current
+            } else if (previous.containsValue("")) {
+                // Fill missing fingerprints on upgrade without absorbing new IDs into this visit.
+                baseline = previous.mapValues { [key, hash] -> hash.ifEmpty { current[key].orEmpty() } }
+            }
+            save(current.mapTo(mutableSetOf()) { [key, hash] -> "$key\t$hash" })
+        }
+        if (previous == null) return emptyMap()
+        return buildMap {
+            for ([key, hash] in current) {
+                val old = previous[key]
+                when {
+                    old == null -> put(key, NotamChange.NEW)
+                    old.isNotEmpty() && old != hash -> put(key, NotamChange.MODIFIED)
+                }
+            }
+        }
+    }
+}
+
+internal class NotamSeenStore(context: Context) {
     private val prefs = context.getSharedPreferences("notams_seen", Context.MODE_PRIVATE)
+    private val retention = 30.days.inWholeMilliseconds
 
-    /** Null when [location] wasn't visited, or was forgotten */
-    fun seen(location: String): Set<String>? = prefs.getStringSet(IDS + location, null)?.toSet()
+    fun visit(location: String): NotamVisit {
+        val recent = prefs.getLong(TIME + location, 0) >= System.currentTimeMillis() - retention
+        val saved = if (recent) prefs.getStringSet(IDS + location, null) else null
+        return NotamVisit(saved) { entries -> save(location, entries) }
+    }
 
-    fun save(location: String, keys: Set<String>) {
+    private fun save(location: String, entries: Set<String>) {
         val now = System.currentTimeMillis()
-        val forgetBefore = now - TimeUnit.DAYS.toMillis(FORGET_AFTER_DAYS)
         val stale = prefs.all.keys
-            .filter { it.startsWith(TIME) && prefs.getLong(it, 0) < forgetBefore }
+            .filter { it.startsWith(TIME) && prefs.getLong(it, 0) < now - retention }
             .map { it.removePrefix(TIME) }
         prefs.edit {
             stale.forEach { remove(IDS + it); remove(TIME + it) }
-            putStringSet(IDS + location, keys)
+            putStringSet(IDS + location, entries)
             putLong(TIME + location, now)
         }
     }
@@ -50,6 +99,5 @@ class NotamSeenStore(context: Context) {
     companion object {
         private const val IDS = "ids_"
         private const val TIME = "time_"
-        private const val FORGET_AFTER_DAYS = 30L
     }
 }
