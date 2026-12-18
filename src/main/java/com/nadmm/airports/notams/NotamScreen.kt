@@ -195,6 +195,7 @@ private fun LoadedNotams(
     var presetHours by rememberSaveable { mutableStateOf<Int?>(null) }
     val now = preview?.let { Instant.ofEpochMilli(it) } ?: live
     var fresh by rememberSaveable { mutableStateOf(false) }
+    var modified by rememberSaveable { mutableStateOf(false) }
     var serious by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf(false) }
     if (picker) FlightPicker(now, zone ?: java.time.ZoneOffset.UTC, { picker = false }) {
@@ -205,7 +206,8 @@ private fun LoadedNotams(
     var filter by rememberSaveable { mutableStateOf(NotamFilter.ALL) }
     var chosenSubject by rememberSaveable { mutableStateOf<NotamSubject?>(null) }
     var folded by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    val current = remember(state.items, now) { NotamDisplay.current(state.items, now) }
+    (val items, val changes) = state
+    val current = remember(items, now) { NotamDisplay.current(items, now) }
     val subjects = remember(current) { current.map { it.subject }.distinct().sorted() }
     // None chosen once a refresh leaves none about it
     val subject = chosenSubject?.takeIf { it in subjects }
@@ -216,14 +218,16 @@ private fun LoadedNotams(
     }
     // Each chip counts what it would show, with the other row's choice
     val searched = remember(current, query) { current.filter { NotamDisplay.matches(it, query) } }
-    val candidates = searched.filter { (!fresh || it.key in state.newKeys) && (!serious || it.restriction?.serious == true) }
+    fun NotamItem.matchesChange() = NotamDisplay.matchesChange(changes[key], fresh, modified)
+    val candidates = searched.filter { it.matchesChange() && (!serious || it.restriction?.serious == true) }
     val ofSubject = candidates.filter { subject == null || it.subject == subject }
     val bySubject = candidates.filter { it.passes(filter) }.groupingBy { it.subject }.eachCount()
     val shown = ofSubject.filter { it.passes(filter) }
     val groups = remember(shown, now) { NotamDisplay.arrange(shown, now) }
     val timed = searched.filter { (subject == null || it.subject == subject) && it.passes(filter) }
-    val newCount = timed.count { it.key in state.newKeys && (!serious || it.restriction?.serious == true) }
-    val seriousCount = timed.count { it.restriction?.serious == true && (!fresh || it.key in state.newKeys) }
+    val changeCounts = timed.filter { !serious || it.restriction?.serious == true }
+        .groupingBy { changes[it.key] }.eachCount()
+    val seriousCount = timed.count { it.restriction?.serious == true && it.matchesChange() }
 
     NotamList(
         state, zone, groups, current.isEmpty(), folded, { folded = it }, listState, now,
@@ -253,6 +257,7 @@ private fun LoadedNotams(
                         // Only a second tap on All clears the other filters.
                         if (option == NotamFilter.ALL && filter == NotamFilter.ALL) {
                             fresh = false
+                            modified = false
                             serious = false
                             chosenSubject = null
                             presetHours = null
@@ -267,7 +272,10 @@ private fun LoadedNotams(
             }
         }
         ChipRow {
-            FilterChip(fresh, { fresh = !fresh }, { Text("New $newCount") })
+            FilterChip(fresh, { fresh = !fresh }, { Text("New ${changeCounts[NotamChange.NEW] ?: 0}") })
+            FilterChip(modified, { modified = !modified }, {
+                Text("Modified ${changeCounts[NotamChange.MODIFIED] ?: 0}")
+            })
             FilterChip(serious, { serious = !serious }, { Text("Closures & outages $seriousCount") })
             if (subjects.size > 1) {
                 subjects.forEach { category ->
@@ -360,7 +368,7 @@ private fun NotamList(
                 items(items, key = { it.key }) { item ->
                     NotamCard(
                         item = item,
-                        isNew = item.key in state.newKeys,
+                        change = state.changes[item.key],
                         location = state.location,
                         zone = zone,
                         now = now,
@@ -402,7 +410,7 @@ private fun GroupHeader(title: String, count: Int, open: Boolean, onToggle: () -
 @Composable
 private fun NotamCard(
     item: NotamItem,
-    isNew: Boolean,
+    change: NotamChange?,
     location: String,
     zone: ZoneId?,
     now: Instant,
@@ -439,7 +447,11 @@ private fun NotamCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isNew) Badge("New", colors.primary, colors.onPrimary)
+                    when (change) {
+                        NotamChange.NEW -> Badge("New", colors.primary, colors.onPrimary)
+                        NotamChange.MODIFIED -> Badge("Modified", colors.onTertiaryContainer, colors.tertiaryContainer)
+                        null -> Unit
+                    }
                     // Not confirmed by the airport: a caution, as a closure is
                     if (item.unverified) Badge("Unverified", colors.errorContainer, colors.onErrorContainer)
                     item.restriction?.let {

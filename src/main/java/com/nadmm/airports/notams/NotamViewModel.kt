@@ -22,10 +22,12 @@ package com.nadmm.airports.notams
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 
@@ -35,15 +37,15 @@ sealed interface NotamState {
 
     /**
      * [items] at [location], as of [fetchedAt]. [zone] is the location's
-     * time zone, when it's known, for local times. [newKeys] are those not seen on the last
-     * visit. [error] says why they couldn't be refreshed, when they couldn't.
+     * time zone, when it's known, for local times. [changes] compares each NOTAM
+     * with the previous visit. [error] says why they couldn't be refreshed, when they couldn't.
      */
     data class Loaded(
         val location: String,
         val items: List<NotamItem>,
         val fetchedAt: Instant,
         val zone: ZoneId?,
-        val newKeys: Set<String>,
+        val changes: Map<String, NotamChange>,
         val error: String?,
     ) : NotamState
 
@@ -63,8 +65,7 @@ class NotamViewModel(application: Application) : AndroidViewModel(application) {
     private var location: String? = null
     private var zone: ZoneId? = null
     private var subjects: Set<NotamSubject>? = null
-    // What was seen before this screen opened, so its new NOTAMs stay new while it's open
-    private var seenBefore: Set<String>? = null
+    private lateinit var visit: NotamVisit
 
     /**
      * Shows the NOTAMs at [location], only those about [subjects] when given.
@@ -75,7 +76,7 @@ class NotamViewModel(application: Application) : AndroidViewModel(application) {
         this.location = location
         this.zone = zone
         this.subjects = subjects
-        seenBefore = seenStore.seen(seenKey)
+        visit = seenStore.visit(seenKey)
         load(force = false)
     }
 
@@ -93,6 +94,7 @@ class NotamViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun load(force: Boolean) {
         val location = location ?: return
+        if (_refreshing.value) return
         val subjects = subjects
         // Without NOTAMs on screen, a try again shows the screen's own progress
         if (_state.value is NotamState.Failed) _state.value = NotamState.Loading
@@ -103,17 +105,24 @@ class NotamViewModel(application: Application) : AndroidViewModel(application) {
                     // NOTAMs already shown stay, with the reason they couldn't be refreshed
                     (_state.value as? NotamState.Loaded)?.copy(error = result.error) ?: NotamState.Failed(result.error)
                 is NotamResult.Loaded -> {
-                    val items = result.notams.map { NotamItem.from(it, location) }
-                        .filter { subjects == null || it.subject in subjects }
-                    val keys = items.map { it.key }.toSet()
-                    seenStore.save(seenKey, keys)
+                    (val notams, val fetchedAt, val error) = result
+                    val [items, fingerprints] = withContext(Dispatchers.Default) {
+                        val fingerprints = mutableMapOf<String, String>()
+                        val items = notams.mapNotNull { notice ->
+                            val item = NotamItem.from(notice, location)
+                            if (subjects != null && item.subject !in subjects) return@mapNotNull null
+                            fingerprints[item.key] = notice.fingerprint()
+                            item
+                        }
+                        items to fingerprints
+                    }
                     NotamState.Loaded(
                         location = location,
                         items = items,
-                        fetchedAt = result.fetchedAt,
+                        fetchedAt = fetchedAt,
                         zone = zone,
-                        newKeys = NotamDisplay.newKeys(seenBefore, keys),
-                        error = result.error,
+                        changes = visit.compare(fingerprints, successful = error == null),
+                        error = error,
                     )
                 }
             }
