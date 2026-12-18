@@ -29,7 +29,6 @@ import androidx.activity.viewModels
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,8 +47,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +70,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
@@ -202,20 +200,41 @@ private sealed interface Line {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChecklistScreen(model: ChecklistViewModel, onBack: () -> Unit, onEdit: () -> Unit, onMissing: () -> Unit) {
-    if (model.missing) {
+    ChecklistScreen(
+        checklist = model.checklist,
+        missing = model.missing,
+        onToggle = model::toggle,
+        onResetSection = model::resetSection,
+        onResetAll = model::resetAll,
+        onBack = onBack,
+        onEdit = onEdit,
+        onMissing = onMissing
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChecklistScreen(
+    checklist: StoredChecklist?,
+    missing: Boolean,
+    onToggle: (Long, Long) -> Unit,
+    onResetSection: (Long) -> Unit,
+    onResetAll: () -> Unit,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onMissing: () -> Unit
+) {
+    if (missing) {
         LaunchedEffect(Unit) { onMissing() }
         return
     }
-    val checklist = model.checklist
     val kinds = checklist?.let { c -> SectionKind.entries.filter { kind -> c.sections.any { it.kind == kind } } }
         ?: emptyList()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val pagerState = rememberPagerState { kinds.size }
     val scope = rememberCoroutineScope()
-    var menu by remember { mutableStateOf(false) }
     var confirmResetAll by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -235,17 +254,9 @@ fun ChecklistScreen(model: ChecklistViewModel, onBack: () -> Unit, onEdit: () ->
                             Icon(painterResource(R.drawable.ic_outline_edit_24),
                                 contentDescription = stringResource(R.string.checklist_edit))
                         }
-                        Box {
-                            IconButton(onClick = { menu = true }) {
-                                Icon(painterResource(R.drawable.ic_outline_more_vert_24),
-                                    contentDescription = "More options")
-                            }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.checklist_reset_all)) },
-                                    onClick = { menu = false; confirmResetAll = true },
-                                )
-                            }
+                        IconButton(onClick = { confirmResetAll = true }, enabled = checklist != null) {
+                            Icon(painterResource(R.drawable.ic_outline_restart_alt_24),
+                                contentDescription = stringResource(R.string.checklist_reset_all))
                         }
                     },
                     scrollBehavior = scrollBehavior,
@@ -268,7 +279,7 @@ fun ChecklistScreen(model: ChecklistViewModel, onBack: () -> Unit, onEdit: () ->
     ) { padding ->
         if (checklist == null) return@Scaffold
         HorizontalPager(pagerState, Modifier.padding(top = padding.calculateTopPadding())) { page ->
-            ChecklistTab(model, checklist.sections.filter { it.kind == kinds[page] }, kinds[page])
+            ChecklistTab(checklist.sections.filter { it.kind == kinds[page] }, kinds[page], onToggle, onResetSection)
         }
     }
 
@@ -279,7 +290,7 @@ fun ChecklistScreen(model: ChecklistViewModel, onBack: () -> Unit, onEdit: () ->
             confirmButton = {
                 TextButton(onClick = {
                     confirmResetAll = false
-                    model.resetAll()
+                    onResetAll()
                 }) { Text(stringResource(R.string.checklist_reset_all)) }
             },
             dismissButton = {
@@ -291,7 +302,12 @@ fun ChecklistScreen(model: ChecklistViewModel, onBack: () -> Unit, onEdit: () ->
 
 /** One tab of a checklist: its sections, each a group of items, then a reminder. */
 @Composable
-private fun ChecklistTab(model: ChecklistViewModel, sections: List<StoredSection>, kind: SectionKind) {
+private fun ChecklistTab(
+    sections: List<StoredSection>,
+    kind: SectionKind,
+    onToggle: (Long, Long) -> Unit,
+    onResetSection: (Long) -> Unit
+) {
     // The sections collapsed to their headings, kept across a rotation. All
     // start collapsed but the first with items left to check, where the
     // pilot picks up
@@ -304,26 +320,24 @@ private fun ChecklistTab(model: ChecklistViewModel, sections: List<StoredSection
     val nextId = if (kind != SectionKind.NORMAL) null
         else sections.firstNotNullOfOrNull { s -> s.items.firstOrNull { !it.checked }?.id }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-
-    // Shows the next item, opening its section if it's collapsed, so the
-    // item to do next is never hidden. A [finished] section, the one just
-    // completed, folds away as the next one opens
-    fun showNext(next: Long?, finished: Long? = null) {
-        next ?: return
-        val section = sections.firstOrNull { s -> s.items.any { it.id == next } } ?: return
-        collapsed = collapsed - section.id + setOfNotNull(finished?.takeIf { it != section.id })
-        val shown = lines(sections, collapsed)
-        scope.launch { scrollToNext(listState, shown, next) }
-    }
-
-    // Show the next item when the tab first opens, though not again after a rotation
+    // Resolve the next item after the view model has supplied the updated sections.
+    var changedSection by remember { mutableStateOf<Long?>(null) }
     var scrolled by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!scrolled) {
-            scrolled = true
-            scrollToNext(listState, rows, nextId)
+    LaunchedEffect(sections) {
+        val changed = changedSection
+        changedSection = null
+        if (changed == null) {
+            if (!scrolled) {
+                scrolled = true
+                scrollToNext(listState, rows, nextId)
+            }
+            return@LaunchedEffect
         }
+        val next = nextId ?: return@LaunchedEffect
+        val target = sections.first { section -> section.items.any { it.id == next } }
+        val finished = sections.firstOrNull { it.id == changed && it.items.all { item -> item.checked } }
+        collapsed = (collapsed + setOfNotNull(finished?.id)) - target.id
+        scrollToNext(listState, lines(sections, collapsed), next)
     }
 
     LazyColumn(
@@ -344,19 +358,14 @@ private fun ChecklistTab(model: ChecklistViewModel, sections: List<StoredSection
                         collapsed = if (id in collapsed) collapsed - id else collapsed + id
                     },
                     onReset = {
-                        model.resetSection(row.section.id)
-                        showNext(nextItem(model, kind))
+                        changedSection = row.section.id
+                        onResetSection(row.section.id)
                     },
                     modifier = animate,
                 )
                 is Line.Item -> ItemRow(row, isNext = row.item.id == nextId, modifier = animate, onToggle = {
-                    model.toggle(row.sectionId, row.item.id)
-                    if (!row.item.checked) {
-                        // Checking this item may have finished its section
-                        val done = model.checklist?.sections?.firstOrNull { it.id == row.sectionId }
-                            ?.items?.all { it.checked } == true
-                        showNext(nextItem(model, kind), finished = row.sectionId.takeIf { done })
-                    }
+                    changedSection = row.sectionId.takeUnless { row.item.checked }
+                    onToggle(row.sectionId, row.item.id)
                 })
                 Line.Footer -> Text(
                     "Verify every checklist against your aircraft's POH or AFM.",
@@ -381,12 +390,6 @@ private fun lines(sections: List<StoredSection>, collapsed: Set<Long>): List<Lin
 }
 
 private val CollapsedSaver = listSaver<Set<Long>, Long>(save = { it.toList() }, restore = { it.toSet() })
-
-/** The item to do next on [kind]'s tab, after a change to the checklist. */
-private fun nextItem(model: ChecklistViewModel, kind: SectionKind): Long? =
-    if (kind != SectionKind.NORMAL) null
-    else model.checklist?.sections?.filter { it.kind == kind }
-        ?.firstNotNullOfOrNull { s -> s.items.firstOrNull { !it.checked }?.id }
 
 /** Scrolls [next] near the top, leaving the item before it, or its section's heading, in view. */
 private suspend fun scrollToNext(listState: LazyListState, rows: List<Line>, next: Long?) {
@@ -503,6 +506,49 @@ private fun ItemRow(row: Line.Item, isNext: Boolean, onToggle: () -> Unit, modif
             modifier = done.then(
                 if (item.memory) Modifier.semantics { contentDescription = "${item.challenge}, memory item" }
                 else Modifier),
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ChecklistScreenPreview() {
+    FlightIntelTheme {
+        ChecklistScreen(
+            checklist = StoredChecklist(
+                id = 1L,
+                name = "Cessna 172S Skyhawk SP",
+                note = "Standard procedures",
+                sections = listOf(
+                    StoredSection(
+                        id = 1L,
+                        kind = SectionKind.NORMAL,
+                        name = "Preflight Inspection",
+                        items = listOf(
+                            StoredItem(id = 1L, item = ChecklistItem("Pitot Tube Cover", "REMOVE", false), checked = true),
+                            StoredItem(id = 2L, item = ChecklistItem("Pilot's Operating Handbook", "ACCESSIBLE", false), checked = false),
+                            StoredItem(id = 3L, item = ChecklistItem("Parking Brake", "SET", false), checked = false)
+                        )
+                    ),
+                    StoredSection(
+                        id = 2L,
+                        kind = SectionKind.EMERGENCY,
+                        name = "Engine Failure During Flight",
+                        items = listOf(
+                            StoredItem(id = 4L, item = ChecklistItem("Airspeed", "68 KIAS", true), checked = false),
+                            StoredItem(id = 5L, item = ChecklistItem("Fuel Shutoff Valve", "ON (push full in)", true), checked = false),
+                            StoredItem(id = 6L, item = ChecklistItem("Fuel Selector Valve", "BOTH", true), checked = false)
+                        )
+                    )
+                )
+            ),
+            missing = false,
+            onToggle = { _, _ -> },
+            onResetSection = {},
+            onResetAll = {},
+            onBack = {},
+            onEdit = {},
+            onMissing = {}
         )
     }
 }

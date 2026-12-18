@@ -50,8 +50,8 @@ do without reading, are in bold.
   its heading, and again to open it.
 - **Sections open as you go.** A checklist opens with only the section you're
   up to open. When you finish a section, it folds away as the next one opens.
-- **To start over**, tap **Reset** on a section, or **⋮** then **Reset all**
-  for the whole checklist.
+- **To start over**, tap **Reset** on a section, or tap the **Reset all** icon
+  beside the pencil and confirm to reset the whole checklist.
 - **To edit it**, tap the pencil at the top.
 
 Your checked items are kept when you leave the checklist or the app, so you
