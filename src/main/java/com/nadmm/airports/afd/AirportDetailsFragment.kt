@@ -71,6 +71,9 @@ import com.nadmm.airports.notams.NotamItem
 import com.nadmm.airports.notams.NotamPlainLanguage
 import com.nadmm.airports.notams.NotamRepository
 import com.nadmm.airports.notams.NotamResult
+import com.nadmm.airports.tfr.TfrListActivity
+import com.nadmm.airports.tfr.TfrRepository
+import com.nadmm.airports.tfr.TfrSearch
 import com.nadmm.airports.utils.ClassBUtils
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.DataUtils
@@ -115,6 +118,8 @@ class AirportDetailsFragment : FragmentBase() {
     private var mRadius: Int = 0
     private lateinit var mHome: String
     private lateinit var mSiteNumber: String
+    private var keyNotams = emptyList<Pair<String, String>>()
+    private var nearbyTfrCount = 0
 
     private var _binding: AirportDetailViewBinding? = null
     private val binding get() = _binding!!
@@ -209,7 +214,17 @@ class AirportDetailsFragment : FragmentBase() {
         val apt = result[0] ?: return
 
         showAirportTitle(apt, binding.airportTitle)
+        keyNotams = emptyList()
+        nearbyTfrCount = 0
         showKeyNotams(apt)
+        val search = TfrSearch(mLocation.latitude, mLocation.longitude)
+        viewLifecycleOwner.lifecycleScope.launch {
+            // On return from the list, reflect any refresh there.
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                nearbyTfrCount = TfrRepository.nearby(requireContext(), search)?.size ?: 0
+                showAirportInfo()
+            }
+        }
 
         showCommunicationsDetails(result)
         showRunwayDetails(result)
@@ -487,11 +502,12 @@ class AirportDetailsFragment : FragmentBase() {
             val items = result.notams.map { NotamItem.from(it, faaCode) }
             val key = NotamDisplay.keyNotams(items, now)
             if (key.isEmpty()) return@launch
-            showAirportInfo(key.map { item ->
+            keyNotams = key.map { item ->
                 val text = NotamDisplay.keyText(item)
                     ?: NotamPlainLanguage.decode(item.text)
                 shorten(text) to NotamDisplay.keyStatus(item, zone, now)
-            })
+            }
+            showAirportInfo()
         }
     }
 
@@ -503,11 +519,8 @@ class AirportDetailsFragment : FragmentBase() {
         return line.take(cut).trimEnd(',', '.', ';') + "…"
     }
 
-    /**
-     * The airport's NOTAMs, first the [keyNotams] that matter most, each a
-     * NOTAM and its status, then the way to all of them; and its D-ATIS
-     */
-    private fun showAirportInfo(keyNotams: List<Pair<String, String>> = emptyList()) {
+    /** NOTAMs and nearby TFRs arrive independently, so render both from current state. */
+    private fun showAirportInfo() {
         val layout = binding.detailAirportInfoLayout
         layout.removeAllViews()
         val notams = Intent(activity, AirportNotamActivity::class.java)
@@ -517,6 +530,10 @@ class AirportDetailsFragment : FragmentBase() {
             addClickableTwoLineRow(layout, text, status, notams)
         }
         addClickableRow(layout, "View NOTAMs", notams)
+        if (nearbyTfrCount > 0) {
+            val tfrs = TfrListActivity.nearAirport(requireContext(), mIcaoCode, mLocation)
+            addClickableRow(layout, "View TFRs", "$nearbyTfrCount nearby", tfrs)
+        }
         if (mIcaoCode.isNotBlank() && DataUtils.isDatisAvailable(mIcaoCode)) {
             addClickableRow(layout, "View D-ATIS", DatisFragment::class.java, arguments)
         }

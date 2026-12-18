@@ -20,8 +20,10 @@ package com.nadmm.airports.tfr
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Point
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Layout
@@ -39,6 +41,7 @@ import android.view.ViewGroup
 import androidx.core.graphics.withTranslation
 import androidx.core.content.ContextCompat
 import androidx.core.os.BundleCompat
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
@@ -47,10 +50,12 @@ import com.nadmm.airports.utils.OsmMaps
 import com.nadmm.airports.utils.TimeUtils
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.constants.GeoConstants
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polygon
+import org.osmdroid.views.overlay.Polyline
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -77,81 +82,10 @@ class TfrMapFragment : FragmentBase() {
         )
         this.tfr = tfr
 
-        val shapes = tfr?.shapes.orEmpty()
-        val points = shapes.map { shape ->
-            shape.latitudes.indices.map { GeoPoint(shape.latitudes[it], shape.longitudes[it]) }
-        }
-        // The innermost area that starts at the surface gets a thicker outline
-        // when another area encloses it, drawn last so the thinner outlines of
-        // other areas do not cross it
-        val tfrColor = ContextCompat.getColor(requireContext(), R.color.red_700)
-        val surface = shapes.indices
-            .filter { shapes[it].minAltitude?.feet == 0 }
-            .minByOrNull { TfrMapLabels.area(shapes[it]) }
-            ?.takeIf { inner -> shapes.any { TfrMapLabels.encloses(it, shapes[inner]) } }
-            ?: -1
-        for (i in shapes.indices.sortedBy { it == surface }) {
-            val outlineWidth = if (i == surface) SURFACE_OUTLINE_WIDTH_DP else OUTLINE_WIDTH_DP
-            map.overlays.add(Polygon(map).apply {
-                setPoints(points[i])
-                outlinePaint.color = tfrColor
-                outlinePaint.strokeWidth = outlineWidth * resources.displayMetrics.density
-                fillPaint.color = Color.argb(FILL_ALPHA, Color.red(tfrColor),
-                    Color.green(tfrColor), Color.blue(tfrColor))
-                infoWindow = null
-            })
-        }
-        // The NOTAM id and name stay at the top center; each area is labeled
-        // with its altitudes, and its times when they differ from the TFR's
-        val metrics = resources.displayMetrics
-        if (tfr != null) {
-            for (label in TfrMapLabels.place(tfr.shapes)) {
-                val text = areaText(label) { formatAreaTimes(it, tfr) } ?: continue
-                map.overlays.add(TfrLabelOverlay(
-                    text, metrics, LABEL_COLOR, GeoPoint(label.latitude, label.longitude)))
-            }
-        }
-        val title = tfr?.let { titleText(it, it.formatTimeRange(activityBase)) }
-            ?.let { TfrLabelOverlay(it, metrics, TITLE_COLOR) }
-        title?.let { map.overlays.add(it) }
-        OsmMaps.addScaleAndAttribution(map)
+        if (tfr != null) TfrMapRenderer(map, activityBase).draw(TfrRow(tfr))
         OsmMaps.runUnderSystemBars(map)
         OsmMaps.showWhenOffline(map, viewLifecycleOwner)
-
-        val all = points.flatten()
-        if (all.isNotEmpty()) {
-            val box = BoundingBox.fromGeoPointsSafe(all)
-            // The padding applies to all sides, so make it clear the title
-            val titleBottom = title?.let { TITLE_MARGIN_DP * metrics.density + it.height } ?: 0f
-            val padding = maxOf(ZOOM_PADDING_DP * metrics.density,
-                titleBottom + TITLE_MARGIN_DP * metrics.density).toInt()
-            // Zooming needs the map's size, which is known only after layout
-            map.addOnFirstLayoutListener { _, _, _, _, _ ->
-                map.zoomToBoundingBox(box, false, padding)
-            }
-        }
         setFragmentContentShown(true)
-    }
-
-    /**
-     * An area's effective dates when they differ from the TFR's, which the
-     * title already shows, plus its daily window if it has one.
-     */
-    private fun formatAreaTimes(shape: TfrShape, tfr: Tfr): List<String> {
-        val activity = activityBase
-        val active = shape.activeTime
-        val expire = shape.expireTime
-        val lines = ArrayList<String>()
-        if (TfrMapLabels.hasOwnDates(shape, tfr)) when {
-            active != null && expire != null ->
-                lines.add(TimeUtils.formatDateRange(activity, active, expire))
-            active != null -> lines.add("From " + TimeUtils.formatDateTimeYear(activity, active))
-            expire != null -> lines.add("Until " + TimeUtils.formatDateTimeYear(activity, expire))
-        }
-        TfrMapLabels.dailyWindow(shape)?.let { (start, end) ->
-            lines.add("Daily " + TfrAreaFormat.formatTimeOfDayRange(activity, start, end))
-        }
-        return lines
     }
 
     override fun onResume() {
@@ -174,6 +108,142 @@ class TfrMapFragment : FragmentBase() {
         mapView?.onDetach()
         mapView = null
         super.onDestroyView()
+    }
+}
+
+/** One renderer for the details tab, the nationwide list and an airport search. */
+internal class TfrMapRenderer(private val map: MapView, private val activityBase: ActivityBase) {
+    private val metrics = map.resources.displayMetrics
+    private val density = metrics.density
+    private val red = ContextCompat.getColor(map.context, R.color.red_700)
+    private val blue = ContextCompat.getColor(map.context, R.color.blue_800)
+
+    fun draw(
+        selected: TfrRow,
+        rows: List<TfrRow> = listOf(selected),
+        airport: String? = null,
+        center: GeoPoint? = null,
+    ) {
+        val bounds = mutableListOf<GeoPoint>()
+        if (center != null) bounds.addAll(radiusRing(center))
+        // Draw the selection last so coincident areas never obscure its outline.
+        for (row in rows.sortedBy { it == selected }) {
+            val shapes = row.shapes
+            val focused = row == selected
+            val surface = if (focused) shapes
+                .filter { it.minAltitude?.feet == 0 }
+                .minByOrNull(TfrMapLabels::area)
+                ?.takeIf { inner -> shapes.any { TfrMapLabels.encloses(it, inner) } }
+            else null
+            for (shape in shapes.sortedBy { it === surface }) {
+                val points = shape.latitudes.indices.map { GeoPoint(shape.latitudes[it], shape.longitudes[it]) }
+                if (center != null || focused) bounds.addAll(points)
+                val polygon = Polygon(map).apply {
+                    setPoints(points)
+                    outlinePaint.color = red
+                    outlinePaint.strokeWidth = density * when {
+                        shape === surface -> SURFACE_OUTLINE_WIDTH_DP
+                        focused -> OUTLINE_WIDTH_DP
+                        else -> 1f
+                    }
+                    fillPaint.color = if (focused) Color.argb(FILL_ALPHA, Color.red(red),
+                        Color.green(red), Color.blue(red)) else Color.TRANSPARENT
+                    infoWindow = null
+                }
+                map.overlays.add(polygon)
+            }
+        }
+        val tfr = selected.tfr
+        val title = titleText(tfr, tfr.formatTimeRange(activityBase))
+            ?.let { MapLabel(it, metrics, TITLE_COLOR) }
+        val labels = TfrMapLabels.place(selected.shapes).mapNotNull { label ->
+            val text = areaText(label) { formatAreaTimes(it, tfr) } ?: return@mapNotNull null
+            MapLabel(text, metrics, LABEL_COLOR, GeoPoint(label.latitude, label.longitude))
+        }
+        val marker = if (center != null && airport != null) AirportMarker(center, airport) else null
+        map.overlays.add(object : Overlay() {
+            private val occupied = mutableListOf<RectF>()
+
+            override fun draw(canvas: Canvas, projection: Projection) {
+                occupied.clear()
+                marker?.let { occupied.add(it.draw(canvas, projection)) }
+                title?.let { occupied.add(it.draw(canvas, projection, emptyList())) }
+                for (label in labels) occupied.add(label.draw(canvas, projection, occupied))
+            }
+        })
+        OsmMaps.addScaleAndAttribution(map)
+        if (bounds.isEmpty()) return
+        val box = BoundingBox.fromGeoPointsSafe(bounds)
+        map.addOnFirstLayoutListener { _, _, _, _, _ ->
+            val titleHeight = (title?.height ?: 0) + 2 * TITLE_MARGIN_DP * density
+            val margin = if (center == null) maxOf(ZOOM_PADDING_DP * density, titleHeight) else 32 * density
+            val padding = minOf(margin.toInt(), minOf(map.width, map.height) / 3)
+            map.zoomToBoundingBox(box, false, padding)
+        }
+    }
+
+    private fun radiusRing(center: GeoPoint): List<GeoPoint> {
+        val radius = TFR_RADIUS_NM / EARTH_RADIUS_NM * GeoConstants.RADIUS_EARTH_METERS
+        val ring = (0..360 step 3).map { center.destinationPoint(radius, it.toDouble()) }
+        map.overlays.add(Polyline(map).apply {
+            setPoints(ring)
+            outlinePaint.color = ContextCompat.getColor(map.context, R.color.dashed_line)
+            outlinePaint.strokeWidth = 2 * density
+            outlinePaint.pathEffect = DashPathEffect(floatArrayOf(7 * density, 5 * density), 0f)
+            infoWindow = null
+        })
+        return ring
+    }
+
+    private inner class AirportMarker(val center: GeoPoint, val airport: String) {
+        private val bounds = RectF()
+        private val point = Point()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            textSize = 14 * density
+            isFakeBoldText = true
+        }
+
+        fun draw(canvas: Canvas, projection: Projection): RectF {
+            projection.toPixels(center, point)
+            val x = point.x.toFloat()
+            val y = point.y.toFloat()
+            paint.color = Color.WHITE
+            canvas.drawCircle(x, y, 8 * density, paint)
+            paint.color = blue
+            canvas.drawCircle(x, y, 6 * density, paint)
+            paint.color = Color.WHITE
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 3 * density
+            canvas.drawText(airport, x, y + 23 * density, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = blue
+            canvas.drawText(airport, x, y + 23 * density, paint)
+            val halfWidth = paint.measureText(airport) / 2 + 3 * density
+            bounds.set(x - halfWidth, y - 10 * density, x + halfWidth, y + 28 * density)
+            return bounds
+        }
+    }
+
+    /**
+     * An area's effective dates when they differ from the TFR's, which the
+     * title already shows, plus its daily window if it has one.
+     */
+    private fun formatAreaTimes(shape: TfrShape, tfr: Tfr): List<String> {
+        val activity = activityBase
+        val active = shape.activeTime
+        val expire = shape.expireTime
+        val lines = ArrayList<String>()
+        if (TfrMapLabels.hasOwnDates(shape, tfr)) when {
+            active != null && expire != null ->
+                lines.add(TimeUtils.formatDateRange(activity, active, expire))
+            active != null -> lines.add("From " + TimeUtils.formatDateTimeYear(activity, active))
+            expire != null -> lines.add("Until " + TimeUtils.formatDateTimeYear(activity, expire))
+        }
+        TfrMapLabels.dailyWindow(shape)?.let { (start, end) ->
+            lines.add("Daily " + TfrAreaFormat.formatTimeOfDayRange(activity, start, end))
+        }
+        return lines
     }
 
     companion object {
@@ -251,12 +321,13 @@ class TfrMapFragment : FragmentBase() {
      * Draws text with a halo for contrast with the tiles: centered on [position]
      * when given, so it moves with the map, or else fixed at the top center.
      */
-    private class TfrLabelOverlay(
+    private class MapLabel(
         text: CharSequence,
         private val metrics: DisplayMetrics,
         textColor: Int,
         private val position: GeoPoint? = null
-    ) : Overlay() {
+    ) {
+        private val bounds = RectF()
         private val fillLayout: StaticLayout
         private val haloLayout: StaticLayout
         private val point = Point()
@@ -288,7 +359,7 @@ class TfrMapFragment : FragmentBase() {
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
                 .build()
 
-        override fun draw(canvas: Canvas, projection: Projection) {
+        fun draw(canvas: Canvas, projection: Projection, occupied: List<RectF>): RectF {
             val x: Float
             val y: Float
             if (position != null) {
@@ -299,10 +370,27 @@ class TfrMapFragment : FragmentBase() {
                 x = (projection.width - fillLayout.width) / 2f
                 y = TITLE_MARGIN_DP * metrics.density
             }
-            canvas.withTranslation(x, y) {
+            // Keep the label at its anchor unless it covers the airport or another label.
+            val gap = LABEL_HALO_DP * metrics.density
+            bounds.set(x, y, x + fillLayout.width, y + height)
+            if (occupied.any { RectF.intersects(it, bounds) }) {
+                var above = y
+                var below = y
+                // Each pass clears at least one more obstruction in either direction.
+                repeat(occupied.size) {
+                    for (box in occupied) {
+                        if (box.right <= bounds.left || box.left >= bounds.right) continue
+                        if (above < box.bottom && above + height > box.top) above = box.top - height - gap
+                        if (below < box.bottom && below + height > box.top) below = box.bottom + gap
+                    }
+                }
+                bounds.offsetTo(x, if (above >= 0 && y - above <= below - y) above else below)
+            }
+            canvas.withTranslation(bounds.left, bounds.top) {
                 haloLayout.draw(this)
                 fillLayout.draw(this)
             }
+            return bounds
         }
     }
 }

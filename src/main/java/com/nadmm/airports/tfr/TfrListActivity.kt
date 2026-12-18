@@ -18,6 +18,9 @@
  */
 package com.nadmm.airports.tfr
 
+import android.content.Context
+import android.content.Intent
+import android.location.Location
 import android.os.Bundle
 import com.nadmm.airports.FragmentActivityBase
 import com.nadmm.airports.R
@@ -30,9 +33,16 @@ class TfrListActivity : FragmentActivityBase() {
     }
 
     override val selfNavDrawerItem: Int
-        get() = R.id.navdrawer_tfr
+        get() = if (intent.hasExtra(LOCATION)) NAVDRAWER_ITEM_INVALID else R.id.navdrawer_tfr
 
     companion object {
         const val EXTRA_TFR = "TFR"
+        internal const val AIRPORT = "airport"
+        internal const val LOCATION = "location"
+
+        fun nearAirport(context: Context, airport: String, location: Location) =
+            Intent(context, TfrListActivity::class.java)
+                .putExtra(AIRPORT, airport)
+                .putExtra(LOCATION, location)
     }
 }
