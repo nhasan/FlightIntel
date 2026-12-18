@@ -100,8 +100,9 @@
     <string name="aeronav_products">AeroNav Digital Products</string>
     <string name="based_aircraft">Based Aircraft</string>
     <string name="annual_ops">Annual Operations</string>
-    <string name="sd_card_monitor">SD Card Monitor</string>
-    <string name="try_now">Try Now</string>
+    <string name="database_storage_unavailable">Database storage unavailable</string>
+    <string name="database_storage_retry">FlightIntel can’t access the folder for downloaded databases. Check that device storage is available, then try again.</string>
+    <string name="try_again">Try again</string>
     <string name="charts_download">Charts Download</string>
     <string name="airport_info">Airport Info</string>
     <string name="tfr_text">TFR Text</string>

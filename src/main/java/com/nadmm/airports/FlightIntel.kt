@@ -58,9 +58,10 @@ class FlightIntel : ActivityBase() {
 
     /**
      * How many current databases are installed and can be opened, stopping
-     * at the first that cannot.
+     * at the first that cannot. Null means storage is unavailable.
      */
-    private fun countInstalledDatabases(): Int {
+    private fun countInstalledDatabases(): Int? {
+        if (!dbManager.openDatabases()) return null
         var installed = 0
         dbManager.currentFromCatalog?.use { c ->
             if (!c.moveToFirst()) return@use
@@ -76,7 +77,7 @@ class FlightIntel : ActivityBase() {
         return installed
     }
 
-    private fun startMainActivity(installed: Int) {
+    private fun startMainActivity(installed: Int?) {
         PreferenceManager.setDefaultValues(this, R.xml.preferences, false)
 
         FirebaseMessaging.getInstance().apply {
@@ -93,7 +94,7 @@ class FlightIntel : ActivityBase() {
 
         val intent = when {
             !prefDisclaimerAgreed -> Intent(this, DisclaimerActivity::class.java)
-            !SystemUtils.isExternalStorageAvailable ->
+            installed == null || !SystemUtils.isExternalStorageAvailable ->
                 Intent(this, ExternalStorageActivity::class.java)
             installed < REQUIRED_DATABASES -> {
                 UiUtils.showToast(this, "Please download the required database")
