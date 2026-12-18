@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -80,9 +79,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -180,10 +183,6 @@ private fun LoadedNotams(
     onShowMap: (NotamItem) -> Unit,
     onScrolledDown: (Boolean) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.canScrollBackward }.collect(onScrolledDown)
-    }
     // Statuses such as "Ends in 40 min" keep up with the clock
     val live by produceState(Instant.now()) {
         while (true) {
@@ -230,7 +229,7 @@ private fun LoadedNotams(
     val seriousCount = timed.count { it.restriction?.serious == true && it.matchesChange() }
 
     NotamList(
-        state, zone, groups, current.isEmpty(), folded, { folded = it }, listState, now,
+        state, zone, groups, current.isEmpty(), folded, { folded = it }, onScrolledDown, now,
         onCopy, onShare, onShowMap,
     ) {
         ChipRow {
@@ -300,6 +299,34 @@ private fun ChipRow(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+/** Observe actual list travel without consuming any of it or counting overscroll. */
+internal class NotamFilterScroll(
+    private val revealPx: Float,
+    private val hidePx: Float,
+) : NestedScrollConnection {
+    var revealed by mutableStateOf(false)
+        private set
+    private var travel = 0f
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        // Measure from the furthest point reached. Small reversals cancel out.
+        val towardToggle = if (revealed) -consumed.y else consumed.y
+        travel = (travel + towardToggle).coerceAtLeast(0f)
+        val threshold = if (revealed) hidePx else revealPx
+        if (travel >= threshold) {
+            revealed = !revealed
+            travel = 0f
+        }
+        return Offset.Zero
+    }
+
+    fun resetAtTop() {
+        // At the top the header is already visible and should move with the list.
+        revealed = false
+        travel = 0f
+    }
+}
+
 /** The NOTAMs below the filter chips, by subject */
 @Composable
 private fun NotamList(
@@ -309,7 +336,7 @@ private fun NotamList(
     noneAtAll: Boolean,
     folded: Set<String>,
     onFold: (Set<String>) -> Unit,
-    listState: LazyListState,
+    onScrolledDown: (Boolean) -> Unit,
     now: Instant,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
@@ -317,8 +344,19 @@ private fun NotamList(
     controls: @Composable () -> Unit,
 ) {
     val padding = dimensionResource(R.dimen.item_padding)
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val filterScroll = remember(density) {
+        with(density) { NotamFilterScroll(revealPx = 24.dp.toPx(), hidePx = 36.dp.toPx()) }
+    }
+    LaunchedEffect(listState, filterScroll) {
+        snapshotFlow { listState.canScrollBackward }.collect { scrolled ->
+            if (!scrolled) filterScroll.resetAtTop()
+            onScrolledDown(scrolled)
+        }
+    }
     LazyColumn(
-        Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
+        Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()).nestedScroll(filterScroll),
         state = listState,
         contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             .asPaddingValues(),
@@ -330,7 +368,7 @@ private fun NotamList(
         }
         stickyHeader(key = "controls") { index ->
             val reveal by animateFloatAsState(
-                targetValue = if (listState.lastScrolledBackward) 1f else 0f,
+                targetValue = if (filterScroll.revealed) 1f else 0f,
                 animationSpec = tween(150),
                 label = "Reveal NOTAM filters",
             )
