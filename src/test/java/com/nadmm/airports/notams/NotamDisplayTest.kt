@@ -88,9 +88,28 @@ class NotamDisplayTest {
     }
 
     @Test
+    fun cardExpiration() {
+        val item = items[1].copy(end = now.plusSeconds(8100))
+        fun countdown(at: Instant) = NotamDisplay.expirationLabel(item, at)
+        assertEquals("Ends in 2 h 15 min", countdown(now))
+        assertNull(countdown(now.plusSeconds(8100)))
+        assertEquals("Ends in 1 h", countdown(now.plusSeconds(4500)))
+        assertEquals("Ends in 15 min", countdown(now.plusSeconds(7200)))
+        assertEquals("Ends in <1 min", countdown(now.plusSeconds(8099)))
+        assertNull(NotamDisplay.expirationLabel(items[2], now))
+        val estimated = item.copy(end = now.plusSeconds(90000), estimatedEnd = true)
+        assertEquals("Est. end in 1 d 1 h", NotamDisplay.expirationLabel(estimated, now))
+        val night = scheduled("DLY 0000-0600")
+        assertNull(NotamDisplay.expirationLabel(night, now))
+        val cutoff = requireNotNull(night.end).minus(Duration.ofDays(30))
+        assertNull(NotamDisplay.expirationLabel(night, cutoff))
+        assertEquals("Ends in 29 d 23 h", NotamDisplay.expirationLabel(night, cutoff.plusSeconds(1)))
+    }
+
+    @Test
     fun statuses() {
         assertEquals("In effect", NotamDisplay.status(items[0], now))
-        assertEquals("Ends in 40 min", NotamDisplay.status(items[1], now))
+        assertEquals("In effect", NotamDisplay.status(items[1], now))
         assertEquals("Starts in 3 h", NotamDisplay.status(items[2], now))
         assertEquals(NotamTiming.UPCOMING, NotamDisplay.timing(items[2], now))
         val permanent = items[2].copy(start = Instant.parse("2026-12-01T00:00:00Z"))
@@ -389,7 +408,7 @@ class NotamDisplayTest {
         assertEquals(false, NotamDisplay.upcoming(day, preview))
         assertEquals(true, NotamDisplay.activeNow(day, preview))
         val night = scheduled("DLY 0000-0600")
-        assertEquals("Active for 1 h", NotamDisplay.status(night, now))
+        assertEquals("Active for 1 h 30 min", NotamDisplay.status(night, now))
         assertEquals(true, NotamDisplay.activeNow(night, now))
         // Its times in UTC, and the window now or next in UTC or local time
         assertEquals("Schedule: DLY 0900-1800 UTC, next 12 Dec 09:00Z", NotamDisplay.scheduleText(day, null, now))
