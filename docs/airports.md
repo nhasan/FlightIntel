@@ -334,18 +334,18 @@ for its NOTAMs.
 
 ### Plain language and the ICAO format
 
-![A NOTAM with ICAO and Details selected](images/notam-details.webp#only-light){ .screenshot }
-![A NOTAM with ICAO and Details selected](images/notam-details-dark.webp#only-dark){ .screenshot }
+![A NOTAM with ICAO text visible](images/notam-details.webp#only-light){ .screenshot }
+![A NOTAM with ICAO text visible](images/notam-details-dark.webp#only-dark){ .screenshot }
 
-Turn on [Plain language](settings.md#notams) in **Settings → NOTAMs** to
-write out contractions. Each card has its own controls. You can open several
-at once and tap each again to close it.
+FlightIntel writes out contractions by default. For example, *RWY 06 CLSD*
+reads *RUNWAY 06 CLOSED*. Each card shows the issue and update times,
+schedule and field condition observation time when available.
 
-- **Raw** shows the text as issued when plain language is on.
+- **Raw** shows the original wording on that card. Tap again for plain language.
 - **ICAO** shows the international message, including the Q-line and lettered
   items, when available.
-- **Details** shows the issue and update times, plus any schedule, field
-  condition observation time and applicable levels or limits.
+- **Q-line** shows additional limits, such as altitudes, flight rules or
+  radius, when available.
 
 The copy and share icons at the top right use the original text even when
 you're reading it in plain language.

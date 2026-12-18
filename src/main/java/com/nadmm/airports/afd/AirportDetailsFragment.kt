@@ -480,7 +480,6 @@ class AirportDetailsFragment : FragmentBase() {
             apt.getString(apt.getColumnIndexOrThrow(Airports.TIMEZONE_ID))?.takeIf { it.isNotBlank() }
                 ?.let { try { ZoneId.of(it) } catch (_: DateTimeException) { null } } ?: ZoneId.systemDefault()
         } else null
-        val plainLanguage = activityBase.prefNotamPlainLanguage
         val repository = NotamRepository(requireContext())
         viewLifecycleOwner.lifecycleScope.launch {
             val result = repository.load(faaCode, force = false) as? NotamResult.Loaded ?: return@launch
@@ -490,7 +489,7 @@ class AirportDetailsFragment : FragmentBase() {
             if (key.isEmpty()) return@launch
             showAirportInfo(key.map { item ->
                 val text = NotamDisplay.keyText(item)
-                    ?: if (plainLanguage) NotamPlainLanguage.decode(item.text) else item.text
+                    ?: NotamPlainLanguage.decode(item.text)
                 shorten(text) to NotamDisplay.keyStatus(item, zone, now)
             })
         }

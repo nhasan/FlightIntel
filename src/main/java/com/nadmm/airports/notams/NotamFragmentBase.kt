@@ -64,7 +64,6 @@ abstract class NotamFragmentBase : FragmentBase() {
     private var locationName by mutableStateOf<String?>(null)
     private var location: String? = null
     private var reference: NotamPosition? = null
-    private var plainLanguage by mutableStateOf(false)
     private var searchOpen by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,7 +102,6 @@ abstract class NotamFragmentBase : FragmentBase() {
             onShare = ::share,
             onShowMap = ::showMap,
             showLocalTime = showLocalTime,
-            plainLanguage = plainLanguage,
             onScrolledDown = { listScrolledDown = it },
         )
     }
@@ -158,8 +156,6 @@ abstract class NotamFragmentBase : FragmentBase() {
     override fun onResume() {
         super.onResume()
         showLocalTime = activityBase.prefShowLocalTime
-        // Both may have changed in Settings while this screen was behind it
-        plainLanguage = activityBase.prefNotamPlainLanguage
     }
 
     /**

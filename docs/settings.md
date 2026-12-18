@@ -53,13 +53,6 @@ underneath, and changes take effect as soon as you make them.
     ASDA and LDA), touchdown zone elevation, threshold crossing height, LAHSO
     distance, and centerline and touchdown zone lights. Off by default.
 
-## NOTAMs
-
-**Plain language**
-:   Turn this on to read *RWY 06 CLSD* as *RUNWAY 06 CLOSED*. It's off by
-    default. With it on, tap **Raw** on an individual [NOTAM](airports.md#notams)
-    to see the original wording.
-
 ## Miscellaneous
 
 **Enable app messages**

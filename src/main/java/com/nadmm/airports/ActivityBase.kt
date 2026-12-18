@@ -185,10 +185,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
     val prefShowLocalTime: Boolean
         get() = mPreferences.getBoolean(PreferencesActivity.KEY_SHOW_LOCAL_TIME, true)
 
-    /** NOTAMs with their contractions written out */
-    val prefNotamPlainLanguage: Boolean
-        get() = mPreferences.getBoolean(PreferencesActivity.KEY_NOTAM_PLAIN_LANGUAGE, false)
-
     val prefHomeScreen: String
         get() = mPreferences.getString(PreferencesActivity.KEY_HOME_SCREEN, "A/FD") ?: ""
 
