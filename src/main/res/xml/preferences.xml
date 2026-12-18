@@ -64,14 +64,6 @@
             android:summaryOff="Showing basic runway information"
             android:defaultValue="false" />
     </PreferenceCategory>
-    <PreferenceCategory android:title="NOTAMs">
-        <SwitchPreferenceCompat
-            android:key="notam_plain_language"
-            android:title="@string/notam_plain_language"
-            android:summaryOn="Contractions written out: RWY 06 CLSD reads RUNWAY 06 CLOSED"
-            android:summaryOff="As issued, with their contractions"
-            android:defaultValue="false" />
-    </PreferenceCategory>
     <PreferenceCategory android:title="Miscellaneous">
         <SwitchPreferenceCompat
             android:key="fcm_enable"

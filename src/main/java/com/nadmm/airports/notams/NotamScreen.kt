@@ -101,8 +101,8 @@ private enum class NotamFilter(val label: String) { ALL("All"), IN_EFFECT("Activ
  * chips to show only those in effect or those to come, and when there's
  * more than one group, chips to show only one. [onCopy] and
  * [onShare] are offered for each NOTAM. Times are in UTC, or with
- * [showLocalTime], in the location's time zone, else the device's. With
- * [plainLanguage], their contractions are written out. NOTAMs that have
+ * [showLocalTime], in the location's time zone, else the device's.
+ * Contractions are written out unless Raw is selected. NOTAMs that have
  * ended aren't shown. [onScrolledDown] hears whether the list is scrolled down from its top, so
  * a pull down there scrolls it.
  */
@@ -116,7 +116,6 @@ fun NotamScreen(
     onShare: (String) -> Unit,
     onShowMap: (NotamItem) -> Unit = {},
     showLocalTime: Boolean = false,
-    plainLanguage: Boolean = false,
     onScrolledDown: (Boolean) -> Unit = {},
 ) {
     var query by rememberSaveable(searchOpen) { mutableStateOf("") }
@@ -158,7 +157,6 @@ fun NotamScreen(
                 query = query,
                 onClearSearch = onCloseSearch,
                 zone = if (showLocalTime) state.zone ?: ZoneId.systemDefault() else null,
-                plainLanguage = plainLanguage,
                 onCopy = onCopy,
                 onShare = onShare,
                 onShowMap = onShowMap,
@@ -174,7 +172,6 @@ private fun LoadedNotams(
     query: String,
     onClearSearch: () -> Unit,
     zone: ZoneId?,
-    plainLanguage: Boolean,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onShowMap: (NotamItem) -> Unit,
@@ -226,7 +223,7 @@ private fun LoadedNotams(
     val seriousCount = timed.count { it.restriction?.serious == true && (!fresh || it.key in state.newKeys) }
 
     NotamList(
-        state, zone, plainLanguage, groups, current.isEmpty(), folded, { folded = it }, listState, now,
+        state, zone, groups, current.isEmpty(), folded, { folded = it }, listState, now,
         onCopy, onShare, onShowMap,
     ) {
         ChipRow {
@@ -297,7 +294,6 @@ private fun ChipRow(content: @Composable () -> Unit) {
 private fun NotamList(
     state: NotamState.Loaded,
     zone: ZoneId?,
-    plainLanguage: Boolean,
     groups: Map<NotamSubject, List<NotamItem>>,
     noneAtAll: Boolean,
     folded: Set<String>,
@@ -344,7 +340,6 @@ private fun NotamList(
                         isNew = item.key in state.newKeys,
                         location = state.location,
                         zone = zone,
-                        plainLanguage = plainLanguage,
                         now = now,
                         onCopy = onCopy,
                         onShare = onShare,
@@ -387,7 +382,6 @@ private fun NotamCard(
     isNew: Boolean,
     location: String,
     zone: ZoneId?,
-    plainLanguage: Boolean,
     now: Instant,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
@@ -397,7 +391,7 @@ private fun NotamCard(
     val colors = MaterialTheme.colorScheme
     var showRaw by rememberSaveable(item.key) { mutableStateOf(false) }
     var showIcao by rememberSaveable(item.key) { mutableStateOf(false) }
-    var showDetails by rememberSaveable(item.key) { mutableStateOf(false) }
+    var showQLine by rememberSaveable(item.key) { mutableStateOf(false) }
     OutlinedCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -438,23 +432,33 @@ private fun NotamCard(
                     )
                 }
                 SelectionContainer {
-                    val decode = plainLanguage && !showRaw
-                    val text = remember(item.text, decode) {
-                        if (decode) NotamPlainLanguage.decode(item.text) else item.text
+                    val text = remember(item.text, showRaw) {
+                        if (showRaw) item.text else NotamPlainLanguage.decode(item.text)
                     }
                     Text(text, style = MaterialTheme.typography.bodyMedium)
                 }
-                Detail(NotamDisplay.period(item, zone, now))
-                // Keep unparsed schedules visible even when details are collapsed.
-                if (!showDetails && item.schedule != null && item.activity == null) Detail(item.schedule)
+                Column {
+                    Detail(NotamDisplay.period(item, zone, now))
+                    NotamDisplay.fieldConditionObserved(item, zone, now)?.let { Detail(it) }
+                    NotamDisplay.scheduleText(item, zone, now)?.let { Detail(it) }
+                    item.issued?.let { issued ->
+                        Detail(buildString {
+                            append("Issued ").append(NotamDisplay.time(issued, zone, now))
+                            item.updated?.takeIf { it != issued }?.let {
+                                append(", updated ").append(NotamDisplay.time(it, zone, now))
+                            }
+                        })
+                    } ?: item.updated?.let { Detail("Updated ${NotamDisplay.time(it, zone, now)}") }
+                }
+                val qLine = NotamDisplay.qLineDetails(item)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (plainLanguage) {
-                        FilterChip(showRaw, { showRaw = !showRaw }, { Text("Raw") })
-                    }
+                    FilterChip(showRaw, { showRaw = !showRaw }, { Text("Raw") })
                     if (item.icaoText != null) {
                         FilterChip(showIcao, { showIcao = !showIcao }, { Text("ICAO") })
                     }
-                    FilterChip(showDetails, { showDetails = !showDetails }, { Text("Details") })
+                    if (qLine != null) {
+                        FilterChip(showQLine, { showQLine = !showQLine }, { Text("Q-line") })
+                    }
                     if (item.shapes.isNotEmpty()) {
                         AssistChip(
                             onClick = onShowMap,
@@ -470,19 +474,7 @@ private fun NotamCard(
                     }
                 }
                 if (showIcao) item.icaoText?.let { IcaoText(it) }
-                if (showDetails) Column {
-                    NotamDisplay.fieldConditionObserved(item, zone, now)?.let { Detail(it) }
-                    NotamDisplay.scheduleText(item, zone, now)?.let { Detail(it) }
-                    NotamDisplay.qLineDetails(item)?.let { Detail(it) }
-                    item.issued?.let { issued ->
-                        Detail(buildString {
-                            append("Issued ").append(NotamDisplay.time(issued, zone, now))
-                            item.updated?.takeIf { it != issued }?.let {
-                                append(", updated ").append(NotamDisplay.time(it, zone, now))
-                            }
-                        })
-                    }
-                }
+                if (showQLine && qLine != null) Detail(qLine)
             }
         }
     }
