@@ -22,7 +22,6 @@ import android.location.Location
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.utils.FormatUtils.formatFeetAgl
 import com.nadmm.airports.utils.FormatUtils.formatFeetMsl
-import com.nadmm.airports.utils.TimeUtils
 import java.io.Serializable
 import java.util.Date
 
@@ -168,18 +167,8 @@ class TfrList : Serializable {
             }
         }
 
-        fun formatTimeRange(context: ActivityBase): String {
-            val sb = StringBuilder()
-            if (activeTime < Long.MAX_VALUE && expireTime < Long.MAX_VALUE) {
-                sb.append(TimeUtils.formatDateRange(context, activeTime, expireTime))
-            } else if (activeTime < Long.MAX_VALUE) {
-                sb.append(TimeUtils.formatDateTimeYear(context, activeTime))
-                sb.append(" onwards")
-            } else {
-                sb.append("Until further notice")
-            }
-            return sb.toString()
-        }
+        fun formatTimeRange(context: ActivityBase): String =
+            TfrAreaFormat.period(context, activeTime, expireTime)
 
         val isActive: Boolean
             get() {
@@ -200,15 +189,7 @@ class TfrList : Serializable {
                 }
             }
 
-        fun formatLocation(): String {
-            val location = StringBuilder()
-            if (city != null) {
-                location.append(city)
-                location.append(", ")
-            }
-            location.append(state)
-            return location.toString()
-        }
+        fun formatLocation(): String = listOfNotNull(city, state).filter { it.isNotBlank() }.joinToString(", ")
 
         override fun compareTo(other: Tfr): Int {
             return other.modifyTime.compareTo(modifyTime)

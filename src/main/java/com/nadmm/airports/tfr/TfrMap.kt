@@ -91,27 +91,7 @@ internal fun TfrMap(
         )
     }
     Column(Modifier.fillMaxSize()) {
-        key(mapped, selected) {
-            val owner = rememberLifecycleOwner()
-            AndroidView(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                factory = { context ->
-                    OsmMaps.configure(context)
-                    val container = FrameLayout(context)
-                    val map = MapView(context)
-                    container.addView(map)
-                    OsmMaps.setUp(map)
-                    TfrMapRenderer(map, activity).draw(selected, mapped, airport, location?.let(::GeoPoint))
-                    OsmMaps.showWhenOffline(map, owner)
-                    owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
-                        override fun onResume(owner: LifecycleOwner) = map.onResume()
-                        override fun onPause(owner: LifecycleOwner) = map.onPause()
-                        override fun onDestroy(owner: LifecycleOwner) = map.onDetach()
-                    })
-                    container
-                },
-            )
-        }
+        TfrMapView(activity, selected, Modifier.weight(1f).fillMaxWidth(), mapped, airport, location)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             if (mapped.size > 1) {
                 TextButton(onClick = { showSelector = true }) {
@@ -121,5 +101,38 @@ internal fun TfrMap(
             }
             TextButton(onClick = { open(selected.tfr) }) { Text("View details") }
         }
+    }
+}
+
+/** The same interactive map surface for the list and a single restriction. */
+@Composable
+internal fun TfrMapView(
+    activity: ActivityBase,
+    selected: TfrRow,
+    modifier: Modifier,
+    rows: List<TfrRow> = listOf(selected),
+    airport: String? = null,
+    location: Location? = null,
+) {
+    key(rows, selected) {
+        val owner = rememberLifecycleOwner()
+        AndroidView(
+            modifier = modifier,
+            factory = { context ->
+                OsmMaps.configure(context)
+                val container = FrameLayout(context)
+                val map = MapView(context)
+                container.addView(map)
+                OsmMaps.setUp(map)
+                TfrMapRenderer(map, activity).draw(selected, rows, airport, location?.let(::GeoPoint))
+                OsmMaps.showWhenOffline(map, owner)
+                owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
+                    override fun onResume(owner: LifecycleOwner) = map.onResume()
+                    override fun onPause(owner: LifecycleOwner) = map.onPause()
+                    override fun onDestroy(owner: LifecycleOwner) = map.onDetach()
+                })
+                container
+            },
+        )
     }
 }

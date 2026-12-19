@@ -30,6 +30,24 @@ import kotlin.math.roundToInt
 
 /** Text for the parts of a TFR area definition, as the details screen shows them. */
 object TfrAreaFormat {
+    internal fun period(activity: ActivityBase, start: Long?, end: Long?): String =
+        period(start ?: Long.MAX_VALUE, end ?: Long.MAX_VALUE,
+            { TimeUtils.formatDateTimeYear(activity, it) },
+            { from, to -> TimeUtils.formatDateRange(activity, from, to) })
+
+    /** A missing start does not imply an open-ended restriction. */
+    internal fun period(
+        start: Long,
+        end: Long,
+        time: (Long) -> String,
+        range: (Long, Long) -> String,
+    ): String = when {
+        start != Long.MAX_VALUE && end != Long.MAX_VALUE -> range(start, end)
+        start != Long.MAX_VALUE -> "${time(start)} onwards"
+        end != Long.MAX_VALUE -> "Until ${time(end)}"
+        else -> "Until further notice"
+    }
+
     /** A position such as 39°02'55"N 84°40'04"W. */
     fun formatCoordinates(latitude: Double, longitude: Double): String =
         formatDms(latitude, 2, 'N', 'S') + " " + formatDms(longitude, 3, 'E', 'W')
