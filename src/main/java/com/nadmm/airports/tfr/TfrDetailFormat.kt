@@ -24,6 +24,8 @@ import com.nadmm.airports.tfr.TfrList.TfrVertex
 import com.nadmm.airports.tfr.TfrList.TfrVertexType
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.expirationLabel
+import com.nadmm.airports.utils.remainingTime
+import java.time.Duration
 import java.time.Instant
 import kotlin.math.abs
 
@@ -46,9 +48,14 @@ internal fun Tfr.statusAt(now: Long): TfrStatus = when {
     else -> TfrStatus.ACTIVE
 }
 
-internal fun Tfr.countdown(now: Long): String? =
-    expirationLabel(expireTime.takeUnless { it == Long.MAX_VALUE }?.let(Instant::ofEpochMilli),
-        Instant.ofEpochMilli(now))
+internal fun Tfr.countdown(now: Long): String? = when (statusAt(now)) {
+    TfrStatus.UPCOMING -> "Starts in ${remainingTime(Duration.ofMillis(activeTime - now))}"
+    TfrStatus.ACTIVE -> expirationLabel(
+        expireTime.takeUnless { it == Long.MAX_VALUE }?.let(Instant::ofEpochMilli),
+        Instant.ofEpochMilli(now),
+    )
+    TfrStatus.EXPIRED -> null
+}
 
 internal fun String?.noticeText(): String? = this?.takeIf { it.isNotBlank() }?.replace("\\n", "\n")
 

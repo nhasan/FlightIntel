@@ -20,25 +20,42 @@ package com.nadmm.airports.tfr
 
 import android.location.Location
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -49,91 +66,168 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.utils.OsmMaps
+import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 
-/** One selection per notice, even when its areas overlap or have several altitude blocks. */
+internal class TfrCamera(val center: GeoPoint, val zoom: Double)
+
+internal class TfrPick(val matches: List<TfrRow>, val tapX: Float, val tapY: Float) {
+    var page by mutableIntStateOf(0)
+    val current get() = matches[page]
+}
+
+/** Retain browsing state across tab switches and rotation without retaining the map view. */
+internal class TfrMapState {
+    var camera: TfrCamera? = null
+    var pick by mutableStateOf<TfrPick?>(null)
+
+    fun reset() {
+        camera = null
+        pick = null
+    }
+}
+
 @Composable
 internal fun TfrMap(
     activity: ActivityBase,
     rows: List<TfrRow>,
     airport: String?,
     location: Location?,
-    selectedId: String?,
-    select: (String?) -> Unit,
+    state: TfrMapState,
     open: (Tfr) -> Unit,
 ) {
-    val mapped = remember(rows) { rows.filter { it.shapes.isNotEmpty() } }
+    val now by rememberTfrTime()
+    val mapped = remember(rows, now) {
+        rows.filter { row ->
+            row.tfr.expireTime > now && row.shapes.any { (it.expireTime ?: Long.MAX_VALUE) > now }
+        }
+    }
+    val pick = state.pick
+    LaunchedEffect(mapped, pick) {
+        if (pick != null && pick.matches.any { it !in mapped }) state.pick = null
+    }
     if (mapped.isEmpty()) {
         Text("No TFRs with mapped areas", Modifier.padding(16.dp))
         return
     }
-    var showSelector by remember(mapped) { mutableStateOf(false) }
-    val selected = mapped.firstOrNull { selectedId != null && it.tfr.notamId == selectedId } ?: mapped.first()
-
-    if (showSelector) {
-        AlertDialog(
-            onDismissRequest = { showSelector = false },
-            title = { Text("Select a TFR") },
-            text = {
-                val now by rememberTfrTime()
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(mapped) { row ->
-                        TfrCard(activity, row, now) {
-                            select(row.tfr.notamId)
-                            showSelector = false
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSelector = false }) { Text("Close") }
-            },
-        )
-    }
-    Column(Modifier.fillMaxSize()) {
-        TfrMapView(activity, selected, Modifier.weight(1f).fillMaxWidth(), mapped, airport, location)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (mapped.size > 1) {
-                TextButton(onClick = { showSelector = true }) {
-                    Text("${mapped.indexOf(selected) + 1} of ${mapped.size} mapped")
-                    Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), "Select TFR")
-                }
+    BackHandler(enabled = pick != null) { state.pick = null }
+    Box(Modifier.fillMaxSize()) {
+        key(mapped) {
+            TfrMapView(activity, Modifier.fillMaxSize(), update = {
+                updateOverview(pick?.current, now)
+            }) {
+                drawOverview(mapped, airport, location?.let(::GeoPoint), state)
             }
-            TextButton(onClick = { open(selected.tfr) }) { Text("View details") }
+        }
+        AnimatedContent(
+            targetState = pick,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) },
+            label = "TFR selection",
+        ) { selected ->
+            if (selected != null) TfrPopup(activity, selected, now, open)
         }
     }
 }
 
-/** The same interactive map surface for the list and a single restriction. */
+@Composable
+private fun TfrPopup(activity: ActivityBase, pick: TfrPick, now: Long, open: (Tfr) -> Unit) {
+    val pager = rememberPagerState(initialPage = pick.page) { pick.matches.size }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pager.currentPage) { pick.page = pager.currentPage }
+    Surface(
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val height = constraints.maxHeight
+                val width = constraints.maxWidth
+                val gap = 12.dp.roundToPx()
+                val wide = width > height && width >= 640.dp.roundToPx()
+                val bottom = height - 36.dp.roundToPx() // leave scale and attribution visible
+                val card = measurable.measure(constraints.copy(
+                    minWidth = 0, minHeight = 0,
+                    maxWidth = ((if (wide) width / 2 else width) - 2 * gap).coerceAtLeast(0),
+                    maxHeight = (bottom - gap).coerceAtLeast(0),
+                ))
+                val bottomY = bottom - card.height
+                val coverTap = pick.tapY * height + gap > bottomY
+                layout(width, height) {
+                    if (wide) {
+                        val x = if (pick.tapX < 0.5f) width - gap - card.width else gap
+                        card.place(x, bottomY)
+                    } else {
+                        card.place((width - card.width) / 2, if (coverTap) gap else bottomY)
+                    }
+                }
+            }
+            .widthIn(max = 480.dp).fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 6.dp,
+    ) {
+        Column {
+            if (pager.pageCount > 1) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(enabled = pager.currentPage > 0, onClick = {
+                        scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+                    }) {
+                        Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Previous TFR")
+                    }
+                    Text("${pager.currentPage + 1} of ${pager.pageCount}",
+                        Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelLarge)
+                    IconButton(enabled = pager.currentPage < pager.pageCount - 1, onClick = {
+                        scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                    }) {
+                        Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Next TFR", Modifier.rotate(180f))
+                    }
+                }
+            }
+            HorizontalPager(
+                state = pager,
+                // Measure the overlapping cards together so shorter notices don't move the arrows.
+                beyondViewportPageCount = pick.matches.lastIndex,
+                verticalAlignment = Alignment.Top,
+            ) { index ->
+                val row = pick.matches[index]
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TfrCard(activity, row, now) { open(row.tfr) }
+                }
+            }
+        }
+    }
+}
+
+private class MapContainer(activity: ActivityBase) : FrameLayout(activity) {
+    val map = MapView(activity)
+    val renderer = TfrMapRenderer(map, activity)
+}
+
+/** Keep the same osmdroid instance through taps, paging and clock changes. */
 @Composable
 internal fun TfrMapView(
     activity: ActivityBase,
-    selected: TfrRow,
     modifier: Modifier,
-    rows: List<TfrRow> = listOf(selected),
-    airport: String? = null,
-    location: Location? = null,
+    update: TfrMapRenderer.() -> Unit = {},
+    setup: TfrMapRenderer.() -> Unit,
 ) {
-    key(rows, selected) {
-        val owner = rememberLifecycleOwner()
-        AndroidView(
-            modifier = modifier,
-            factory = { context ->
-                OsmMaps.configure(context)
-                val container = FrameLayout(context)
-                val map = MapView(context)
-                container.addView(map)
+    val owner = rememberLifecycleOwner()
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            OsmMaps.configure(context)
+            MapContainer(activity).apply {
+                addView(map)
                 OsmMaps.setUp(map)
-                TfrMapRenderer(map, activity).draw(selected, rows, airport, location?.let(::GeoPoint))
+                renderer.setup()
                 OsmMaps.showWhenOffline(map, owner)
                 owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
                     override fun onResume(owner: LifecycleOwner) = map.onResume()
                     override fun onPause(owner: LifecycleOwner) = map.onPause()
                     override fun onDestroy(owner: LifecycleOwner) = map.onDetach()
                 })
-                container
-            },
-        )
-    }
+            }
+        },
+        update = { it.renderer.update() },
+    )
 }

@@ -69,12 +69,22 @@ section of `docs/airports.md` for the user-facing behavior.
   and the same map. The five-minute cache refreshes on demand. Replace
   cached XML only after a complete, valid parse. Keep existing rows on
   refresh failure and distinguish failure from zero matches.
-- Use `TfrCard` for both lists and the map selector. List cards open
-  details. Selector cards highlight a restriction on the map. Only nearby
-  cards show distance and direction or **Over airport**. Share `TfrHeader`
-  with the detail screen and use one `rememberTfrTime()` per visible list.
-- Reuse `TfrMapView` and `TfrMapRenderer` for the detail map too.
-  Map taps must not open popups or detail screens.
+- Use `TfrCard` for both lists and map popups. Tapping a card opens details.
+  Only nearby cards show distance and direction or **Over airport**. Share
+  `TfrHeader` with the detail screen and one minute clock across visible cards.
+- Start both overview maps without a selection, fixed title or selector bar.
+  Draw active restrictions in red and upcoming ones in purple. Hide expired
+  areas. Keep the airport marker and dashed 50 NM ring on nearby maps.
+- Support swiping left from **List** to **Map** in both TFR lists. On
+  **Map**, reserve horizontal gestures for panning and paging through
+  overlapping notices. Tap **List** to return to the same scroll position.
+- Tapping an area highlights it and shows a card clear of the tap without
+  moving the map. Page through overlapping notices with swipes or arrows,
+  active first, once per notice. Clear the card and highlight on pan, zoom,
+  an empty tap, Back or a filter change. Preserve the view and selection
+  when returning from details.
+- Reuse `TfrMapView` and `TfrMapRenderer` for the individual detail map.
+  Keep its title and altitude and schedule labels, with no popup.
 - In `TfrDetailActivity`, use Material 3 `enterAlwaysScrollBehavior` on
   Text. Keep the tabs pinned as the title bar hides and returns. On Map,
   keep the title bar visible and let the map handle horizontal drags.
@@ -86,9 +96,10 @@ section of `docs/airports.md` for the user-facing behavior.
   `onErrorContainer` for **Active**. Keep **Effective** and **Altitude**
   in the summary. Show the full **Reason** above **Authority** in
   **Additional information**.
-- Show a known end even when the start is missing. Use `expirationLabel`
-  from `utils/Expiration.kt` for both TFR and NOTAM countdowns. Show a
-  countdown only when the final end is in the future and less than 30 days away.
+- For upcoming TFRs show **Starts in** until the effective start. Once
+  active, use the same `expirationLabel` as NOTAMs for **Ends in** only
+  when the final end is in the future and less than 30 days away. Show a
+  known end even when the start is missing.
 - Expand operating restrictions by default. Give each affected area its
   own card with its altitude, effective dates and applicable daily window.
   Keep circle centers, radii and exclusions visible when boundary details
@@ -115,7 +126,8 @@ section of `docs/airports.md` for the user-facing behavior.
   to the top and pull-to-refresh. See `NotamFilterScrollTest.kt`.
 - For TFR changes, check both nationwide and nearby results. Exercise long
   instructions, exclusions, notices without map data, scrolling and map
-  panning. Compare the Android Sharesheet preview with the original notice
+  panning. Check overlapping notices, popup dismissal and rotation. Compare
+  the Android Sharesheet preview with the original notice
   without selecting a recipient. Use the tests under
   `src/test/java/com/nadmm/airports/tfr/` for cases absent from the live feed.
 - Update the affected user guide page with screen changes when the behavior

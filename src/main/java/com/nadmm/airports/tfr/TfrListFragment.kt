@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,10 +55,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.databinding.TfrFiltersBinding
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.composeView
+import kotlinx.coroutines.launch
 
 /** The drawer and Airport Info open the same tabs with different search scopes. */
 class TfrListFragment : FragmentBase() {
@@ -108,8 +110,8 @@ class TfrListFragment : FragmentBase() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun TfrScreen(state: TfrListState) {
-        var tab by rememberSaveable { mutableIntStateOf(0) }
-        var selection by rememberSaveable { mutableStateOf<String?>(null) }
+        val pager = rememberPagerState { 2 }
+        val scope = rememberCoroutineScope()
         val scroll = rememberLazyListState()
         val rows = state.rows
         val airport = model.airport
@@ -126,9 +128,13 @@ class TfrListFragment : FragmentBase() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         )) {
-            PrimaryTabRow(selectedTabIndex = tab) {
+            PrimaryTabRow(selectedTabIndex = pager.currentPage) {
                 listOf("List", "Map").forEachIndexed { index, title ->
-                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
+                    Tab(
+                        selected = pager.currentPage == index,
+                        onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                        text = { Text(title) },
+                    )
                 }
             }
             if (airport == null && !rows.isNullOrEmpty()) key(rows) {
@@ -136,6 +142,7 @@ class TfrListFragment : FragmentBase() {
                     factory = {
                         val binding = TfrFiltersBinding.inflate(layoutInflater)
                         val filters = TfrFilters(binding, rows.map { it.tfr }) { matches ->
+                            model.mapState.reset()
                             visible = matches.map(::TfrRow)
                         }
                         visible = filters.matching().map(::TfrRow)
@@ -148,12 +155,19 @@ class TfrListFragment : FragmentBase() {
                 Text("Couldn't refresh. Showing previous results.", Modifier.padding(12.dp),
                     color = MaterialTheme.colorScheme.error)
             }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                // Keep horizontal gestures on Map available for panning and paging through overlaps.
+                userScrollEnabled = pager.settledPage == 0,
+            ) { page ->
                 when {
-                    rows == null && state.loading -> CircularProgressIndicator()
-                    rows == null -> Text("Couldn't load TFRs. Tap Refresh to try again.")
-                    tab == 1 -> {
-                        TfrMap(activityBase, visible, airport, model.location, selection, { selection = it }, ::open)
+                    rows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (state.loading) CircularProgressIndicator()
+                        else Text("Couldn't load TFRs. Tap Refresh to try again.")
+                    }
+                    page == 1 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        TfrMap(activityBase, visible, airport, model.location, model.mapState, ::open)
                         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                     }
                     else -> PullToRefreshBox(state.loading, model::refresh, Modifier.fillMaxSize()) {

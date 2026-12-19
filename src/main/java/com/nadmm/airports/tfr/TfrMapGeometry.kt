@@ -1,0 +1,128 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.nadmm.airports.tfr
+
+import com.nadmm.airports.tfr.TfrList.TfrShape
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.round
+
+/** Screen coordinates shared by drawing and hit testing. The feed's SHAPE
+ * outlines already trace cutouts, including exclusions along the perimeter. */
+internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
+    val x = FloatArray(shape.latitudes.size)
+    val y = FloatArray(x.size)
+    var left = 0f
+        private set
+    var right = 0f
+        private set
+    var top = 0f
+        private set
+    var bottom = 0f
+        private set
+
+    fun isVisibleAt(now: Long) = row.tfr.expireTime > now && (shape.expireTime ?: Long.MAX_VALUE) > now
+
+    fun useDot(radius: Float) = max(right - left, bottom - top) < 2 * radius
+
+    fun onDot(px: Float, py: Float, radius: Float): Boolean {
+        if (!useDot(radius)) return false
+        val dx = px - (left + right) / 2
+        val dy = py - (top + bottom) / 2
+        return dx * dx + dy * dy <= radius * radius
+    }
+
+    /** Keep a small polygon together when its vertices straddle the map's wrap seam. */
+    fun updateBounds(worldWidth: Float) {
+        left = x.first()
+        right = left
+        top = y.first()
+        bottom = top
+        for (i in 1 until x.size) {
+            x[i] -= round((x[i] - x[0]) / worldWidth) * worldWidth
+            left = min(left, x[i])
+            right = max(right, x[i])
+            top = min(top, y[i])
+            bottom = max(bottom, y[i])
+        }
+    }
+
+    /** Zero inside or on the boundary. Use even-odd winding just like the drawn path. */
+    fun distanceSquared(px: Float, py: Float, tolerance: Float): Float {
+        if (px < left - tolerance || px > right + tolerance ||
+            py < top - tolerance || py > bottom + tolerance) return Float.POSITIVE_INFINITY
+        var inside = false
+        var best = Float.POSITIVE_INFINITY
+        var j = x.lastIndex
+        for (i in x.indices) {
+            val dx = x[i] - x[j]
+            val dy = y[i] - y[j]
+            val vx = px - x[j]
+            val vy = py - y[j]
+            if ((y[i] > py) != (y[j] > py) && vx < vy * dx / dy) inside = !inside
+            val length = dx * dx + dy * dy
+            val t = if (length == 0f) 0f else ((vx * dx + vy * dy) / length).coerceIn(0f, 1f)
+            val ex = vx - dx * t
+            val ey = vy - dy * t
+            best = min(best, ex * ex + ey * ey)
+            j = i
+        }
+        return if (inside) 0f else best
+    }
+}
+
+/** Collect all overlapping notices, once per notice regardless of altitude blocks.
+ * A near miss on a small target must not displace a direct hit. */
+internal fun List<TfrFootprint>.matchesAt(
+    x: Float, y: Float, tolerance: Float, now: Long, dotRadius: Float = 0f,
+): List<TfrRow> {
+    val hits = mutableListOf<TfrRow>()
+    val near = mutableListOf<TfrRow>()
+    var nearest = tolerance * tolerance
+    for (area in this) {
+        if (!area.isVisibleAt(now)) continue
+        val distance = area.distanceSquared(x, y, tolerance)
+        if (distance == 0f || area.onDot(x, y, dotRadius)) {
+            hits += area.row
+        } else if (distance <= nearest && min(area.right - area.left, area.bottom - area.top) <= 2 * tolerance) {
+            if (distance < nearest) near.clear()
+            near += area.row
+            nearest = distance
+        }
+    }
+    return hits.ifEmpty { near }.distinctBy { it.tfr.notamId?.ifBlank { null } ?: it.tfr }
+        .sortedWith(compareBy<TfrRow> { it.tfr.statusAt(now) }.thenBy { it.tfr.activeTime })
+}
+
+/** Omit the largest empty arc so Alaska and Guam fit on the Pacific side of the US. */
+internal fun longitudeBounds(longitudes: List<Double>): Pair<Double, Double> {
+    val sorted = longitudes.sorted()
+    var west = sorted.first()
+    var east = sorted.last()
+    var gap = 360.0 - (east - west)
+    for (i in 1 until sorted.size) {
+        val size = sorted[i] - sorted[i - 1]
+        if (size > gap) {
+            gap = size
+            west = sorted[i]
+            east = sorted[i - 1]
+        }
+    }
+    return west to east
+}

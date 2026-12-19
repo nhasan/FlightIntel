@@ -41,7 +41,16 @@ class TfrDetailFormatTest {
         assertNull(notice.countdown(200))
     }
 
-    @Test fun countdownOnlyAppearsForKnownEndsUnderThirtyDaysAway() {
+    @Test fun upcomingCountsDownToStartThenSwitchesToExpiration() {
+        val notice = Tfr().apply { activeTime = 75.minutes.inWholeMilliseconds }
+        assertEquals("Starts in 1 h 15 min", notice.countdown(0))
+        notice.expireTime = notice.activeTime + 2.days.inWholeMilliseconds
+        assertEquals("Starts in <1 min", notice.countdown(notice.activeTime - 1))
+        assertEquals("Ends in 2 d", notice.countdown(notice.activeTime))
+        assertNull(notice.countdown(notice.expireTime))
+    }
+
+    @Test fun activeCountdownOnlyAppearsForKnownEndsUnderThirtyDaysAway() {
         val notice = Tfr()
         assertNull(notice.countdown(0))
         notice.expireTime = 30.days.inWholeMilliseconds

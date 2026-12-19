@@ -101,7 +101,7 @@ class TfrDetailActivity : ActivityBase() {
                 userScrollEnabled = pager.settledPage == 0,
             ) { page ->
                 if (page == 0) TfrDetailScreen(this@TfrDetailActivity, tfr, ::copyText, ::shareText)
-                else TfrMapView(this@TfrDetailActivity, TfrRow(tfr), Modifier.fillMaxSize())
+                else TfrMapView(this@TfrDetailActivity, Modifier.fillMaxSize()) { drawDetail(TfrRow(tfr)) }
             }
         }
     }
