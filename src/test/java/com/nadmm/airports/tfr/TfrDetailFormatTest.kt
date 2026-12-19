@@ -11,6 +11,25 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TfrDetailFormatTest {
+    @Test fun headerSkipsMissingOrRepeatedNames() {
+        val tfr = Tfr().apply { notamId = "6/3909" }
+        assertNull(tfr.displayName)
+        tfr.name = "  "
+        assertNull(tfr.displayName)
+        tfr.name = tfr.notamId
+        assertNull(tfr.displayName)
+        tfr.name = "Palm Beach VIP"
+        assertEquals("Palm Beach VIP", tfr.displayName)
+    }
+
+    @Test fun onlyNearbyRowsShowAirportDistanceOrCoverage() {
+        val tfr = Tfr()
+        fun nearby(distance: Double) = TfrRow(tfr, NearbyTfr(tfr, emptyList(), distance, 45.0))
+        assertNull(TfrRow(tfr).distance)
+        assertEquals("Over airport", nearby(0.0).distance)
+        assertEquals("%.1f NM NE".format(8.2), nearby(8.23).distance)
+    }
+
     @Test fun statusChangesAtTheStartAndEnd() {
         val notice = Tfr().apply {
             activeTime = 100

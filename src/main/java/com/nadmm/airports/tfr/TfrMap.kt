@@ -76,10 +76,11 @@ internal fun TfrMap(
             onDismissRequest = { showSelector = false },
             title = { Text("Select a TFR") },
             text = {
-                LazyColumn {
+                val now by rememberTfrTime()
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(mapped) { row ->
-                        TfrListItem(activity, row) { tfr ->
-                            select(tfr.notamId)
+                        TfrCard(activity, row, now) {
+                            select(row.tfr.notamId)
                             showSelector = false
                         }
                     }
