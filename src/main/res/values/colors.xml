@@ -31,6 +31,7 @@
 
     <!-- What a TFR or NOTAM covers, on its map -->
     <color name="red_700">#d32f2f</color>
+    <color name="tfr_upcoming">#805295</color>
 
     <color name="refresh_progress_1">@color/blue_300</color>
     <color name="refresh_progress_2">@color/blue_600</color>

@@ -43,6 +43,7 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
     AndroidViewModel(application) {
     val airport = saved.get<String>(TfrListActivity.AIRPORT)
     val location = saved.get<Location>(TfrListActivity.LOCATION)
+    val mapState = TfrMapState()
     private val search = location?.let { TfrSearch(it.latitude, it.longitude) }
     private val current = MutableStateFlow(TfrListState())
     val state = current.asStateFlow()
@@ -62,6 +63,7 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
             } else {
                 TfrRepository.nearby(getApplication(), search, force)?.map { TfrRow(it.tfr, it) }
             }
+            if (rows != null) mapState.pick = null
             current.value = TfrListState(rows ?: current.value.rows, failed = rows == null)
         }
     }

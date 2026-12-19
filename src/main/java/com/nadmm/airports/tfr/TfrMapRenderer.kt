@@ -44,6 +44,7 @@ import com.nadmm.airports.utils.OsmMaps
 import com.nadmm.airports.utils.TimeUtils
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.TileSystem
 import org.osmdroid.util.constants.GeoConstants
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
@@ -52,6 +53,7 @@ import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
 import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.log2
 
 /** One renderer for the details tab, the nationwide list and an airport search. */
 internal class TfrMapRenderer(private val map: MapView, private val activityBase: ActivityBase) {
@@ -59,41 +61,75 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
     private val density = metrics.density
     private val red = ContextCompat.getColor(map.context, R.color.red_700)
     private val blue = ContextCompat.getColor(map.context, R.color.blue_800)
+    private var overview: TfrOverviewOverlay? = null
 
-    fun draw(
-        selected: TfrRow,
-        rows: List<TfrRow> = listOf(selected),
-        airport: String? = null,
-        center: GeoPoint? = null,
+    fun updateOverview(selected: TfrRow?, now: Long) {
+        overview?.update(selected, now)
+    }
+
+    fun drawOverview(
+        rows: List<TfrRow>,
+        airport: String?,
+        center: GeoPoint?,
+        state: TfrMapState,
     ) {
         val bounds = mutableListOf<GeoPoint>()
         if (center != null) bounds.addAll(radiusRing(center))
-        // Draw the selection last so coincident areas never obscure its outline.
-        for (row in rows.sortedBy { it == selected }) {
-            val shapes = row.shapes
-            val focused = row == selected
-            val surface = if (focused) shapes
-                .filter { it.minAltitude?.feet == 0 }
-                .minByOrNull(TfrMapLabels::area)
-                ?.takeIf { inner -> shapes.any { TfrMapLabels.encloses(it, inner) } }
-            else null
-            for (shape in shapes.sortedBy { it === surface }) {
-                val points = shape.latitudes.indices.map { GeoPoint(shape.latitudes[it], shape.longitudes[it]) }
-                if (center != null || focused) bounds.addAll(points)
-                val polygon = Polygon(map).apply {
-                    setPoints(points)
-                    outlinePaint.color = red
-                    outlinePaint.strokeWidth = density * when {
-                        shape === surface -> SURFACE_OUTLINE_WIDTH_DP
-                        focused -> OUTLINE_WIDTH_DP
-                        else -> 1f
-                    }
-                    fillPaint.color = if (focused) Color.argb(FILL_ALPHA, Color.red(red),
-                        Color.green(red), Color.blue(red)) else Color.TRANSPARENT
-                    infoWindow = null
-                }
-                map.overlays.add(polygon)
+        for (row in rows) for (shape in row.shapes) {
+            if ((shape.expireTime ?: Long.MAX_VALUE) > System.currentTimeMillis()) {
+                for (i in shape.latitudes.indices) bounds.add(GeoPoint(shape.latitudes[i], shape.longitudes[i]))
             }
+        }
+        val overlay = TfrOverviewOverlay(map, rows, state)
+        overview = overlay
+        map.overlays.add(overlay)
+        if (center != null && airport != null) {
+            val marker = AirportMarker(center, airport)
+            map.overlays.add(object : Overlay() {
+                override fun draw(canvas: Canvas, projection: Projection) {
+                    marker.draw(canvas, projection)
+                }
+            })
+        }
+        OsmMaps.addScaleAndAttribution(map)
+        map.setVerticalMapRepetitionEnabled(false)
+        val tiles = MapView.getTileSystem()
+        map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, 0)
+        map.addOnFirstLayoutListener { _, _, _, _, _ ->
+            if (bounds.isEmpty()) return@addOnFirstLayoutListener
+            map.minZoomLevel = log2(maxOf(map.width, map.height).toDouble() / TileSystem.getTileSize())
+            val camera = state.camera
+            if (camera == null) {
+                // A nationwide search can span both sides of the date line.
+                val [west, east] = longitudeBounds(bounds.map { it.longitude })
+                val box = BoundingBox(bounds.maxOf { it.latitude }, east, bounds.minOf { it.latitude }, west)
+                val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
+                map.zoomToBoundingBox(box, false, margin)
+            } else {
+                map.controller.setZoom(camera.zoom)
+                map.controller.setCenter(camera.center)
+            }
+            // Initial fitting and restoring the camera are not user gestures.
+            map.addMapListener(overlay)
+        }
+    }
+
+    fun drawDetail(selected: TfrRow) {
+        val bounds = mutableListOf<GeoPoint>()
+        val shapes = selected.shapes
+        val surface = shapes.filter { it.minAltitude?.feet == 0 }
+            .minByOrNull(TfrMapLabels::area)
+            ?.takeIf { inner -> shapes.any { TfrMapLabels.encloses(it, inner) } }
+        for (shape in shapes.sortedBy { it === surface }) {
+            val points = shape.latitudes.indices.map { GeoPoint(shape.latitudes[it], shape.longitudes[it]) }
+            bounds.addAll(points)
+            map.overlays.add(Polygon(map).apply {
+                setPoints(points)
+                outlinePaint.color = red
+                outlinePaint.strokeWidth = density * if (shape === surface) SURFACE_OUTLINE_WIDTH_DP else OUTLINE_WIDTH_DP
+                fillPaint.color = Color.argb(FILL_ALPHA, Color.red(red), Color.green(red), Color.blue(red))
+                infoWindow = null
+            })
         }
         val tfr = selected.tfr
         val title = titleText(tfr, tfr.formatTimeRange(activityBase))
@@ -102,13 +138,11 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             val text = areaText(label) { formatAreaTimes(it, tfr) } ?: return@mapNotNull null
             MapLabel(text, metrics, LABEL_COLOR, GeoPoint(label.latitude, label.longitude))
         }
-        val marker = if (center != null && airport != null) AirportMarker(center, airport) else null
         map.overlays.add(object : Overlay() {
             private val occupied = mutableListOf<RectF>()
 
             override fun draw(canvas: Canvas, projection: Projection) {
                 occupied.clear()
-                marker?.let { occupied.add(it.draw(canvas, projection)) }
                 title?.let { occupied.add(it.draw(canvas, projection, emptyList())) }
                 for (label in labels) occupied.add(label.draw(canvas, projection, occupied))
             }
@@ -118,7 +152,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         val box = BoundingBox.fromGeoPointsSafe(bounds)
         map.addOnFirstLayoutListener { _, _, _, _, _ ->
             val titleHeight = (title?.height ?: 0) + 2 * TITLE_MARGIN_DP * density
-            val margin = if (center == null) maxOf(ZOOM_PADDING_DP * density, titleHeight) else 32 * density
+            val margin = maxOf(ZOOM_PADDING_DP * density, titleHeight)
             val padding = minOf(margin.toInt(), minOf(map.width, map.height) / 3)
             map.zoomToBoundingBox(box, false, padding)
         }
@@ -138,7 +172,6 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
     }
 
     private inner class AirportMarker(val center: GeoPoint, val airport: String) {
-        private val bounds = RectF()
         private val point = Point()
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
@@ -146,7 +179,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             isFakeBoldText = true
         }
 
-        fun draw(canvas: Canvas, projection: Projection): RectF {
+        fun draw(canvas: Canvas, projection: Projection) {
             projection.toPixels(center, point)
             val x = point.x.toFloat()
             val y = point.y.toFloat()
@@ -161,9 +194,6 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             paint.style = Paint.Style.FILL
             paint.color = blue
             canvas.drawText(airport, x, y + 23 * density, paint)
-            val halfWidth = paint.measureText(airport) / 2 + 3 * density
-            bounds.set(x - halfWidth, y - 10 * density, x + halfWidth, y + 28 * density)
-            return bounds
         }
     }
 
@@ -312,7 +342,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
                 x = (projection.width - fillLayout.width) / 2f
                 y = TITLE_MARGIN_DP * metrics.density
             }
-            // Keep the label at its anchor unless it covers the airport or another label.
+            // Keep the label at its anchor unless it covers another label.
             val gap = LABEL_HALO_DP * metrics.density
             bounds.set(x, y, x + fillLayout.width, y + height)
             if (occupied.any { RectF.intersects(it, bounds) }) {
