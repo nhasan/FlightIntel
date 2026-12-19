@@ -49,6 +49,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /**
  * The Map tab of the Obstacles screen: the obstacles in its view.
@@ -82,12 +83,12 @@ class NearbyObstaclesMapFragment : FragmentBase() {
         val view = inflater.inflate(R.layout.dof_map_view, container, false)
         mapView = view.findViewById<MapView>(R.id.dof_map).also { OsmMaps.setUp(it) }
         status = view.findViewById(R.id.dof_map_status)
-        // Only the backgrounds are see-through, so the text stays crisp
+        val popupAlpha = (OsmMaps.POPUP_BACKGROUND_ALPHA * 255).roundToInt()
         details = view.findViewById<TextView>(R.id.dof_map_details).apply {
-            background = background.mutate().apply { alpha = DETAILS_BACKGROUND_ALPHA }
+            background = background.mutate().apply { alpha = popupAlpha }
         }
         hintView = view.findViewById<TextView>(R.id.dof_map_hint).apply {
-            background = background.mutate().apply { alpha = DETAILS_BACKGROUND_ALPHA }
+            background = background.mutate().apply { alpha = popupAlpha }
         }
         return createContentView(view)
     }
@@ -327,7 +328,5 @@ class NearbyObstaclesMapFragment : FragmentBase() {
         // times that each way
         private const val MIN_ZOOM = 9.0
         private const val VIEW_SETTLE_MS = 300L
-        // 20% translucent, so the map shows through the details panel
-        private const val DETAILS_BACKGROUND_ALPHA = 204
     }
 }

@@ -43,6 +43,9 @@ class TfrListActivity : FragmentActivityBase() {
         fun nearAirport(context: Context, airport: String, location: Location) =
             Intent(context, TfrListActivity::class.java)
                 .putExtra(AIRPORT, airport)
-                .putExtra(LOCATION, location)
+                .putExtra(LOCATION, Location(location).apply {
+                    // Airport Details passes field elevation in feet. GeoUtils expects meters.
+                    if (hasAltitude()) altitude *= 0.3048
+                })
     }
 }

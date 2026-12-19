@@ -22,12 +22,14 @@ class TfrDetailFormatTest {
         assertEquals("Palm Beach VIP", tfr.displayName)
     }
 
-    @Test fun onlyNearbyRowsShowAirportDistanceOrCoverage() {
+    @Test fun distanceLabelsIdentifyTheReferenceWhenInside() {
         val tfr = Tfr()
-        fun nearby(distance: Double) = TfrRow(tfr, NearbyTfr(tfr, emptyList(), distance, 45.0))
+        fun nearby(distance: Double, origin: TfrOrigin) =
+            TfrRow(tfr, NearbyTfr(tfr, emptyList(), distance, 45.0, origin))
         assertNull(TfrRow(tfr).distance)
-        assertEquals("Over airport", nearby(0.0).distance)
-        assertEquals("%.1f NM NE".format(8.2), nearby(8.23).distance)
+        assertEquals("Over airport", nearby(0.0, TfrOrigin.AIRPORT).distance)
+        assertEquals("Over your location", nearby(0.0, TfrOrigin.DEVICE).distance)
+        assertEquals("%.1f NM NE".format(8.2), nearby(8.23, TfrOrigin.DEVICE).distance)
     }
 
     @Test fun statusChangesAtTheStartAndEnd() {

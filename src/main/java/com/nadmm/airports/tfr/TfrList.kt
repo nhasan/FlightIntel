@@ -169,9 +169,6 @@ class TfrList : Serializable {
         fun formatTimeRange(context: ActivityBase): String =
             TfrAreaFormat.period(context, activeTime, expireTime)
 
-        val isExpired: Boolean
-            get() = statusAt(System.currentTimeMillis()) == TfrStatus.EXPIRED
-
         fun formatLocation(): String = listOfNotNull(city, state).filter { it.isNotBlank() }.joinToString(", ")
 
         override fun compareTo(other: Tfr): Int {

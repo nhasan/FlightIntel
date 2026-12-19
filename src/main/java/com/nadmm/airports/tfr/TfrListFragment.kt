@@ -141,11 +141,11 @@ class TfrListFragment : FragmentBase() {
                 AndroidView(
                     factory = {
                         val binding = TfrFiltersBinding.inflate(layoutInflater)
-                        val filters = TfrFilters(binding, rows.map { it.tfr }) { matches ->
+                        val filters = TfrFilters(binding, rows) { matches ->
                             model.mapState.reset()
-                            visible = matches.map(::TfrRow)
+                            visible = matches
                         }
-                        visible = filters.matching().map(::TfrRow)
+                        visible = filters.matching()
                         binding.root
                     },
                     modifier = Modifier.fillMaxWidth(),

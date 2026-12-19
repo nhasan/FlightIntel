@@ -95,43 +95,24 @@ object GeoUtils {
     }
 
     @JvmStatic
-    fun getCardinalDirection(bearing: Float): String {
-        if (bearing >= 348.76 || bearing <= 11.25) {
-            return "N"
-        } else if (bearing in 11.26..33.75) {
-            return "NNE"
-        } else if (bearing in 33.76..56.25) {
-            return "NE"
-        } else if (bearing in 56.26..78.75) {
-            return "ENE"
-        } else if (bearing in 78.76..101.25) {
-            return "E"
-        } else if (bearing in 101.26..123.75) {
-            return "ESE"
-        } else if (bearing in 123.76..146.25) {
-            return "SE"
-        } else if (bearing in 146.26..168.75) {
-            return "SSE"
-        } else if (bearing in 168.76..191.25) {
-            return "S"
-        } else if (bearing in 191.26..213.75) {
-            return "SSW"
-        } else if (bearing in 213.76..236.25) {
-            return "SW"
-        } else if (bearing in 236.26..258.75) {
-            return "WSW"
-        } else if (bearing in 258.76..281.25) {
-            return "W"
-        } else if (bearing in 281.26..303.75) {
-            return "WNW"
-        } else if (bearing in 303.76..326.25) {
-            return "NW"
-        } else if (bearing in 326.26..348.75) {
-            return "NNW"
-        }
-
-        // Just to satisfy the compiler
-        return "???"
+    fun getCardinalDirection(bearing: Float): String = when {
+        bearing <= 11.25f || bearing > 348.75f -> "N"
+        bearing <= 33.75f -> "NNE"
+        bearing <= 56.25f -> "NE"
+        bearing <= 78.75f -> "ENE"
+        bearing <= 101.25f -> "E"
+        bearing <= 123.75f -> "ESE"
+        bearing <= 146.25f -> "SE"
+        bearing <= 168.75f -> "SSE"
+        bearing <= 191.25f -> "S"
+        bearing <= 213.75f -> "SSW"
+        bearing <= 236.25f -> "SW"
+        bearing <= 258.75f -> "WSW"
+        bearing <= 281.25f -> "W"
+        bearing <= 303.75f -> "WNW"
+        bearing <= 326.25f -> "NW"
+        bearing <= 348.75f -> "NNW"
+        else -> "???"
     }
 
     @JvmStatic

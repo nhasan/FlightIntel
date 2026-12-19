@@ -34,8 +34,13 @@ internal val Tfr.displayName: String?
 
 internal val TfrRow.distance: String?
     get() = nearby?.let {
-        if (it.distanceNm == 0.0) "Over airport"
-        else "%.1f NM %s".format(it.distanceNm, GeoUtils.getCardinalDirection(it.bearing.toFloat()))
+        when {
+            it.distanceNm > 0 -> "%.1f NM %s".format(
+                it.distanceNm, GeoUtils.getCardinalDirection(it.bearing.toFloat()),
+            )
+            it.origin == TfrOrigin.AIRPORT -> "Over airport"
+            else -> "Over your location"
+        }
     }
 
 internal enum class TfrStatus(val label: String) {
