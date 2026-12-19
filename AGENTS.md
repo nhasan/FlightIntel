@@ -1,7 +1,9 @@
 # FlightIntel
 
-These instructions apply across the repository. Keep them current when a
-project convention or an agreed behavior changes.
+These instructions apply across the repository. Automatically update
+`AGENTS.md` in the same change whenever a project convention, workflow or
+agreed behavior changes. Review the relevant guidance before committing
+and leave it untouched when it already reflects the work.
 
 ## Kotlin and Android UI
 
