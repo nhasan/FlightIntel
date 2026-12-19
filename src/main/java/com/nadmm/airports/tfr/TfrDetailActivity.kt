@@ -18,23 +18,104 @@
  */
 package com.nadmm.airports.tfr
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.core.os.BundleCompat
-import com.nadmm.airports.TabPagerActivityBase
+import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.FlightIntelTheme
+import kotlinx.coroutines.launch
 
-/** A TFR's details and, when it has areas to draw, its map, as swipeable tabs. */
-class TfrDetailActivity : TabPagerActivityBase() {
+class TfrDetailActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val args = intent.extras ?: return finish()
         val tfr = BundleCompat.getSerializable(args, TfrListActivity.EXTRA_TFR, Tfr::class.java)
             ?: return finish()
+        setContent { FlightIntelTheme { Details(tfr) } }
+    }
 
-        setActionBarTitle("TFR Details", tfr.name)
-        addTab("Text", TfrDetailFragment::class.java, args)
-        if (tfr.shapes.isNotEmpty()) {
-            addTab("Map", TfrMapFragment::class.java, args)
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun Details(tfr: Tfr) {
+        val hasMap = tfr.shapes.isNotEmpty()
+        val pager = rememberPagerState { if (hasMap) 2 else 1 }
+        val scope = rememberCoroutineScope()
+        val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
+            canScroll = { pager.settledPage == 0 },
+        )
+        Scaffold(Modifier.nestedScroll(scrollBehavior.nestedScrollConnection), topBar = {
+            Column {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.tfr_details)) },
+                    scrollBehavior = scrollBehavior.takeIf { pager.currentPage == 0 },
+                    navigationIcon = {
+                        IconButton(onClick = ::finish) {
+                            Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
+                        }
+                    },
+                )
+                if (hasMap) {
+                    PrimaryTabRow(selectedTabIndex = pager.currentPage) {
+                        listOf("Text", "Map").forEachIndexed { index, title ->
+                            Tab(
+                                selected = pager.currentPage == index,
+                                onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                                text = { Text(title) },
+                            )
+                        }
+                    }
+                }
+            }
+        }) { padding ->
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize().padding(padding),
+                // On the map, every horizontal drag belongs to the map.
+                userScrollEnabled = pager.settledPage == 0,
+            ) { page ->
+                if (page == 0) TfrDetailScreen(this@TfrDetailActivity, tfr, ::copyText, ::shareText)
+                else TfrMapView(this@TfrDetailActivity, TfrRow(tfr), Modifier.fillMaxSize())
+            }
+        }
+    }
+
+    private fun shareText(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, "Share TFR"))
+    }
+
+    @Suppress("UsePropertyAccessSyntax")
+    private fun copyText(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TFR", text))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(this, "TFR copied", Toast.LENGTH_SHORT).show()
         }
     }
 }

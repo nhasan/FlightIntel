@@ -19,6 +19,8 @@
 
 package com.nadmm.airports.notams
 
+import com.nadmm.airports.utils.expirationLabel
+import com.nadmm.airports.utils.remainingTime
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -447,27 +449,8 @@ object NotamDisplay {
     }
 
     /** Show final expiration separately from any recurring schedule. Keep shared text absolute. */
-    fun expirationLabel(item: NotamItem, now: Instant): String? {
-        val end = item.end?.takeIf { it.isAfter(now) } ?: return null
-        val remaining = Duration.between(now, end)
-        if (remaining >= Duration.ofDays(30)) return null
-        val label = if (item.estimatedEnd) "Est. end in" else "Ends in"
-        return "$label ${remainingTime(remaining)}"
-    }
-
-    private fun remainingTime(left: Duration): String =
-        when {
-            left.toDays() > 0 -> {
-                val hours = left.toHours() % 24
-                "${left.toDays()} d" + if (hours > 0) " $hours h" else ""
-            }
-            left.toHours() > 0 -> {
-                val minutes = left.toMinutes() % 60
-                "${left.toHours()} h" + if (minutes > 0) " $minutes min" else ""
-            }
-            left.toMinutes() > 0 -> "${left.toMinutes()} min"
-            else -> "<1 min"
-        }
+    fun expirationLabel(item: NotamItem, now: Instant): String? =
+        expirationLabel(item.end, now, item.estimatedEnd)
 
     /** 40 min under an hour, 5 h under a day, then 1 d, 3 d; rounded down, at least 1 min */
     fun duration(d: Duration): String = when {

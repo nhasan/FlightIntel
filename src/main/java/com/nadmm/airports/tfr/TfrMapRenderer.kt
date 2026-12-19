@@ -25,7 +25,6 @@ import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.os.Bundle
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -35,14 +34,9 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.util.DisplayMetrics
 import android.util.TypedValue
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.core.graphics.withTranslation
 import androidx.core.content.ContextCompat
-import androidx.core.os.BundleCompat
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
@@ -58,58 +52,6 @@ import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
 import java.util.Locale
 import kotlin.math.ceil
-
-/** Draws the areas of a TFR on an OpenStreetMap map. */
-class TfrMapFragment : FragmentBase() {
-    private var mapView: MapView? = null
-    private var tfr: Tfr? = null
-
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? {
-        OsmMaps.configure(requireContext())
-        val view = inflater.inflate(R.layout.tfr_map_view, container, false)
-        mapView = view.findViewById<MapView>(R.id.tfr_map).also { OsmMaps.setUp(it) }
-        return createContentView(view)
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        val map = mapView ?: return
-        val tfr = BundleCompat.getSerializable(
-            requireArguments(), TfrListActivity.EXTRA_TFR, Tfr::class.java
-        )
-        this.tfr = tfr
-
-        if (tfr != null) TfrMapRenderer(map, activityBase).draw(TfrRow(tfr))
-        OsmMaps.runUnderSystemBars(map)
-        OsmMaps.showWhenOffline(map, viewLifecycleOwner)
-        setFragmentContentShown(true)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        mapView?.onResume()
-        // The name is on the map, so the action bar shows where the TFR is
-        tfr?.let { setActionBarSubtitle(it.formatLocation()) }
-    }
-
-    override fun onPause() {
-        mapView?.onPause()
-        super.onPause()
-    }
-
-    // The map takes every drag, so it never scrolls the toolbar away
-    override val scrollsAppBar: Boolean
-        get() = false
-
-    override fun onDestroyView() {
-        mapView?.onDetach()
-        mapView = null
-        super.onDestroyView()
-    }
-}
 
 /** One renderer for the details tab, the nationwide list and an airport search. */
 internal class TfrMapRenderer(private val map: MapView, private val activityBase: ActivityBase) {

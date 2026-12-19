@@ -56,6 +56,44 @@ section of `docs/airports.md` for the user-facing behavior.
 - On refresh failure, keep the last readable notices and their fetch time
   visible with a warning. Distinguish an empty feed from no matching results.
 
+## TFR behavior to preserve
+
+- In Airport Info, show **View TFRs** and the count only when active or
+  upcoming restrictions intersect the airport's 50 NM radius. Use
+  `TfrSearch` in `tfr/NearbyTfrs.kt` for both the count and the list. It
+  measures distance to the nearest point of the footprint, includes airports
+  inside it and skips expired shapes. Show the nearest matches first.
+- Nationwide and airport views share `TfrRepository`, the same list cards
+  and the same map. The five-minute cache refreshes on demand. Replace
+  cached XML only after a complete, valid parse. Keep existing rows on
+  refresh failure and distinguish failure from zero matches.
+- Reuse `TfrMapView` and `TfrMapRenderer` for the detail map too. Open
+  details from list cards. Map taps must not open popups or detail screens.
+- In `TfrDetailActivity`, use Material 3 `enterAlwaysScrollBehavior` on
+  Text. Keep the tabs pinned as the title bar hides and returns. On Map,
+  keep the title bar visible and let the map handle horizontal drags.
+  Preserve scroll position and expanded sections across tab switches.
+  Omit the tabs when there are no shapes.
+- In `TfrDetailScreen`, show city and state below the TFR name and leave
+  them out of the app bar. Order the chips as status, TFR type, then
+  countdown. Use the theme's muted red `errorContainer` and
+  `onErrorContainer` for **Active**. Keep **Effective** and **Altitude**
+  in the summary. Show the full **Reason** above **Authority** in
+  **Additional information**.
+- Show a known end even when the start is missing. Use `expirationLabel`
+  from `utils/Expiration.kt` for both TFR and NOTAM countdowns. Show a
+  countdown only when the final end is in the future and less than 30 days away.
+- Expand operating restrictions by default. Give each affected area its
+  own card with its altitude, effective dates and applicable daily window.
+  Keep circle centers, radii and exclusions visible when boundary details
+  are collapsed. Preserve point and arc order and close each polygon once.
+- Start **Original TFR text** collapsed. Keep the full text selectable
+  when expanded. Match the NOTAM Copy and Share icons and keep both
+  available in either state. Use the full original text with line breaks
+  for both actions. Preserve the TFR warning.
+- Check resource references across the app during Compose migrations.
+  `wx/WindsAloftFragment.kt` still uses `tfr_detail_label` and `tfr_detail_card`.
+
 ## Verification and user guide
 
 - Use JDK 25 and the repository Gradle wrapper. For app changes run
@@ -69,6 +107,11 @@ section of `docs/airports.md` for the user-facing behavior.
 - For NOTAM scrolling, use a long list such as SFO. Check small reversals,
   deliberate swipes in both directions, sideways chip scrolling, returning
   to the top and pull-to-refresh. See `NotamFilterScrollTest.kt`.
+- For TFR changes, check both nationwide and nearby results. Exercise long
+  instructions, exclusions, notices without map data, scrolling and map
+  panning. Compare the Android Sharesheet preview with the original notice
+  without selecting a recipient. Use the tests under
+  `src/test/java/com/nadmm/airports/tfr/` for cases absent from the live feed.
 - Update the affected user guide page with screen changes when the behavior
   has shipped. For unreleased features, draft the changes and include them
   in the production release's guide review. Merging guide changes publishes them.
@@ -91,6 +134,7 @@ section of `docs/airports.md` for the user-facing behavior.
 
 ## Git and review
 
+- Run routine read-only `grep` and `rg` searches without asking first.
 - Check branch, status and diffs before editing or staging. Preserve manual
   edits, include requested changes and keep unrelated work out of the commit.
 - Use focused branches and PRs targeting `master`. The user has given standing

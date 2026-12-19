@@ -1,0 +1,56 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.nadmm.airports.tfr
+
+import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.tfr.TfrList.TfrAreaPart
+import com.nadmm.airports.tfr.TfrList.TfrVertex
+import com.nadmm.airports.tfr.TfrList.TfrVertexType
+import com.nadmm.airports.utils.expirationLabel
+import java.time.Instant
+import kotlin.math.abs
+
+internal enum class TfrStatus(val label: String) {
+    ACTIVE("Active"), UPCOMING("Upcoming"), EXPIRED("Expired"),
+}
+
+internal fun Tfr.statusAt(now: Long): TfrStatus = when {
+    expireTime <= now -> TfrStatus.EXPIRED
+    activeTime != Long.MAX_VALUE && activeTime > now -> TfrStatus.UPCOMING
+    else -> TfrStatus.ACTIVE
+}
+
+internal fun Tfr.countdown(now: Long): String? =
+    expirationLabel(expireTime.takeUnless { it == Long.MAX_VALUE }?.let(Instant::ofEpochMilli),
+        Instant.ofEpochMilli(now))
+
+internal fun String?.noticeText(): String? = this?.takeIf { it.isNotBlank() }?.replace("\\n", "\n")
+
+internal val TfrAreaPart.circle: TfrVertex?
+    get() = vertices.singleOrNull()?.takeIf { it.type == TfrVertexType.CIRCLE }
+
+/** The FAA sometimes omits the closing point. Keep vertices and intervening arcs in order. */
+internal fun TfrAreaPart.closedBoundary(): List<TfrVertex> {
+    val origin = vertices.firstOrNull() ?: return emptyList()
+    if (vertices.size == 1 || origin.type != TfrVertexType.POINT) return vertices
+    val last = vertices.last()
+    val closed = last.type == TfrVertexType.POINT &&
+        abs(last.latitude - origin.latitude) <= 1e-4 && abs(last.longitude - origin.longitude) <= 1e-4
+    return if (closed) vertices else vertices + origin
+}

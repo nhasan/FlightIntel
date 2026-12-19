@@ -1,0 +1,76 @@
+package com.nadmm.airports.tfr
+
+import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.tfr.TfrList.TfrAreaPart
+import com.nadmm.airports.tfr.TfrList.TfrVertex
+import com.nadmm.airports.tfr.TfrList.TfrVertexType
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TfrDetailFormatTest {
+    @Test fun statusChangesAtTheStartAndEnd() {
+        val notice = Tfr().apply {
+            activeTime = 100
+            expireTime = 200
+        }
+        assertEquals(TfrStatus.UPCOMING, notice.statusAt(99))
+        assertEquals(TfrStatus.ACTIVE, notice.statusAt(100))
+        assertEquals(TfrStatus.EXPIRED, notice.statusAt(200))
+        assertNull(notice.countdown(200))
+    }
+
+    @Test fun countdownOnlyAppearsForKnownEndsUnderThirtyDaysAway() {
+        val notice = Tfr()
+        assertNull(notice.countdown(0))
+        notice.expireTime = 30.days.inWholeMilliseconds
+        assertNull(notice.countdown(0))
+        assertEquals("Ends in 29 d 23 h", notice.countdown(1))
+        assertEquals("Ends in 1 h 15 min", notice.countdown(notice.expireTime - 75.minutes.inWholeMilliseconds))
+    }
+
+    @Test fun anEndWithoutAStartIsStillShown() {
+        fun format(start: Long, end: Long) =
+            TfrAreaFormat.period(start, end, { "$it" }, { a, b -> "$a to $b" })
+        assertEquals("Until 200", format(Long.MAX_VALUE, 200))
+        assertEquals("100 onwards", format(100, Long.MAX_VALUE))
+        assertEquals("Until further notice", format(Long.MAX_VALUE, Long.MAX_VALUE))
+        assertEquals("100 to 200", format(100, 200))
+    }
+
+    @Test fun closesBoundariesOnceAndKeepsArcsInPlace() {
+        val start = TfrVertex(TfrVertexType.POINT, 10.0, 20.0)
+        val arc = TfrVertex(TfrVertexType.ARC_CCW, 10.5, 20.0, 2.0)
+        val end = TfrVertex(TfrVertexType.POINT, 11.0, 20.0)
+        val part = TfrAreaPart(false, arrayListOf(start, arc, end))
+        assertEquals(listOf(start, arc, end, start), part.closedBoundary())
+        part.vertices.add(start)
+        assertEquals(4, part.closedBoundary().size)
+    }
+
+    @Test fun exclusionCircleKeepsItsCenterAndRadius() {
+        val circle = TfrVertex(TfrVertexType.CIRCLE, 27.0, -80.0, 2.0)
+        val excluded = TfrAreaPart(true, arrayListOf(circle))
+        assertEquals(circle, excluded.circle)
+        assertEquals(listOf(circle), excluded.closedBoundary())
+    }
+
+    @Test fun originalTextKeepsLineBreaksAndHandlesMissingFields() {
+        assertEquals("First\nSecond\nThird", "First\\nSecond\nThird".noticeText())
+        assertNull("  ".noticeText())
+        assertNull(null.noticeText())
+    }
+
+    @Test fun locationShowsCityThenStateAndSkipsMissingParts() {
+        val tfr = Tfr()
+        assertEquals("", tfr.formatLocation())
+        tfr.state = "Florida"
+        assertEquals("Florida", tfr.formatLocation())
+        tfr.city = "West Palm Beach"
+        assertEquals("West Palm Beach, Florida", tfr.formatLocation())
+        tfr.state = " "
+        assertEquals("West Palm Beach", tfr.formatLocation())
+    }
+}
