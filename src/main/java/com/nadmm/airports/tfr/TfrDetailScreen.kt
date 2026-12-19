@@ -39,9 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,7 +63,6 @@ import com.nadmm.airports.tfr.TfrList.TfrAreaPart
 import com.nadmm.airports.tfr.TfrList.TfrVertex
 import com.nadmm.airports.tfr.TfrList.TfrVertexType
 import com.nadmm.airports.utils.TimeUtils
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun TfrDetailScreen(
@@ -135,57 +131,16 @@ internal fun TfrDetailScreen(
 @Composable
 private fun Summary(activity: ActivityBase, tfr: Tfr) {
     val colors = MaterialTheme.colorScheme
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(tfr) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(60_000 - now % 60_000)
-        }
-    }
+    val now by rememberTfrTime()
     Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                itemVerticalAlignment = Alignment.CenterVertically) {
-                tfr.notamId?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.titleLarge)
-                }
-                val status = tfr.statusAt(now)
-                when (status) {
-                    TfrStatus.ACTIVE -> Badge(status.label, colors.errorContainer, colors.onErrorContainer)
-                    TfrStatus.UPCOMING -> Badge(status.label, colors.tertiaryContainer, colors.onTertiaryContainer)
-                    TfrStatus.EXPIRED -> Badge(status.label, colors.surfaceVariant, colors.onSurfaceVariant)
-                }
-                tfr.type?.takeIf { it.isNotBlank() }?.let {
-                    Badge(it, colors.secondaryContainer, colors.onSecondaryContainer)
-                }
-                tfr.countdown(now)?.let { Badge(it, colors.primaryContainer, colors.onPrimaryContainer) }
-            }
-            val name = tfr.name?.takeIf { it.isNotBlank() && it != tfr.notamId }
-            val location = tfr.formatLocation()
-            if (name != null || location.isNotBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (name != null) Text(name, style = MaterialTheme.typography.titleMedium)
-                    if (location.isNotBlank()) {
-                        Text(location, style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant)
-                    }
-                }
-            }
+            TfrHeader(tfr, now)
             Divider()
             Field("Effective", tfr.formatTimeRange(activity))
             if (tfr.minAltitudeFeet != Int.MAX_VALUE || tfr.maxAltitudeFeet != Int.MAX_VALUE) {
                 Field("Altitude", tfr.formatAltitudeRange())
             }
         }
-    }
-}
-
-@Composable
-private fun Badge(text: String, background: Color, foreground: Color) {
-    Surface(color = background, contentColor = foreground, shape = MaterialTheme.shapes.small) {
-        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium)
     }
 }
 

@@ -1,7 +1,9 @@
 # FlightIntel
 
-These instructions apply across the repository. Keep them current when a
-project convention or an agreed behavior changes.
+These instructions apply across the repository. Automatically update
+`AGENTS.md` in the same change whenever a project convention, workflow or
+agreed behavior changes. Review the relevant guidance before committing
+and leave it untouched when it already reflects the work.
 
 ## Kotlin and Android UI
 
@@ -67,8 +69,12 @@ section of `docs/airports.md` for the user-facing behavior.
   and the same map. The five-minute cache refreshes on demand. Replace
   cached XML only after a complete, valid parse. Keep existing rows on
   refresh failure and distinguish failure from zero matches.
-- Reuse `TfrMapView` and `TfrMapRenderer` for the detail map too. Open
-  details from list cards. Map taps must not open popups or detail screens.
+- Use `TfrCard` for both lists and the map selector. List cards open
+  details. Selector cards highlight a restriction on the map. Only nearby
+  cards show distance and direction or **Over airport**. Share `TfrHeader`
+  with the detail screen and use one `rememberTfrTime()` per visible list.
+- Reuse `TfrMapView` and `TfrMapRenderer` for the detail map too.
+  Map taps must not open popups or detail screens.
 - In `TfrDetailActivity`, use Material 3 `enterAlwaysScrollBehavior` on
   Text. Keep the tabs pinned as the title bar hides and returns. On Map,
   keep the title bar visible and let the map handle horizontal drags.

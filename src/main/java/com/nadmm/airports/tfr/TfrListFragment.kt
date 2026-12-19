@@ -26,6 +26,7 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -64,14 +65,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.databinding.TfrFiltersBinding
-import com.nadmm.airports.databinding.TfrListItemBinding
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.composeView
-import com.nadmm.airports.utils.GeoUtils
 
 /** The drawer and Airport Info open the same tabs with different search scopes. */
 class TfrListFragment : FragmentBase() {
@@ -159,10 +157,12 @@ class TfrListFragment : FragmentBase() {
                         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                     }
                     else -> PullToRefreshBox(state.loading, model::refresh, Modifier.fillMaxSize()) {
+                        val now by rememberTfrTime()
                         LazyColumn(
                             state = scroll,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = 8.dp),
+                            contentPadding = PaddingValues(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (visible.isEmpty()) item {
                                 val message = when {
@@ -172,48 +172,13 @@ class TfrListFragment : FragmentBase() {
                                 }
                                 Text(message, Modifier.padding(16.dp))
                             }
-                            items(visible) { row -> TfrListItem(activityBase, row, ::open) }
+                            items(visible) { row ->
+                                TfrCard(activityBase, row, now) { open(row.tfr) }
+                            }
                         }
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-internal fun TfrListItem(activity: ActivityBase, row: TfrRow, open: (Tfr) -> Unit) {
-    AndroidView(
-        factory = { TfrListItemBinding.inflate(activity.layoutInflater).root },
-        modifier = Modifier.fillMaxWidth(),
-        onReset = { it.isPressed = false },
-        update = { TfrListItemBinding.bind(it).showTfr(activity, row.tfr, row.distance, open) },
-    )
-}
-
-private val TfrRow.distance: String?
-    get() = nearby?.let {
-        if (it.distanceNm == 0.0) "Over airport"
-        else "%.1f NM %s".format(it.distanceNm, GeoUtils.getCardinalDirection(it.bearing.toFloat()))
-    }
-
-private fun TfrListItemBinding.showTfr(
-    activity: ActivityBase,
-    tfr: Tfr,
-    distance: String?,
-    open: (Tfr) -> Unit,
-) {
-    tfrAgency.text = tfr.notamId?.substringBefore(' ', "")
-    tfrName.text = listOfNotNull(tfr.notamId, tfr.name).distinct().joinToString(" - ")
-    tfrLocation.text = tfr.formatLocation()
-    tfrDistance.text = distance
-    tfrTime.text = tfr.formatTimeRange(activity)
-    tfrActive.text = when {
-        tfr.isExpired -> "Expired"
-        tfr.isActive -> "Active"
-        else -> "Inactive"
-    }
-    tfrType.text = tfr.type
-    tfrAltitudes.text = tfr.formatAltitudeRange()
-    root.setOnClickListener { open(tfr) }
 }

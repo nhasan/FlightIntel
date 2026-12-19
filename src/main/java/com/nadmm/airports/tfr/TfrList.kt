@@ -23,7 +23,6 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.utils.FormatUtils.formatFeetAgl
 import com.nadmm.airports.utils.FormatUtils.formatFeetMsl
 import java.io.Serializable
-import java.util.Date
 
 class TfrList : Serializable {
     var isValid = false
@@ -170,24 +169,8 @@ class TfrList : Serializable {
         fun formatTimeRange(context: ActivityBase): String =
             TfrAreaFormat.period(context, activeTime, expireTime)
 
-        val isActive: Boolean
-            get() {
-                val now = Date().time
-                return if (activeTime < Long.MAX_VALUE) {
-                    now in activeTime until expireTime
-                } else {
-                    true
-                }
-            }
         val isExpired: Boolean
-            get() {
-                val now = Date().time
-                return if (expireTime < Long.MAX_VALUE) {
-                    now >= expireTime
-                } else {
-                    false
-                }
-            }
+            get() = statusAt(System.currentTimeMillis()) == TfrStatus.EXPIRED
 
         fun formatLocation(): String = listOfNotNull(city, state).filter { it.isNotBlank() }.joinToString(", ")
 

@@ -22,9 +22,19 @@ import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrAreaPart
 import com.nadmm.airports.tfr.TfrList.TfrVertex
 import com.nadmm.airports.tfr.TfrList.TfrVertexType
+import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.expirationLabel
 import java.time.Instant
 import kotlin.math.abs
+
+internal val Tfr.displayName: String?
+    get() = name?.takeIf { it.isNotBlank() && it != notamId }
+
+internal val TfrRow.distance: String?
+    get() = nearby?.let {
+        if (it.distanceNm == 0.0) "Over airport"
+        else "%.1f NM %s".format(it.distanceNm, GeoUtils.getCardinalDirection(it.bearing.toFloat()))
+    }
 
 internal enum class TfrStatus(val label: String) {
     ACTIVE("Active"), UPCOMING("Upcoming"), EXPIRED("Expired"),
