@@ -26,8 +26,8 @@ import com.nadmm.airports.utils.FilterChips
 /** Nationwide preferences apply to both tabs, never to an airport search. */
 internal class TfrFilters(
     binding: TfrFiltersBinding,
-    private val allTfrs: List<Tfr>,
-    private val onChange: (List<Tfr>) -> Unit,
+    private val rows: List<TfrRow>,
+    private val onChange: (List<TfrRow>) -> Unit,
 ) {
     /** What a TFR can be filtered by, and where the choice is remembered. */
     private enum class Field(val title: String, val prefKey: String) {
@@ -57,7 +57,7 @@ internal class TfrFilters(
         ).mapValues { (field, chip) ->
             bar.add(bar.Filter(chip, field.title, field.prefKey,
                 label = { label(field, it) },
-                allCount = { allTfrs.count { matches(it, except = field) } },
+                allCount = { rows.count { matches(it.tfr, except = field) } },
                 choices = { choices(field) }))
         }
         bar.update()
@@ -68,12 +68,12 @@ internal class TfrFilters(
         onChange(matching())
     }
 
-    fun matching() = allTfrs.filter { matches(it) }
+    fun matching() = rows.filter { matches(it.tfr) }
 
     /** The values of [field] among the TFRs the other filters let through. */
     private fun choices(field: Field): List<FilterChips.Choice> {
-        val counts = allTfrs.filter { matches(it, except = field) }
-            .groupingBy { field.keyOf(it) }.eachCount()
+        val counts = rows.filter { matches(it.tfr, except = field) }
+            .groupingBy { field.keyOf(it.tfr) }.eachCount()
         // Alphabetical, with no center or an unknown value last
         return counts.keys.sortedWith(compareBy(
             { label(field, it) in setOf(NO_VALUE_CENTER, NO_VALUE) },
@@ -90,8 +90,9 @@ internal class TfrFilters(
     private fun label(field: Field, key: String): String = when {
         field == Field.CENTER && (key.isEmpty() || key == NO_CENTER) -> NO_VALUE_CENTER
         field == Field.CENTER ->
-            allTfrs.firstOrNull { it.facility == key && !it.facilityName.isNullOrBlank() }
-                ?.facilityName ?: key
+            rows.firstNotNullOfOrNull { row ->
+                row.tfr.facilityName?.takeIf { row.tfr.facility == key && it.isNotBlank() }
+            } ?: key
         key.isEmpty() -> NO_VALUE
         else -> key
     }

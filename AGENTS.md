@@ -25,6 +25,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Use the shared theme for light and dark colors and tablet typography.
 - Always use `R.color.dashed_line` for dashed lines and outlines, including
   NOTAM reference lines and TFR radius circles.
+- Keep the Obstacles and TFR map popup backgrounds at 15% transparency
+  using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Use the same value for the
+  Obstacles hint. Keep text and controls opaque.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
   controls in `rememberSaveable` where appropriate and key per-card state by
   stable item ID. Keep business logic testable outside Compose.
@@ -69,9 +72,19 @@ section of `docs/airports.md` for the user-facing behavior.
   and the same map. The five-minute cache refreshes on demand. Replace
   cached XML only after a complete, valid parse. Keep existing rows on
   refresh failure and distinguish failure from zero matches.
+- Sort nationwide TFRs by distance to the nearest unexpired footprint,
+  active first on ties and unmapped notices last. Use one device location
+  fix on open and refresh with existing permissions. Keep the most recently
+  modified order and omit distances when location is unavailable. Preserve
+  distances and order through filters. Airport results stay airport-relative.
 - Use `TfrCard` for both lists and map popups. Tapping a card opens details.
-  Only nearby cards show distance and direction or **Over airport**. Share
+  Show distance in NM and magnetic direction using `GeoUtils` at the device
+  or selected airport. Keep map geometry and published radials unchanged.
+  For a point inside the footprint show **Over your location** or
+  **Over airport**. Share
   `TfrHeader` with the detail screen and one minute clock across visible cards.
+- Apply transparency once on the outer TFR popup. Keep the inner card
+  transparent, the chips opaque and the list cards solid.
 - Start both overview maps without a selection, fixed title or selector bar.
   Draw active restrictions in red and upcoming ones in purple. Hide expired
   areas. Keep the airport marker and dashed 50 NM ring on nearby maps.

@@ -25,9 +25,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal data class TfrRow(val tfr: Tfr, val nearby: NearbyTfr? = null) {
     val shapes: List<TfrShape> get() = nearby?.shapes ?: tfr.shapes
@@ -44,7 +48,7 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
     val airport = saved.get<String>(TfrListActivity.AIRPORT)
     val location = saved.get<Location>(TfrListActivity.LOCATION)
     val mapState = TfrMapState()
-    private val search = location?.let { TfrSearch(it.latitude, it.longitude) }
+    private val search = location?.let(::TfrSearch)
     private val current = MutableStateFlow(TfrListState())
     val state = current.asStateFlow()
 
@@ -59,12 +63,23 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
         current.value = current.value.copy(loading = true, failed = false)
         viewModelScope.launch {
             val rows = if (search == null) {
-                TfrRepository.load(getApplication(), force)?.entries?.filterNot { it.isExpired }?.map(::TfrRow)
+                nationwide(force)
             } else {
                 TfrRepository.nearby(getApplication(), search, force)?.map { TfrRow(it.tfr, it) }
             }
             if (rows != null) mapState.pick = null
             current.value = TfrListState(rows ?: current.value.rows, failed = rows == null)
         }
+    }
+
+    private suspend fun nationwide(force: Boolean): List<TfrRow>? = coroutineScope {
+        val fix = async { deviceLocation(getApplication()) }
+        val entries = TfrRepository.load(getApplication(), force)?.entries
+        if (entries.isNullOrEmpty()) {
+            fix.cancel()
+            return@coroutineScope entries?.let { emptyList() }
+        }
+        val device = fix.await()?.let(::TfrSearch)
+        withContext(Dispatchers.Default) { TfrSearch.nationwide(entries, device) }
     }
 }

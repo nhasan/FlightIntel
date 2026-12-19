@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -162,8 +163,8 @@ private fun TfrPopup(activity: ActivityBase, pick: TfrPick, now: Long, open: (Tf
             }
             .widthIn(max = 480.dp).fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = OsmMaps.POPUP_BACKGROUND_ALPHA),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column {
             if (pager.pageCount > 1) {
@@ -191,7 +192,7 @@ private fun TfrPopup(activity: ActivityBase, pick: TfrPick, now: Long, open: (Tf
             ) { index ->
                 val row = pick.matches[index]
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TfrCard(activity, row, now) { open(row.tfr) }
+                    TfrCard(activity, row, now, containerColor = Color.Transparent) { open(row.tfr) }
                 }
             }
         }

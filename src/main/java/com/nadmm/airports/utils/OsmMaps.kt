@@ -50,6 +50,9 @@ import java.util.Locale
 
 /** Shared setup for the app's OpenStreetMap maps. */
 object OsmMaps {
+    // Apply to the popup background only so text and controls stay opaque.
+    internal const val POPUP_BACKGROUND_ALPHA = 0.85f
+
     private const val SCALE_BAR_OFFSET_DP = 12f
     // osmdroid's own offset for the attribution, from the bottom left
     private const val COPYRIGHT_OFFSET_PX = 10

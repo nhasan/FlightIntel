@@ -57,14 +57,20 @@ internal fun rememberTfrTime(): State<Long> {
 }
 
 @Composable
-internal fun TfrCard(activity: ActivityBase, row: TfrRow, now: Long, onClick: () -> Unit) {
+internal fun TfrCard(
+    activity: ActivityBase,
+    row: TfrRow,
+    now: Long,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    onClick: () -> Unit,
+) {
     val tfr = row.tfr
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = colors.onSurface),
     ) {
         Column(
             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
