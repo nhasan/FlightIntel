@@ -168,8 +168,14 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   inside it and skips expired shapes. Show the nearest matches first.
 - Nationwide and airport views share `TfrRepository`, the same list cards
   and the same map. The five-minute cache refreshes on demand. Replace
-  cached JSON only after a complete, valid parse. Keep existing rows on
-  refresh failure and distinguish failure from zero matches.
+  cached JSON only after a complete, valid parse. A valid empty feed clears
+  earlier notices.
+- On refresh failure, keep the last readable TFRs available across screens
+  and app restarts. Evaluate them at the current time. Show a warning with
+  the original feed timestamp in Airport Info, both overview tabs and details.
+  Preserve the file's age and retry on the next load. When a failed check
+  leaves no usable nearby matches, offer a retry in Airport Info. A successful
+  check with zero matches hides the row.
 - Sort nationwide TFRs by distance to the nearest unexpired footprint,
   active first on ties and unmapped notices last. Use one device location
   fix on open and refresh with existing permissions. Keep the most recently
@@ -239,9 +245,12 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   cached. Drop `--offline` if downloads are needed. Add focused regression
   tests under `src/test/java/com/nadmm/airports/` for changed behavior.
 - For UI changes, check `adb devices -l` and use the requested phone or
-  running emulator. Select it with `adb -s SERIAL` when multiple devices are
-  connected. Preserve installed data. Exercise the actual interaction and
-  report what was verified on hardware, in the emulator or only in tests.
+  running emulator. The user has given standing approval for ADB commands
+  within the requested work. Select the target with `adb -s SERIAL` when
+  multiple devices are connected. Preserve installed data and restore any
+  temporary network changes after offline tests. Exercise the actual
+  interaction and report what was verified on hardware, in the emulator
+  or only in tests.
 - For NOTAM scrolling, use a long list such as SFO. Check small reversals,
   deliberate swipes in both directions, sideways chip scrolling, returning
   to the top and pull-to-refresh. See `NotamFilterScrollTest.kt`.

@@ -46,7 +46,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -103,8 +102,10 @@ class TfrListFragment : FragmentBase() {
     }
 
     private fun open(tfr: Tfr) {
-        startActivity(Intent(requireContext(), TfrDetailActivity::class.java)
-            .putExtra(TfrListActivity.EXTRA_TFR, tfr))
+        val intent = Intent(requireContext(), TfrDetailActivity::class.java)
+            .putExtra(TfrListActivity.EXTRA_TFR, tfr)
+        model.state.value.cachedAt?.let { intent.putExtra(TfrListActivity.EXTRA_CACHED_AT, it) }
+        startActivity(intent)
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -123,6 +124,7 @@ class TfrListFragment : FragmentBase() {
             val count = "${visible.size} ${if (visible.size == 1) "TFR" else "TFRs"}"
             setActionBarSubtitle(when {
                 rows == null -> if (state.failed) "Couldn't load TFRs" else "Loading…"
+                rows.isEmpty() && state.failed -> "Saved data only"
                 airport != null -> "$count $range"
                 visible.size < rows.size -> "${visible.size} of ${rows.size} ${if (rows.size == 1) "TFR" else "TFRs"}"
                 else -> "$count found"
@@ -154,10 +156,7 @@ class TfrListFragment : FragmentBase() {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (state.failed && rows != null) {
-                Text("Couldn't refresh. Showing previous results.", Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.error)
-            }
+            state.cachedAt?.let { TfrCacheWarning(activityBase, it) }
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
@@ -182,6 +181,7 @@ class TfrListFragment : FragmentBase() {
                         ) {
                             if (visible.isEmpty()) item {
                                 val message = when {
+                                    rows.isEmpty() && state.failed -> "No matching TFRs in the saved data"
                                     airport != null -> "No TFRs $range of $airport"
                                     rows.isEmpty() -> "No TFRs found"
                                     else -> "No TFRs match the filters"
