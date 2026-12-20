@@ -113,16 +113,19 @@ class TfrListFragment : FragmentBase() {
         val pager = rememberPagerState { 2 }
         val scope = rememberCoroutineScope()
         val scroll = rememberLazyListState()
+        val now by rememberTfrTime()
+        LaunchedEffect(now) { model.updateTime(now) }
         val rows = state.rows
         val airport = model.airport
         var visible by remember(rows) { mutableStateOf(rows.orEmpty()) }
         val range = "within $TFR_RADIUS_NM NM"
         LaunchedEffect(rows, visible, state.failed) {
+            val count = "${visible.size} ${if (visible.size == 1) "TFR" else "TFRs"}"
             setActionBarSubtitle(when {
                 rows == null -> if (state.failed) "Couldn't load TFRs" else "Loading…"
-                airport != null -> "${visible.size} ${if (visible.size == 1) "TFR" else "TFRs"} $range"
-                visible.size < rows.size -> "${visible.size} of ${rows.size} TFRs"
-                else -> "${rows.size} TFRs found"
+                airport != null -> "$count $range"
+                visible.size < rows.size -> "${visible.size} of ${rows.size} ${if (rows.size == 1) "TFR" else "TFRs"}"
+                else -> "$count found"
             })
         }
         Column(Modifier.fillMaxSize().windowInsetsPadding(
@@ -167,11 +170,10 @@ class TfrListFragment : FragmentBase() {
                         else Text("Couldn't load TFRs. Tap Refresh to try again.")
                     }
                     page == 1 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        TfrMap(activityBase, visible, airport, model.location, model.mapState, ::open)
+                        TfrMap(activityBase, visible, airport, model.location, model.mapState, now, ::open)
                         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                     }
                     else -> PullToRefreshBox(state.loading, model::refresh, Modifier.fillMaxSize()) {
-                        val now by rememberTfrTime()
                         LazyColumn(
                             state = scroll,
                             modifier = Modifier.fillMaxSize(),

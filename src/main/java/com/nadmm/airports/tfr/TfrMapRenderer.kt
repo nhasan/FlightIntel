@@ -55,15 +55,27 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.log2
 
+internal fun MapView.areaColor(status: TfrStatus): Int = when (status) {
+    TfrStatus.ACTIVE -> context.getColor(R.color.red_700)
+    TfrStatus.UPCOMING -> context.getColor(R.color.tfr_upcoming)
+    TfrStatus.CHECK -> context.getColor(R.color.tfr_check_schedule)
+    TfrStatus.EXPIRED -> Color.GRAY
+}
+
 /** One renderer for the details tab, the nationwide list and an airport search. */
 internal class TfrMapRenderer(private val map: MapView, private val activityBase: ActivityBase) {
     private val metrics = map.resources.displayMetrics
     private val density = metrics.density
-    private val red = ContextCompat.getColor(map.context, R.color.red_700)
     private val blue = ContextCompat.getColor(map.context, R.color.blue_800)
     private var overview: TfrOverviewOverlay? = null
 
-    fun updateOverview(selected: TfrRow?, now: Long) {
+    private var detail: DetailLabels? = null
+
+    fun updateDetail(now: Long) {
+        detail?.update(now)
+    }
+
+    fun updateOverview(selected: TfrHit?, now: Long) {
         overview?.update(selected, now)
     }
 
@@ -72,11 +84,12 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         airport: String?,
         center: GeoPoint?,
         state: TfrMapState,
+        now: Long,
     ) {
         val bounds = mutableListOf<GeoPoint>()
         if (center != null) bounds.addAll(radiusRing(center))
         for (row in rows) for (shape in row.shapes) {
-            if ((shape.expireTime ?: Long.MAX_VALUE) > System.currentTimeMillis()) {
+            if (row.tfr.schedules(shape).timingAt(now).status != TfrStatus.EXPIRED) {
                 for (i in shape.latitudes.indices) bounds.add(GeoPoint(shape.latitudes[i], shape.longitudes[i]))
             }
         }
@@ -120,33 +133,22 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         val surface = shapes.filter { it.minAltitude?.feet == 0 }
             .minByOrNull(TfrMapLabels::area)
             ?.takeIf { inner -> shapes.any { TfrMapLabels.encloses(it, inner) } }
-        for (shape in shapes.sortedBy { it === surface }) {
+        val outlines = shapes.groupBy { it.outlineKey }.values.sortedBy { surface in it }
+        val polygons = outlines.associateWith { group ->
+            val shape = group.first()
             val points = shape.latitudes.indices.map { GeoPoint(shape.latitudes[it], shape.longitudes[it]) }
             bounds.addAll(points)
-            map.overlays.add(Polygon(map).apply {
+            Polygon(map).apply {
                 setPoints(points)
-                outlinePaint.color = red
-                outlinePaint.strokeWidth = density * if (shape === surface) SURFACE_OUTLINE_WIDTH_DP else OUTLINE_WIDTH_DP
-                fillPaint.color = Color.argb(FILL_ALPHA, Color.red(red), Color.green(red), Color.blue(red))
+                outlinePaint.strokeWidth = density * if (surface in group) SURFACE_OUTLINE_WIDTH_DP else OUTLINE_WIDTH_DP
                 infoWindow = null
-            })
+                map.overlays.add(this)
+            }
         }
         val tfr = selected.tfr
         val title = titleText(tfr, tfr.formatTimeRange(activityBase))
             ?.let { MapLabel(it, metrics, TITLE_COLOR) }
-        val labels = TfrMapLabels.place(selected.shapes).mapNotNull { label ->
-            val text = areaText(label) { formatAreaTimes(it, tfr) } ?: return@mapNotNull null
-            MapLabel(text, metrics, LABEL_COLOR, GeoPoint(label.latitude, label.longitude))
-        }
-        map.overlays.add(object : Overlay() {
-            private val occupied = mutableListOf<RectF>()
-
-            override fun draw(canvas: Canvas, projection: Projection) {
-                occupied.clear()
-                title?.let { occupied.add(it.draw(canvas, projection, emptyList())) }
-                for (label in labels) occupied.add(label.draw(canvas, projection, occupied))
-            }
-        })
+        detail = DetailLabels(tfr, polygons, title).also { map.overlays.add(it) }
         OsmMaps.addScaleAndAttribution(map)
         if (bounds.isEmpty()) return
         val box = BoundingBox.fromGeoPointsSafe(bounds)
@@ -155,6 +157,42 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             val margin = maxOf(ZOOM_PADDING_DP * density, titleHeight)
             val padding = minOf(margin.toInt(), minOf(map.width, map.height) / 3)
             map.zoomToBoundingBox(box, false, padding)
+        }
+    }
+
+    /** Keep geometry, label positions and camera intact across time changes. */
+    private inner class DetailLabels(
+        private val tfr: Tfr,
+        private val polygons: Map<List<TfrShape>, Polygon>,
+        private val title: MapLabel?,
+    ) : Overlay() {
+        private val schedules = polygons.keys.flatten().associateWith { tfr.schedules(it) }
+        private val positions = TfrMapLabels.place(schedules.keys.toList())
+        private val occupied = mutableListOf<RectF>()
+        private var labels = emptyList<MapLabel>()
+
+        fun update(now: Long) {
+            val statuses = schedules.mapValues { it.value.timingAt(now).status }
+            for ([group, polygon] in polygons) {
+                val color = map.areaColor(group.minOf { statuses.getValue(it) })
+                polygon.outlinePaint.color = color
+                polygon.fillPaint.color = color
+                polygon.fillPaint.alpha = FILL_ALPHA
+            }
+            labels = positions.mapNotNull { label ->
+                val text = areaText(label, statuses) { shape ->
+                    formatAreaTimes(shape, tfr, schedules.getValue(shape), now)
+                } ?: return@mapNotNull null
+                val color = map.areaColor(label.shapes.minOf { statuses.getValue(it) })
+                MapLabel(text, metrics, color, GeoPoint(label.latitude, label.longitude))
+            }
+            map.invalidate()
+        }
+
+        override fun draw(canvas: Canvas, projection: Projection) {
+            occupied.clear()
+            title?.let { occupied.add(it.draw(canvas, projection, emptyList())) }
+            for (label in labels) occupied.add(label.draw(canvas, projection, occupied))
         }
     }
 
@@ -201,7 +239,8 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
      * An area's effective dates when they differ from the TFR's, which the
      * title already shows, plus its daily window if it has one.
      */
-    private fun formatAreaTimes(shape: TfrShape, tfr: Tfr): List<String> {
+    private fun formatAreaTimes(shape: TfrShape, tfr: Tfr, schedules: List<TfrSchedule>, now: Long): List<String> {
+        if (schedules.size > 1) return schedules.flatMap { it.description(activityBase, now) }
         val activity = activityBase
         val active = shape.activeTime
         val expire = shape.expireTime
@@ -212,9 +251,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             active != null -> lines.add("From " + TimeUtils.formatDateTimeYear(activity, active))
             expire != null -> lines.add("Until " + TimeUtils.formatDateTimeYear(activity, expire))
         }
-        TfrMapLabels.dailyWindow(shape)?.let { (start, end) ->
-            lines.add("Daily " + TfrAreaFormat.formatTimeOfDayRange(activity, start, end))
-        }
+        schedules.label(activity, now)?.let(lines::add)
         return lines
     }
 
@@ -223,7 +260,6 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         private const val OUTLINE_WIDTH_DP = 2f
         private const val SURFACE_OUTLINE_WIDTH_DP = 4f
         private const val ZOOM_PADDING_DP = 48f
-        private val LABEL_COLOR = Color.rgb(0xB7, 0x1C, 0x1C)
         private const val TITLE_COLOR = Color.BLACK
         private const val LABEL_TEXT_SP = 14f
         private const val LABEL_HALO_DP = 3f
@@ -254,16 +290,23 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
          * times share the altitude line.
          */
         private fun areaText(
-            label: TfrMapLabels.Label, times: (TfrShape) -> List<String>
+            label: TfrMapLabels.Label,
+            statuses: Map<TfrShape, TfrStatus>,
+            times: (TfrShape) -> List<String>,
         ): CharSequence? {
             val text = SpannableStringBuilder()
+            val mixed = label.shapes.map { statuses.getValue(it) }.distinct().size > 1
             label.shapes
                 .sortedWith(compareByDescending<TfrShape> {
                     it.maxAltitude?.feet ?: it.minAltitude?.feet ?: 0
                 }.thenBy { it.activeTime ?: 0L })
-                .groupBy { TfrMapLabels.formatAltitudeRange(it) }
-                .forEach { (altitude, shapes) ->
-                    altitude?.let { text.appendLine(it, RelativeSizeSpan(SMALL_SCALE)) }
+                .groupBy { TfrMapLabels.formatAltitudeRange(it) to statuses.getValue(it) }
+                .forEach { [key, shapes] ->
+                    val [altitude, status] = key
+                    val header = if (mixed || status == TfrStatus.EXPIRED) {
+                        listOfNotNull(status.label, altitude).joinToString(" · ")
+                    } else altitude
+                    header?.let { text.appendLine(it, RelativeSizeSpan(SMALL_SCALE)) }
                     shapes.flatMap(times).distinct().forEach {
                         text.appendLine(it, RelativeSizeSpan(SMALL_SCALE))
                     }

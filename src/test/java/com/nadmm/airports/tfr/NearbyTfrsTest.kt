@@ -105,6 +105,31 @@ class NearbyTfrsTest {
         assertNull(rows.last().distance)
     }
 
+    @Test fun aClockTickMovesTheDistanceToTheNextFootprintWithoutAnotherFix() {
+        val changing = notice(box(-0.1, 0.1, expires = 100), box(1.0, 2.0))
+        val other = notice(box(0.5, 0.6))
+        val entries = listOf(changing, other)
+        val nationwide = TfrResults(entries, device = search)
+        val airport = TfrResults(entries, airport = search)
+        assertEquals("Over your location", nationwide.rowsAt(99).first().distance)
+        assertEquals(listOf(other, changing), nationwide.rowsAt(100).map { it.tfr })
+        assertEquals(60.04, requireNotNull(nationwide.rowsAt(100).last().nearby).distanceNm, 0.01)
+        assertEquals(listOf(changing, other), airport.rowsAt(99).map { it.tfr })
+        assertEquals(listOf(other), airport.rowsAt(100).map { it.tfr })
+    }
+
+    @Test fun nearbyTimingIgnoresAnActiveAreaOutsideTheRadius() {
+        val near = TfrShape(
+            doubleArrayOf(-0.1, -0.1, 0.1, 0.1), doubleArrayOf(0.2, 0.3, 0.3, 0.2),
+            activeTime = 200, expireTime = 300,
+        )
+        val tfr = notice(near, box(2.0, 3.0))
+        val match = search.nearby(listOf(tfr), now = 100).single()
+        assertEquals(TfrStatus.ACTIVE, TfrSearch.nationwide(listOf(tfr), search, 100).single().timingAt(100).status)
+        assertEquals(TfrTiming(TfrStatus.UPCOMING, 200, 300), TfrRow(tfr, match).timingAt(100))
+        assertTrue(search.nearby(listOf(tfr), now = 300).isEmpty())
+    }
+
     @Test fun nationwideBreaksTiesByStatusThenFeedOrder() {
         val area = box(-1.0, 1.0)
         val upcoming = notice(area).apply { activeTime = 200 }

@@ -7,28 +7,151 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.Instant
 
 class TfrParserTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private fun parse(tfrBody: String): TfrList {
-        val file = folder.newFile("tfr_list.xml")
-        file.writeText(
-            """<?xml version="1.0" encoding="UTF-8"?>
-            <TFRList count="1" timestamp="2026-11-27T02:25:03Z">
-              <TFR><NID>6/9862</NID><NAME>Test</NAME>$tfrBody</TFR>
-            </TFRList>""".trimIndent()
-        )
-        return TfrList().also { TfrParser().parse(file, it) }
+    private val points = """"points":[[38.1,-77.1],[38.2,-77.0],[38.0,-76.9]]"""
+    private val circle = """"parts":[{"op":"BASE","vertices":[{"kind":"CIRCLE","lat":38.1,"lon":-77.1,"radiusNm":1}]}]"""
+    private val times = """
+        "active":"2026-11-01T11:00:00Z","expires":"2027-03-14T13:00:00Z",
+        "dailyStart":"2026-11-01T11:00:00Z","dailyEnd":"2027-03-14T13:00:00Z"
+    """.trimIndent()
+
+    private fun utc(iso: String) = Instant.parse(iso).toEpochMilli()
+
+    private fun parse(fields: String): TfrList {
+        val file = folder.newFile()
+        file.writeText("""
+            {"loaded":"2026-11-27T02:25:03.120Z","count":1,"tfrs":[
+              {"notamId":"6/9862","name":"Test",$fields}
+            ]}
+        """.trimIndent())
+        return TfrParser.parse(file)
     }
 
-    @Test
-    fun parsesEachShapeAsAPolygon() {
-        val list = parse(
-            "<SHAPE>28.85444,-80.70528 29.125,-80.5 29.09912,-80.4551 28.85444,-80.70528</SHAPE>" +
-                "<SHAPE>38.1,-77.1 38.2,-77.0 38.0,-76.9</SHAPE>"
-        )
+    @Test fun originalResponseResolvesTheSameWeekdaysForAreaAndShape() {
+        val list = parse("""
+            "shapes":[{$times,$points}],
+            "areas":[{"name":"Area E",$times,$circle}],
+            "text":"(0400 LOCAL 03/14/27) TUE, THU, SAT 1100-1300 (0200-0400 LOCAL).",
+            "futureField":true
+        """)
+        assertEquals(utc("2026-11-27T02:25:03.120Z"), list.fetchTime)
+        val tfr = list.entries.single()
+        val now = utc("2026-12-20T12:00:00Z")
+        assertEquals(tfr.schedules(tfr.areas.single()), tfr.schedules(tfr.shapes.single()))
+        assertEquals(TfrStatus.UPCOMING, tfr.statusAt(now))
+        assertEquals(utc("2026-12-22T11:00:00Z"), tfr.timingAt(now).start)
+    }
+
+    @Test fun structuredDaysOverrideTextAndUseOriginalGeometryIndexes() {
+        val tfr = parse("""
+            "shapes":[{"points":[]},{$times,$points},{$times,$points}],
+            "areas":[{},{"name":"Area E",$times,$circle}],
+            "text":"DLY 1100-1300",
+            "schedules":[{"areaIndex":1,"shapeIndices":[1,2],"scheduled":true,
+              "dayCodes":["Tuesday","Thursday","Saturday"],"windows":[{"separate":true,$times}]}]
+        """).entries.single()
+        val expected = tfr.schedules(tfr.areas.single())
+        assertEquals(2, tfr.shapes.size)
+        assertTrue(tfr.shapes.all { tfr.schedules(it) == expected })
+        assertEquals(expected, tfr.schedules())
+        assertEquals(TfrStatus.UPCOMING, tfr.statusAt(utc("2026-12-20T12:00:00Z")))
+        assertEquals(TfrStatus.ACTIVE, tfr.statusAt(utc("2026-12-22T11:00:00Z")))
+    }
+
+    @Test fun unknownOrAbsentStructuredDaysDoNotSilentlyBecomeDaily() {
+        for (days in listOf("""["Holiday"]""", """["Tue","unknown"]""", "[]")) {
+            val tfr = parse("""
+                "shapes":[{$times,$points}],"text":"DLY 1100-1300",
+                "schedules":[{"shapeIndices":[0],"dayCodes":$days,"windows":[{$times}]}]
+            """).entries.single()
+            assertEquals(TfrStatus.CHECK, tfr.statusAt(utc("2026-12-20T12:00:00Z")))
+        }
+    }
+
+    @Test fun aLaterOvernightWindowSurvivesTheFirstExpirationEverywhere() {
+        val first = """"active":"2026-12-20T10:00:00Z","expires":"2026-12-20T12:00:00Z""""
+        val tfr = parse("""
+            "shapes":[{$first,$points}],"areas":[{$first,$circle}],
+            "schedules":[{"areaIndex":0,"shapeIndices":[0],"scheduled":true,"dayCodes":["Daily"],
+              "windows":[{"separate":false,$first},
+                {"dayCodes":["Monday","Friday"],"separate":true,
+                 "active":"2026-12-21T20:30:00Z","expires":"2026-12-26T02:00:00Z",
+                 "dailyStart":"2026-12-21T20:30:00Z","dailyEnd":"2026-12-26T02:00:00Z"}]}]
+        """).entries.single()
+        val shape = tfr.shapes.single()
+        assertEquals(2, tfr.schedules().size)
+        assertEquals(tfr.schedules(), tfr.schedules(shape))
+        assertEquals(tfr.schedules(), tfr.schedules(tfr.areas.single()))
+        assertEquals(TfrStatus.ACTIVE, tfr.statusAt(utc("2026-12-20T11:00:00Z")))
+        val gap = utc("2026-12-20T12:00:00Z")
+        assertEquals(TfrStatus.UPCOMING, tfr.statusAt(gap))
+        assertEquals(utc("2026-12-21T20:30:00Z"), tfr.timingAt(gap).start)
+        val row = TfrRow(tfr)
+        assertTrue(TfrFootprint(row, shape).isVisibleAt(gap))
+        val overnight = utc("2026-12-22T01:59:00Z")
+        assertEquals(TfrStatus.ACTIVE, TfrHit(row, listOf(shape)).timingAt(overnight).status)
+        assertEquals(utc("2026-12-22T02:00:00Z"), row.timingAt(overnight).end)
+        assertEquals(utc("2026-12-25T20:30:00Z"), row.timingAt(utc("2026-12-22T02:00:00Z")).start)
+        assertEquals(TfrStatus.EXPIRED, tfr.statusAt(utc("2026-12-26T02:00:00Z")))
+    }
+
+    @Test fun scheduleWithoutGeometryContributesToNoticeOnly() {
+        val tfr = parse("""
+            "shapes":[{"expires":"2026-12-20T12:00:00Z",$points}],
+            "schedules":[{"windows":[{"active":"2026-12-21T00:00:00Z"}]}]
+        """).entries.single()
+        val now = utc("2026-12-20T13:00:00Z")
+        assertEquals(TfrStatus.UPCOMING, tfr.statusAt(now))
+        assertEquals(TfrStatus.EXPIRED, tfr.schedules(tfr.shapes.single()).timingAt(now).status)
+    }
+
+    @Test fun scheduleSurvivesWhenAllItsGeometryIsUnusable() {
+        val tfr = parse("""
+            "areas":[{}],"shapes":[{"points":[[91,0]]}],
+            "schedules":[{"areaIndex":0,"shapeIndices":[0],"windows":[{"active":"2026-12-21T00:00:00Z"}]}]
+        """).entries.single()
+        assertTrue(tfr.shapes.isEmpty() && tfr.areas.isEmpty())
+        assertEquals(1, tfr.unmappedWindows.size)
+        assertEquals(TfrStatus.UPCOMING, tfr.statusAt(utc("2026-12-20T13:00:00Z")))
+    }
+
+    @Test fun aMissingDailyClockDoesNotBecomeAContinuousWindow() {
+        val tfr = parse("""
+            "schedules":[{"scheduled":true,"dayCodes":["Daily"],
+              "windows":[{"separate":true,"active":"2026-12-01T00:00:00Z"}]}]
+        """).entries.single()
+        val now = utc("2026-12-20T13:00:00Z")
+        assertEquals(TfrStatus.CHECK, tfr.statusAt(now))
+        assertNull(tfr.countdown(now))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsScheduleThatPointsOutsideTheFeed() {
+        parse(""""shapes":[{$points}],"schedules":[{"shapeIndices":[1]}]""")
+    }
+
+    @Test fun invalidNoticeTimestampIsDifferentFromAMissingStart() {
+        val notice = parse(""""active":"2026-12-19T25:00:00Z"""").entries.single()
+        assertEquals(TfrStatus.CHECK, notice.statusAt(0))
+        assertNull(notice.countdown(0))
+    }
+
+    @Test fun invalidAreaTimestampDoesNotRollIntoTheNextMonthOrAppearActive() {
+        val tfr = parse(""""shapes":[{"active":"2026-11-31T11:00:00Z",$points}]""").entries.single()
+        assertNull(tfr.shapes.single().activeTime)
+        assertEquals(TfrStatus.CHECK, tfr.statusAt(0))
+    }
+
+    @Test fun parsesEachShapeAsAPolygon() {
+        val list = parse("""
+            "shapes":[{"points":[[28.85444,-80.70528],[29.125,-80.5],[29.09912,-80.4551],[28.85444,-80.70528]]},
+              {$points}]
+        """)
         val shapes = list.entries.single().shapes
         assertEquals(2, shapes.size)
         assertArrayEquals(doubleArrayOf(28.85444, 29.125, 29.09912, 28.85444), shapes[0].latitudes, 0.0)
@@ -36,28 +159,26 @@ class TfrParserTest {
         assertEquals(3, shapes[1].latitudes.size)
     }
 
-    @Test
-    fun skipsMalformedPointsAndShapesWithTooFewPoints() {
-        val list = parse(
-            "<SHAPE>38.1,-77.1 bad 38.2 95.0,-77.0 38.2,-77.0 38.0,-76.9</SHAPE>" +
-                "<SHAPE>38.1,-77.1 38.2,-77.0</SHAPE>"
-        )
+    @Test fun skipsMalformedPointsAndShapesWithTooFewPoints() {
+        val list = parse("""
+            "shapes":[{"points":[[38.1,-77.1],[],[38.2],[95.0,-77.0],[38.2,-77.0],[38.0,-76.9]]},
+              {"points":[[38.1,-77.1],[38.2,-77.0]]}]
+        """)
         val shapes = list.entries.single().shapes
         assertEquals(1, shapes.size)
         assertArrayEquals(doubleArrayOf(38.1, 38.2, 38.0), shapes[0].latitudes, 0.0)
     }
 
-    @Test
-    fun tfrWithoutShapesHasNone() {
-        assertTrue(parse("").entries.single().shapes.isEmpty())
+    @Test fun tfrWithoutShapesHasNone() {
+        assertTrue(parse(""""city":"Carmel"""").entries.single().shapes.isEmpty())
     }
 
-    @Test
-    fun parsesShapeAltitudes() {
-        val shapes = parse(
-            "<SHAPE minalt=\"0A\" maxalt=\"18000M\">38.1,-77.1 38.2,-77.0 38.0,-76.9</SHAPE>" +
-                "<SHAPE minalt=\"bad\">38.1,-77.1 38.2,-77.0 38.0,-76.9</SHAPE>"
-        ).entries.single().shapes
+    @Test fun parsesShapeAltitudes() {
+        val shapes = parse("""
+            "shapes":[{"minAltitude":{"feet":0,"reference":"AGL"},
+              "maxAltitude":{"feet":18000,"reference":"MSL"},$points},
+              {"minAltitude":{"feet":12,"reference":"unknown"},$points}]
+        """).entries.single().shapes
         assertEquals(0, shapes[0].minAltitude!!.feet)
         assertEquals(TfrList.AltitudeType.AGL, shapes[0].minAltitude!!.type)
         assertEquals(18000, shapes[0].maxAltitude!!.feet)
@@ -66,43 +187,37 @@ class TfrParserTest {
         assertNull(shapes[1].maxAltitude)
     }
 
-    @Test
-    fun parsesShapeTimes() {
-        val shape = parse(
-            "<SHAPE active=\"2026-11-24T21:45:00Z\" expires=\"2026-11-24T23:15:00Z\" " +
-                "dailystart=\"bad\">38.1,-77.1 38.2,-77.0 38.0,-76.9</SHAPE>"
-        ).entries.single().shapes.single()
+    @Test fun parsesShapeTimes() {
+        val shape = parse("""
+            "shapes":[{"active":"2026-11-24T21:45:00Z","expires":"2026-11-24T23:15:00Z",
+              "dailyStart":"bad",$points}]
+        """).entries.single().shapes.single()
         assertEquals(1795556700000L, shape.activeTime)
         assertEquals(1795562100000L, shape.expireTime)
         assertNull(shape.dailyStart)
         assertNull(shape.dailyEnd)
+        assertTrue(shape.invalidTimes)
     }
 
-    @Test
-    fun parsesAreaDefinitions() {
-        val tfr = parse(
-            """
-            <AREA name="Area A" minalt="0A" maxalt="4999A" active="2026-11-24T21:45:00Z">
-              <PART op="BASE">
-                <CIRCLE lat="39.04861" lon="-84.66778" radius="5" navaid="Falmouth"
-                    navtype="VOR/DME" ident="FLM" bearing="329" distance="29.2"/>
-              </PART>
-              <PART op="SUBTR">
-                <POINT lat="64.23611" lon="-149.23361"/>
-                <ARC dir="CCW" lat="64.28194" lon="-149.27806" radius="3"/>
-                <POINT lat="bad" lon="-149.3"/>
-              </PART>
-            </AREA>
-            <AREA name="Empty"><PART op="BASE"/></AREA>
-            <REASON>Temporary flight restrictions for VIP Movement</REASON>
-            <AUTHORITY>Title 14 CFR section 91.141</AUTHORITY>
-            <FACILITYNAME>Indianapolis Center</FACILITYNAME>
-            <REPLACED reason="Due to change in times">6/9446</REPLACED>
-            <RESTRICTION>No pilots may operate an aircraft</RESTRICTION>
-            <INSTRUCTION>EXC THE FLT OPS LISTED BLW:</INSTRUCTION>
-            <INSTRUCTION>1. ACFT MAY NOT LOITER.</INSTRUCTION>
-            """
-        ).entries.single()
+    @Test fun parsesAreaDefinitions() {
+        val tfr = parse("""
+            "areas":[{"name":"Area A","minAltitude":{"feet":0,"reference":"AGL"},
+              "maxAltitude":{"feet":4999,"reference":"AGL"},"active":"2026-11-24T21:45:00Z","parts":[
+                {"op":"BASE","vertices":[
+                  {"kind":"CIRCLE","lat":39.04861,"lon":-84.66778,"radiusNm":5,"navaid":"Falmouth",
+                   "navaidType":"VOR/DME","ident":"FLM","bearing":329,"distanceNm":29.2}]},
+                {"op":"SUBTR","vertices":[
+                  {"kind":"POINT","lat":64.23611,"lon":-149.23361},
+                  {"kind":"ARC","direction":"CCW","lat":64.28194,"lon":-149.27806,"radiusNm":3},
+                  {"kind":"POINT","lat":92,"lon":-149.3}]}]},
+              {"name":"Empty","parts":[{"op":"BASE","vertices":[]}]}],
+            "reason":"Temporary flight restrictions for VIP Movement",
+            "authority":"Title 14 CFR section 91.141",
+            "facilityName":"Indianapolis Center",
+            "replaced":{"notamId":"6/9446","reason":"Due to change in times"},
+            "restriction":"No pilots may operate an aircraft",
+            "instructions":["EXC THE FLT OPS LISTED BLW:","1. ACFT MAY NOT LOITER."]
+        """).entries.single()
         assertEquals("Temporary flight restrictions for VIP Movement", tfr.reason)
         assertEquals("Title 14 CFR section 91.141", tfr.authority)
         assertEquals("Indianapolis Center", tfr.facilityName)

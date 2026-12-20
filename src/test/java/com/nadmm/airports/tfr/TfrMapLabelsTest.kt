@@ -94,17 +94,6 @@ class TfrMapLabelsTest {
     }
 
     @Test
-    fun dailyWindowOnlyForPartOfADay() {
-        val hour = 3_600_000L
-        fun shape(start: Long?, end: Long?) =
-            TfrShape(DoubleArray(0), DoubleArray(0), dailyStart = start, dailyEnd = end)
-        assertEquals(12 * hour to 23 * hour, TfrMapLabels.dailyWindow(shape(12 * hour, 23 * hour)))
-        // A window spanning days is continuous, not daily
-        assertNull(TfrMapLabels.dailyWindow(shape(0, 30 * 24 * hour)))
-        assertNull(TfrMapLabels.dailyWindow(shape(null, 23 * hour)))
-    }
-
-    @Test
     fun areaHasOwnDatesOnlyWhenTheyDifferFromTheTfr() {
         val tfr = TfrList.Tfr().apply {
             activeTime = 1000

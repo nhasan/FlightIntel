@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -64,6 +65,7 @@ class TfrDetailActivity : ActivityBase() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun Details(tfr: Tfr) {
+        val now by rememberTfrTime()
         val hasMap = tfr.shapes.isNotEmpty()
         val pager = rememberPagerState { if (hasMap) 2 else 1 }
         val scope = rememberCoroutineScope()
@@ -100,8 +102,10 @@ class TfrDetailActivity : ActivityBase() {
                 // On the map, every horizontal drag belongs to the map.
                 userScrollEnabled = pager.settledPage == 0,
             ) { page ->
-                if (page == 0) TfrDetailScreen(this@TfrDetailActivity, tfr, ::copyText, ::shareText)
-                else TfrMapView(this@TfrDetailActivity, Modifier.fillMaxSize()) { drawDetail(TfrRow(tfr)) }
+                if (page == 0) TfrDetailScreen(this@TfrDetailActivity, tfr, now, ::copyText, ::shareText)
+                else TfrMapView(this@TfrDetailActivity, Modifier.fillMaxSize(), update = {
+                    updateDetail(now)
+                }) { drawDetail(TfrRow(tfr)) }
             }
         }
     }

@@ -43,23 +43,15 @@ internal val TfrRow.distance: String?
         }
     }
 
-internal enum class TfrStatus(val label: String) {
-    ACTIVE("Active"), UPCOMING("Upcoming"), EXPIRED("Expired"),
-}
+internal fun Tfr.countdown(now: Long): String? = timingAt(now).countdown(now)
 
-internal fun Tfr.statusAt(now: Long): TfrStatus = when {
-    expireTime <= now -> TfrStatus.EXPIRED
-    activeTime != Long.MAX_VALUE && activeTime > now -> TfrStatus.UPCOMING
-    else -> TfrStatus.ACTIVE
-}
-
-internal fun Tfr.countdown(now: Long): String? = when (statusAt(now)) {
-    TfrStatus.UPCOMING -> "Starts in ${remainingTime(Duration.ofMillis(activeTime - now))}"
+internal fun TfrTiming.countdown(now: Long): String? = when (status) {
+    TfrStatus.UPCOMING -> "Starts in ${remainingTime(Duration.ofMillis(start - now))}"
     TfrStatus.ACTIVE -> expirationLabel(
-        expireTime.takeUnless { it == Long.MAX_VALUE }?.let(Instant::ofEpochMilli),
+        end.takeUnless { it == Long.MAX_VALUE }?.let(Instant::ofEpochMilli),
         Instant.ofEpochMilli(now),
     )
-    TfrStatus.EXPIRED -> null
+    TfrStatus.CHECK, TfrStatus.EXPIRED -> null
 }
 
 internal fun String?.noticeText(): String? = this?.takeIf { it.isNotBlank() }?.replace("\\n", "\n")

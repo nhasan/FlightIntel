@@ -68,9 +68,11 @@ import com.nadmm.airports.utils.TimeUtils
 internal fun TfrDetailScreen(
     activity: ActivityBase,
     tfr: Tfr,
+    now: Long,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
 ) {
+    val schedules = remember(tfr) { tfr.schedules() }
     val restrictions = remember(tfr) {
         (listOf(tfr.restriction) + tfr.instructions).mapNotNull { it.noticeText() }
     }
@@ -81,7 +83,7 @@ internal fun TfrDetailScreen(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item("summary") { Summary(activity, tfr) }
+        item("summary") { Summary(activity, tfr, schedules, now) }
         if (restrictions.isNotEmpty()) item("restrictions") {
             Section("Operating restrictions") {
                 restrictions.forEachIndexed { index, paragraph ->
@@ -96,7 +98,8 @@ internal fun TfrDetailScreen(
                     style = MaterialTheme.typography.titleMedium)
             }
             itemsIndexed(tfr.areas, key = { index, _ -> "area-$index" }) { index, area ->
-                AreaCard(activity, area, index)
+                val areaSchedules = remember(tfr, area) { tfr.schedules(area) }
+                AreaCard(activity, area, index, areaSchedules, now, showCountdown = schedules.size > 1)
             }
         }
         if (metadata.isNotEmpty()) item("information") {
@@ -129,14 +132,21 @@ internal fun TfrDetailScreen(
 }
 
 @Composable
-private fun Summary(activity: ActivityBase, tfr: Tfr) {
+private fun Summary(activity: ActivityBase, tfr: Tfr, schedules: List<TfrSchedule>, now: Long) {
     val colors = MaterialTheme.colorScheme
-    val now by rememberTfrTime()
     Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TfrHeader(tfr, now)
+            TfrHeader(tfr, schedules.timingAt(now), now)
             Divider()
             Field("Effective", tfr.formatTimeRange(activity))
+            val extra = remember(tfr, schedules) {
+                if (tfr.areas.isEmpty()) schedules else schedules - tfr.schedules(tfr.areas).toSet()
+            }
+            if (schedules.size > 1 && extra.isNotEmpty()) {
+                ScheduleFields(activity, extra, now)
+            } else {
+                schedules.label(activity, now)?.let { Field("Schedule", it) }
+            }
             if (tfr.minAltitudeFeet != Int.MAX_VALUE || tfr.maxAltitudeFeet != Int.MAX_VALUE) {
                 Field("Altitude", tfr.formatAltitudeRange())
             }
@@ -208,27 +218,43 @@ private fun Divider() {
 }
 
 @Composable
-private fun AreaCard(activity: ActivityBase, area: TfrArea, index: Int) {
+private fun ScheduleFields(activity: ActivityBase, schedules: List<TfrSchedule>, now: Long) {
+    schedules.forEachIndexed { index, schedule ->
+        Field("Window ${index + 1}", schedule.description(activity, now).joinToString("\n"))
+    }
+}
+
+@Composable
+private fun AreaCard(
+    activity: ActivityBase, area: TfrArea, index: Int, schedules: List<TfrSchedule>, now: Long,
+    showCountdown: Boolean,
+) {
+    val timing = schedules.timingAt(now)
     val name = area.name?.takeIf { it.isNotBlank() } ?: "Area ${index + 1}"
     val singleCircle = area.parts.singleOrNull { !it.excluded }?.circle
     val hasDetails = area.parts.any { it.circle == null || it.circle?.fix != null }
     var expanded by rememberSaveable { mutableStateOf(false) }
     CardSurface {
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp),
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                StatusBadge(timing.status, compact = true)
+                if (showCountdown) CountdownBadge(timing, now, compact = true)
                 singleCircle?.radius?.let {
                     Text("${TfrAreaFormat.formatNm(it)} radius", color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.titleSmall)
                 }
             }
             TfrAreaFormat.formatAltitudeRange(area.minAltitude, area.maxAltitude)?.let { Field("Altitude", it) }
-            if (area.activeTime != null || area.expireTime != null) {
-                Field("Effective", TfrAreaFormat.period(activity, area.activeTime, area.expireTime))
-            }
-            TfrMapLabels.dailyWindow(area.dailyStart, area.dailyEnd)?.let { [start, end] ->
-                Field("Daily", TfrAreaFormat.formatTimeOfDayRange(activity, start, end))
+            if (schedules.size > 1) {
+                ScheduleFields(activity, schedules, now)
+            } else {
+                if (area.activeTime != null || area.expireTime != null) {
+                    Field("Effective", TfrAreaFormat.period(activity, area.activeTime, area.expireTime))
+                }
+                schedules.label(activity, now)?.let { Field("Schedule", it) }
             }
         }
         if (hasDetails) {

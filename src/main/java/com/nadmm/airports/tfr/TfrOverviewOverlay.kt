@@ -23,8 +23,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.MotionEvent
-import androidx.core.content.ContextCompat
-import com.nadmm.airports.R
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -42,42 +40,40 @@ internal class TfrOverviewOverlay(
 ) : Overlay(), MapListener {
     private val density = map.resources.displayMetrics.density
     private val dotRadius = 4 * density
-    private val active = ContextCompat.getColor(map.context, R.color.red_700)
-    private val upcoming = ContextCompat.getColor(map.context, R.color.tfr_upcoming)
+    private val colors = TfrStatus.entries.associateWith(map::areaColor)
     private val areas = rows.flatMap { row -> row.shapes.map { TfrFootprint(row, it) } }
     private val path = Path().apply { fillType = Path.FillType.EVEN_ODD }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
 
-    private var selected: TfrRow? = null
-    private var now: Long = 0
-    private var outlines = emptyList<TfrFootprint>()
+    private class Outline(val area: TfrFootprint, val status: TfrStatus, val focused: Boolean)
 
-    fun update(selection: TfrRow?, time: Long) {
+    private var selected: TfrHit? = null
+    private var now: Long = 0
+    private var outlines = emptyList<Outline>()
+
+    fun update(selection: TfrHit?, time: Long) {
         if (time == now && selected == selection) return
         selected = selection
         now = time
         // Paint identical outlines only once, even when multiple notices or
         // altitude blocks share them. Keep every notice available for taps.
-        outlines = areas.filter { it.isVisibleAt(now) }
-            .sortedByDescending { area ->
-                when {
-                    area.row == selection -> 2
-                    area.row.tfr.statusAt(now) == TfrStatus.ACTIVE -> 1
-                    else -> 0
-                }
-            }
-            .distinctBy { it.shape.latitudes.asList() to it.shape.longitudes.asList() }
+        outlines = areas.mapNotNull { area ->
+            val status = area.schedules.timingAt(now).status
+            if (status == TfrStatus.EXPIRED) null
+            else Outline(area, status, selection?.shapes?.contains(area.shape) == true)
+        }.sortedWith(compareByDescending<Outline> { it.focused }.thenBy { it.status })
+            .distinctBy { it.area.shape.outlineKey }
             .asReversed()
         map.invalidate()
     }
 
     override fun draw(canvas: Canvas, projection: Projection) {
-        for (area in outlines) {
+        for (outline in outlines) {
+            val area = outline.area
             project(area, projection)
             if (area.right < 0 || area.left > projection.width ||
                 area.bottom < 0 || area.top > projection.height) continue
-            val isActive = area.row.tfr.statusAt(now) == TfrStatus.ACTIVE
-            drawArea(canvas, area, if (isActive) active else upcoming, area.row == selected)
+            drawArea(canvas, area, colors.getValue(outline.status), outline.focused)
         }
     }
 
@@ -125,7 +121,7 @@ internal class TfrOverviewOverlay(
     override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
         val projection = mapView.projection
         for (area in areas) project(area, projection)
-        val matches = areas.matchesAt(e.x, e.y, 12 * density, System.currentTimeMillis(), dotRadius)
+        val matches = areas.matchesAt(e.x, e.y, 12 * density, now, dotRadius)
         state.pick = if (matches.isEmpty()) null else TfrPick(matches, e.x / mapView.width, e.y / mapView.height)
         return true
     }
