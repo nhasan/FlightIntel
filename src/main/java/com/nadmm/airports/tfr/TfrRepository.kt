@@ -20,6 +20,7 @@ package com.nadmm.airports.tfr
 
 import android.content.Context
 import com.nadmm.airports.utils.NetworkUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,14 +28,26 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.time.Duration.Companion.minutes
 
+/** A normal five-minute cache hit is current. Only a failed refresh needs a warning. */
+internal data class TfrFeed(val list: TfrList, val refreshFailed: Boolean = false) {
+    fun nearby(search: TfrSearch, now: Long = System.currentTimeMillis()) = NearbyTfrSummary(
+        count = search.nearby(list.entries, now).size,
+        cachedAt = list.fetchTime.takeIf { refreshFailed },
+    )
+}
+
+/** A missing count means we could not check the airport, even using saved data. */
+internal data class NearbyTfrSummary(val count: Int?, val cachedAt: Long? = null)
+
 /** Both the nationwide list and airport views use the same five-minute feed. */
 internal object TfrRepository {
     private val lock = Mutex()
+    private val cache = TfrCache()
 
-    suspend fun load(context: Context, force: Boolean = false): TfrList? = withContext(Dispatchers.IO) {
+    suspend fun load(context: Context, force: Boolean = false): TfrFeed? = withContext(Dispatchers.IO) {
         val dir = context.getExternalFilesDir("tfr") ?: return@withContext null
         lock.withLock {
-            cachedList(dir, force) { target ->
+            cache.load(dir, force) { target ->
                 NetworkUtils.doHttpsGet(
                     context, "api.flightintel.com", "/tfrs", "include=schedules", target,
                     receiver = null, result = null, filter = null,
@@ -43,17 +56,38 @@ internal object TfrRepository {
         }
     }
 
-    /** Only replace the cached JSON after parsing the complete download. */
-    internal fun cachedList(dir: File, force: Boolean, download: (File) -> Boolean): TfrList? {
+    suspend fun nearby(context: Context, search: TfrSearch, force: Boolean = false): NearbyTfrSummary {
+        val feed = load(context, force) ?: return NearbyTfrSummary(count = null)
+        return withContext(Dispatchers.Default) { feed.nearby(search) }
+    }
+}
+
+/** Access is serialized by the repository. Never change the saved file's age on failure. */
+internal class TfrCache {
+    // Retry on the next screen even if a failed manual refresh left a young file.
+    private var retry = false
+
+    fun load(dir: File, force: Boolean, download: (File) -> Boolean): TfrFeed? {
         val file = File(dir, "tfr.json")
-        if (!force && System.currentTimeMillis() - file.lastModified() in 0 until 5.minutes.inWholeMilliseconds) {
-            read(file)?.let { return it }
+        val age = System.currentTimeMillis() - file.lastModified()
+        if (!force && !retry && age in 0 until 5.minutes.inWholeMilliseconds) {
+            read(file)?.let { return TfrFeed(it) }
         }
-        val temporary = File(dir, "tfr.json.part")
+        val latest = refresh(file, download)
+        retry = latest == null
+        return if (latest != null) TfrFeed(latest)
+        else read(file)?.let { TfrFeed(it, refreshFailed = true) }
+    }
+
+    /** Only replace the cached JSON after parsing the complete download. */
+    private fun refresh(file: File, download: (File) -> Boolean): TfrList? {
+        val temporary = File(file.parentFile, "tfr.json.part")
         try {
             if (!download(temporary)) return null
             val list = read(temporary) ?: return null
             return list.takeIf { temporary.renameTo(file) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             // NetworkUtils also throws Exception for non-OK HTTP responses.
             return null
@@ -66,10 +100,5 @@ internal object TfrRepository {
         file.takeIf { it.isFile }?.let(TfrParser::parse)
     } catch (_: Exception) {
         null
-    }
-
-    suspend fun nearby(context: Context, search: TfrSearch, force: Boolean = false): List<NearbyTfr>? {
-        val list = load(context, force) ?: return null
-        return withContext(Dispatchers.Default) { search.nearby(list.entries) }
     }
 }

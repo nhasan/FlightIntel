@@ -37,6 +37,7 @@ class TfrListActivity : FragmentActivityBase() {
 
     companion object {
         const val EXTRA_TFR = "TFR"
+        internal const val EXTRA_CACHED_AT = "cachedAt"
         internal const val AIRPORT = "airport"
         internal const val LOCATION = "location"
 

@@ -59,12 +59,15 @@ class TfrDetailActivity : ActivityBase() {
         val args = intent.extras ?: return finish()
         val tfr = BundleCompat.getSerializable(args, TfrListActivity.EXTRA_TFR, Tfr::class.java)
             ?: return finish()
-        setContent { FlightIntelTheme { Details(tfr) } }
+        val cachedAt = if (args.containsKey(TfrListActivity.EXTRA_CACHED_AT)) {
+            args.getLong(TfrListActivity.EXTRA_CACHED_AT)
+        } else null
+        setContent { FlightIntelTheme { Details(tfr, cachedAt) } }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun Details(tfr: Tfr) {
+    private fun Details(tfr: Tfr, cachedAt: Long?) {
         val now by rememberTfrTime()
         val hasMap = tfr.shapes.isNotEmpty()
         val pager = rememberPagerState { if (hasMap) 2 else 1 }
@@ -94,6 +97,7 @@ class TfrDetailActivity : ActivityBase() {
                         }
                     }
                 }
+                cachedAt?.let { TfrCacheWarning(this@TfrDetailActivity, it) }
             }
         }) { padding ->
             HorizontalPager(

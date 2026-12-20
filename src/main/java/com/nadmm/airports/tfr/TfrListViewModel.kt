@@ -27,7 +27,6 @@ import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -57,7 +56,10 @@ internal data class TfrListState(
     val rows: List<TfrRow>? = null,
     val loading: Boolean = false,
     val failed: Boolean = false,
-)
+    val updatedAt: Long? = null,
+) {
+    val cachedAt: Long? get() = updatedAt?.takeIf { failed }
+}
 
 internal class TfrListViewModel(application: Application, saved: SavedStateHandle) :
     AndroidViewModel(application) {
@@ -85,27 +87,28 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
 
     private fun load(force: Boolean) {
         if (current.value.loading) return
-        current.value = current.value.copy(loading = true, failed = false)
+        val previous = current.value
+        // Keep the warning visible while retrying a saved feed.
+        current.value = previous.copy(loading = true, failed = previous.cachedAt != null)
         viewModelScope.launch {
-            val snapshot = fetch(force)
-            if (snapshot == null) {
-                current.value = current.value.copy(loading = false, failed = true)
+            val fix = if (search == null) async { deviceLocation(getApplication()) } else null
+            val feed = TfrRepository.load(getApplication(), force)
+            // Keep the current fix, filters and map selection if we already show this copy.
+            if (feed == null || feed.refreshFailed && previous.updatedAt == feed.list.fetchTime) {
+                fix?.cancel()
+                current.value = previous.copy(failed = true)
                 return@launch
             }
+            val entries = feed.list.entries
+            val device = if (entries.isEmpty()) {
+                fix?.cancel()
+                null
+            } else fix?.await()?.let(::TfrSearch)
+            val snapshot = TfrResults(entries, airport = search, device = device)
             val rows = withContext(Dispatchers.Default) { snapshot.rowsAt(System.currentTimeMillis()) }
             results = snapshot
             mapState.pick = null
-            current.value = TfrListState(rows)
+            current.value = TfrListState(rows, failed = feed.refreshFailed, updatedAt = feed.list.fetchTime)
         }
-    }
-
-    private suspend fun fetch(force: Boolean): TfrResults? = coroutineScope {
-        val fix = if (search == null) async { deviceLocation(getApplication()) } else null
-        val entries = TfrRepository.load(getApplication(), force)?.entries
-        if (entries.isNullOrEmpty()) {
-            fix?.cancel()
-            return@coroutineScope entries?.let { TfrResults(it) }
-        }
-        TfrResults(entries, airport = search, device = fix?.await()?.let(::TfrSearch))
     }
 }

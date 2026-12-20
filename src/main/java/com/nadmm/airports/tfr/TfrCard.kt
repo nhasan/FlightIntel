@@ -34,12 +34,19 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.utils.TimeUtils
 import kotlinx.coroutines.delay
 
 /** Share a single minute tick across the visible cards and update immediately on return. */
@@ -53,6 +60,20 @@ internal fun rememberTfrTime(): State<Long> {
                 delay(60_000 - value % 60_000)
             }
         }
+    }
+}
+
+@Composable
+internal fun TfrCacheWarning(activity: ActivityBase, cachedAt: Long) {
+    val colors = MaterialTheme.colorScheme
+    Surface(color = colors.errorContainer, contentColor = colors.onErrorContainer) {
+        Text(
+            stringResource(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activity, cachedAt)),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

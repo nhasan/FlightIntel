@@ -71,6 +71,7 @@ import com.nadmm.airports.notams.NotamItem
 import com.nadmm.airports.notams.NotamPlainLanguage
 import com.nadmm.airports.notams.NotamRepository
 import com.nadmm.airports.notams.NotamResult
+import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.tfr.TfrRepository
 import com.nadmm.airports.tfr.TfrSearch
@@ -95,8 +96,10 @@ import java.time.DateTimeException
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -119,7 +122,8 @@ class AirportDetailsFragment : FragmentBase() {
     private lateinit var mHome: String
     private lateinit var mSiteNumber: String
     private var keyNotams = emptyList<Pair<String, String>>()
-    private var nearbyTfrCount = 0
+    private var nearbyTfrs: NearbyTfrSummary? = null
+    private val tfrRefresh = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
 
     private var _binding: AirportDetailViewBinding? = null
     private val binding get() = _binding!!
@@ -193,7 +197,10 @@ class AirportDetailsFragment : FragmentBase() {
 
     override fun isRefreshable() = true
 
-    override fun requestDataRefresh() = requestMetars(true)
+    override fun requestDataRefresh() {
+        requestMetars(true)
+        tfrRefresh.tryEmit(true)
+    }
 
     private fun getAfdPage(afdCycle: String, pdfName: String) {
         val service = Intent(activity, DafdService::class.java)
@@ -215,14 +222,16 @@ class AirportDetailsFragment : FragmentBase() {
 
         showAirportTitle(apt, binding.airportTitle)
         keyNotams = emptyList()
-        nearbyTfrCount = 0
+        nearbyTfrs = null
         showKeyNotams(apt)
         val search = TfrSearch(mLocation.latitude, mLocation.longitude)
         viewLifecycleOwner.lifecycleScope.launch {
             // On return from the list, reflect any refresh there.
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                nearbyTfrCount = TfrRepository.nearby(requireContext(), search)?.size ?: 0
-                showAirportInfo()
+                tfrRefresh.onStart { emit(false) }.collect { force ->
+                    nearbyTfrs = TfrRepository.nearby(requireContext(), search, force)
+                    showAirportInfo()
+                }
             }
         }
 
@@ -530,12 +539,26 @@ class AirportDetailsFragment : FragmentBase() {
             addClickableTwoLineRow(layout, text, status, notams)
         }
         addClickableRow(layout, "View NOTAMs", notams)
-        if (nearbyTfrCount > 0) {
-            val tfrs = TfrListActivity.nearAirport(requireContext(), mIcaoCode, mLocation)
-            addClickableRow(layout, "View TFRs", "$nearbyTfrCount nearby", tfrs)
-        }
+        nearbyTfrs?.let { showNearbyTfrs(layout, it) }
         if (mIcaoCode.isNotBlank() && DataUtils.isDatisAvailable(mIcaoCode)) {
             addClickableRow(layout, "View D-ATIS", DatisFragment::class.java, arguments)
+        }
+    }
+
+    private fun showNearbyTfrs(layout: LinearLayout, summary: NearbyTfrSummary) {
+        val (count, cachedAt) = summary
+        val warning = cachedAt?.let {
+            getString(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activityBase, it))
+        }
+        val retry = Runnable { tfrRefresh.tryEmit(true) }
+        when {
+            count == null -> addClickableRow(layout, "Nearby TFRs unavailable", "Retry", retry)
+            count > 0 -> {
+                val intent = TfrListActivity.nearAirport(requireContext(), mIcaoCode, mLocation)
+                if (warning == null) addClickableRow(layout, "View TFRs", "$count nearby", intent)
+                else addClickableTwoLineRow(layout, "View TFRs · $count nearby", warning, intent)
+            }
+            warning != null -> addClickableTwoLineRow(layout, "Nearby TFRs · Tap to retry", warning, retry)
         }
     }
 

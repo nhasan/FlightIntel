@@ -107,6 +107,7 @@
     <string name="airport_info">Airport Info</string>
     <string name="tfr_text">TFR Text</string>
     <string name="tfr_details">TFR Details</string>
+    <string name="tfr_cached_warning">Couldn\'t refresh. Data from %1$s</string>
     <!-- 1-800-WX-BRIEF is a phone number, not a range -->
     <string name="tfr_warning" tools:ignore="TypographyDashes">Depicted TFR data may not be a complete listing. Pilots should not use the information for flight planning purposes. For the latest information, call your local Flight Service Station at 1-800-WX-BRIEF.</string>
     <string name="dof_map_hint">Tap an obstacle to see its details.</string>
