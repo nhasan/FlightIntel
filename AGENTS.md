@@ -61,6 +61,27 @@ section of `docs/airports.md` for the user-facing behavior.
 - On refresh failure, keep the last readable notices and their fetch time
   visible with a warning. Distinguish an empty feed from no matching results.
 
+## Backend Docker releases
+
+Use the matching local Codex skill when available. Each handles one
+service on the existing FlightIntel stack.
+
+| Source repository | Skill | Docker Hub image | Compose service |
+|---|---|---|---|
+| `../FlightIntel-api` | `$flightintel-api-deploy` | `pr0t0n/flightintel-api` | `flightintel-api` |
+| `../tfr-client` | `$flightintel-tfr-deploy` | `pr0t0n/tfr-client-flightintel` | `tfr` |
+| `../nms-client` | `$flightintel-nms-deploy` | `pr0t0n/nms-client-flightintel` | `nms` |
+
+- Build the requested commit in an isolated directory. The shared
+  `../nms-client/deploy/build.sh` resets its build checkout to `origin/HEAD`,
+  which can omit a requested feature branch. Take the API version from
+  `package.json` and loader versions from `build.gradle.kts`.
+- Keep building, publishing and deploying separate. For approved uploads,
+  verify the version and `latest` on Docker Hub by registry digest. For
+  approved deployments, retain the previous server image, update only
+  the requested Compose service and check its health and public responses.
+  Check the FAA limits below before restarting or rolling back NMS.
+
 ## FAA NOTAM Management Service (NMS)
 
 The Kotlin loader in `../nms-client` (Docker service `nms`) stores FAA
@@ -129,12 +150,6 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   versions still download `https://api.flightintel.com/data/tfr_list.xml`.
   Preserve its byte format and public path. Do not add a second XML feed.
   The Perl loader under `tool/tfr/` is retired.
-- For an authorized `tfr-client` image upload, use the version from its
-  `build.gradle.kts` and `latest` under `pr0t0n/tfr-client-flightintel`.
-  Verify both Docker Hub digests after pushing. For a fresh build, see
-  `../nms-client/deploy/build.sh --push tfr-client`. It resets the build
-  checkout to upstream, so use a dedicated build directory. Deploying to
-  the server is a separate operation.
 
 ## TFR behavior to preserve
 
