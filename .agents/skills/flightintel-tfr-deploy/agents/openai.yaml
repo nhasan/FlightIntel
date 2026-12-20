@@ -1,0 +1,4 @@
+interface:
+  display_name: "FlightIntel TFR Deployment"
+  short_description: "Build and deploy the FlightIntel TFR loader"
+  default_prompt: "Use $flightintel-tfr-deploy to build and test tfr-client from the selected commit and report what is ready to publish."

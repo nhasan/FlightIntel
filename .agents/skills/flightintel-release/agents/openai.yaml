@@ -1,0 +1,4 @@
+interface:
+  display_name: "FlightIntel Release"
+  short_description: "Prepare FlightIntel releases and update the user guide"
+  default_prompt: "Use $flightintel-release to review changes since the last production release and prepare a release checklist without publishing."

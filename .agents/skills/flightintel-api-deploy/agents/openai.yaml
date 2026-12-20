@@ -1,0 +1,4 @@
+interface:
+  display_name: "FlightIntel API Deployment"
+  short_description: "Build and deploy the FlightIntel REST API"
+  default_prompt: "Use $flightintel-api-deploy to build and test FlightIntel-api from the selected commit and report what is ready to publish."

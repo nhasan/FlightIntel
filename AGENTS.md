@@ -5,6 +5,14 @@ These instructions apply across the repository. Automatically update
 agreed behavior changes. Review the relevant guidance before committing
 and leave it untouched when it already reflects the work.
 
+## Repository skills
+
+Keep FlightIntel's Codex skills, helpers and reference files together under
+`.agents/skills/`. Prefer the repository copy when a personal installation
+has the same name. Run the examples from the FlightIntel checkout and use
+`--repo` for backend checkouts outside the usual sibling directories.
+Keep credentials and machine-specific settings outside Git.
+
 ## Kotlin and Android UI
 
 Always use idiomatic Kotlin 2.5.0 for new and modified Kotlin code, including tests.
@@ -63,7 +71,7 @@ section of `docs/airports.md` for the user-facing behavior.
 
 ## Backend Docker releases
 
-Use the matching local Codex skill when available. Each handles one
+Use the matching repository skill when available. Each handles one
 service on the existing FlightIntel stack.
 
 | Source repository | Skill | Docker Hub image | Compose service |
@@ -291,8 +299,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## Release workflow
 
-Use the `flightintel-release` skill when available. Its helper scripts live
-under `scripts/` in the skill directory. Run them from the repository root.
+Use `$flightintel-release` in `.agents/skills/flightintel-release/`.
+Run its helper scripts from the repository root.
 Limit work to the requested phases. A review is read-only. Guide-only work
 does not include a version bump, Play changes, tagging or release creation.
 
@@ -302,7 +310,7 @@ does not include a version bump, Play changes, tagging or release creation.
    `origin/master` in a clean checkout. Identify the previous confirmed
    production tag and exact target commit. For an existing release, verify
    its tag against the release record and exclude later changes.
-2. Run `python3 <skill-dir>/scripts/release_scope.py <previous-tag> <target-ref>`.
+2. Run `python3 .agents/skills/flightintel-release/scripts/release_scope.py <previous-tag> <target-ref>`.
    Inspect the first-parent history, PRs and diffs. Summarize user-visible
    changes, fixes, readiness and affected guide pages.
 3. In root `build.gradle.kts`, `versionName` uses `YY.MM.xx`. The first two
@@ -320,7 +328,7 @@ does not include a version bump, Play changes, tagging or release creation.
    commit and bundle SHA-256. Keep the matching R8 mapping from
    `build/outputs/mapping/release/mapping.txt` with the artifact.
 2. Before upload, check the minified bundle from that checkout with
-   `python3 <skill-dir>/scripts/check_notam_dex.py <release.aab> --dexdump <sdk>/build-tools/<version>/dexdump`.
+   `python3 .agents/skills/flightintel-release/scripts/check_notam_dex.py <release.aab> --dexdump <sdk>/build-tools/<version>/dexdump`.
    Investigate failures involving the Gson NOTAM model, constructor or field
    names before shipping.
 3. Smoke-test the minified build on an emulator or internal test device.
