@@ -36,6 +36,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,12 +44,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.nadmm.airports.R
+import com.nadmm.airports.notams.NotamChange
+import com.nadmm.airports.notams.matchesChange
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.NoticeChangeChips
 
 private val whitespace = Regex("""\s+""")
 
@@ -93,6 +98,7 @@ internal class TfrFilters(
     rows: List<TfrRow>,
     now: Long,
     selected: Map<TfrField, String>,
+    val changes: Set<NotamChange> = emptySet(),
 ) {
     // Ignore a saved status that the menu no longer offers.
     val selected = selected.filter { (field, value) ->
@@ -113,16 +119,19 @@ internal class TfrFilters(
         if (status == TfrStatus.EXPIRED) null else Item(row, status)
     }
 
-    val visible = matching().map { it.row }
-
-    private fun matching(except: TfrField? = null) = items.filter { item ->
+    private fun List<Item>.matching(except: TfrField? = null) = filter { item ->
         selected.all { (field, value) -> field == except || item.key(field) == value }
     }
 
+    // Each chip counts its own changes regardless of which change chips are selected.
+    private val candidates = items.matching()
+    val changeCounts = candidates.groupingBy { it.row.change }.eachCount()
+    val visible = candidates.mapNotNull { it.row.takeIf { row -> changes.matchesChange(row.change) } }
+
     /** Only the other filters narrow the choices and the All count. */
     fun choices(field: TfrField): List<TfrChoice> {
-        val candidates = matching(except = field)
-        val counts = candidates.groupingBy { it.key(field) }.eachCount()
+        val matching = items.matching(except = field).filter { changes.matchesChange(it.row.change) }
+        val counts = matching.groupingBy { it.key(field) }.eachCount()
         val keys = if (field == TfrField.STATUS) {
             statusOptions.map { it.name }
         } else {
@@ -132,7 +141,7 @@ internal class TfrFilters(
                 { label(field, it).lowercase() },
             ))
         }
-        return listOf(TfrChoice(null, "All", candidates.size)) + keys.map {
+        return listOf(TfrChoice(null, "All", matching.size)) + keys.map {
             TfrChoice(it, label(field, it), counts[it] ?: 0)
         }
     }
@@ -151,17 +160,29 @@ internal class TfrFilters(
 
 @Composable
 internal fun TfrFilterBar(
-    filters: TfrFilters?,
+    filters: TfrFilters,
+    nationwide: Boolean,
+    hasChanges: Boolean,
     choose: (TfrField, String?) -> Unit,
+    onChanges: (Set<NotamChange>) -> Unit,
     timeChips: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // On a landscape phone leave room for the map and its popup.
+        val wide = maxWidth >= 640.dp
         val controls = @Composable {
             ChipRow(timeChips)
-            if (filters != null) FilterChoices(filters, choose)
+            if (nationwide) FilterChoices(filters, choose)
         }
-        if (maxWidth >= 640.dp) Row { controls() } else Column { controls() }
+        Column {
+            if (wide) Row { controls() } else controls()
+            // A search or refresh can hide all matches. Leave selected chips available to clear.
+            if (hasChanges || filters.changes.isNotEmpty()) ChipRow {
+                Text("Since last visit", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                NoticeChangeChips(filters.changeCounts, filters.changes, onChanges)
+            }
+        }
     }
 }
 
@@ -170,6 +191,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }
 

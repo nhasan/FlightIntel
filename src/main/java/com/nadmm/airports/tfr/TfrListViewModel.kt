@@ -23,6 +23,8 @@ import android.location.Location
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.nadmm.airports.notams.NotamChange
+import com.nadmm.airports.notams.NotamSeenStore
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import com.nadmm.airports.ui.FlightPreview
@@ -38,8 +40,13 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-internal data class TfrRow(val tfr: Tfr, val nearby: NearbyTfr? = null) {
+internal data class TfrRow(
+    val tfr: Tfr,
+    val nearby: NearbyTfr? = null,
+    val change: NotamChange? = null,
+) {
     val shapes: List<TfrShape> get() = nearby?.shapes ?: tfr.shapes
     val airportShapes get() = nearby?.takeIf { it.origin == TfrOrigin.AIRPORT }?.shapes
     val schedules by lazy { tfr.schedules(airportShapes ?: tfr.timedAreas) }
@@ -54,10 +61,16 @@ internal class TfrResults(
     private val entries: List<Tfr>,
     private val airport: TfrSearch? = null,
     private val device: TfrSearch? = null,
+    private val changes: Map<String, NotamChange> = emptyMap(),
 ) {
-    fun rowsAt(now: Long): List<TfrRow> =
-        if (airport != null) airport.nearby(entries, now).map { TfrRow(it.tfr, it) }
+    val hasChanges get() = changes.isNotEmpty()
+
+    fun rowsAt(now: Long): List<TfrRow> {
+        val rows = if (airport != null) airport.nearby(entries, now).map { TfrRow(it.tfr, it) }
         else TfrSearch.nationwide(entries, device, now)
+        if (!hasChanges) return rows
+        return rows.map { row -> changes[row.tfr.notamId]?.let { row.copy(change = it) } ?: row }
+    }
 }
 
 /** Keep the downloaded feed independent of the time used to browse it. */
@@ -74,6 +87,7 @@ internal data class TfrListData(
 internal class TfrListState(data: TfrListData, val preview: FlightPreview?, live: Long = System.currentTimeMillis()) {
     val now = preview?.instant?.toEpochMilli() ?: live
     val rows = data.results?.rowsAt(now)
+    val hasChanges = data.results?.hasChanges == true
     val loading = data.loading
     val failed = data.failed
     val cachedAt = data.cachedAt
@@ -85,6 +99,9 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
     val location = saved.get<Location>(TfrListActivity.LOCATION)
     val mapState = TfrMapState()
     private val search = location?.let(::TfrSearch)
+    private val visit by lazy {
+        NotamSeenStore(application, "tfrs_seen").visit(tfrHistoryKey(airport))
+    }
     private val current = MutableStateFlow(TfrListData())
     private val preview = saved.getMutableStateFlow<FlightPreview?>("preview", null)
 
@@ -127,7 +144,7 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
                 fix?.cancel()
                 null
             } else fix?.await()?.let(::TfrSearch)
-            val snapshot = TfrResults(entries, airport = search, device = device)
+            val snapshot = withContext(Dispatchers.Default) { feed.resultsFor(visit, search, device) }
             mapState.pick = null
             current.value = TfrListData(snapshot, failed = feed.refreshFailed, updatedAt = feed.list.fetchTime)
         }

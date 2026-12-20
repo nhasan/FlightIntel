@@ -2,6 +2,7 @@ package com.nadmm.airports.tfr
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,6 +31,23 @@ class TfrParserTest {
             ]}
         """.trimIndent())
         return TfrParser.parse(file)
+    }
+
+    @Test fun fingerprintIncludesPublishedAreasAndScheduleExtensions() {
+        val fields = """
+            "shapes":[{$points}],"areas":[{$circle}],
+            "schedules":[{"areaIndex":0,"shapeIndices":[0],"dayCodes":["MON","FRI"],
+              "windows":[{$times}]},{"windows":[{"active":"2027-05-10T15:00:00Z"}]}]
+        """.trimIndent()
+        fun fingerprint(json: String) = parse(json).entries.single().fingerprint()
+        val initial = fingerprint(fields)
+        assertEquals(initial, fingerprint(fields.replace("\"MON\",\"FRI\"", "\"FRI\",\"MON\"")))
+        for ((from, to) in listOf(
+            "MON" to "TUE", "BASE" to "SUBTR", "13:00:00" to "14:00:00",
+            "15:00:00" to "16:00:00", "-77.1" to "-77.2", "radiusNm\":1" to "radiusNm\":2",
+        )) {
+            assertNotEquals(from, initial, fingerprint(fields.replace(from, to)))
+        }
     }
 
     @Test fun originalResponseResolvesTheSameWeekdaysForAreaAndShape() {

@@ -18,6 +18,7 @@
  */
 package com.nadmm.airports.tfr
 
+import com.nadmm.airports.notams.NotamPlainLanguage
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrAreaPart
 import com.nadmm.airports.tfr.TfrList.TfrVertex
@@ -63,7 +64,36 @@ internal fun TfrTiming.countdown(now: Long): String? = when (status) {
     TfrStatus.CHECK, TfrStatus.EXPIRED -> null
 }
 
-internal fun String?.noticeText(): String? = this?.takeIf { it.isNotBlank() }?.replace("\\n", "\n")
+internal fun String?.noticeText(): String? = this?.replace("\\n", "\n")?.takeIf { it.isNotBlank() }
+
+// Only the opening heading can end in "...". Keep later sentences and multipart references.
+private val fdcHeading = Regex(
+    """^\s*!FDC\s+(\d+/\d+)(?=\s|$)(?:[^.!?\r\n]*\.{3,})?\s*""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val tfrIdentifiers = Regex(
+    """\([A-Z]{2,}\)|(?:https?://|www\.)\S+""" + // Acronyms in definitions and web addresses
+        """|\b[A-Z]{2}(?:,\s*[A-Z]{2})*(?=\.\.)""" + // State codes such as AZ,NM,TX.. in a heading
+        """|(?<!\d )\bPCT\b""", // Potomac TRACON, unless this is a percentage such as 50 PCT
+    RegexOption.IGNORE_CASE,
+)
+
+private fun String.decodeNotice(notamId: String?): String? {
+    val heading = fdcHeading.find(this)?.takeIf { it.groupValues[1] == notamId }
+    val body = if (heading == null) this else drop(heading.value.length)
+    return body.takeIf { it.isNotBlank() }?.let { NotamPlainLanguage.decode(it, tfrIdentifiers) }
+}
+
+internal class TfrDetailText(tfr: Tfr) {
+    val original = tfr.text.noticeText()
+
+    // A general restriction can be present even when the instructions exist only in the NOTAM.
+    val restrictions = listOfNotNull(tfr.restriction.noticeText()) +
+        tfr.instructions.mapNotNull { it.noticeText() }.ifEmpty {
+            listOfNotNull(original?.decodeNotice(tfr.notamId))
+        }
+}
 
 internal val TfrAreaPart.circle: TfrVertex?
     get() = vertices.singleOrNull()?.takeIf { it.type == TfrVertexType.CIRCLE }

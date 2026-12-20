@@ -75,6 +75,8 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.Note
+import com.nadmm.airports.ui.NoticeChangeBadge
+import com.nadmm.airports.ui.NoticeChangeChips
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFilterBarScroll
@@ -154,8 +156,7 @@ private fun LoadedNotams(
     val live = Instant.ofEpochMilli(liveTimeMillis())
     var preview by rememberSaveable { mutableStateOf<FlightPreview?>(null) }
     val now = preview?.instant ?: live
-    var fresh by rememberSaveable { mutableStateOf(false) }
-    var modified by rememberSaveable { mutableStateOf(false) }
+    var selectedChanges by rememberSaveable { mutableStateOf(emptySet<NotamChange>()) }
     var serious by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(NotamFilter.ALL) }
     var chosenSubject by rememberSaveable { mutableStateOf<NotamSubject?>(null) }
@@ -172,7 +173,7 @@ private fun LoadedNotams(
     }
     // Each chip counts what it would show, with the other row's choice
     val searched = remember(current, query) { current.filter { NotamDisplay.matches(it, query) } }
-    fun NotamItem.matchesChange() = NotamDisplay.matchesChange(changes[key], fresh, modified)
+    fun NotamItem.matchesChange() = selectedChanges.matchesChange(changes[key])
     val candidates = searched.filter { it.matchesChange() && (!serious || it.restriction?.serious == true) }
     val ofSubject = candidates.filter { subject == null || it.subject == subject }
     val bySubject = candidates.filter { it.passes(filter) }.groupingBy { it.subject }.eachCount()
@@ -199,8 +200,7 @@ private fun LoadedNotams(
                     onClick = {
                         // Only a second tap on All clears the other filters.
                         if (option == NotamFilter.ALL && filter == NotamFilter.ALL) {
-                            fresh = false
-                            modified = false
+                            selectedChanges = emptySet()
                             serious = false
                             chosenSubject = null
                             preview = null
@@ -214,10 +214,7 @@ private fun LoadedNotams(
             }
         }
         ChipRow {
-            FilterChip(fresh, { fresh = !fresh }, { Text("New ${changeCounts[NotamChange.NEW] ?: 0}") })
-            FilterChip(modified, { modified = !modified }, {
-                Text("Modified ${changeCounts[NotamChange.MODIFIED] ?: 0}")
-            })
+            NoticeChangeChips(changeCounts, selectedChanges) { selectedChanges = it }
             FilterChip(serious, { serious = !serious }, { Text("Closures & outages $seriousCount") })
             if (subjects.size > 1) {
                 subjects.forEach { category ->
@@ -371,11 +368,7 @@ private fun NotamCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    when (change) {
-                        NotamChange.NEW -> Badge("New", colors.primary, colors.onPrimary)
-                        NotamChange.MODIFIED -> Badge("Modified", colors.onTertiaryContainer, colors.tertiaryContainer)
-                        null -> Unit
-                    }
+                    NoticeChangeBadge(change)
                     // Not confirmed by the airport: a caution, as a closure is
                     if (item.unverified) Badge("Unverified", colors.errorContainer, colors.onErrorContainer)
                     item.restriction?.let {

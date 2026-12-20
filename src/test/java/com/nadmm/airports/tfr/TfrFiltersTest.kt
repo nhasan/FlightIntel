@@ -1,5 +1,7 @@
 package com.nadmm.airports.tfr
 
+import com.nadmm.airports.notams.NotamChange.MODIFIED
+import com.nadmm.airports.notams.NotamChange.NEW
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import org.junit.Assert.assertEquals
@@ -36,6 +38,39 @@ class TfrFiltersTest {
         assertTrue(rows.matchingText("Starbase Texas").isEmpty())
         assertTrue(rows.matchingText(".*").isEmpty())
         assertEquals(rows, rows.matchingText(" \t "))
+    }
+
+    @Test fun changeCountsRespectTimeSearchAndDropdownsButIgnoreTheChangeSelection() {
+        val fresh = row { city = "Oakland" }.copy(change = NEW)
+        val modified = row {
+            city = "Oakland"
+            activeTime = 200
+        }.copy(change = MODIFIED)
+        val unchanged = row { city = "Oakland" }
+        val other = row {
+            city = "Oakland"
+            state = "Oregon"
+        }.copy(change = NEW)
+        val expired = row {
+            city = "Oakland"
+            expireTime = 99
+        }.copy(change = NEW)
+        val rows = listOf(modified, fresh, unchanged, other, expired, row().copy(change = NEW))
+            .matchingText("Oak")
+        val state = mapOf(TfrField.STATE to "California")
+        val filters = TfrFilters(rows, 100, state, setOf(NEW))
+        assertEquals(listOf(fresh), filters.visible)
+        assertEquals(1, filters.changeCounts[NEW])
+        assertEquals(1, filters.changeCounts[MODIFIED])
+        assertEquals(listOf(1, 1, 0), filters.choices(TfrField.STATUS).map { it.count })
+        assertEquals(listOf(2, 1, 1), filters.choices(TfrField.STATE).map { it.count })
+        assertEquals(listOf(modified), TfrFilters(rows, 100, state, setOf(MODIFIED)).visible)
+        val both = setOf(NEW, MODIFIED)
+        assertEquals(listOf(modified, fresh), TfrFilters(rows, 100, state, both).visible)
+        val active = state + (TfrField.STATUS to "ACTIVE")
+        assertTrue(TfrFilters(rows, 100, active, setOf(MODIFIED)).visible.isEmpty())
+        assertEquals(listOf(modified, fresh), TfrFilters(rows, 200, active, both).visible)
+        assertEquals(listOf(modified, fresh, unchanged), TfrFilters(rows, 100, state).visible)
     }
 
     @Test fun searchNarrowsFilterCountsWithoutChangingOrderOrSavedChoices() {

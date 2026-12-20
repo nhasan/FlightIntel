@@ -214,7 +214,11 @@ enum class NotamRestriction(val label: String, val serious: Boolean) {
     }
 }
 
-enum class NotamChange { NEW, MODIFIED }
+enum class NotamChange(val label: String) { NEW("New"), MODIFIED("Modified") }
+
+/** New and Modified are alternatives. With neither selected, include unchanged notices too. */
+internal fun Set<NotamChange>.matchesChange(change: NotamChange?): Boolean =
+    isEmpty() || change in this
 
 /** A NOTAM as the screen shows it */
 data class NotamItem(
@@ -562,9 +566,4 @@ object NotamDisplay {
         999 -> "UNL"
         else -> String.format(Locale.US, "FL%03d", level)
     }
-
-    /** New and Modified are alternatives. With neither selected, show unchanged notices too. */
-    fun matchesChange(change: NotamChange?, fresh: Boolean, modified: Boolean): Boolean =
-        (!fresh && !modified) || (fresh && change == NotamChange.NEW) ||
-            (modified && change == NotamChange.MODIFIED)
 }
