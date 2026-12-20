@@ -56,6 +56,9 @@ section of `docs/airports.md` for the user-facing behavior.
 - Search original, decoded and ICAO text. Combine search with time, status,
   change, closure and subject filters. **Now** keeps other selections. Tapping
   an already selected **All** resets search, filters, preview and folded groups.
+- Share the Search and Refresh toolbar actions and Material 3 search field
+  with TFRs through `ui/NoticeSearch.kt`. Open the field above the filters,
+  give it keyboard focus and keep it visible when the chips scroll away.
 - Share the **Custom** preview dialog with TFRs in `ui/FlightTimeChips.kt`.
   Keep the Material 3 calendar and 24-hour time input in a single dialog,
   side by side on wide screens. In portrait trim unused calendar weeks
@@ -201,6 +204,14 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   under All and keep their warnings. Match the status on each notice's
   card and update it every minute in live mode. Keep saved nationwide
   choices out of nearby airport results.
+- Search both TFR tabs within the current time and distance limits. Match
+  partial IDs, names, city, state, type, reason and original text without
+  regard to case. Apply search before counting filter choices and preserve
+  distance order. Clear the map selection when editing and fit the results
+  after typing pauses, even when a pan left the same matches offscreen.
+  Dismiss the keyboard on tab changes. Keep the query through refresh,
+  rotation and details. Closing search clears only the query. Start each
+  new visit without one.
 - Share **Now**, **+2h**, **+6h** and **Custom** with NOTAMs through
   `ui/FlightTimeChips.kt`. Offer time preview above the tabs in both TFR
   views. Presets capture a fixed instant. Use UTC or the device's local

@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,7 +43,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -56,7 +54,6 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,8 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
@@ -80,6 +75,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.Note
+import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.scrollingFilterBar
@@ -115,23 +111,7 @@ fun NotamScreen(
     BackHandler(enabled = searchOpen, onBack = onCloseSearch)
     Column(Modifier.fillMaxSize()) {
         if (searchOpen) {
-            val requester = remember { FocusRequester() }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(horizontal = dimensionResource(R.dimen.item_padding))
-                    .focusRequester(requester),
-                label = { Text("Search NOTAMs") },
-                trailingIcon = {
-                    IconButton(onClick = onCloseSearch) {
-                        Icon(painterResource(R.drawable.ic_cancel_24), contentDescription = "Close search")
-                    }
-                },
-                singleLine = true,
-            )
-            LaunchedEffect(requester) { requester.requestFocus() }
+            NoticeSearchField("Search NOTAMs", query, { query = it }, onCloseSearch)
         }
         when (state) {
             NotamState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

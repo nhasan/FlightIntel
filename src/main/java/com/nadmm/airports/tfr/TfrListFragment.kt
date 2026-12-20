@@ -21,11 +21,9 @@ package com.nadmm.airports.tfr
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -65,50 +64,58 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.core.view.MenuProvider
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
-import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FlightTimeChips
+import com.nadmm.airports.ui.NoticeSearchField
+import com.nadmm.airports.ui.addNoticeMenu
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.ui.filterBarOffset
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.revealFraction
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The drawer and Airport Info open the same tabs with different search scopes. */
 class TfrListFragment : FragmentBase() {
     private val model: TfrListViewModel by viewModels()
+    // Null closes the field. An empty string keeps it open with all notices visible.
+    private var query by mutableStateOf<String?>(null)
     override val scrollsAppBar = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
         composeView {
             val state by model.state.collectAsStateWithLifecycle()
-            TfrScreen(state)
+            BackHandler(enabled = query != null) { search(null) }
+            Column(Modifier.fillMaxSize()) {
+                query?.let { NoticeSearchField("Search TFRs", it, ::search) { search(null) } }
+                TfrScreen(state, query.orEmpty().trim())
+            }
         }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        query = savedInstanceState?.getString("query")
         setActionBarTitle(model.airport?.let { "TFRs near $it" } ?: "TFR List", "Loading…")
-        requireActivity().addMenuProvider(object : MenuProvider {
-            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-                menu.add(R.string.refresh).apply {
-                    setIcon(R.drawable.ic_outline_refresh_24)
-                    setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-                    setOnMenuItemClickListener {
-                        model.refresh()
-                        true
-                    }
-                }
-            }
-            override fun onMenuItemSelected(menuItem: MenuItem) = false
-        }, viewLifecycleOwner)
+        addNoticeMenu({ search(if (query == null) "" else null) }, model::refresh)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("query", query)
+    }
+
+    private fun search(text: String?) {
+        model.mapState.pick = null
+        query = text
     }
 
     private fun open(tfr: Tfr, state: TfrListState) {
@@ -121,11 +128,24 @@ class TfrListFragment : FragmentBase() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun TfrScreen(state: TfrListState) {
+    private fun TfrScreen(state: TfrListState, term: String) {
         val pager = rememberPagerState { 2 }
         val scope = rememberCoroutineScope()
         val scroll = rememberLazyListState()
         val filterScroll = rememberFilterBarScroll(scroll)
+        val focus = LocalFocusManager.current
+        LaunchedEffect(pager.currentPage) {
+            if (query != null) focus.clearFocus()
+        }
+        // Hold the map steady while typing. On the list each edit takes effect immediately.
+        var appliedTerm by remember { mutableStateOf(term) }
+        LaunchedEffect(term, pager.currentPage) {
+            if (term == appliedTerm) return@LaunchedEffect
+            if (pager.currentPage == 1 && term.isNotEmpty()) delay(300.milliseconds)
+            model.mapState.reset()
+            scroll.requestScrollToItem(0)
+            appliedTerm = term
+        }
         (val now, val rows, val preview) = state
         // A preview can outlast every notice. Always leave a way back to Now.
         val showControls = !rows.isNullOrEmpty() || preview != null
@@ -134,11 +154,12 @@ class TfrListFragment : FragmentBase() {
             if (airport == null) TfrFilterState(PreferenceManager.getDefaultSharedPreferences(applicationContext))
             else null
         }
-        val filters = remember(rows, now, filterState?.selected) {
-            if (filterState == null || rows == null) null
-            else TfrFilters(rows, now, filterState.selected)
+        val searched = remember(rows, appliedTerm) { rows?.matchingText(appliedTerm) }
+        val filters = remember(searched, now, filterState?.selected) {
+            if (filterState == null || searched == null) null
+            else TfrFilters(searched, now, filterState.selected)
         }
-        val visible = filters?.visible ?: rows.orEmpty()
+        val visible = filters?.visible ?: searched.orEmpty()
         val chooseFilter: (TfrField, String?) -> Unit = { field, value ->
             filterState?.choose(field, value)
             model.mapState.reset()
@@ -147,7 +168,11 @@ class TfrListFragment : FragmentBase() {
         val range = "within $TFR_RADIUS_NM NM"
         val emptyMessage = when {
             rows.isNullOrEmpty() && state.failed -> "No matching TFRs in the saved data"
-            !rows.isNullOrEmpty() -> "No TFRs match the filters"
+            !rows.isNullOrEmpty() -> when {
+                appliedTerm.isEmpty() -> "No TFRs match the filters"
+                searched.isNullOrEmpty() -> "No TFRs match your search"
+                else -> "No TFRs match your search and filters"
+            }
             preview != null -> "No matching TFRs in this preview. New notices may be published later."
             airport != null -> "No TFRs $range of $airport"
             else -> "No TFRs found"

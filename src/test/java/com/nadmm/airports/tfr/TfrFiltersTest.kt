@@ -15,6 +15,50 @@ class TfrFiltersTest {
         configure()
     })
 
+    @Test fun searchMatchesPartialIdsNamesLocationsReasonsAndOriginalText() {
+        val launch = row {
+            notamId = "6/4159"
+            name = "Launch corridor"
+            city = "Starbase"
+            state = "Texas"
+            type = "Space Operations"
+            reason = "Rocket flight"
+            text = "AIRCRAFT MUST\\nREMAIN   CLEAR\r\nOF AREA."
+        }
+        val rows = listOf(TfrRow(Tfr()), launch)
+        val queries = listOf(
+            "6/4159", "4159", "nch corr", "STARBASE", " TexAs ", "operations",
+            "rocket", "must remain", "clear  of area", "area.",
+        )
+        for (query in queries) {
+            assertEquals(query, listOf(launch), rows.matchingText(query))
+        }
+        assertTrue(rows.matchingText("Starbase Texas").isEmpty())
+        assertTrue(rows.matchingText(".*").isEmpty())
+        assertEquals(rows, rows.matchingText(" \t "))
+    }
+
+    @Test fun searchNarrowsFilterCountsWithoutChangingOrderOrSavedChoices() {
+        val active = row { city = "Oakland" }
+        val future = row {
+            city = "Oakland"
+            activeTime = 200
+        }
+        val other = row { city = "Richmond" }
+        val rows = listOf(future, other, active)
+        val selected = mapOf(TfrField.STATE to "California", TfrField.STATUS to "ACTIVE")
+        val matches = rows.matchingText("oak")
+        assertEquals(listOf(future, active), matches)
+        val filters = TfrFilters(matches, 100, selected)
+        assertEquals(listOf(active), filters.visible)
+        assertEquals(listOf(2, 1, 1), filters.choices(TfrField.STATUS).map { it.count })
+        assertEquals(listOf(future, active), TfrFilters(matches, 200, selected).visible)
+        val empty = TfrFilters(rows.matchingText("no such city"), 100, selected)
+        assertTrue(empty.visible.isEmpty())
+        assertTrue(TfrChoice("California", "California", 0) in empty.choices(TfrField.STATE))
+        assertEquals(listOf(other, active), TfrFilters(rows.matchingText(""), 100, selected).visible)
+    }
+
     @Test fun statusCountsRespectOtherFiltersAndCountEachNoticeOnce() {
         val active = row {
             shapes += TfrShape(doubleArrayOf(), doubleArrayOf(), activeTime = 10)

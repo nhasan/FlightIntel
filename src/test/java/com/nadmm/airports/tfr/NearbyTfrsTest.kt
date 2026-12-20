@@ -18,6 +18,19 @@ class NearbyTfrsTest {
 
     private fun notice(vararg areas: TfrShape) = Tfr().apply { shapes.addAll(areas) }
 
+    @Test fun searchKeepsOnlyInRangeUnexpiredShapesInDistanceOrder() {
+        val close = box(0.1, 0.2)
+        val distant = box(2.0, 3.0)
+        val nearby = notice(close, distant).apply { city = "Newport" }
+        val second = notice(box(0.5, 0.6, expires = 200)).apply { city = "Newport" }
+        val outside = notice(distant).apply { city = "Newport" }
+        val data = TfrResults(listOf(second, outside, nearby), airport = search)
+        val matches = data.rowsAt(100).matchingText("Newport")
+        assertEquals(listOf(nearby, second), matches.map { it.tfr })
+        assertEquals(listOf(close), matches.first().shapes)
+        assertEquals(nearby, data.rowsAt(200).matchingText("Newport").single().tfr)
+    }
+
     @Test fun includesCrossingEdgeWithEveryVertexOutside() {
         val hit = search.nearby(listOf(notice(box(0.5, 1.5)))).single()
         assertEquals(30.02, hit.distanceNm, 0.01)

@@ -48,6 +48,21 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.nadmm.airports.R
+import com.nadmm.airports.tfr.TfrList.Tfr
+
+private val whitespace = Regex("""\s+""")
+
+/** Allow a phrase to span lines of FAA text, but never join unrelated fields. */
+internal fun Tfr.searchText(): String =
+    listOfNotNull(notamId, name, city, state, type, reason, text.noticeText()).joinToString("\n") {
+        it.replace(whitespace, " ").lowercase()
+    }
+
+/** Search the time- and distance-scoped rows in their existing order, before counting filter choices. */
+internal fun List<TfrRow>.matchingText(query: String): List<TfrRow> {
+    val term = query.trim().replace(whitespace, " ").lowercase()
+    return if (term.isEmpty()) this else filter { term in it.searchText }
+}
 
 internal enum class TfrField(val title: String, val prefKey: String) {
     STATE("State", "tfr_filter_state"),

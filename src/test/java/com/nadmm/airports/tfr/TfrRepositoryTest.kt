@@ -39,6 +39,23 @@ class TfrRepositoryTest {
         assertFalse(latest.refreshFailed)
     }
 
+    @Test fun searchUsesOriginalTextFromTheSavedFeedAfterRefreshFailure() {
+        saved.writeText("""
+            {"loaded":"2026-12-18T02:25:03Z","count":1,"tfrs":[
+                {"notamId":"6/1234","text":"SPECIAL SECURITY INSTRUCTIONS"}
+            ]}
+        """.trimIndent())
+        val fallback = checkNotNull(load(force = true) { false })
+        val data = TfrListData(
+            TfrResults(fallback.list.entries), failed = fallback.refreshFailed, updatedAt = fallback.list.fetchTime,
+        )
+        val state = TfrListState(data, null, updatedAt)
+        val rows = requireNotNull(state.rows)
+        assertEquals("6/1234", rows.matchingText("security instructions").single().tfr.notamId)
+        assertTrue(rows.matchingText("unknown").isEmpty())
+        assertEquals(updatedAt, state.cachedAt)
+    }
+
     @Test fun failedAndTruncatedRefreshReturnTheUnmodifiedSavedFeed() {
         load { it.writeText(feed); true }
         val modified = saved.lastModified()

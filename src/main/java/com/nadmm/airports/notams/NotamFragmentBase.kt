@@ -26,9 +26,6 @@ import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -38,13 +35,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.view.MenuProvider
 import androidx.core.view.children
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.addNoticeMenu
 import com.nadmm.airports.ui.composeView
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -134,23 +130,7 @@ abstract class NotamFragmentBase : FragmentBase() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        requireActivity().addMenuProvider(object : MenuProvider {
-            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-                menuInflater.inflate(R.menu.notam_menu, menu)
-            }
-
-            override fun onMenuItemSelected(menuItem: MenuItem): Boolean = when (menuItem.itemId) {
-                R.id.menu_notam_search -> {
-                    searchOpen = !searchOpen
-                    true
-                }
-                R.id.menu_notam_refresh -> {
-                    model.refresh()
-                    true
-                }
-                else -> false
-            }
-        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
+        addNoticeMenu({ searchOpen = !searchOpen }, model::refresh)
     }
 
     override fun onResume() {
