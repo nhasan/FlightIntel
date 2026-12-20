@@ -3,8 +3,11 @@ package com.nadmm.airports.tfr
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.osmdroid.util.GeoPoint
 
 class TfrMapGeometryTest {
     private fun notice(id: String, start: Long = 0, end: Long = 500) = TfrRow(Tfr().apply {
@@ -20,6 +23,22 @@ class TfrMapGeometryTest {
             floatArrayOf(from, from, to, to).copyInto(y)
             updateBounds(1000f)
         }
+    }
+
+    @Test fun aSearchAfterPanningRefitsEvenWhenTheSameNoticesMatch() {
+        val state = TfrMapState()
+        val rows = listOf(notice("6/4159"), notice("6/4158"))
+        assertEquals(rows.matchingText("6/415"), rows.matchingText("6/41"))
+        val previous = state.fitRequest
+        state.camera = TfrCamera(GeoPoint(45.0, -108.0), 6.0)
+        state.pick = TfrPick(rows.map { TfrHit(it, listOf(box(it).shape)) }, 0.5f, 0.5f)
+        state.reset()
+        assertNull(state.pick)
+        assertNull(state.camera)
+        assertNotEquals(previous, state.fitRequest)
+        val fitted = state.fitRequest
+        state.reset()
+        assertEquals(fitted, state.fitRequest)
     }
 
     @Test fun collectOverlapsOncePerNoticeWithActiveBeforeUpcoming() {

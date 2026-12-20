@@ -43,6 +43,7 @@ internal data class TfrRow(val tfr: Tfr, val nearby: NearbyTfr? = null) {
     val shapes: List<TfrShape> get() = nearby?.shapes ?: tfr.shapes
     val airportShapes get() = nearby?.takeIf { it.origin == TfrOrigin.AIRPORT }?.shapes
     val schedules by lazy { tfr.schedules(airportShapes ?: tfr.timedAreas) }
+    val searchText by lazy { tfr.searchText() }
 
     fun timingAt(now: Long) = schedules.timingAt(now)
 }

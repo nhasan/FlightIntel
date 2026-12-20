@@ -83,8 +83,12 @@ internal class TfrPick(val matches: List<TfrHit>, val tapX: Float, val tapY: Flo
 internal class TfrMapState {
     var camera: TfrCamera? = null
     var pick by mutableStateOf<TfrPick?>(null)
+    var fitRequest by mutableIntStateOf(0)
+        private set
 
     fun reset() {
+        // A new search can return exactly the same rows after the user panned away.
+        if (camera != null) fitRequest++
         camera = null
         pick = null
     }
@@ -117,7 +121,7 @@ internal fun TfrMap(
     }
     BackHandler(enabled = pick != null) { state.pick = null }
     Box(Modifier.fillMaxSize()) {
-        key(mapped) {
+        key(mapped, state.fitRequest) {
             TfrMapView(activity, Modifier.fillMaxSize(), update = {
                 updateOverview(pick?.current, now)
             }) {
