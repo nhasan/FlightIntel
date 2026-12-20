@@ -1,0 +1,4 @@
+interface:
+  display_name: "FlightIntel NMS Deployment"
+  short_description: "Build and deploy the FlightIntel NMS NOTAM loader"
+  default_prompt: "Use $flightintel-nms-deploy to build and test nms-client from the selected commit and report what is ready to publish."
