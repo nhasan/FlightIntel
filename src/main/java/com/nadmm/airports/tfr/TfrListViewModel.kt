@@ -25,12 +25,19 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.FlightPreview
+import com.nadmm.airports.ui.flightTimeTicks
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal data class TfrRow(val tfr: Tfr, val nearby: NearbyTfr? = null) {
     val shapes: List<TfrShape> get() = nearby?.shapes ?: tfr.shapes
@@ -40,7 +47,7 @@ internal data class TfrRow(val tfr: Tfr, val nearby: NearbyTfr? = null) {
     fun timingAt(now: Long) = schedules.timingAt(now)
 }
 
-/** A minute tick reuses the downloaded notices and the original search location.
+/** Live ticks and previews reuse the downloaded notices and the original search location.
  * A partial expiry can change the nearest footprint, bearing and list order. */
 internal class TfrResults(
     private val entries: List<Tfr>,
@@ -52,13 +59,23 @@ internal class TfrResults(
         else TfrSearch.nationwide(entries, device, now)
 }
 
-internal data class TfrListState(
-    val rows: List<TfrRow>? = null,
+/** Keep the downloaded feed independent of the time used to browse it. */
+internal data class TfrListData(
+    val results: TfrResults? = null,
     val loading: Boolean = false,
     val failed: Boolean = false,
     val updatedAt: Long? = null,
 ) {
     val cachedAt: Long? get() = updatedAt?.takeIf { failed }
+}
+
+/** Publish the time and matching rows together, including during a refresh. */
+internal class TfrListState(data: TfrListData, val preview: FlightPreview?, live: Long = System.currentTimeMillis()) {
+    val now = preview?.instant?.toEpochMilli() ?: live
+    val rows = data.results?.rowsAt(now)
+    val loading = data.loading
+    val failed = data.failed
+    val cachedAt = data.cachedAt
 }
 
 internal class TfrListViewModel(application: Application, saved: SavedStateHandle) :
@@ -67,9 +84,17 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
     val location = saved.get<Location>(TfrListActivity.LOCATION)
     val mapState = TfrMapState()
     private val search = location?.let(::TfrSearch)
-    private val current = MutableStateFlow(TfrListState())
-    private var results: TfrResults? = null
-    val state = current.asStateFlow()
+    private val current = MutableStateFlow(TfrListData())
+    private val preview = saved.getMutableStateFlow<FlightPreview?>("preview", null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val state = preview.flatMapLatest { selected ->
+        if (selected == null) combine(current, flightTimeTicks) { data, live -> TfrListState(data, null, live) }
+        else current.map { data -> TfrListState(data, selected) }
+    }.flowOn(Dispatchers.Default).stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(),
+        TfrListState(TfrListData(loading = true), preview.value),
+    )
 
     init {
         load(force = false)
@@ -77,12 +102,9 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
 
     fun refresh() = load(force = true)
 
-    suspend fun updateTime(now: Long) {
-        val snapshot = results ?: return
-        val previous = current.value
-        if (previous.loading) return
-        val rows = withContext(Dispatchers.Default) { snapshot.rowsAt(now) }
-        current.compareAndSet(previous, previous.copy(rows = rows))
+    fun selectTime(selection: FlightPreview?) {
+        mapState.pick = null
+        preview.value = selection
     }
 
     private fun load(force: Boolean) {
@@ -105,10 +127,8 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
                 null
             } else fix?.await()?.let(::TfrSearch)
             val snapshot = TfrResults(entries, airport = search, device = device)
-            val rows = withContext(Dispatchers.Default) { snapshot.rowsAt(System.currentTimeMillis()) }
-            results = snapshot
             mapState.pick = null
-            current.value = TfrListState(rows, failed = feed.refreshFailed, updatedAt = feed.list.fetchTime)
+            current.value = TfrListData(snapshot, failed = feed.refreshFailed, updatedAt = feed.list.fetchTime)
         }
     }
 }

@@ -56,6 +56,17 @@ section of `docs/airports.md` for the user-facing behavior.
 - Search original, decoded and ICAO text. Combine search with time, status,
   change, closure and subject filters. **Now** keeps other selections. Tapping
   an already selected **All** resets search, filters, preview and folded groups.
+- Share the **Custom** preview dialog with TFRs in `ui/FlightTimeChips.kt`.
+  Keep the Material 3 calendar and 24-hour time input in a single dialog,
+  side by side on wide screens. In portrait trim unused calendar weeks
+  and align the divider above the time fields with the calendar grid's
+  12 dp side margins. Show the selected date and time zone together.
+  Disable past dates and years in the displayed time zone for both
+  calendar selection and typed dates. Allow only future times today.
+  Keep the Material 3 time fields compact (72 × 54 dp, 27sp digits on
+  phones). Preserve system font scaling and the size of field labels and
+  validation messages. Preserve edits across rotation. Keep **Cancel** and
+  **Preview** accessible when the keyboard is open.
 - Let the filter bar scroll away with the list. No collapse button. Away from
   the top, reveal after 24 dp of net downward travel and hide again after 36 dp
   upward. Observe consumed vertical movement without consuming it. Cancel
@@ -172,8 +183,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   cached JSON only after a complete, valid parse. A valid empty feed clears
   earlier notices.
 - On refresh failure, keep the last readable TFRs available across screens
-  and app restarts. Evaluate them at the current time. Show a warning with
-  the original feed timestamp in Airport Info, both overview tabs and details.
+  and app restarts. Evaluate them at the live or preview time. Show a warning
+  with the original feed timestamp in Airport Info, both tabs and details.
   Preserve the file's age and retry on the next load. When a failed check
   leaves no usable nearby matches, offer a retry in Airport Info. A successful
   check with zero matches hides the row.
@@ -188,8 +199,19 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Share State, Center, Type and Status across both tabs. Offer only **All**,
   **Active** and **Upcoming** in Status. Include **Check schedule** notices
   under All and keep their warnings. Match the status on each notice's
-  card and update it every minute. Keep saved nationwide choices out of
-  nearby airport results.
+  card and update it every minute in live mode. Keep saved nationwide
+  choices out of nearby airport results.
+- Share **Now**, **+2h**, **+6h** and **Custom** with NOTAMs through
+  `ui/FlightTimeChips.kt`. Offer time preview above the tabs in both TFR
+  views. Presets capture a fixed instant. Use UTC or the device's local
+  zone for TFRs and reject past, skipped or ambiguous custom times.
+  Recalculate from the full feed and the existing location fix. Keep the
+  preview time and zone visible while scrolling, on both maps and in
+  details. Keep the original feed timestamp on saved data warnings.
+  Preserve the preview across refreshes and rotation. **Now** restores
+  live results without clearing filters. A new visit and Airport Info
+  always start live. On wide screens put the time and filter rows side
+  by side so the map has room for overlapping TFR cards.
 - Use `TfrCard` for both lists and map popups. Tapping a card opens details.
   Show distance in NM and magnetic direction using `GeoUtils` at the device
   or selected airport. Keep map geometry and published radials unchanged.
@@ -264,6 +286,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   nationwide TFR list. Test small reversals, deliberate swipes in both
   directions, sideways chip scrolling, returning to the top and
   pull-to-refresh. See `ui/FilterBarScrollTest.kt`.
+- Preview across a published start and end. Check counts, countdowns,
+  map colors, popups and details at the same instant. Return to **Now**
+  after an empty preview and check that earlier results return.
+  Check the shared date and time picker on both NOTAMs and TFRs, including
+  invalid input, cancellation and rotation with an edit in progress.
 - For TFR changes, check both nationwide and nearby results. Exercise long
   instructions, exclusions, notices without map data, scrolling and map
   panning. Check overlapping notices, popup dismissal and rotation. Compare
@@ -283,8 +310,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   has shipped. For unreleased features, draft the changes and include them
   in the production release's guide review. Merging guide changes publishes them.
   Follow `docs/README.md` for full-resolution light and dark WebP screenshots.
-  Restore the device theme and demo settings after capture. When sharing
-  screenshots for review, provide accessible previews or links.
+  Restore the device theme and demo settings after capture.
+- For screenshot reviews, show previews inline. The Codex sidebar and
+  links to temporary images can fail on this desktop. For a browser fallback,
+  embed the original captures in a self-contained HTML comparison under
+  `build/reports/flightintel/` and open it locally with `xdg-open`.
 - Run `.venv/bin/mkdocs build --strict` from the root after guide changes.
   The guide publishes automatically on relevant pushes to `master`.
 

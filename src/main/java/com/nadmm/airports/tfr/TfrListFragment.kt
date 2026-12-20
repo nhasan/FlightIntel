@@ -74,11 +74,13 @@ import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.ui.filterBarOffset
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.revealFraction
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 /** The drawer and Airport Info open the same tabs with different search scopes. */
 class TfrListFragment : FragmentBase() {
@@ -109,10 +111,11 @@ class TfrListFragment : FragmentBase() {
         }, viewLifecycleOwner)
     }
 
-    private fun open(tfr: Tfr) {
+    private fun open(tfr: Tfr, state: TfrListState) {
         val intent = Intent(requireContext(), TfrDetailActivity::class.java)
             .putExtra(TfrListActivity.EXTRA_TFR, tfr)
-        model.state.value.cachedAt?.let { intent.putExtra(TfrListActivity.EXTRA_CACHED_AT, it) }
+        if (state.preview != null) intent.putExtra(TfrListActivity.EXTRA_PREVIEW_AT, state.now)
+        state.cachedAt?.let { intent.putExtra(TfrListActivity.EXTRA_CACHED_AT, it) }
         startActivity(intent)
     }
 
@@ -123,16 +126,16 @@ class TfrListFragment : FragmentBase() {
         val scope = rememberCoroutineScope()
         val scroll = rememberLazyListState()
         val filterScroll = rememberFilterBarScroll(scroll)
-        val now by rememberTfrTime()
-        LaunchedEffect(now) { model.updateTime(now) }
-        val rows = state.rows
+        (val now, val rows, val preview) = state
+        // A preview can outlast every notice. Always leave a way back to Now.
+        val showControls = !rows.isNullOrEmpty() || preview != null
         val airport = model.airport
         val filterState = remember(airport) {
             if (airport == null) TfrFilterState(PreferenceManager.getDefaultSharedPreferences(applicationContext))
             else null
         }
         val filters = remember(rows, now, filterState?.selected) {
-            if (filterState == null || rows.isNullOrEmpty()) null
+            if (filterState == null || rows == null) null
             else TfrFilters(rows, now, filterState.selected)
         }
         val visible = filters?.visible ?: rows.orEmpty()
@@ -142,6 +145,13 @@ class TfrListFragment : FragmentBase() {
             scroll.requestScrollToItem(0)
         }
         val range = "within $TFR_RADIUS_NM NM"
+        val emptyMessage = when {
+            rows.isNullOrEmpty() && state.failed -> "No matching TFRs in the saved data"
+            !rows.isNullOrEmpty() -> "No TFRs match the filters"
+            preview != null -> "No matching TFRs in this preview. New notices may be published later."
+            airport != null -> "No TFRs $range of $airport"
+            else -> "No TFRs found"
+        }
         LaunchedEffect(rows, visible, state.failed) {
             val count = "${visible.size} ${if (visible.size == 1) "TFR" else "TFRs"}"
             setActionBarSubtitle(when {
@@ -153,7 +163,7 @@ class TfrListFragment : FragmentBase() {
             })
         }
         var filterHeight by remember { mutableIntStateOf(0) }
-        val height = if (filters == null) 0 else filterHeight
+        val height = if (showControls) filterHeight else 0
         val inset = with(LocalDensity.current) { height.toDp() }
         val reveal by filterScroll.revealFraction(keepVisible = pager.currentPage == 1)
         // The list scrolls through its top padding. Move the controls together over
@@ -174,6 +184,7 @@ class TfrListFragment : FragmentBase() {
                             )
                         }
                     }
+                    if (preview != null) TfrPreviewBanner(activityBase, now)
                     state.cachedAt?.let { TfrCacheWarning(activityBase, it) }
                 }
                 HorizontalPager(
@@ -189,7 +200,10 @@ class TfrListFragment : FragmentBase() {
                         }
                         page == 1 -> Box(Modifier.fillMaxSize().padding(top = inset),
                             contentAlignment = Alignment.Center) {
-                            TfrMap(activityBase, visible, airport, model.location, model.mapState, now, ::open)
+                            if (visible.isEmpty()) Text(emptyMessage, Modifier.padding(16.dp))
+                            else TfrMap(activityBase, visible, airport, model.location, model.mapState, now) {
+                                open(it, state)
+                            }
                             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                         }
                         else -> PullToRefreshBox(state.loading, model::refresh, Modifier.fillMaxSize()) {
@@ -200,26 +214,24 @@ class TfrListFragment : FragmentBase() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 if (visible.isEmpty()) item {
-                                    val message = when {
-                                        rows.isEmpty() && state.failed -> "No matching TFRs in the saved data"
-                                        airport != null -> "No TFRs $range of $airport"
-                                        rows.isEmpty() -> "No TFRs found"
-                                        else -> "No TFRs match the filters"
-                                    }
-                                    Text(message, Modifier.padding(16.dp))
+                                    Text(emptyMessage, Modifier.padding(16.dp))
                                 }
                                 items(visible) { row ->
-                                    TfrCard(activityBase, row, now) { open(row.tfr) }
+                                    TfrCard(activityBase, row, now) { open(row.tfr, state) }
                                 }
                             }
                         }
                     }
                 }
             }
-            if (filters != null) {
+            if (showControls) {
                 Surface(Modifier.onSizeChanged { filterHeight = it.height }
                     .graphicsLayer { translationY = offset() }) {
-                    TfrFilterBar(filters, chooseFilter)
+                    val zone = if (activityBase.prefShowLocalTime) ZoneId.systemDefault() else null
+                    FlightTimeChips(preview, zone, layout = { TfrFilterBar(filters, chooseFilter, it) }) {
+                        model.selectTime(it)
+                        scroll.requestScrollToItem(0)
+                    }
                 }
             }
         }

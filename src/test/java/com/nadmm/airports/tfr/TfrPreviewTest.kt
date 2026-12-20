@@ -1,0 +1,82 @@
+package com.nadmm.airports.tfr
+
+import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.FlightPreview
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.time.Duration.Companion.hours
+
+class TfrPreviewTest {
+    private val start = Instant.parse("2026-12-20T18:00:00Z")
+    private fun at(hour: Int) = start.toEpochMilli() + hour.hours.inWholeMilliseconds
+
+    private fun area(from: Int, until: Int, longitude: Double = 0.0) = TfrShape(
+        doubleArrayOf(-0.1, -0.1, 0.1, 0.1),
+        doubleArrayOf(longitude, longitude + 0.1, longitude + 0.1, longitude),
+        activeTime = at(from), expireTime = at(until),
+    )
+
+    @Test fun presetsRecalculateCountsAndCountdownsAndNowRestoresSkippedNotices() {
+        val old = Tfr().apply { shapes += area(0, 2) }
+        val future = Tfr().apply { shapes += area(2, 6) }
+        val data = TfrListData(TfrResults(listOf(old, future)))
+        val active = mapOf(TfrField.STATUS to TfrStatus.ACTIVE.name)
+        fun filtered(state: TfrListState) = TfrFilters(requireNotNull(state.rows), state.now, active)
+        val live = TfrListState(data, null, at(0))
+        assertEquals(old, filtered(live).visible.single().tfr)
+        assertEquals(listOf(2, 1, 1), filtered(live).choices(TfrField.STATUS).map { it.count })
+        val two = TfrListState(data, FlightPreview.after(2, start), at(0))
+        assertEquals(future, filtered(two).visible.single().tfr)
+        assertEquals(listOf(1, 1, 0), filtered(two).choices(TfrField.STATUS).map { it.count })
+        assertEquals("Ends in 4 h", future.countdown(two.now))
+        assertTrue(filtered(TfrListState(data, FlightPreview.after(6, start), at(0))).visible.isEmpty())
+        assertEquals(old, filtered(TfrListState(data, null, at(1))).visible.single().tfr)
+    }
+
+    @Test fun airportAndMapUseOnlyUnexpiredFootprintsAtTheSelectedTime() {
+        val near = area(0, 2)
+        val far = area(2, 6, longitude = 2.0)
+        val notice = Tfr().apply { shapes.addAll(listOf(near, far)) }
+        val entries = listOf(notice)
+        val search = TfrSearch(0.0, 0.0)
+        val airport = TfrListData(TfrResults(entries, airport = search))
+        val nationwide = TfrListData(TfrResults(entries, device = search))
+        val preview = FlightPreview.after(2, start)
+        assertTrue(requireNotNull(TfrListState(airport, preview, at(0)).rows).isEmpty())
+        val state = TfrListState(nationwide, preview, at(0))
+        val row = requireNotNull(state.rows).single()
+        assertEquals(listOf(far), row.shapes)
+        assertFalse(TfrFootprint(row, near).isVisibleAt(state.now))
+        assertTrue(TfrFootprint(row, far).isVisibleAt(state.now))
+        assertEquals(TfrStatus.ACTIVE, TfrHit(row, row.shapes).timingAt(state.now).status)
+        assertEquals(listOf(near), requireNotNull(TfrListState(airport, null, at(1)).rows).single().shapes)
+    }
+
+    @Test fun refreshChangesTheFeedButKeepsThePreviewAndActualCacheTimestampSeparate() {
+        val old = TfrListData(TfrResults(listOf(Tfr().apply { shapes += area(0, 2) })), updatedAt = at(-1))
+        val selected = FlightPreview.after(6, start)
+        val saved = TfrListState(old.copy(loading = true, failed = true), selected, at(0))
+        assertTrue(saved.loading)
+        assertEquals(at(-1), saved.cachedAt)
+        assertTrue(requireNotNull(saved.rows).isEmpty())
+        val new = Tfr().apply { shapes += area(4, 8) }
+        val refreshed = TfrListState(TfrListData(TfrResults(listOf(new)), updatedAt = at(1)), selected, at(1))
+        assertEquals(saved.now, refreshed.now)
+        assertNull(refreshed.cachedAt)
+        assertEquals(TfrStatus.ACTIVE, requireNotNull(refreshed.rows).single().timingAt(refreshed.now).status)
+    }
+
+    @Test fun bannerUsesTheSelectedInstantsDateAndDaylightOffset() {
+        val zone = ZoneId.of("America/New_York")
+        assertEquals("Preview · Dec 21, 2026 00:00 UTC", previewLabel(at(6), ZoneId.of("UTC")))
+        assertEquals("Preview · Dec 20, 2026 19:00 EST", previewLabel(at(6), zone))
+        val summer = Instant.parse("2027-07-01T17:00:00Z")
+        assertEquals("Preview · Jul 1, 2027 13:00 EDT", previewLabel(summer.toEpochMilli(), zone))
+    }
+}
