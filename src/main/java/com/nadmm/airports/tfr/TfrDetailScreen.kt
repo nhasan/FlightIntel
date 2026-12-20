@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -73,7 +74,7 @@ internal fun TfrDetailScreen(
     onShare: (String) -> Unit,
 ) {
     val schedules = remember(tfr) { tfr.schedules() }
-    (val restrictions, val original) = remember(tfr) { TfrDetailText(tfr) }
+    (val restrictions, val decoded, val original) = remember(tfr) { TfrDetailText(tfr) }
     val metadata = remember(tfr, activity.prefShowLocalTime) { metadata(activity, tfr) }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -81,11 +82,15 @@ internal fun TfrDetailScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item("summary") { Summary(activity, tfr, schedules, now) }
-        if (restrictions.isNotEmpty()) item("restrictions") {
+        if (restrictions.isNotEmpty() || decoded != null) item("restrictions") {
             Section("Operating restrictions") {
                 restrictions.forEachIndexed { index, paragraph ->
                     if (index > 0) Divider()
                     Text(paragraph, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (decoded != null) {
+                    if (restrictions.isNotEmpty()) Divider()
+                    DecodedNotice(decoded)
                 }
             }
         }
@@ -124,6 +129,27 @@ internal fun TfrDetailScreen(
                 Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun DecodedNotice(notice: String) {
+    val typography = MaterialTheme.typography
+    val paragraphs = remember(notice) { notice.tfrParagraphs() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (paragraph in paragraphs) {
+            (val marker, val heading, val text) = paragraph
+            when {
+                heading -> Text(text, Modifier.padding(top = 4.dp).semantics { heading() },
+                    style = typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                marker != null -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(marker, Modifier.widthIn(min = 22.dp), style = typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text(text, style = typography.bodyMedium)
+                }
+                else -> Text(text, style = typography.bodyMedium)
+            }
         }
     }
 }

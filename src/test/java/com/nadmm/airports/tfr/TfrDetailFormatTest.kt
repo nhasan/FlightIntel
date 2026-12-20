@@ -99,19 +99,17 @@ class TfrDetailFormatTest {
             restriction = "General restriction"
             text = "!FDC 6/3083 FDC AIRSPACE NOTICE...ALL ACFT BLW\\nWI 5NM OF 123456N0123456W\n2612170001-2812180001"
         }
-        (val original, val restrictions) = TfrDetailText(tfr)
+        (val original, val restrictions, val decoded) = TfrDetailText(tfr)
         assertEquals(tfr.text?.replace("\\n", "\n"), original)
-        assertEquals(listOf(
-            "General restriction",
-            "ALL AIRCRAFT BELOW\nWITHIN 5NM OF 123456N0123456W\n2612170001-2812180001",
-        ), restrictions)
+        assertEquals(listOf("General restriction"), restrictions)
+        assertEquals("ALL AIRCRAFT BELOW\nWITHIN 5NM OF 123456N0123456W\n2612170001-2812180001", decoded)
     }
 
     @Test fun onlyTheOpeningHeadingForThisNoticeIsRemoved() {
         val tfr = Tfr().apply { notamId = "6/3083" }
         fun decoded(text: String): String {
             tfr.text = text
-            return TfrDetailText(tfr).restrictions.single()
+            return requireNotNull(TfrDetailText(tfr).decoded)
         }
         val body = "SPECIAL NOTICE...SEE !FDC 6/3083 PART 2"
         assertEquals(body, decoded("!FDC 6/3083 FDC PART 1 OF 2 SECURITY...  $body"))
@@ -127,7 +125,7 @@ class TfrDetailFormatTest {
         }
         assertEquals(
             "UNMANNED AIRCRAFT SYSTEM (UAS) OPERATIONS. POTOMAC TRACON (PCT). CONTACT PCT. 50 PERCENT. HTTPS://TEST.COM",
-            TfrDetailText(tfr).restrictions.single(),
+            TfrDetailText(tfr).decoded,
         )
     }
 
@@ -136,7 +134,7 @@ class TfrDetailFormatTest {
             notamId = "6/1206"
             text = "!FDC 6/1206 ZAB AZ,NM,TX..AIRSPACE WI 5 NM"
         }
-        assertEquals(listOf("ZAB AZ,NM,TX..AIRSPACE WITHIN 5 NAUTICAL MILES"), TfrDetailText(tfr).restrictions)
+        assertEquals("ZAB AZ,NM,TX..AIRSPACE WITHIN 5 NAUTICAL MILES", TfrDetailText(tfr).decoded)
     }
 
     @Test fun structuredInstructionsStayInOrderAndSuppressTheDecodedFallback() {
@@ -145,8 +143,9 @@ class TfrDetailFormatTest {
             instructions.addAll(listOf("First\\nline", " ", "Second"))
             text = "ACFT WI 5NM"
         }
-        (val restrictions, val original) = TfrDetailText(tfr)
+        (val restrictions, val original, val decoded) = TfrDetailText(tfr)
         assertEquals(listOf("Restriction", "First\nline", "Second"), restrictions)
+        assertNull(decoded)
         assertEquals("ACFT WI 5NM", original)
     }
 
@@ -155,19 +154,21 @@ class TfrDetailFormatTest {
             instructions.addAll(listOf(" ", "\\n", "\n"))
             text = "ACFT WI 5NM"
         }
-        assertEquals(listOf("AIRCRAFT WITHIN 5NM"), TfrDetailText(tfr).restrictions)
+        assertEquals("AIRCRAFT WITHIN 5NM", TfrDetailText(tfr).decoded)
     }
 
     @Test fun missingOrBlankTextAddsNoEmptyParagraphs() {
         val tfr = Tfr()
         assertEquals(emptyList<String>(), TfrDetailText(tfr).restrictions)
+        assertNull(TfrDetailText(tfr).decoded)
         tfr.notamId = "6/3083"
         tfr.text = "!FDC 6/3083 FDC AIRSPACE NOTICE..."
-        assertEquals(emptyList<String>(), TfrDetailText(tfr).restrictions)
+        assertNull(TfrDetailText(tfr).decoded)
         tfr.restriction = "Restriction only"
         tfr.text = " \\n "
-        (val original, val restrictions) = TfrDetailText(tfr)
+        (val original, val restrictions, val decoded) = TfrDetailText(tfr)
         assertNull(original)
+        assertNull(decoded)
         assertEquals(listOf("Restriction only"), restrictions)
     }
 
