@@ -17,7 +17,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.nadmm.airports.notams
+package com.nadmm.airports.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -26,8 +26,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class NotamFilterScrollTest {
-    private val scroll = NotamFilterScroll(revealPx = 24f, hidePx = 36f)
+class FilterBarScrollTest {
+    private val scroll = FilterBarScroll(revealPx = 24f, hidePx = 36f)
 
     private fun move(dy: Float) {
         val consumed = scroll.onPostScroll(Offset(0f, dy), Offset.Zero, NestedScrollSource.UserInput)

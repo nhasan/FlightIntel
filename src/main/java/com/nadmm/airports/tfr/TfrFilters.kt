@@ -18,91 +18,161 @@
  */
 package com.nadmm.airports.tfr
 
-import androidx.preference.PreferenceManager
-import com.nadmm.airports.databinding.TfrFiltersBinding
-import com.nadmm.airports.tfr.TfrList.Tfr
-import com.nadmm.airports.utils.FilterChips
+import android.content.SharedPreferences
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import com.nadmm.airports.R
 
-/** Nationwide preferences apply to both tabs, never to an airport search. */
+internal enum class TfrField(val title: String, val prefKey: String) {
+    STATE("State", "tfr_filter_state"),
+    CENTER("Center", "tfr_filter_center"),
+    TYPE("Type", "tfr_filter_type"),
+    STATUS("Status", "tfr_filter_status"),
+}
+
+/** Both pager tabs share one set of choices. Airport searches never read them. */
+internal class TfrFilterState(private val prefs: SharedPreferences) {
+    var selected by mutableStateOf(TfrField.entries.mapNotNull { field ->
+        prefs.getString(field.prefKey, null)?.let { field to it }
+    }.toMap())
+        private set
+
+    fun choose(field: TfrField, value: String?) {
+        selected = if (value == null) selected - field else selected + (field to value)
+        prefs.edit { putString(field.prefKey, value) }
+    }
+}
+
+internal data class TfrChoice(val value: String?, val label: String, val count: Int)
+
+private val statusOptions = listOf(TfrStatus.ACTIVE, TfrStatus.UPCOMING)
+
+/** Use the card's whole-notice status and one clock for both tabs and all counts. */
 internal class TfrFilters(
-    binding: TfrFiltersBinding,
-    private val rows: List<TfrRow>,
-    private val onChange: (List<TfrRow>) -> Unit,
+    rows: List<TfrRow>,
+    now: Long,
+    selected: Map<TfrField, String>,
 ) {
-    /** What a TFR can be filtered by, and where the choice is remembered. */
-    private enum class Field(val title: String, val prefKey: String) {
-        STATE("State", "tfr_filter_state"),
-        CENTER("Center", "tfr_filter_center"),
-        TYPE("Type", "tfr_filter_type");
+    // Ignore a saved status that the menu no longer offers.
+    val selected = selected.filter { (field, value) ->
+        field != TfrField.STATUS || statusOptions.any { it.name == value }
+    }
 
-        fun keyOf(tfr: Tfr): String = when (this) {
-            STATE -> tfr.state
-            CENTER -> tfr.facility
-            TYPE -> tfr.type
+    private class Item(val row: TfrRow, val status: TfrStatus) {
+        fun key(field: TfrField): String = when (field) {
+            TfrField.STATE -> row.tfr.state
+            TfrField.CENTER -> row.tfr.facility
+            TfrField.TYPE -> row.tfr.type
+            TfrField.STATUS -> status.name
         }.orEmpty()
     }
 
-    private val bar: FilterChips
-    private val filters: Map<Field, FilterChips.Filter>
-
-    init {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(binding.root.context)
-        bar = FilterChips(binding.root, binding.tfrFilterChips, prefs) {
-            barChanged()
-        }
-        filters = mapOf(
-            Field.STATE to binding.tfrFilterState,
-            Field.CENTER to binding.tfrFilterCenter,
-            Field.TYPE to binding.tfrFilterType,
-        ).mapValues { (field, chip) ->
-            bar.add(bar.Filter(chip, field.title, field.prefKey,
-                label = { label(field, it) },
-                allCount = { rows.count { matches(it.tfr, except = field) } },
-                choices = { choices(field) }))
-        }
-        bar.update()
+    private val items = rows.mapNotNull { row ->
+        val status = row.timingAt(now).status
+        if (status == TfrStatus.EXPIRED) null else Item(row, status)
     }
 
-    private fun barChanged() {
-        bar.update()
-        onChange(matching())
+    val visible = matching().map { it.row }
+
+    private fun matching(except: TfrField? = null) = items.filter { item ->
+        selected.all { (field, value) -> field == except || item.key(field) == value }
     }
 
-    fun matching() = rows.filter { matches(it.tfr) }
-
-    /** The values of [field] among the TFRs the other filters let through. */
-    private fun choices(field: Field): List<FilterChips.Choice> {
-        val counts = rows.filter { matches(it.tfr, except = field) }
-            .groupingBy { field.keyOf(it.tfr) }.eachCount()
-        // Alphabetical, with no center or an unknown value last
-        return counts.keys.sortedWith(compareBy(
-            { label(field, it) in setOf(NO_VALUE_CENTER, NO_VALUE) },
-            { label(field, it).lowercase() }))
-            .map { FilterChips.Choice(it, label(field, it), counts[it]) }
-    }
-
-    private fun matches(tfr: Tfr, except: Field? = null): Boolean =
-        filters.all { (field, filter) ->
-            field == except || filter.value == null || field.keyOf(tfr) == filter.value
+    /** Only the other filters narrow the choices and the All count. */
+    fun choices(field: TfrField): List<TfrChoice> {
+        val candidates = matching(except = field)
+        val counts = candidates.groupingBy { it.key(field) }.eachCount()
+        val keys = if (field == TfrField.STATUS) {
+            statusOptions.map { it.name }
+        } else {
+            // Keep a saved choice available even if it now has no matches.
+            (counts.keys + listOfNotNull(selected[field])).sortedWith(compareBy(
+                { label(field, it) in setOf("None", "Unknown") },
+                { label(field, it).lowercase() },
+            ))
         }
+        return listOf(TfrChoice(null, "All", candidates.size)) + keys.map {
+            TfrChoice(it, label(field, it), counts[it] ?: 0)
+        }
+    }
 
-    /** How a filter value reads on its chip and in its menu. */
-    private fun label(field: Field, key: String): String = when {
-        field == Field.CENTER && (key.isEmpty() || key == NO_CENTER) -> NO_VALUE_CENTER
-        field == Field.CENTER ->
-            rows.firstNotNullOfOrNull { row ->
-                row.tfr.facilityName?.takeIf { row.tfr.facility == key && it.isNotBlank() }
-            } ?: key
-        key.isEmpty() -> NO_VALUE
+    fun label(field: TfrField, key: String): String = when {
+        field == TfrField.STATUS -> statusOptions.firstOrNull { it.name == key }?.label ?: field.title
+        field == TfrField.CENTER && (key.isEmpty() || key == "Not") -> "None"
+        field == TfrField.CENTER -> items.firstNotNullOfOrNull { item ->
+            val tfr = item.row.tfr
+            tfr.facilityName?.takeIf { tfr.facility == key && it.isNotBlank() }
+        } ?: key
+        key.isEmpty() -> "Unknown"
         else -> key
     }
+}
 
-    companion object {
-        // What the TFR list has for the facility of TFRs with no center, such
-        // as those nationwide
-        private const val NO_CENTER = "Not"
-        // Labels for TFRs with no center, or no state or type
-        private const val NO_VALUE_CENTER = "None"
-        private const val NO_VALUE = "Unknown"
+@Composable
+internal fun TfrFilterBar(filters: TfrFilters, choose: (TfrField, String?) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (field in TfrField.entries) {
+            val value = filters.selected[field]
+            var expanded by remember { mutableStateOf(false) }
+            val chip = remember { BringIntoViewRequester() }
+            LaunchedEffect(value) {
+                if (value != null) chip.bringIntoView()
+            }
+            Box(Modifier.bringIntoViewRequester(chip)) {
+                FilterChip(
+                    selected = value != null,
+                    onClick = { expanded = true },
+                    label = { Text(value?.let { filters.label(field, it) } ?: field.title) },
+                    trailingIcon = {
+                        if (value == null) {
+                            Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24),
+                                "Choose ${field.title.lowercase()}", Modifier.size(18.dp))
+                        } else {
+                            Icon(painterResource(R.drawable.ic_cancel_24),
+                                "Clear ${field.title.lowercase()} filter",
+                                Modifier.size(18.dp).clickable { choose(field, null) })
+                        }
+                    },
+                )
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    for ((value, label, count) in filters.choices(field)) {
+                        DropdownMenuItem(
+                            text = { Text("$label ($count)") },
+                            onClick = {
+                                expanded = false
+                                choose(field, value)
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
