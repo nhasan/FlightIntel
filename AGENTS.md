@@ -61,6 +61,50 @@ section of `docs/airports.md` for the user-facing behavior.
 - On refresh failure, keep the last readable notices and their fetch time
   visible with a warning. Distinguish an empty feed from no matching results.
 
+## FAA NOTAM Management Service (NMS)
+
+The Kotlin loader in `../nms-client` (Docker service `nms`) stores FAA
+NOTAMs in Postgres. Android calls `GET https://api.flightintel.com/notams/{location}`
+through `../FlightIntel-api/notams.js`. Only direct NMS requests count
+toward the FAA limits. App refreshes and TFR loads use separate endpoints.
+
+The December 2026 emails at `~/Downloads/Onboarding onto NMS-API <case>.eml`
+include `nms-api.yaml` (NMS API 1.0.18), `FAQ NMS-API.pdf` and cURL examples.
+Set `NMS_BASE_URL` to the host only. The client appends the paths.
+
+| Environment | FAA case | `NMS_BASE_URL` |
+|---|---|---|
+| Staging | `INC0037480` | `https://api-staging.cgifederal-aim.com` |
+| Production | `INC0037824` | `https://api-nms.aim.faa.gov` |
+
+- Each email includes a protected `FlightIntel Android App.xlsx` with
+  credentials for that environment. The password arrives separately.
+  Keep the emails, workbooks, passwords, client credentials and tokens
+  out of Git, logs and the Android app.
+- Use OAuth 2 client credentials (`NMS_CLIENT_ID`, `NMS_CLIENT_SECRET`)
+  with `POST /v1/auth/token`. Send the bearer token only to the selected
+  NMS host, including for `/nmsapi/v1/content/{token}` downloads.
+- Staging allows one request per second, or about two per second for
+  content downloads. Verify the host before running `LiveStagingTest`.
+  The client defaults to production.
+- In production, allow at most **one change pull every 3 minutes** and
+  **one bulk load every 24 hours**. More frequent pulls require FAA
+  approval. HTTP 429 indicates rate limiting. Account for manual tests,
+  restarts and retries when checking these limits.
+- The loader defaults to `NMS_POLL_MINUTES=5` and `NMS_FULL_LOAD_HOURS=24`.
+  Request GeoJSON changes with `GET /nmsapi/v1/notams?lastUpdatedDate=…`.
+  Keep the one-minute overlap and the 24-hour lookback limit. Remove
+  expired notices locally because expiration alone produces no update.
+- For the daily bulk load, choose either one AIXM initial load via
+  `GET /nmsapi/v1/notams/il` or five GeoJSON requests, one per class,
+  via `GET /nmsapi/v1/notams?classification={classification}`.
+- Check `nms_sync_state` before a manual load. `Syncer.kt` currently
+  allows a retry one hour after a failed first load. The emails do not
+  specify whether a failed attempt counts toward the daily limit.
+- After staging validation, contact the FAA NOTAM Service Center for
+  production onboarding or support at `7-AWA-NAIMES@faa.gov` or
+  `866-466-1336`. Reference the relevant case above.
+
 ## TFR data and backward compatibility
 
 - Use the FlightIntel REST API for TFRs. The Android app requests
