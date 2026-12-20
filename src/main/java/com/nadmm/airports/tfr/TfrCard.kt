@@ -61,10 +61,13 @@ internal fun TfrCard(
     activity: ActivityBase,
     row: TfrRow,
     now: Long,
+    hit: TfrHit? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     onClick: () -> Unit,
 ) {
     val tfr = row.tfr
+    val schedules = hit?.schedules ?: row.schedules
+    val scopedShapes = hit?.shapes ?: row.airportShapes
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Card(
@@ -76,33 +79,56 @@ internal fun TfrCard(
             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            TfrHeader(tfr, now, compact = true)
+            TfrHeader(tfr, schedules.timingAt(now), now, compact = true)
             row.distance?.let {
                 Text(it, style = typography.titleSmall, color = colors.primary)
             }
             Column {
-                Text(tfr.formatTimeRange(activity), style = typography.bodyMedium)
-                Text(tfr.formatAltitudeRange(), style = typography.bodyMedium)
+                val only = schedules.singleOrNull()
+                val period = if (only != null && scopedShapes != null) {
+                    TfrAreaFormat.period(activity, only.start.takeUnless { it == Long.MIN_VALUE }, only.end)
+                } else tfr.formatTimeRange(activity)
+                Text(period, style = typography.bodyMedium)
+                schedules.label(activity, now)?.let { Text(it, style = typography.bodyMedium) }
+                val altitude = scopedShapes?.singleOrNull()?.let {
+                    TfrAreaFormat.formatAltitudeRange(it.minAltitude, it.maxAltitude)
+                }
+                Text(altitude ?: tfr.formatAltitudeRange(), style = typography.bodyMedium)
             }
         }
     }
 }
 
 @Composable
-internal fun TfrHeader(tfr: Tfr, now: Long, compact: Boolean = false) {
+internal fun StatusBadge(status: TfrStatus, compact: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val [background, foreground] = when (status) {
+        TfrStatus.ACTIVE -> colors.errorContainer to colors.onErrorContainer
+        TfrStatus.UPCOMING -> colors.tertiaryContainer to colors.onTertiaryContainer
+        TfrStatus.CHECK, TfrStatus.EXPIRED -> colors.surfaceVariant to colors.onSurfaceVariant
+    }
+    Badge(status.label, background, foreground, compact)
+}
+
+@Composable
+internal fun CountdownBadge(timing: TfrTiming, now: Long, compact: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    timing.countdown(now)?.let { Badge(it, colors.primaryContainer, colors.onPrimaryContainer, compact) }
+}
+
+@Composable
+private fun Badge(text: String, background: Color, foreground: Color, compact: Boolean) {
+    Surface(color = background, contentColor = foreground, shape = MaterialTheme.shapes.small) {
+        Text(text,
+            Modifier.padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
+            style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+internal fun TfrHeader(tfr: Tfr, timing: TfrTiming, now: Long, compact: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    @Composable
-    fun Badge(text: String, background: Color, foreground: Color) {
-        Surface(color = background, contentColor = foreground, shape = MaterialTheme.shapes.small) {
-            Text(
-                text,
-                Modifier.padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
-                style = typography.labelMedium,
-            )
-        }
-    }
-
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
@@ -111,16 +137,11 @@ internal fun TfrHeader(tfr: Tfr, now: Long, compact: Boolean = false) {
         tfr.notamId?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = if (compact) typography.titleMedium else typography.titleLarge)
         }
-        val status = tfr.statusAt(now)
-        when (status) {
-            TfrStatus.ACTIVE -> Badge(status.label, colors.errorContainer, colors.onErrorContainer)
-            TfrStatus.UPCOMING -> Badge(status.label, colors.tertiaryContainer, colors.onTertiaryContainer)
-            TfrStatus.EXPIRED -> Badge(status.label, colors.surfaceVariant, colors.onSurfaceVariant)
-        }
+        StatusBadge(timing.status, compact)
         tfr.type?.takeIf { it.isNotBlank() }?.let {
-            Badge(it, colors.secondaryContainer, colors.onSecondaryContainer)
+            Badge(it, colors.secondaryContainer, colors.onSecondaryContainer, compact)
         }
-        tfr.countdown(now)?.let { Badge(it, colors.primaryContainer, colors.onPrimaryContainer) }
+        CountdownBadge(timing, now, compact)
     }
     val name = tfr.displayName
     val location = tfr.formatLocation()

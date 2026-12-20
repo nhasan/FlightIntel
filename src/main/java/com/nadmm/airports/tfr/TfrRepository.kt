@@ -35,23 +35,25 @@ internal object TfrRepository {
         val dir = context.getExternalFilesDir("tfr") ?: return@withContext null
         lock.withLock {
             cachedList(dir, force) { target ->
-                NetworkUtils.doHttpsGet(context, "api.flightintel.com", "/data/tfr_list.xml", target)
+                NetworkUtils.doHttpsGet(
+                    context, "api.flightintel.com", "/tfrs", "include=schedules", target,
+                    receiver = null, result = null, filter = null,
+                )
             }
         }
     }
 
-    /** Only replace the cached XML after parsing the complete download. */
+    /** Only replace the cached JSON after parsing the complete download. */
     internal fun cachedList(dir: File, force: Boolean, download: (File) -> Boolean): TfrList? {
-        val file = File(dir, "tfr.xml")
+        val file = File(dir, "tfr.json")
         if (!force && System.currentTimeMillis() - file.lastModified() in 0 until 5.minutes.inWholeMilliseconds) {
             read(file)?.let { return it }
         }
-        val temporary = File(dir, "tfr.xml.part")
+        val temporary = File(dir, "tfr.json.part")
         try {
             if (!download(temporary)) return null
             val list = read(temporary) ?: return null
-            temporary.renameTo(file)
-            return list
+            return list.takeIf { temporary.renameTo(file) }
         } catch (_: Exception) {
             // NetworkUtils also throws Exception for non-OK HTTP responses.
             return null
@@ -60,7 +62,11 @@ internal object TfrRepository {
         }
     }
 
-    private fun read(file: File) = TfrList().also { TfrParser().parse(file, it) }.takeIf { it.isValid }
+    private fun read(file: File): TfrList? = try {
+        file.takeIf { it.isFile }?.let(TfrParser::parse)
+    } catch (_: Exception) {
+        null
+    }
 
     suspend fun nearby(context: Context, search: TfrSearch, force: Boolean = false): List<NearbyTfr>? {
         val list = load(context, force) ?: return null

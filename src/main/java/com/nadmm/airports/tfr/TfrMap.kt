@@ -73,7 +73,7 @@ import org.osmdroid.views.MapView
 
 internal class TfrCamera(val center: GeoPoint, val zoom: Double)
 
-internal class TfrPick(val matches: List<TfrRow>, val tapX: Float, val tapY: Float) {
+internal class TfrPick(val matches: List<TfrHit>, val tapX: Float, val tapY: Float) {
     var page by mutableIntStateOf(0)
     val current get() = matches[page]
 }
@@ -96,17 +96,19 @@ internal fun TfrMap(
     airport: String?,
     location: Location?,
     state: TfrMapState,
+    now: Long,
     open: (Tfr) -> Unit,
 ) {
-    val now by rememberTfrTime()
     val mapped = remember(rows, now) {
         rows.filter { row ->
-            row.tfr.expireTime > now && row.shapes.any { (it.expireTime ?: Long.MAX_VALUE) > now }
+            row.shapes.any { row.tfr.schedules(it).timingAt(now).status != TfrStatus.EXPIRED }
         }
     }
     val pick = state.pick
-    LaunchedEffect(mapped, pick) {
-        if (pick != null && pick.matches.any { it !in mapped }) state.pick = null
+    LaunchedEffect(mapped, pick, now) {
+        if (pick != null && pick.matches.any { it.row !in mapped || it.timingAt(now).status == TfrStatus.EXPIRED }) {
+            state.pick = null
+        }
     }
     if (mapped.isEmpty()) {
         Text("No TFRs with mapped areas", Modifier.padding(16.dp))
@@ -118,7 +120,7 @@ internal fun TfrMap(
             TfrMapView(activity, Modifier.fillMaxSize(), update = {
                 updateOverview(pick?.current, now)
             }) {
-                drawOverview(mapped, airport, location?.let(::GeoPoint), state)
+                drawOverview(mapped, airport, location?.let(::GeoPoint), state, now)
             }
         }
         AnimatedContent(
@@ -190,9 +192,11 @@ private fun TfrPopup(activity: ActivityBase, pick: TfrPick, now: Long, open: (Tf
                 beyondViewportPageCount = pick.matches.lastIndex,
                 verticalAlignment = Alignment.Top,
             ) { index ->
-                val row = pick.matches[index]
+                val hit = pick.matches[index]
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TfrCard(activity, row, now, containerColor = Color.Transparent) { open(row.tfr) }
+                    TfrCard(activity, hit.row, now, hit, containerColor = Color.Transparent) {
+                        open(hit.row.tfr)
+                    }
                 }
             }
         }

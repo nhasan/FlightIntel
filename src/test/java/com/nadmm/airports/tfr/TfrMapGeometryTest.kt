@@ -27,8 +27,28 @@ class TfrMapGeometryTest {
         val first = notice("2", 200)
         val last = notice("3", 300)
         val areas = listOf(box(last), box(active), box(active, 25f, 75f), box(first))
-        assertEquals(listOf(active, first, last), areas.matchesAt(50f, 50f, 10f, 100))
-        assertEquals(listOf(active, first, last), areas.matchesAt(0f, 50f, 10f, 100))
+        assertEquals(listOf(active, first, last), areas.matchesAt(50f, 50f, 10f, 100).map { it.row })
+        assertEquals(listOf(active, first, last), areas.matchesAt(0f, 50f, 10f, 100).map { it.row })
+    }
+
+    @Test fun popupOnlyUsesSchedulesOfAreasUnderTheTap() {
+        val row = notice("1")
+        val active = box(row, 10f, 40f, end = 150)
+        val future = TfrFootprint(row, TfrShape(DoubleArray(4), DoubleArray(4), activeTime = 200)).apply {
+            floatArrayOf(30f, 90f, 90f, 30f).copyInto(x)
+            floatArrayOf(30f, 30f, 90f, 90f).copyInto(y)
+            updateBounds(1000f)
+        }
+        row.tfr.shapes += listOf(active.shape, future.shape)
+        assertEquals(TfrStatus.ACTIVE, row.timingAt(100).status)
+        val areas = listOf(active, future, box(notice("2")))
+        val hits = areas.matchesAt(50f, 50f, 1f, 100)
+        assertEquals(listOf("2", "1"), hits.map { it.row.tfr.notamId })
+        assertEquals(TfrTiming(TfrStatus.UPCOMING, 200, 500), hits.last().timingAt(100))
+        assertEquals(listOf(future.shape), hits.last().shapes)
+        val overlap = areas.matchesAt(35f, 35f, 1f, 100).first { it.row == row }
+        assertEquals(listOf(active.shape, future.shape), overlap.shapes)
+        assertEquals(TfrTiming(TfrStatus.ACTIVE, 0, 150), overlap.timingAt(100))
     }
 
     @Test fun ignoreExpiredNoticesAndExpiredParts() {
@@ -40,8 +60,8 @@ class TfrMapGeometryTest {
         val tiny = notice("1")
         val other = notice("2")
         val areas = listOf(box(tiny, 10f, 10f), box(other, 15f, 20f))
-        assertEquals(listOf(tiny), areas.matchesAt(11f, 11f, 10f, 100))
-        assertEquals(listOf(other), areas.matchesAt(16f, 16f, 10f, 100))
+        assertEquals(listOf(tiny), areas.matchesAt(11f, 11f, 10f, 100).map { it.row })
+        assertEquals(listOf(other), areas.matchesAt(16f, 16f, 10f, 100).map { it.row })
         assertTrue(areas.matchesAt(29f, 29f, 10f, 100).isEmpty())
     }
 
@@ -49,8 +69,8 @@ class TfrMapGeometryTest {
         val outer = notice("1")
         val small = notice("2")
         val areas = listOf(box(outer), box(small, 50f, 51f))
-        assertEquals(listOf(outer, small), areas.matchesAt(53f, 50f, 12f, 100, dotRadius = 4f))
-        assertEquals(listOf(outer), areas.matchesAt(56f, 50f, 12f, 100, dotRadius = 4f))
+        assertEquals(listOf(outer, small), areas.matchesAt(53f, 50f, 12f, 100, dotRadius = 4f).map { it.row })
+        assertEquals(listOf(outer), areas.matchesAt(56f, 50f, 12f, 100, dotRadius = 4f).map { it.row })
     }
 
     @Test fun concaveCutoutIsOutsideThePublishedOutline() {
@@ -62,7 +82,7 @@ class TfrMapGeometryTest {
         }
         assertTrue(listOf(outline).matchesAt(75f, 75f, 10f, 100).isEmpty())
         assertTrue(listOf(outline).matchesAt(42f, 75f, 10f, 100).isEmpty())
-        assertEquals(listOf(row), listOf(outline).matchesAt(15f, 75f, 10f, 100))
+        assertEquals(listOf(row), listOf(outline).matchesAt(15f, 75f, 10f, 100).map { it.row })
     }
 
     @Test fun wrappedFootprintDoesNotStretchAcrossTheWorld() {

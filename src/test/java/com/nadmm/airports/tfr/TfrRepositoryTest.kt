@@ -12,9 +12,7 @@ class TfrRepositoryTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val feed = """
-        <TFRList count="1" timestamp="2026-12-18T02:25:03Z">
-          <TFR><NID>6/1234</NID><NAME>Test</NAME></TFR>
-        </TFRList>
+        {"loaded":"2026-12-18T02:25:03Z","count":1,"tfrs":[{"notamId":"6/1234","name":"Test"}]}
     """.trimIndent()
 
     private fun load(force: Boolean = false, download: (File) -> Boolean) =
@@ -25,7 +23,7 @@ class TfrRepositoryTest {
         assertEquals("6/1234", first?.entries?.single()?.notamId)
         val cached = load { error("Unexpected download") }
         assertEquals("6/1234", cached?.entries?.single()?.notamId)
-        assertTrue(File(folder.root, "tfr.xml").setLastModified(System.currentTimeMillis() - 301_000))
+        assertTrue(File(folder.root, "tfr.json").setLastModified(System.currentTimeMillis() - 301_000))
         val latest = load { it.writeText(feed.replace("6/1234", "6/5678")); true }
         assertEquals("6/5678", latest?.entries?.single()?.notamId)
     }
@@ -33,15 +31,27 @@ class TfrRepositoryTest {
     @Test fun failedAndTruncatedRefreshLeaveGoodCacheIntact() {
         load { it.writeText(feed); true }
         assertNull(load(force = true) { false })
-        assertNull(load(force = true) { it.writeText(feed.substringBefore("</TFRList>")); true })
+        assertNull(load(force = true) { it.writeText(feed.dropLast(1)); true })
         assertNull(load(force = true) { it.writeText("<html/>"); true })
-        assertEquals(feed, File(folder.root, "tfr.xml").readText())
+        assertNull(load(force = true) { it.writeText(feed.replace("6/1234", " ")); true })
+        assertNull(load(force = true) { it.writeText(feed.replace(":1,", ":2,")); true })
+        assertNull(load(force = true) { it.writeText(feed.replace("2026-12-18", "2026-14-31")); true })
+        assertEquals(feed, File(folder.root, "tfr.json").readText())
+        assertEquals(listOf("tfr.json"), folder.root.list()?.toList())
+    }
+
+    @Test fun ignoresLegacyXmlAndRecoversFromACorruptCache() {
+        val legacy = File(folder.root, "tfr.xml").apply { writeText("<TFRList/>") }
+        File(folder.root, "tfr.json").writeText("""{"loaded":null,"count":0}""")
+        val refreshed = load { it.writeText(feed); true }
+        assertEquals("6/1234", refreshed?.entries?.single()?.notamId)
+        assertEquals("<TFRList/>", legacy.readText())
     }
 
     @Test fun validEmptyRefreshClearsPreviousNotices() {
         load { it.writeText(feed); true }
         val empty = load(force = true) {
-            it.writeText("""<TFRList count="0" timestamp="2026-12-18T02:30:03Z"/>""")
+            it.writeText("""{"loaded":null,"count":0,"tfrs":[]}""")
             true
         }
         assertTrue(checkNotNull(empty).entries.isEmpty())

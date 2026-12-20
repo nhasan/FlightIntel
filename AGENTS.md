@@ -61,16 +61,106 @@ section of `docs/airports.md` for the user-facing behavior.
 - On refresh failure, keep the last readable notices and their fetch time
   visible with a warning. Distinguish an empty feed from no matching results.
 
+## Backend Docker releases
+
+Use the matching local Codex skill when available. Each handles one
+service on the existing FlightIntel stack.
+
+| Source repository | Skill | Docker Hub image | Compose service |
+|---|---|---|---|
+| `../FlightIntel-api` | `$flightintel-api-deploy` | `pr0t0n/flightintel-api` | `flightintel-api` |
+| `../tfr-client` | `$flightintel-tfr-deploy` | `pr0t0n/tfr-client-flightintel` | `tfr` |
+| `../nms-client` | `$flightintel-nms-deploy` | `pr0t0n/nms-client-flightintel` | `nms` |
+
+- Build the requested commit in an isolated directory. The shared
+  `../nms-client/deploy/build.sh` resets its build checkout to `origin/HEAD`,
+  which can omit a requested feature branch. Take the API version from
+  `package.json` and loader versions from `build.gradle.kts`.
+- Keep building, publishing and deploying separate. For approved uploads,
+  verify the version and `latest` on Docker Hub by registry digest. For
+  approved deployments, retain the previous server image, update only
+  the requested Compose service and check its health and public responses.
+  Check the FAA limits below before restarting or rolling back NMS.
+
+## FAA NOTAM Management Service (NMS)
+
+The Kotlin loader in `../nms-client` (Docker service `nms`) stores FAA
+NOTAMs in Postgres. Android calls `GET https://api.flightintel.com/notams/{location}`
+through `../FlightIntel-api/notams.js`. Only direct NMS requests count
+toward the FAA limits. App refreshes and TFR loads use separate endpoints.
+
+The December 2026 emails at `~/Downloads/Onboarding onto NMS-API <case>.eml`
+include `nms-api.yaml` (NMS API 1.0.18), `FAQ NMS-API.pdf` and cURL examples.
+Set `NMS_BASE_URL` to the host only. The client appends the paths.
+
+| Environment | FAA case | `NMS_BASE_URL` |
+|---|---|---|
+| Staging | `INC0037480` | `https://api-staging.cgifederal-aim.com` |
+| Production | `INC0037824` | `https://api-nms.aim.faa.gov` |
+
+- Each email includes a protected `FlightIntel Android App.xlsx` with
+  credentials for that environment. The password arrives separately.
+  Keep the emails, workbooks, passwords, client credentials and tokens
+  out of Git, logs and the Android app.
+- Use OAuth 2 client credentials (`NMS_CLIENT_ID`, `NMS_CLIENT_SECRET`)
+  with `POST /v1/auth/token`. Send the bearer token only to the selected
+  NMS host, including for `/nmsapi/v1/content/{token}` downloads.
+- Staging allows one request per second, or about two per second for
+  content downloads. Verify the host before running `LiveStagingTest`.
+  The client defaults to production.
+- In production, allow at most **one change pull every 3 minutes** and
+  **one bulk load every 24 hours**. More frequent pulls require FAA
+  approval. HTTP 429 indicates rate limiting. Account for manual tests,
+  restarts and retries when checking these limits.
+- The loader defaults to `NMS_POLL_MINUTES=5` and `NMS_FULL_LOAD_HOURS=24`.
+  Request GeoJSON changes with `GET /nmsapi/v1/notams?lastUpdatedDate=…`.
+  Keep the one-minute overlap and the 24-hour lookback limit. Remove
+  expired notices locally because expiration alone produces no update.
+- For the daily bulk load, choose either one AIXM initial load via
+  `GET /nmsapi/v1/notams/il` or five GeoJSON requests, one per class,
+  via `GET /nmsapi/v1/notams?classification={classification}`.
+- Check `nms_sync_state` before a manual load. `Syncer.kt` currently
+  allows a retry one hour after a failed first load. The emails do not
+  specify whether a failed attempt counts toward the daily limit.
+- After staging validation, contact the FAA NOTAM Service Center for
+  production onboarding or support at `7-AWA-NAIMES@faa.gov` or
+  `866-466-1336`. Reference the relevant case above.
+
+## TFR data and backward compatibility
+
+- Use the FlightIntel REST API for TFRs. The Android app requests
+  `GET https://api.flightintel.com/tfrs?include=schedules` and accepts
+  the original `{loaded, count, tfrs}` response when schedule data is
+  unavailable. Share the JSON cache across both TFR lists and Airport Info.
+  Keep XML out of the new app's data path.
+- Keep plain `GET /tfrs` backward compatible, including the existing
+  notice, shape and area fields, first-window dates and response order.
+  Extra schedule data is opt-in only. The sibling `FlightIntel-api`
+  repository serves the route in `tfrs.js` from Postgres. Keep the existing
+  `tfrs.data` JSON intact. Store extra windows in the nullable
+  `tfrs.schedules` column. The API must also work before the column
+  exists and with rows written by the previous loader.
+- In the opt-in response, each notice may have `schedules` entries.
+  Match `areaIndex` and `shapeIndices` to the original zero-based arrays
+  before filtering geometry. A group can cover several outlines or have
+  no geometry. Apply a window's own `dayCodes` before the area's defaults.
+- The sibling Kotlin `tfr-client` project (Docker service `tfr`) loads FAA
+  data and updates Postgres. Keep generating `tfr_list.xml` and
+  `tfr_control.txt` in `TFR_OUTPUT_DIR` (default `/app/data`). Older
+  versions still download `https://api.flightintel.com/data/tfr_list.xml`.
+  Preserve its byte format and public path. Do not add a second XML feed.
+  The Perl loader under `tool/tfr/` is retired.
+
 ## TFR behavior to preserve
 
-- In Airport Info, show **View TFRs** and the count only when active or
-  upcoming restrictions intersect the airport's 50 NM radius. Use
-  `TfrSearch` in `tfr/NearbyTfrs.kt` for both the count and the list. It
+- In Airport Info, show **View TFRs** and the count only for restrictions
+  within 50 NM that are active, upcoming or have uncertain schedules.
+  Use `TfrSearch` in `tfr/NearbyTfrs.kt` for both the count and the list. It
   measures distance to the nearest point of the footprint, includes airports
   inside it and skips expired shapes. Show the nearest matches first.
 - Nationwide and airport views share `TfrRepository`, the same list cards
   and the same map. The five-minute cache refreshes on demand. Replace
-  cached XML only after a complete, valid parse. Keep existing rows on
+  cached JSON only after a complete, valid parse. Keep existing rows on
   refresh failure and distinguish failure from zero matches.
 - Sort nationwide TFRs by distance to the nearest unexpired footprint,
   active first on ties and unmapped notices last. Use one device location
@@ -86,8 +176,9 @@ section of `docs/airports.md` for the user-facing behavior.
 - Apply transparency once on the outer TFR popup. Keep the inner card
   transparent, the chips opaque and the list cards solid.
 - Start both overview maps without a selection, fixed title or selector bar.
-  Draw active restrictions in red and upcoming ones in purple. Hide expired
-  areas. Keep the airport marker and dashed 50 NM ring on nearby maps.
+  Draw active areas in red, upcoming ones in purple and uncertain schedules
+  in amber. Hide expired areas on overview maps. Keep the airport marker
+  and dashed 50 NM ring on nearby maps.
 - Support swiping left from **List** to **Map** in both TFR lists. On
   **Map**, reserve horizontal gestures for panning and paging through
   overlapping notices. Tap **List** to return to the same scroll position.
@@ -109,12 +200,21 @@ section of `docs/airports.md` for the user-facing behavior.
   `onErrorContainer` for **Active**. Keep **Effective** and **Altitude**
   in the summary. Show the full **Reason** above **Authority** in
   **Additional information**.
-- For upcoming TFRs show **Starts in** until the effective start. Once
-  active, use the same `expirationLabel` as NOTAMs for **Ends in** only
-  when the final end is in the future and less than 30 days away. Show a
-  known end even when the start is missing.
+- Use `TfrSchedule.kt` for both area and shape times. Use the structured
+  FAA day codes and every schedule group when available. Evaluate recurring
+  windows in UTC, including overnight windows on their starting weekday.
+  Keep overall effective dates visible. With an older REST response, accept
+  a weekday list or daily selector from the original text only when it
+  unambiguously matches the published UTC clocks. Show **Check schedule**
+  without a countdown for an unresolved window.
+- Base nationwide and detail status on the whole notice, nearby status on
+  intersecting areas and popup status on the areas under the tap. Draw
+  identical outlines once, with active areas taking priority.
+  Show **Starts in** until the next window. Use the same `expirationLabel`
+  as NOTAMs for **Ends in** when the current uninterrupted interval ends
+  in less than 30 days. Show a known end even when the start is missing.
 - Expand operating restrictions by default. Give each affected area its
-  own card with its altitude, effective dates and applicable daily window.
+  own card with its altitude, effective dates and all applicable windows.
   Keep circle centers, radii and exclusions visible when boundary details
   are collapsed. Preserve point and arc order and close each polygon once.
 - Start **Original TFR text** collapsed. Keep the full text selectable
@@ -143,6 +243,15 @@ section of `docs/airports.md` for the user-facing behavior.
   the Android Sharesheet preview with the original notice
   without selecting a recipient. Use the tests under
   `src/test/java/com/nadmm/airports/tfr/` for cases absent from the live feed.
+- For TFR contract changes, run the Android tests with both original
+  and enriched REST responses, the loader's `./gradlew test installDist`
+  (including the byte-for-byte XML fixture and embedded Postgres tests),
+  and the API's `npm test`. Check that plain `/tfrs` stays unchanged
+  before upgrade, with populated schedules and after a loader rollback.
+  Replay the XML with released parsers and compare IDs, names, dates
+  and original text. Include valid vertical limits in fixtures for older
+  parsers. Exercise weekday, overnight and multiple-window schedules on
+  the list, map and detail screen.
 - Update the affected user guide page with screen changes when the behavior
   has shipped. For unreleased features, draft the changes and include them
   in the production release's guide review. Merging guide changes publishes them.
@@ -168,9 +277,11 @@ section of `docs/airports.md` for the user-facing behavior.
 - Run routine read-only `grep` and `rg` searches without asking first.
 - Check branch, status and diffs before editing or staging. Preserve manual
   edits, include requested changes and keep unrelated work out of the commit.
-- Use focused branches and PRs targeting `master`. The user has given standing
-  approval for routine Git commands, including pushes, within the requested
-  work. Respect environment permissions and the scope of the request.
+- Target `master` for FlightIntel PRs and `main` in the separate
+  `tfr-client` and `FlightIntel-api` repositories. Keep changes focused.
+  The user has given standing approval for routine Git commands, including
+  pushes, within the requested work. Respect environment permissions and
+  the scope of the request.
 - When asked to merge, check the staged diff with `git diff --cached --check`,
   commit and push outstanding changes, and create or reuse the PR. Wait for
   GitHub checks on the reviewed commit, merge it with a merge commit, then

@@ -25,7 +25,6 @@ import com.nadmm.airports.utils.FormatUtils.formatFeetMsl
 import java.io.Serializable
 
 class TfrList : Serializable {
-    var isValid = false
     var fetchTime: Long = Long.MAX_VALUE
     var entries: ArrayList<Tfr> = ArrayList()
 
@@ -40,22 +39,40 @@ class TfrList : Serializable {
     /** A vertical limit of a TFR area. */
     class Altitude(val feet: Int, val type: AltitudeType) : Serializable
 
-    /**
-     * One TFR area as a closed polygon in decimal degrees, with the area's own
-     * vertical limits and effective times when known. Times are in epoch
-     * millis; [dailyStart] and [dailyEnd] give the daily window on the first
-     * day for areas active only part of each day.
-     */
+    /** Repeating windows use the UTC clock portions of the timestamps,
+     * which may span the entire effective period. */
+    interface TimedArea : Serializable {
+        val activeTime: Long?
+        val expireTime: Long?
+        val dailyStart: Long?
+        val dailyEnd: Long?
+        val invalidTimes: Boolean
+        val windows: List<TfrWindow> get() = emptyList()
+    }
+
+    /** An explicit schedule from the REST extension. Older responses carry only the area times. */
+    class TfrWindow(
+        override val activeTime: Long?,
+        override val expireTime: Long?,
+        override val dailyStart: Long?,
+        override val dailyEnd: Long?,
+        override val invalidTimes: Boolean,
+        val dayCodes: List<String>,
+    ) : TimedArea
+
+    /** The merged footprint of an area as a closed polygon in decimal degrees. */
     class TfrShape(
         val latitudes: DoubleArray,
         val longitudes: DoubleArray,
         val minAltitude: Altitude? = null,
         val maxAltitude: Altitude? = null,
-        val activeTime: Long? = null,
-        val expireTime: Long? = null,
-        val dailyStart: Long? = null,
-        val dailyEnd: Long? = null
-    ) : Serializable
+        override val activeTime: Long? = null,
+        override val expireTime: Long? = null,
+        override val dailyStart: Long? = null,
+        override val dailyEnd: Long? = null,
+        override val invalidTimes: Boolean = false,
+        override val windows: List<TfrWindow> = emptyList(),
+    ) : TimedArea
 
     /** A position given as [bearing] degrees from a navaid, at [distance] NM. */
     class TfrFix(
@@ -89,12 +106,14 @@ class TfrList : Serializable {
         val name: String?,
         val minAltitude: Altitude?,
         val maxAltitude: Altitude?,
-        val activeTime: Long?,
-        val expireTime: Long?,
-        val dailyStart: Long?,
-        val dailyEnd: Long?,
-        val parts: ArrayList<TfrAreaPart>
-    ) : Serializable
+        override val activeTime: Long?,
+        override val expireTime: Long?,
+        override val dailyStart: Long?,
+        override val dailyEnd: Long?,
+        val parts: ArrayList<TfrAreaPart>,
+        override val invalidTimes: Boolean = false,
+        override val windows: List<TfrWindow> = emptyList(),
+    ) : TimedArea
 
     class Tfr : Serializable, Comparable<Tfr> {
         var notamId: String? = null
@@ -113,6 +132,7 @@ class TfrList : Serializable {
         var restriction: String? = null
         var instructions: ArrayList<String> = ArrayList()
         var areas: ArrayList<TfrArea> = ArrayList()
+        val unmappedWindows = arrayListOf<TfrWindow>()
         var minAltitudeFeet: Int = Int.MAX_VALUE
         var minAltitudeType: AltitudeType = AltitudeType.Unknown
         var maxAltitudeFeet: Int = Int.MAX_VALUE
@@ -121,6 +141,7 @@ class TfrList : Serializable {
         var shapes: ArrayList<TfrShape> = ArrayList()
         var createTime: Long = Long.MAX_VALUE
         var modifyTime: Long = Long.MAX_VALUE
+        var invalidTimes: Boolean = false
         var activeTime: Long = Long.MAX_VALUE
         var expireTime: Long = Long.MAX_VALUE
 

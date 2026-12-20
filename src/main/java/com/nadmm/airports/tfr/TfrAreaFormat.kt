@@ -18,12 +18,17 @@
  */
 package com.nadmm.airports.tfr
 
-import android.text.format.DateUtils
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType
 import com.nadmm.airports.tfr.TfrList.TfrFix
 import com.nadmm.airports.utils.TimeUtils
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -97,17 +102,35 @@ object TfrAreaFormat {
         val type = if (altitude.type == AltitudeType.AGL) "AGL" else "MSL"
         return String.format(Locale.US, "%,d ft %s", altitude.feet, type)
     }
+}
 
-    /**
-     * A daily window such as "12:00–23:00 UTC", in local time when the user
-     * prefers it.
-     */
-    @Suppress("deprecation")
-    fun formatTimeOfDayRange(activity: ActivityBase, start: Long, end: Long): String {
-        val local = activity.prefShowLocalTime
-        var flags = DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_24HOUR
-        if (!local) flags = flags or DateUtils.FORMAT_UTC
-        val range = DateUtils.formatDateRange(activity, start, end, flags)
-        return "$range ${if (local) TimeUtils.localTimeZoneName else "UTC"}"
-    }
+private val hourMinute = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+private val shortZone = DateTimeFormatter.ofPattern("z", Locale.US)
+
+internal fun List<TfrSchedule>.label(activity: ActivityBase, now: Long): String? =
+    if (size > 1) "Multiple time windows" else singleOrNull()?.label(activity, now)
+
+internal fun TfrSchedule.description(activity: ActivityBase, now: Long): List<String> = listOfNotNull(
+    TfrAreaFormat.period(activity, start.takeUnless { it == Long.MIN_VALUE }, end),
+    label(activity, now),
+)
+
+internal fun TfrSchedule.label(activity: ActivityBase, now: Long): String? =
+    label(now, if (activity.prefShowLocalTime) ZoneId.systemDefault() else ZoneOffset.UTC)
+
+/** Convert the start weekday and both clocks together, using the current or next occurrence. */
+internal fun TfrSchedule.label(now: Long, zone: ZoneId): String? {
+    if (check || start >= end) return "See original TFR text"
+    val rule = repeat ?: return null
+    val time = at(now).start.takeUnless { it == Long.MIN_VALUE } ?: start
+    val utc = Instant.ofEpochMilli(rule.startAtOrBefore(time)).atZone(ZoneOffset.UTC)
+    val from = utc.withZoneSameInstant(zone)
+    val until = from.plus(Duration.ofMillis(rule.duration))
+    val shift = from.toLocalDate().toEpochDay() - utc.toLocalDate().toEpochDay()
+    val days = if (rule.days.size == 7) "Daily" else rule.days.map { it.plus(shift) }.sorted()
+        .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.US) }
+    val startZone = if (from.offset == until.offset) "" else " " + from.format(shortZone)
+    val endZone = if (zone == ZoneOffset.UTC) "UTC" else until.format(shortZone)
+    val nextDay = if (until.toLocalDate() > from.toLocalDate()) " (+1 day)" else ""
+    return "$days ${from.format(hourMinute)}$startZone–${until.format(hourMinute)} $endZone$nextDay"
 }

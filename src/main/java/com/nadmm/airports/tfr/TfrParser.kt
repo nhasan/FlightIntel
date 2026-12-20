@@ -18,6 +18,7 @@
  */
 package com.nadmm.airports.tfr
 
+import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrArea
@@ -26,230 +27,241 @@ import com.nadmm.airports.tfr.TfrList.TfrFix
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import com.nadmm.airports.tfr.TfrList.TfrVertex
 import com.nadmm.airports.tfr.TfrList.TfrVertexType
-import org.xml.sax.Attributes
-import org.xml.sax.InputSource
-import org.xml.sax.helpers.DefaultHandler
+import com.nadmm.airports.tfr.TfrList.TfrWindow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.FileReader
-import java.text.ParseException
-import java.text.SimpleDateFormat
-import java.util.*
-import javax.xml.parsers.SAXParserFactory
+import java.time.DateTimeException
+import java.time.OffsetDateTime
 
-private val WHITESPACE = Regex("\\s+")
+/** Both the original /tfrs response and the optional schedule extension. */
+internal object TfrParser {
+    private val json = Json { ignoreUnknownKeys = true }
 
-class TfrParser {
-    fun parse(xml: File, tfrList: TfrList) {
-        try {
-            tfrList.fetchTime = xml.lastModified()
-            val factory = SAXParserFactory.newInstance()
-            val parser = factory.newSAXParser()
-            val handler = TfrHandler(tfrList)
-            val xmlReader = parser.xmlReader
-            xmlReader.contentHandler = handler
-            FileReader(xml).use { xmlReader.parse(InputSource(it)) }
-            tfrList.isValid = handler.hasList
-            tfrList.entries.sort()
-        } catch (ignored: Exception) {
+    fun parse(file: File): TfrList {
+        val feed = json.decodeFromString<Feed>(file.readText())
+        require(feed.count == feed.tfrs.size)
+        return TfrList().apply {
+            fetchTime = feed.loaded?.let { requireNotNull(timestamp(it)) } ?: file.lastModified()
+            feed.tfrs.mapTo(entries) { it.notice() }
+            entries.sort()
         }
     }
 
-    private inner class TfrHandler(private val tfrList: TfrList) : DefaultHandler() {
-        var hasList = false
-        private var tfr: Tfr = Tfr()
-        private val text: StringBuilder
-        private var shapeMinAlt: TfrList.Altitude? = null
-        private var shapeMaxAlt: TfrList.Altitude? = null
-        private var shapeTimes: List<Long?> = emptyList()
-        private var area: TfrArea? = null
-        private var part: TfrAreaPart? = null
-        private var replacedReason: String? = null
-        private val sdf: SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
-        override fun characters(ch: CharArray, start: Int, length: Int) {
-            text.append(ch, start, length)
+    @Serializable
+    private class Feed(val loaded: String?, val count: Int, val tfrs: List<Notice>)
+
+    @Serializable
+    private class Notice(
+        val notamId: String,
+        val name: String? = null,
+        val type: String? = null,
+        val city: String? = null,
+        val state: String? = null,
+        val facility: String? = null,
+        val facilityType: String? = null,
+        val facilityName: String? = null,
+        val created: String? = null,
+        val modified: String? = null,
+        val active: String? = null,
+        val expires: String? = null,
+        val minAltitude: Limit? = null,
+        val maxAltitude: Limit? = null,
+        val reason: String? = null,
+        val authority: String? = null,
+        val restriction: String? = null,
+        val replaced: Replaced? = null,
+        val instructions: List<String> = emptyList(),
+        val text: String? = null,
+        val shapes: List<Area> = emptyList(),
+        val areas: List<Area> = emptyList(),
+        val schedules: List<Schedule> = emptyList(),
+    )
+
+    @Serializable
+    private class Replaced(val notamId: String, val reason: String? = null)
+
+    private fun Notice.notice(): Tfr {
+        require(notamId.isNotBlank())
+        val tfr = Tfr()
+        tfr.notamId = notamId.trim()
+        tfr.name = name?.trim()
+        tfr.type = type?.trim()
+        tfr.city = city?.trim()
+        tfr.state = state?.trim()
+        tfr.facility = facility?.trim()
+        tfr.facilityType = facilityType?.trim()
+        tfr.facilityName = facilityName?.trim()
+        tfr.reason = reason?.trim()
+        tfr.authority = authority?.trim()
+        tfr.restriction = restriction?.trim()
+        tfr.replacedNotamId = replaced?.notamId
+        tfr.replacedReason = replaced?.reason
+        tfr.text = text?.trim()
+        instructions.map(String::trim).filterTo(tfr.instructions) { it.isNotEmpty() }
+        tfr.createTime = timestamp(created) ?: Long.MAX_VALUE
+        tfr.modifyTime = timestamp(modified)?.takeUnless { it == 0L } ?: tfr.createTime
+        val start = timestamp(active)
+        val end = timestamp(expires)
+        tfr.invalidTimes = active != null && start == null || expires != null && end == null
+        tfr.activeTime = start ?: Long.MAX_VALUE
+        tfr.expireTime = end ?: Long.MAX_VALUE
+        minAltitude?.altitude()?.let {
+            tfr.minAltitudeFeet = it.feet
+            tfr.minAltitudeType = it.type
+        }
+        maxAltitude?.altitude()?.let {
+            tfr.maxAltitudeFeet = it.feet
+            tfr.maxAltitudeType = it.type
         }
 
-        override fun startElement(
-            uri: String, localName: String, qName: String,
-            attributes: Attributes
-        ) {
-            if (qName.uppercase() == "TFRLIST") {
-                hasList = true
-                tfrList.fetchTime = parseDateTime(attributes.getValue("timestamp"))
-            } else if (qName.uppercase() == "TFR") {
-                tfr = Tfr()
-            } else if (qName == "SHAPE") {
-                shapeMinAlt = attributes.getValue("minalt")?.let(::parseAltitude)
-                shapeMaxAlt = attributes.getValue("maxalt")?.let(::parseAltitude)
-                shapeTimes = parseTimes(attributes)
-            } else if (qName == "AREA") {
-                val times = parseTimes(attributes)
-                area = TfrArea(
-                    attributes.getValue("name")?.trim()?.takeIf { it.isNotEmpty() },
-                    attributes.getValue("minalt")?.let(::parseAltitude),
-                    attributes.getValue("maxalt")?.let(::parseAltitude),
-                    times[0], times[1], times[2], times[3],
-                    ArrayList()
-                )
-            } else if (qName == "PART") {
-                part = TfrAreaPart(attributes.getValue("op") == "SUBTR", ArrayList())
-            } else if (qName == "POINT" || qName == "CIRCLE" || qName == "ARC") {
-                parseVertex(qName, attributes)?.let { part?.vertices?.add(it) }
-            } else if (qName == "REPLACED") {
-                replacedReason = attributes.getValue("reason")
+        // The references are indexes in the original arrays, before malformed geometry is skipped.
+        val areaTimes = arrayOfNulls<List<TfrWindow>>(areas.size)
+        val shapeTimes = arrayOfNulls<List<TfrWindow>>(shapes.size)
+        val allWindows = schedules.flatMap { schedule ->
+            val windows = schedule.times()
+            schedule.areaIndex?.let {
+                require(it in areas.indices && areaTimes[it] == null)
+                areaTimes[it] = windows
             }
-            text.setLength(0)
+            for (index in schedule.shapeIndices) {
+                require(index in shapes.indices && shapeTimes[index] == null)
+                shapeTimes[index] = windows
+            }
+            windows
         }
-
-        override fun endElement(uri: String, localName: String, qName: String) {
-            if (qName.equals("NID", ignoreCase = true)) {
-                tfr.notamId = text.toString().trim()
-            } else if (qName.equals("NAME", ignoreCase = true)) {
-                tfr.name = text.toString().trim()
-            } else if (qName.equals("CITY", ignoreCase = true)) {
-                tfr.city = text.toString().trim()
-            } else if (qName.equals("STATE", ignoreCase = true)) {
-                tfr.state = text.toString().trim()
-            } else if (qName.equals("FACILITY", ignoreCase = true)) {
-                tfr.facility = text.toString().trim()
-            } else if (qName.equals("FACILITYTYPE", ignoreCase = true)) {
-                tfr.facilityType = text.toString().trim()
-            } else if (qName.equals("SRC", ignoreCase = true)) {
-                tfr.text = text.toString().trim()
-            } else if (qName.equals("TYPE", ignoreCase = true)) {
-                tfr.type = text.toString().trim()
-            } else if (qName.equals("MINALT", ignoreCase = true)) {
-                parseMinAlt(text.toString())
-            } else if (qName.equals("MAXALT", ignoreCase = true)) {
-                parseMaxAlt(text.toString())
-            } else if (qName == "CREATED") {
-                tfr.createTime = parseDateTime(text.toString())
-            } else if (qName == "MODIFIED") {
-                tfr.modifyTime = parseDateTime(text.toString())
-            } else if (qName == "ACTIVE") {
-                tfr.activeTime = parseDateTime(text.toString())
-            } else if (qName == "EXPIRES") {
-                tfr.expireTime = parseDateTime(text.toString())
-            } else if (qName == "SHAPE") {
-                parseShape(text.toString())?.let { tfr.shapes.add(it) }
-            } else if (qName == "PART") {
-                part?.let { if (it.vertices.isNotEmpty()) area?.parts?.add(it) }
-                part = null
-            } else if (qName == "AREA") {
-                area?.let { if (it.parts.isNotEmpty()) tfr.areas.add(it) }
-                area = null
-            } else if (qName == "REASON") {
-                tfr.reason = text.toString().trim()
-            } else if (qName == "AUTHORITY") {
-                tfr.authority = text.toString().trim()
-            } else if (qName == "FACILITYNAME") {
-                tfr.facilityName = text.toString().trim()
-            } else if (qName == "REPLACED") {
-                tfr.replacedNotamId = text.toString().trim()
-                tfr.replacedReason = replacedReason?.trim()
-            } else if (qName == "RESTRICTION") {
-                tfr.restriction = text.toString().trim()
-            } else if (qName == "INSTRUCTION") {
-                text.toString().trim().takeIf { it.isNotEmpty() }?.let { tfr.instructions.add(it) }
-            } else if (qName.uppercase() == "TFR") {
-                if (!tfr.name.equals("Latest Update", ignoreCase = true)) {
-                    if (tfr.modifyTime == 0L) {
-                        tfr.modifyTime = tfr.createTime
-                    }
-                    tfrList.entries.add(tfr)
-                }
-            }
+        shapes.mapIndexedNotNullTo(tfr.shapes) { i, a -> a.shape(shapeTimes[i].orEmpty()) }
+        areas.mapIndexedNotNullTo(tfr.areas) { i, a -> a.area(areaTimes[i].orEmpty()) }
+        // A missing or unusable outline must not lose the timing of the notice.
+        if (allWindows.isNotEmpty()) {
+            val mapped = (tfr.areas + tfr.shapes).flatMapTo(mutableSetOf()) { it.windows }
+            allWindows.filterNotTo(tfr.unmappedWindows) { it in mapped }
         }
+        return tfr
+    }
 
-        /** Parses a shape written as "lat,lon lat,lon ..." in decimal degrees. */
-        private fun parseShape(text: String): TfrShape? {
-            val points = text.trim().split(WHITESPACE).mapNotNull { point ->
-                val (lat, lon) = point.split(',').takeIf { it.size == 2 } ?: return@mapNotNull null
-                val latitude = lat.toDoubleOrNull() ?: return@mapNotNull null
-                val longitude = lon.toDoubleOrNull() ?: return@mapNotNull null
-                if (latitude in -90.0..90.0 && longitude in -180.0..180.0) {
-                    latitude to longitude
-                } else {
-                    null
-                }
-            }
-            if (points.size < 3) return null
+    @Serializable
+    private class Schedule(
+        val areaIndex: Int? = null,
+        val shapeIndices: List<Int> = emptyList(),
+        val scheduled: Boolean? = null,
+        val dayCodes: List<String> = emptyList(),
+        val windows: List<Window> = emptyList(),
+    ) {
+        fun times(): List<TfrWindow> = windows.ifEmpty { listOf(Window()) }.map { w ->
+            val days = w.dayCodes.ifEmpty { dayCodes }
+            val missingHours = w.dailyStart == null && w.dailyEnd == null
+            val fixed = w.separate == false && (w.active != null || w.expires != null)
+            val invalid = missingHours && (w.separate == true ||
+                scheduled == true && w.active == null && w.expires == null ||
+                days.isNotEmpty() && !(fixed && days.weekdays().size == 7))
+            val times = Times(w.active, w.expires, w.dailyStart, w.dailyEnd)
+            TfrWindow(times.start, times.end, times.from, times.to, invalid || times.invalid, days)
+        }
+    }
+
+    @Serializable
+    private class Window(
+        val active: String? = null,
+        val expires: String? = null,
+        val dailyStart: String? = null,
+        val dailyEnd: String? = null,
+        val separate: Boolean? = null,
+        val dayCodes: List<String> = emptyList(),
+    )
+
+    private fun timestamp(value: String?): Long? = try {
+        value?.let { OffsetDateTime.parse(it.trim()).toInstant().toEpochMilli() }
+    } catch (_: DateTimeException) {
+        null
+    }
+
+    private class Times(active: String?, expires: String?, dailyStart: String?, dailyEnd: String?) {
+        val start = timestamp(active)
+        val end = timestamp(expires)
+        val from = timestamp(dailyStart)
+        val to = timestamp(dailyEnd)
+        val invalid = active != null && start == null || expires != null && end == null ||
+            dailyStart != null && from == null || dailyEnd != null && to == null
+    }
+
+    @Serializable
+    private class Limit(val feet: Int, val reference: String) {
+        fun altitude() = when (reference) {
+            "AGL" -> Altitude(feet, AltitudeType.AGL)
+            "MSL" -> Altitude(feet, AltitudeType.MSL)
+            else -> null
+        }
+    }
+
+    /** The API gives areas and merged shapes the same vertical and time fields. */
+    @Serializable
+    private class Area(
+        val name: String? = null,
+        val minAltitude: Limit? = null,
+        val maxAltitude: Limit? = null,
+        val active: String? = null,
+        val expires: String? = null,
+        val dailyStart: String? = null,
+        val dailyEnd: String? = null,
+        val parts: List<Part> = emptyList(),
+        val points: List<List<Double>> = emptyList(),
+    ) {
+        fun shape(windows: List<TfrWindow>): TfrShape? {
+            val valid = points.filter { it.size == 2 && validCoordinates(it[0], it[1]) }
+            if (valid.size < 3) return null
+            val times = Times(active, expires, dailyStart, dailyEnd)
             return TfrShape(
-                points.map { it.first }.toDoubleArray(),
-                points.map { it.second }.toDoubleArray(),
-                shapeMinAlt,
-                shapeMaxAlt,
-                shapeTimes.getOrNull(0),
-                shapeTimes.getOrNull(1),
-                shapeTimes.getOrNull(2),
-                shapeTimes.getOrNull(3)
+                DoubleArray(valid.size) { valid[it][0] }, DoubleArray(valid.size) { valid[it][1] },
+                minAltitude?.altitude(), maxAltitude?.altitude(),
+                times.start, times.end, times.from, times.to, times.invalid, windows,
             )
         }
 
-        /** The active, expires, dailystart and dailyend times of an area. */
-        private fun parseTimes(attributes: Attributes): List<Long?> =
-            listOf("active", "expires", "dailystart", "dailyend").map { name ->
-                attributes.getValue(name)?.let(::parseDateTime)?.takeIf { it < Long.MAX_VALUE }
+        fun area(windows: List<TfrWindow>): TfrArea? {
+            val valid = parts.mapNotNullTo(arrayListOf()) { part ->
+                val vertices = part.vertices.mapNotNullTo(arrayListOf()) { it.vertex() }
+                if (vertices.isEmpty()) null else TfrAreaPart(part.op == "SUBTR", vertices)
             }
-
-        private fun parseVertex(qName: String, attributes: Attributes): TfrVertex? {
-            val latitude = attributes.getValue("lat")?.toDoubleOrNull() ?: return null
-            val longitude = attributes.getValue("lon")?.toDoubleOrNull() ?: return null
-            val type = when (qName) {
-                "CIRCLE" -> TfrVertexType.CIRCLE
-                "ARC" -> if (attributes.getValue("dir") == "CCW") TfrVertexType.ARC_CCW
-                    else TfrVertexType.ARC_CW
-                else -> TfrVertexType.POINT
-            }
-            val ident = attributes.getValue("ident")
-            val bearing = attributes.getValue("bearing")?.toIntOrNull()
-            val distance = attributes.getValue("distance")?.toDoubleOrNull()
-            val fix = if (ident != null && bearing != null && distance != null) {
-                TfrFix(attributes.getValue("navaid"), attributes.getValue("navtype"),
-                    ident, bearing, distance)
-            } else {
-                null
-            }
-            return TfrVertex(type, latitude, longitude,
-                attributes.getValue("radius")?.toDoubleOrNull(), fix)
+            if (valid.isEmpty()) return null
+            val times = Times(active, expires, dailyStart, dailyEnd)
+            return TfrArea(
+                name?.trim()?.ifBlank { null }, minAltitude?.altitude(), maxAltitude?.altitude(),
+                times.start, times.end, times.from, times.to, valid, times.invalid, windows,
+            )
         }
+    }
 
-        /** Parses an altitude such as "2400M" (MSL) or "0A" (AGL). */
-        private fun parseAltitude(alt: String): TfrList.Altitude? {
-            val value = alt.trim()
-            val feet = value.dropLast(1).toIntOrNull() ?: return null
-            val type = when (value.lastOrNull()) {
-                'A' -> AltitudeType.AGL
-                'M' -> AltitudeType.MSL
+    @Serializable
+    private class Part(val op: String, val vertices: List<Vertex> = emptyList())
+
+    private fun validCoordinates(lat: Double, lon: Double) = lat in -90.0..90.0 && lon in -180.0..180.0
+
+    @Serializable
+    private class Vertex(
+        val kind: String,
+        val lat: Double,
+        val lon: Double,
+        val radiusNm: Double? = null,
+        val direction: String? = null,
+        val navaid: String? = null,
+        val navaidType: String? = null,
+        val ident: String? = null,
+        val bearing: Int? = null,
+        val distanceNm: Double? = null,
+    ) {
+        fun vertex(): TfrVertex? {
+            if (!validCoordinates(lat, lon)) return null
+            val type = when (kind) {
+                "POINT" -> TfrVertexType.POINT
+                "CIRCLE" -> TfrVertexType.CIRCLE
+                "ARC" -> if (direction == "CCW") TfrVertexType.ARC_CCW else TfrVertexType.ARC_CW
                 else -> return null
             }
-            return TfrList.Altitude(feet, type)
-        }
-
-        private fun parseDateTime(text: String): Long {
-            var dt = Long.MAX_VALUE
-            try {
-                dt = sdf.parse(text.trim())?.time ?: Long.MAX_VALUE
-            } catch (ignored: ParseException) {
-            }
-            return dt
-        }
-
-        private fun parseMinAlt(alt: String) {
-            tfr.minAltitudeFeet = alt.substring(0, alt.length - 1).toInt()
-            tfr.minAltitudeType =
-                if (alt.startsWith("A", alt.length - 1)) AltitudeType.AGL else AltitudeType.MSL
-        }
-
-        private fun parseMaxAlt(alt: String) {
-            tfr.maxAltitudeFeet = alt.substring(0, alt.length - 1).toInt()
-            tfr.maxAltitudeType =
-                if (alt.startsWith("A", alt.length - 1)) AltitudeType.AGL else AltitudeType.MSL
-        }
-
-        init {
-            sdf.timeZone = TimeZone.getTimeZone("UTC")
-            text = StringBuilder()
+            val fix = if (ident != null && bearing != null && distanceNm != null) {
+                TfrFix(navaid, navaidType, ident, bearing, distanceNm)
+            } else null
+            return TfrVertex(type, lat, lon, radiusNm, fix)
         }
     }
 }

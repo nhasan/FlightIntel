@@ -23,6 +23,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
 
+/** Different altitude blocks can share exactly the same outline. */
+internal val TfrShape.outlineKey get() = latitudes.asList() to longitudes.asList()
+
 /** Screen coordinates shared by drawing and hit testing. The feed's SHAPE
  * outlines already trace cutouts, including exclusions along the perimeter. */
 internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
@@ -37,7 +40,9 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
     var bottom = 0f
         private set
 
-    fun isVisibleAt(now: Long) = row.tfr.expireTime > now && (shape.expireTime ?: Long.MAX_VALUE) > now
+    val schedules = row.tfr.schedules(shape)
+
+    fun isVisibleAt(now: Long) = schedules.timingAt(now).status != TfrStatus.EXPIRED
 
     fun useDot(radius: Float) = max(right - left, bottom - top) < 2 * radius
 
@@ -87,27 +92,36 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
     }
 }
 
+/** An overlap can include several areas of one notice. Only the areas under
+ * the tap contribute to the popup's status and countdown. */
+internal class TfrHit(val row: TfrRow, val shapes: List<TfrShape>) {
+    val schedules = row.tfr.schedules(shapes)
+    fun timingAt(now: Long) = schedules.timingAt(now)
+}
+
 /** Collect all overlapping notices, once per notice regardless of altitude blocks.
  * A near miss on a small target must not displace a direct hit. */
 internal fun List<TfrFootprint>.matchesAt(
     x: Float, y: Float, tolerance: Float, now: Long, dotRadius: Float = 0f,
-): List<TfrRow> {
-    val hits = mutableListOf<TfrRow>()
-    val near = mutableListOf<TfrRow>()
+): List<TfrHit> {
+    val hits = mutableListOf<TfrFootprint>()
+    val near = mutableListOf<TfrFootprint>()
     var nearest = tolerance * tolerance
     for (area in this) {
         if (!area.isVisibleAt(now)) continue
         val distance = area.distanceSquared(x, y, tolerance)
         if (distance == 0f || area.onDot(x, y, dotRadius)) {
-            hits += area.row
+            hits += area
         } else if (distance <= nearest && min(area.right - area.left, area.bottom - area.top) <= 2 * tolerance) {
             if (distance < nearest) near.clear()
-            near += area.row
+            near += area
             nearest = distance
         }
     }
-    return hits.ifEmpty { near }.distinctBy { it.tfr.notamId?.ifBlank { null } ?: it.tfr }
-        .sortedWith(compareBy<TfrRow> { it.tfr.statusAt(now) }.thenBy { it.tfr.activeTime })
+    return hits.ifEmpty { near }
+        .groupBy { it.row.tfr.notamId?.ifBlank { null } ?: it.row.tfr }
+        .values.map { group -> TfrHit(group.first().row, group.map { it.shape }) }
+        .sortedWith(compareBy<TfrHit> { it.timingAt(now).status }.thenBy { it.timingAt(now).start })
 }
 
 /** Omit the largest empty arc so Alaska and Guam fit on the Pacific side of the US. */

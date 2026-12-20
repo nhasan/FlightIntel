@@ -59,13 +59,13 @@ internal class TfrSearch(
         fun nationwide(
             entries: List<Tfr>, device: TfrSearch?, now: Long = System.currentTimeMillis(),
         ): List<TfrRow> {
-            val rows = entries.filter { it.expireTime > now }.map {
+            val rows = entries.filter { it.statusAt(now) != TfrStatus.EXPIRED }.map {
                 TfrRow(it, device?.match(it, now, TfrOrigin.DEVICE))
             }
             // The parser already orders notices by most recent modification.
             if (device == null) return rows
             return rows.sortedWith(compareBy<TfrRow> { it.nearby?.distanceNm ?: Double.POSITIVE_INFINITY }
-                .thenBy { it.tfr.statusAt(now) })
+                .thenBy { it.timingAt(now).status })
         }
     }
 
@@ -75,7 +75,7 @@ internal class TfrSearch(
 
     private fun match(tfr: Tfr, now: Long, origin: TfrOrigin): NearbyTfr? {
         val matches = tfr.shapes.mapNotNull { shape ->
-            if ((shape.expireTime ?: Long.MAX_VALUE) <= now) return@mapNotNull null
+            if (tfr.schedules(shape).timingAt(now).status == TfrStatus.EXPIRED) return@mapNotNull null
             val point = nearest(shape)
             if (origin == TfrOrigin.AIRPORT && point.distanceNm > TFR_RADIUS_NM + 1e-8) null
             else shape to point
