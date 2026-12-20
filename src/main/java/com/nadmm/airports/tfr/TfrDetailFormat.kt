@@ -27,7 +27,16 @@ import com.nadmm.airports.utils.expirationLabel
 import com.nadmm.airports.utils.remainingTime
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
+
+private val previewFormat = DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm z", Locale.US)
+
+/** Use the zone abbreviation on the selected date, which can differ from today's. */
+internal fun previewLabel(at: Long, zone: ZoneId): String =
+    "Preview · " + previewFormat.format(Instant.ofEpochMilli(at).atZone(zone))
 
 internal val Tfr.displayName: String?
     get() = name?.takeIf { it.isNotBlank() && it != notamId }

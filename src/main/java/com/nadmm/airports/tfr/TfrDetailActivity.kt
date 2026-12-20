@@ -40,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -51,6 +50,7 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.liveTimeMillis
 import kotlinx.coroutines.launch
 
 class TfrDetailActivity : ActivityBase() {
@@ -62,13 +62,16 @@ class TfrDetailActivity : ActivityBase() {
         val cachedAt = if (args.containsKey(TfrListActivity.EXTRA_CACHED_AT)) {
             args.getLong(TfrListActivity.EXTRA_CACHED_AT)
         } else null
-        setContent { FlightIntelTheme { Details(tfr, cachedAt) } }
+        val previewAt = if (args.containsKey(TfrListActivity.EXTRA_PREVIEW_AT)) {
+            args.getLong(TfrListActivity.EXTRA_PREVIEW_AT)
+        } else null
+        setContent { FlightIntelTheme { Details(tfr, cachedAt, previewAt) } }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun Details(tfr: Tfr, cachedAt: Long?) {
-        val now by rememberTfrTime()
+    private fun Details(tfr: Tfr, cachedAt: Long?, previewAt: Long?) {
+        val now = previewAt ?: liveTimeMillis()
         val hasMap = tfr.shapes.isNotEmpty()
         val pager = rememberPagerState { if (hasMap) 2 else 1 }
         val scope = rememberCoroutineScope()
@@ -97,6 +100,7 @@ class TfrDetailActivity : ActivityBase() {
                         }
                     }
                 }
+                previewAt?.let { TfrPreviewBanner(this@TfrDetailActivity, it) }
                 cachedAt?.let { TfrCacheWarning(this@TfrDetailActivity, it) }
             }
         }) { padding ->

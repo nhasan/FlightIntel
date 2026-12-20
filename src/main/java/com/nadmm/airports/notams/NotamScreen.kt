@@ -44,15 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimeInput
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -67,7 +59,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,10 +77,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FlightPreview
+import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.Note
+import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.scrollingFilterBar
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 
@@ -178,24 +171,12 @@ private fun LoadedNotams(
     onScrolledDown: (Boolean) -> Unit,
 ) {
     // Statuses such as "Ends in 40 min" keep up with the clock
-    val live by produceState(Instant.now()) {
-        while (true) {
-            delay(60_000)
-            value = Instant.now()
-        }
-    }
-    var preview by rememberSaveable { mutableStateOf<Long?>(null) }
-    var presetHours by rememberSaveable { mutableStateOf<Int?>(null) }
-    val now = preview?.let { Instant.ofEpochMilli(it) } ?: live
+    val live = Instant.ofEpochMilli(liveTimeMillis())
+    var preview by rememberSaveable { mutableStateOf<FlightPreview?>(null) }
+    val now = preview?.instant ?: live
     var fresh by rememberSaveable { mutableStateOf(false) }
     var modified by rememberSaveable { mutableStateOf(false) }
     var serious by rememberSaveable { mutableStateOf(false) }
-    var picker by rememberSaveable { mutableStateOf(false) }
-    if (picker) FlightPicker(now, zone ?: java.time.ZoneOffset.UTC, { picker = false }) {
-        presetHours = null
-        preview = it.toEpochMilli()
-        picker = false
-    }
     var filter by rememberSaveable { mutableStateOf(NotamFilter.ALL) }
     var chosenSubject by rememberSaveable { mutableStateOf<NotamSubject?>(null) }
     var folded by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -227,20 +208,9 @@ private fun LoadedNotams(
         onCopy, onShare, onShowMap,
     ) {
         ChipRow {
-            FilterChip(preview == null, {
-                presetHours = null
-                preview = null
-            }, { Text("Now") })
-            for (hours in listOf(2, 6)) {
-                FilterChip(presetHours == hours, {
-                    presetHours = hours
-                    preview = Instant.now().plusSeconds(hours * 3600L).toEpochMilli()
-                }, { Text("+${hours}h") })
+            FlightTimeChips(preview, zone, customLabel = { NotamDisplay.time(it, zone, live) }) {
+                preview = it
             }
-            val custom = preview != null && presetHours == null
-            FilterChip(custom, { picker = true }, {
-                Text(if (custom) NotamDisplay.time(now, zone, live) else "Custom")
-            })
         }
         ChipRow {
             NotamFilter.entries.forEach { option ->
@@ -253,7 +223,6 @@ private fun LoadedNotams(
                             modified = false
                             serious = false
                             chosenSubject = null
-                            presetHours = null
                             preview = null
                             folded = emptySet()
                             onClearSearch()
@@ -546,36 +515,3 @@ private val facility = Regex("""\b(?:RWY|TWY) [A-Z0-9]+(?:/[A-Z0-9]+)*\b""")
 
 private fun NotamItem.displayStatus(at: Instant) =
     if (schedule != null && activity == null) "Check schedule" else NotamDisplay.status(this, at)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FlightPicker(at: Instant, zone: ZoneId, dismiss: () -> Unit, select: (Instant) -> Unit) {
-    val local = at.atZone(zone)
-    val date = rememberDatePickerState(initialSelectedDateMillis = local.toLocalDate().toEpochDay() * 86400000L)
-    val time = rememberTimePickerState(local.hour, local.minute, is24Hour = true)
-    var clock by rememberSaveable { mutableStateOf(false) }
-    if (!clock) {
-        DatePickerDialog(onDismissRequest = dismiss, confirmButton = {
-            TextButton(onClick = { clock = true }, enabled = date.selectedDateMillis != null) { Text("Next") }
-        }, dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } }) {
-            DatePicker(date)
-        }
-    } else {
-        val day = java.time.LocalDate.ofEpochDay(requireNotNull(date.selectedDateMillis) / 86400000L)
-        val chosen = day.atTime(time.hour, time.minute)
-        val offsets = zone.rules.getValidOffsets(chosen)
-        val instant = offsets.singleOrNull()?.let { chosen.toInstant(it) }
-        val valid = instant != null && instant.isAfter(Instant.now())
-        AlertDialog(onDismissRequest = dismiss, title = { Text("$day · ${zone.id}") },
-            text = {
-                Column {
-                    TimeInput(time)
-                    if (!valid) Text("Choose an unambiguous future time.")
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = valid, onClick = { instant?.let(select) }) { Text("Preview") }
-            },
-            dismissButton = { TextButton(onClick = { clock = false }) { Text("Back") } })
-    }
-}

@@ -21,44 +21,47 @@ package com.nadmm.airports.tfr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.utils.TimeUtils
-import kotlinx.coroutines.delay
+import java.time.ZoneId
 
-/** Share a single minute tick across the visible cards and update immediately on return. */
+/** Keep the preview identifiable even when the filters or the detail title scroll away. */
 @Composable
-internal fun rememberTfrTime(): State<Long> {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    return produceState(System.currentTimeMillis(), lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                value = System.currentTimeMillis()
-                delay(60_000 - value % 60_000)
-            }
+internal fun TfrPreviewBanner(activity: ActivityBase, at: Long) {
+    val colors = MaterialTheme.colorScheme
+    val zone = if (activity.prefShowLocalTime) ZoneId.systemDefault() else ZoneId.of("UTC")
+    Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_outline_access_time_24), null, Modifier.size(18.dp))
+            Text(previewLabel(at, zone), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

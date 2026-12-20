@@ -23,6 +23,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -133,11 +135,32 @@ internal class TfrFilters(
 }
 
 @Composable
-internal fun TfrFilterBar(filters: TfrFilters, choose: (TfrField, String?) -> Unit) {
+internal fun TfrFilterBar(
+    filters: TfrFilters?,
+    choose: (TfrField, String?) -> Unit,
+    timeChips: @Composable () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // On a landscape phone leave room for the map and its popup.
+        val controls = @Composable {
+            ChipRow(timeChips)
+            if (filters != null) FilterChoices(filters, choose)
+        }
+        if (maxWidth >= 640.dp) Row { controls() } else Column { controls() }
+    }
+}
+
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    ) { content() }
+}
+
+@Composable
+private fun FilterChoices(filters: TfrFilters, choose: (TfrField, String?) -> Unit) {
+    ChipRow {
         for (field in TfrField.entries) {
             val value = filters.selected[field]
             var expanded by remember { mutableStateOf(false) }

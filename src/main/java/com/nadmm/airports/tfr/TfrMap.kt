@@ -26,8 +26,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -137,7 +138,6 @@ internal fun TfrMap(
 @Composable
 private fun TfrPopup(activity: ActivityBase, pick: TfrPick, now: Long, open: (Tfr) -> Unit) {
     val pager = rememberPagerState(initialPage = pick.page) { pick.matches.size }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(pager.currentPage) { pick.page = pager.currentPage }
     Surface(
         modifier = Modifier
@@ -168,36 +168,51 @@ private fun TfrPopup(activity: ActivityBase, pick: TfrPick, now: Long, open: (Tf
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = OsmMaps.POPUP_BACKGROUND_ALPHA),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Column {
-            if (pager.pageCount > 1) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(enabled = pager.currentPage > 0, onClick = {
-                        scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
-                    }) {
-                        Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Previous TFR")
-                    }
-                    Text("${pager.currentPage + 1} of ${pager.pageCount}",
-                        Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelLarge)
-                    IconButton(enabled = pager.currentPage < pager.pageCount - 1, onClick = {
-                        scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-                    }) {
-                        Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Next TFR", Modifier.rotate(180f))
+        BoxWithConstraints {
+            // Stack the controls above the card only when it leaves room to read it.
+            val short = maxHeight < 160.dp && maxWidth >= 280.dp
+            val content = @Composable {
+                if (pager.pageCount > 1) OverlapControls(pager, short)
+                HorizontalPager(
+                    state = pager,
+                    // Measure the overlapping cards together so shorter notices don't move the arrows.
+                    beyondViewportPageCount = pick.matches.lastIndex,
+                    verticalAlignment = Alignment.Top,
+                ) { index ->
+                    val hit = pick.matches[index]
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        TfrCard(activity, hit.row, now, hit, containerColor = Color.Transparent) {
+                            open(hit.row.tfr)
+                        }
                     }
                 }
             }
-            HorizontalPager(
-                state = pager,
-                // Measure the overlapping cards together so shorter notices don't move the arrows.
-                beyondViewportPageCount = pick.matches.lastIndex,
-                verticalAlignment = Alignment.Top,
-            ) { index ->
-                val hit = pick.matches[index]
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TfrCard(activity, hit.row, now, hit, containerColor = Color.Transparent) {
-                        open(hit.row.tfr)
-                    }
-                }
+            if (short) Row(verticalAlignment = Alignment.CenterVertically) { content() }
+            else Column { content() }
+        }
+    }
+}
+
+@Composable
+private fun OverlapControls(pager: PagerState, short: Boolean) {
+    val scope = rememberCoroutineScope()
+    val count = "${pager.currentPage + 1} of ${pager.pageCount}"
+    Column(
+        modifier = if (short) Modifier else Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (short) Text(count, style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(enabled = pager.currentPage > 0, onClick = {
+                scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+            }) {
+                Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Previous TFR")
+            }
+            if (!short) Text(count, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelLarge)
+            IconButton(enabled = pager.currentPage < pager.pageCount - 1, onClick = {
+                scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+            }) {
+                Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Next TFR", Modifier.rotate(180f))
             }
         }
     }
