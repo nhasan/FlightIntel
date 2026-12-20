@@ -47,29 +47,37 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
-import com.nadmm.airports.databinding.TfrFiltersBinding
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.composeView
+import com.nadmm.airports.ui.filterBarOffset
+import com.nadmm.airports.ui.rememberFilterBarScroll
+import com.nadmm.airports.ui.revealFraction
 import kotlinx.coroutines.launch
 
 /** The drawer and Airport Info open the same tabs with different search scopes. */
@@ -114,11 +122,25 @@ class TfrListFragment : FragmentBase() {
         val pager = rememberPagerState { 2 }
         val scope = rememberCoroutineScope()
         val scroll = rememberLazyListState()
+        val filterScroll = rememberFilterBarScroll(scroll)
         val now by rememberTfrTime()
         LaunchedEffect(now) { model.updateTime(now) }
         val rows = state.rows
         val airport = model.airport
-        var visible by remember(rows) { mutableStateOf(rows.orEmpty()) }
+        val filterState = remember(airport) {
+            if (airport == null) TfrFilterState(PreferenceManager.getDefaultSharedPreferences(applicationContext))
+            else null
+        }
+        val filters = remember(rows, now, filterState?.selected) {
+            if (filterState == null || rows.isNullOrEmpty()) null
+            else TfrFilters(rows, now, filterState.selected)
+        }
+        val visible = filters?.visible ?: rows.orEmpty()
+        val chooseFilter: (TfrField, String?) -> Unit = { field, value ->
+            filterState?.choose(field, value)
+            model.mapState.reset()
+            scroll.requestScrollToItem(0)
+        }
         val range = "within $TFR_RADIUS_NM NM"
         LaunchedEffect(rows, visible, state.failed) {
             val count = "${visible.size} ${if (visible.size == 1) "TFR" else "TFRs"}"
@@ -130,69 +152,74 @@ class TfrListFragment : FragmentBase() {
                 else -> "$count found"
             })
         }
-        Column(Modifier.fillMaxSize().windowInsetsPadding(
+        var filterHeight by remember { mutableIntStateOf(0) }
+        val height = if (filters == null) 0 else filterHeight
+        val inset = with(LocalDensity.current) { height.toDp() }
+        val reveal by filterScroll.revealFraction(keepVisible = pager.currentPage == 1)
+        // The list scrolls through its top padding. Move the controls together over
+        // that space so neither a reversal nor a tab change resizes the list.
+        fun offset() = scroll.filterBarOffset(height.toFloat(), reveal)
+
+        Box(Modifier.fillMaxSize().windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-        )) {
-            PrimaryTabRow(selectedTabIndex = pager.currentPage) {
-                listOf("List", "Map").forEachIndexed { index, title ->
-                    Tab(
-                        selected = pager.currentPage == index,
-                        onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                        text = { Text(title) },
-                    )
+        ).clipToBounds()) {
+            Column {
+                Column(Modifier.zIndex(1f).graphicsLayer { translationY = height + offset() }) {
+                    PrimaryTabRow(selectedTabIndex = pager.currentPage) {
+                        listOf("List", "Map").forEachIndexed { index, title ->
+                            Tab(
+                                selected = pager.currentPage == index,
+                                onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                                text = { Text(title) },
+                            )
+                        }
+                    }
+                    state.cachedAt?.let { TfrCacheWarning(activityBase, it) }
+                }
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    // Keep horizontal gestures on Map available for panning and paging through overlaps.
+                    userScrollEnabled = pager.settledPage == 0,
+                ) { page ->
+                    when {
+                        rows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (state.loading) CircularProgressIndicator()
+                            else Text("Couldn't load TFRs. Tap Refresh to try again.")
+                        }
+                        page == 1 -> Box(Modifier.fillMaxSize().padding(top = inset),
+                            contentAlignment = Alignment.Center) {
+                            TfrMap(activityBase, visible, airport, model.location, model.mapState, now, ::open)
+                            if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                        }
+                        else -> PullToRefreshBox(state.loading, model::refresh, Modifier.fillMaxSize()) {
+                            LazyColumn(
+                                state = scroll,
+                                modifier = Modifier.fillMaxSize().nestedScroll(filterScroll),
+                                contentPadding = PaddingValues(8.dp, inset + 8.dp, 8.dp, 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (visible.isEmpty()) item {
+                                    val message = when {
+                                        rows.isEmpty() && state.failed -> "No matching TFRs in the saved data"
+                                        airport != null -> "No TFRs $range of $airport"
+                                        rows.isEmpty() -> "No TFRs found"
+                                        else -> "No TFRs match the filters"
+                                    }
+                                    Text(message, Modifier.padding(16.dp))
+                                }
+                                items(visible) { row ->
+                                    TfrCard(activityBase, row, now) { open(row.tfr) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            if (airport == null && !rows.isNullOrEmpty()) key(rows) {
-                AndroidView(
-                    factory = {
-                        val binding = TfrFiltersBinding.inflate(layoutInflater)
-                        val filters = TfrFilters(binding, rows) { matches ->
-                            model.mapState.reset()
-                            visible = matches
-                        }
-                        visible = filters.matching()
-                        binding.root
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            state.cachedAt?.let { TfrCacheWarning(activityBase, it) }
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.fillMaxSize(),
-                // Keep horizontal gestures on Map available for panning and paging through overlaps.
-                userScrollEnabled = pager.settledPage == 0,
-            ) { page ->
-                when {
-                    rows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (state.loading) CircularProgressIndicator()
-                        else Text("Couldn't load TFRs. Tap Refresh to try again.")
-                    }
-                    page == 1 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        TfrMap(activityBase, visible, airport, model.location, model.mapState, now, ::open)
-                        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
-                    }
-                    else -> PullToRefreshBox(state.loading, model::refresh, Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            state = scroll,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (visible.isEmpty()) item {
-                                val message = when {
-                                    rows.isEmpty() && state.failed -> "No matching TFRs in the saved data"
-                                    airport != null -> "No TFRs $range of $airport"
-                                    rows.isEmpty() -> "No TFRs found"
-                                    else -> "No TFRs match the filters"
-                                }
-                                Text(message, Modifier.padding(16.dp))
-                            }
-                            items(visible) { row ->
-                                TfrCard(activityBase, row, now) { open(row.tfr) }
-                            }
-                        }
-                    }
+            if (filters != null) {
+                Surface(Modifier.onSizeChanged { filterHeight = it.height }
+                    .graphicsLayer { translationY = offset() }) {
+                    TfrFilterBar(filters, chooseFilter)
                 }
             }
         }

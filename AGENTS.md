@@ -60,6 +60,7 @@ section of `docs/airports.md` for the user-facing behavior.
   the top, reveal after 24 dp of net downward travel and hide again after 36 dp
   upward. Observe consumed vertical movement without consuming it. Cancel
   small reversals, ignore overscroll and horizontal motion, and reset at the top.
+  Share this behavior with TFRs through `ui/FilterBarScroll.kt`.
 - The first successful visit establishes a baseline. **New** means an unseen
   identifier. **Modified** means the same identifier with changed published
   content, excluding timestamp-only updates. Selecting both matches either.
@@ -181,6 +182,14 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   fix on open and refresh with existing permissions. Keep the most recently
   modified order and omit distances when location is unavailable. Preserve
   distances and order through filters. Airport results stay airport-relative.
+- Put the nationwide filters above the **List** and **Map** tabs. On the
+  list use the shared NOTAM scroll behavior, keeping the tabs and any saved
+  data warning visible. Keep the filters visible while panning the map.
+  Share State, Center, Type and Status across both tabs. Offer only **All**,
+  **Active** and **Upcoming** in Status. Include **Check schedule** notices
+  under All and keep their warnings. Match the status on each notice's
+  card and update it every minute. Keep saved nationwide choices out of
+  nearby airport results.
 - Use `TfrCard` for both lists and map popups. Tapping a card opens details.
   Show distance in NM and magnetic direction using `GeoUtils` at the device
   or selected airport. Keep map geometry and published radials unchanged.
@@ -251,9 +260,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   temporary network changes after offline tests. Exercise the actual
   interaction and report what was verified on hardware, in the emulator
   or only in tests.
-- For NOTAM scrolling, use a long list such as SFO. Check small reversals,
-  deliberate swipes in both directions, sideways chip scrolling, returning
-  to the top and pull-to-refresh. See `NotamFilterScrollTest.kt`.
+- Check filter scrolling with a long NOTAM list such as SFO and with the
+  nationwide TFR list. Test small reversals, deliberate swipes in both
+  directions, sideways chip scrolling, returning to the top and
+  pull-to-refresh. See `ui/FilterBarScrollTest.kt`.
 - For TFR changes, check both nationwide and nearby results. Exercise long
   instructions, exclusions, notices without map data, scrolling and map
   panning. Check overlapping notices, popup dismissal and rotation. Compare

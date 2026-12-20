@@ -20,8 +20,6 @@
 package com.nadmm.airports.notams
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -73,19 +71,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -95,6 +87,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Note
+import com.nadmm.airports.ui.rememberFilterBarScroll
+import com.nadmm.airports.ui.scrollingFilterBar
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -299,34 +293,6 @@ private fun ChipRow(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** Observe actual list travel without consuming any of it or counting overscroll. */
-internal class NotamFilterScroll(
-    private val revealPx: Float,
-    private val hidePx: Float,
-) : NestedScrollConnection {
-    var revealed by mutableStateOf(false)
-        private set
-    private var travel = 0f
-
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        // Measure from the furthest point reached. Small reversals cancel out.
-        val towardToggle = if (revealed) -consumed.y else consumed.y
-        travel = (travel + towardToggle).coerceAtLeast(0f)
-        val threshold = if (revealed) hidePx else revealPx
-        if (travel >= threshold) {
-            revealed = !revealed
-            travel = 0f
-        }
-        return Offset.Zero
-    }
-
-    fun resetAtTop() {
-        // At the top the header is already visible and should move with the list.
-        revealed = false
-        travel = 0f
-    }
-}
-
 /** The NOTAMs below the filter chips, by subject */
 @Composable
 private fun NotamList(
@@ -345,16 +311,7 @@ private fun NotamList(
 ) {
     val padding = dimensionResource(R.dimen.item_padding)
     val listState = rememberLazyListState()
-    val density = LocalDensity.current
-    val filterScroll = remember(density) {
-        with(density) { NotamFilterScroll(revealPx = 24.dp.toPx(), hidePx = 36.dp.toPx()) }
-    }
-    LaunchedEffect(listState, filterScroll) {
-        snapshotFlow { listState.canScrollBackward }.collect { scrolled ->
-            if (!scrolled) filterScroll.resetAtTop()
-            onScrolledDown(scrolled)
-        }
-    }
+    val filterScroll = rememberFilterBarScroll(listState, onScrolledDown)
     LazyColumn(
         Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()).nestedScroll(filterScroll),
         state = listState,
@@ -366,27 +323,7 @@ private fun NotamList(
                 Note("Couldn't refresh: $it", Modifier.padding(horizontal = padding, vertical = 8.dp))
             }
         }
-        stickyHeader(key = "controls") { index ->
-            val reveal by animateFloatAsState(
-                targetValue = if (filterScroll.revealed) 1f else 0f,
-                animationSpec = tween(150),
-                label = "Reveal NOTAM filters",
-            )
-            Surface(
-                Modifier.fillMaxWidth().graphicsLayer {
-                    // Follow the list until the bar clears the top. Reverse direction
-                    // anywhere in the list to bring it back over the cards.
-                    val distance = when {
-                        listState.firstVisibleItemIndex < index -> 0f
-                        listState.firstVisibleItemIndex == index -> listState.firstVisibleItemScrollOffset.toFloat()
-                        else -> size.height
-                    }
-                    translationY = -minOf(distance, size.height * (1f - reveal))
-                },
-            ) {
-                Column { controls() }
-            }
-        }
+        scrollingFilterBar(listState, filterScroll, controls)
         if (groups.isEmpty()) {
             item(key = "none") {
                 Note(
