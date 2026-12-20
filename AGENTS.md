@@ -281,8 +281,15 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Show **Starts in** until the next window. Use the same `expirationLabel`
   as NOTAMs for **Ends in** when the current uninterrupted interval ends
   in less than 30 days. Show a known end even when the start is missing.
-- Expand operating restrictions by default. Give each affected area its
-  own card with its altitude, effective dates and all applicable windows.
+- Expand **Operating restrictions** by default. Keep the published general
+  restriction and show the FAA's instructions in order. If the instructions
+  are missing or blank, decode the notice with `NotamPlainLanguage.decode`
+  even when a general restriction is present. In this fallback only, omit
+  the matching leading `!FDC` number and the opening heading through
+  `...` when present. Preserve later references, state codes in headings,
+  acronyms in parentheses and website addresses.
+- Give each affected area its own card with its altitude, effective dates
+  and all applicable windows.
   Keep circle centers, radii and exclusions visible when boundary details
   are collapsed. Preserve point and arc order and close each polygon once.
 - Start **Original TFR text** collapsed. Keep the full text selectable

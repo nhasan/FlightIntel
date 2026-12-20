@@ -73,10 +73,7 @@ internal fun TfrDetailScreen(
     onShare: (String) -> Unit,
 ) {
     val schedules = remember(tfr) { tfr.schedules() }
-    val restrictions = remember(tfr) {
-        (listOf(tfr.restriction) + tfr.instructions).mapNotNull { it.noticeText() }
-    }
-    val original = remember(tfr) { tfr.text.noticeText() }
+    (val restrictions, val original) = remember(tfr) { TfrDetailText(tfr) }
     val metadata = remember(tfr, activity.prefShowLocalTime) { metadata(activity, tfr) }
     LazyColumn(
         Modifier.fillMaxSize(),
