@@ -80,19 +80,20 @@ private val tfrIdentifiers = Regex(
 )
 
 private fun String.decodeNotice(notamId: String?): String? {
-    val heading = fdcHeading.find(this)?.takeIf { it.groupValues[1] == notamId }
-    val body = if (heading == null) this else drop(heading.value.length)
+    val notice = joinTfrParts(notamId)
+    // A remaining footer means the transmission could not be joined. Keep its first part label too.
+    val heading = fdcHeading.find(notice)?.takeIf { it.groupValues[1] == notamId && "END PART" !in notice }
+    val body = if (heading == null) notice else notice.drop(heading.value.length)
     return body.takeIf { it.isNotBlank() }?.let { NotamPlainLanguage.decode(it, tfrIdentifiers) }
 }
 
 internal class TfrDetailText(tfr: Tfr) {
     val original = tfr.text.noticeText()
+    private val instructions = tfr.instructions.mapNotNull { it.noticeText() }
+    val restrictions = listOfNotNull(tfr.restriction.noticeText()) + instructions
 
     // A general restriction can be present even when the instructions exist only in the NOTAM.
-    val restrictions = listOfNotNull(tfr.restriction.noticeText()) +
-        tfr.instructions.mapNotNull { it.noticeText() }.ifEmpty {
-            listOfNotNull(original?.decodeNotice(tfr.notamId))
-        }
+    val decoded = if (instructions.isEmpty()) original?.decodeNotice(tfr.notamId) else null
 }
 
 internal val TfrAreaPart.circle: TfrVertex?

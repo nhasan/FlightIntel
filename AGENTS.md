@@ -16,7 +16,11 @@ Keep credentials and machine-specific settings outside Git.
 ## Kotlin and Android UI
 
 Always use idiomatic Kotlin 2.5.0 for new and modified Kotlin code, including tests.
-Prefer Kotlin 2.5.0 language and standard library features wherever applicable.
+Use Kotlin 2.5.0 language and standard library features wherever applicable.
+Use square brackets for position-based destructuring in declarations, loops
+and lambdas, for example `val [id, center] = match.destructured`. Use parentheses with
+individual `val` declarations for name-based destructuring, as in
+`(val restrictions, val original) = details`.
 See `NotamViewModel.kt` and `NotamSeenStore.kt` for destructuring examples.
 
 Always build new screens with Jetpack Compose and Material 3 components and
@@ -288,6 +292,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   the matching leading `!FDC` number and the opening heading through
   `...` when present. Preserve later references, state codes in headings,
   acronyms in parentheses and website addresses.
+- In the decoded fallback, separate section headings, numbered or lettered
+  items and long paragraphs. Preserve published labels and citations. Join
+  multipart notices only when the ID, center, order, totals, end markers and
+  validity times agree. Remove a repeated subject only when it is recognized
+  and identical across all parts. Keep uncertain wording intact.
 - Give each affected area its own card with its altitude, effective dates
   and all applicable windows.
   Keep circle centers, radii and exclusions visible when boundary details
