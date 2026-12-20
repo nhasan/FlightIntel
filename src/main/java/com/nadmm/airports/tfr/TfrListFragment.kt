@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
+import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.NoticeSearchField
@@ -154,14 +156,14 @@ class TfrListFragment : FragmentBase() {
             if (airport == null) TfrFilterState(PreferenceManager.getDefaultSharedPreferences(applicationContext))
             else null
         }
-        val searched = remember(rows, appliedTerm) { rows?.matchingText(appliedTerm) }
-        val filters = remember(searched, now, filterState?.selected) {
-            if (filterState == null || searched == null) null
-            else TfrFilters(searched, now, filterState.selected)
+        // The next visit has a new baseline, so change filters only live for this visit.
+        var changes by rememberSaveable { mutableStateOf(emptySet<NotamChange>()) }
+        val searched = remember(rows, appliedTerm) { rows.orEmpty().matchingText(appliedTerm) }
+        val filters = remember(searched, now, filterState?.selected, changes) {
+            TfrFilters(searched, now, filterState?.selected.orEmpty(), changes)
         }
-        val visible = filters?.visible ?: searched.orEmpty()
-        val chooseFilter: (TfrField, String?) -> Unit = { field, value ->
-            filterState?.choose(field, value)
+        val visible = filters.visible
+        fun resetResults() {
             model.mapState.reset()
             scroll.requestScrollToItem(0)
         }
@@ -170,7 +172,7 @@ class TfrListFragment : FragmentBase() {
             rows.isNullOrEmpty() && state.failed -> "No matching TFRs in the saved data"
             !rows.isNullOrEmpty() -> when {
                 appliedTerm.isEmpty() -> "No TFRs match the filters"
-                searched.isNullOrEmpty() -> "No TFRs match your search"
+                searched.isEmpty() -> "No TFRs match your search"
                 else -> "No TFRs match your search and filters"
             }
             preview != null -> "No matching TFRs in this preview. New notices may be published later."
@@ -253,7 +255,20 @@ class TfrListFragment : FragmentBase() {
                 Surface(Modifier.onSizeChanged { filterHeight = it.height }
                     .graphicsLayer { translationY = offset() }) {
                     val zone = if (activityBase.prefShowLocalTime) ZoneId.systemDefault() else null
-                    FlightTimeChips(preview, zone, layout = { TfrFilterBar(filters, chooseFilter, it) }) {
+                    FlightTimeChips(preview, zone, layout = { chips ->
+                        TfrFilterBar(
+                            filters, nationwide = filterState != null, hasChanges = state.hasChanges,
+                            choose = { field, value ->
+                                filterState?.choose(field, value)
+                                resetResults()
+                            },
+                            onChanges = {
+                                changes = it
+                                resetResults()
+                            },
+                            timeChips = chips,
+                        )
+                    }) {
                         model.selectTime(it)
                         scroll.requestScrollToItem(0)
                     }

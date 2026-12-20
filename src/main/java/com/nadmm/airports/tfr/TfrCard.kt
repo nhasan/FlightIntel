@@ -44,7 +44,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
+import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.NoticeChangeBadge
 import com.nadmm.airports.utils.TimeUtils
 import java.time.ZoneId
 
@@ -103,7 +105,7 @@ internal fun TfrCard(
             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            TfrHeader(tfr, schedules.timingAt(now), now, compact = true)
+            TfrHeader(tfr, schedules.timingAt(now), now, compact = true, change = row.change)
             row.distance?.let {
                 Text(it, style = typography.titleSmall, color = colors.primary)
             }
@@ -150,7 +152,9 @@ private fun Badge(text: String, background: Color, foreground: Color, compact: B
 }
 
 @Composable
-internal fun TfrHeader(tfr: Tfr, timing: TfrTiming, now: Long, compact: Boolean = false) {
+internal fun TfrHeader(
+    tfr: Tfr, timing: TfrTiming, now: Long, compact: Boolean = false, change: NotamChange? = null,
+) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     FlowRow(
@@ -161,6 +165,7 @@ internal fun TfrHeader(tfr: Tfr, timing: TfrTiming, now: Long, compact: Boolean 
         tfr.notamId?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = if (compact) typography.titleMedium else typography.titleLarge)
         }
+        NoticeChangeBadge(change, compact)
         StatusBadge(timing.status, compact)
         tfr.type?.takeIf { it.isNotBlank() }?.let {
             Badge(it, colors.secondaryContainer, colors.onSecondaryContainer, compact)

@@ -80,7 +80,8 @@ section of `docs/airports.md` for the user-facing behavior.
   content, excluding timestamp-only updates. Selecting both matches either.
   Keep the comparison fixed across refreshes. Only successful loads update
   the next visit's history. Separate airports and navaids and expire history
-  after 30 days of inactivity.
+  after 30 days of inactivity. Share the badge and filter chip styling with
+  TFRs through `ui/NoticeChanges.kt`.
 - On refresh failure, keep the last readable notices and their fetch time
   visible with a warning. Distinguish an empty feed from no matching results.
 
@@ -212,6 +213,17 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Dismiss the keyboard on tab changes. Keep the query through refresh,
   rotation and details. Closing search clears only the query. Start each
   new visit without one.
+- Apply the NOTAM **New** and **Modified** rules to TFR list cards and map
+  popups. Store nationwide history and each airport's 50 NM history under
+  separate keys in `tfrs_seen`. Opening Airport Info only checks the count.
+  Compare the published notice, including times, boundaries and altitudes,
+  before applying search, filters or a time preview. Ignore clock ticks,
+  distance, feed timestamps and whitespace changes. Failed refreshes must
+  never advance history.
+- Show **Since last visit** when there are changes or a change filter is
+  selected. Count each kind independently with the other filters applied.
+  Selecting both shows their union. Clear these selections on a new visit
+  and leave the saved nationwide filters alone.
 - Share **Now**, **+2h**, **+6h** and **Custom** with NOTAMs through
   `ui/FlightTimeChips.kt`. Offer time preview above the tabs in both TFR
   views. Presets capture a fixed instant. Use UTC or the device's local

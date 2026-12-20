@@ -246,12 +246,11 @@ class NotamDisplayTest {
     @Test
     fun changeFilters() {
         val states = listOf(NotamChange.NEW, NotamChange.MODIFIED, null)
-        fun selected(fresh: Boolean, modified: Boolean) =
-            states.filter { NotamDisplay.matchesChange(it, fresh, modified) }
-        assertEquals(states, selected(false, false))
-        assertEquals(listOf(NotamChange.NEW), selected(true, false))
-        assertEquals(listOf(NotamChange.MODIFIED), selected(false, true))
-        assertEquals(listOf(NotamChange.NEW, NotamChange.MODIFIED), selected(true, true))
+        fun selected(vararg changes: NotamChange) = states.filter(changes.toSet()::matchesChange)
+        assertEquals(states, selected())
+        assertEquals(listOf(NotamChange.NEW), selected(NotamChange.NEW))
+        assertEquals(listOf(NotamChange.MODIFIED), selected(NotamChange.MODIFIED))
+        assertEquals(NotamChange.entries, selected(NotamChange.NEW, NotamChange.MODIFIED))
     }
 
     @Test

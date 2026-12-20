@@ -74,8 +74,9 @@ internal class NotamVisit(
     }
 }
 
-internal class NotamSeenStore(context: Context) {
-    private val prefs = context.getSharedPreferences("notams_seen", Context.MODE_PRIVATE)
+/** TFRs are also keyed by NOTAM number, but keep their own history. */
+internal class NotamSeenStore(context: Context, file: String = "notams_seen") {
+    private val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
     private val retention = 30.days.inWholeMilliseconds
 
     fun visit(location: String): NotamVisit {
