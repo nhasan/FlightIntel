@@ -24,6 +24,7 @@ import android.os.IBinder
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.utils.downloadedPath
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.zip.GZIPInputStream
@@ -56,7 +57,7 @@ class LibraryService : CoroutineIntentService("library") {
                 val dir = getCategoryDir(category)
                 if (dir != null) cleanupBooks(dir, books)
                 for (book in books) {
-                    sendResult(ACTION_CHECK_BOOKS, category, book, dir?.resolve(book))
+                    sendResult(ACTION_CHECK_BOOKS, category, book, downloadedPath(dir, book))
                 }
             }
         }
@@ -65,9 +66,8 @@ class LibraryService : CoroutineIntentService("library") {
     private suspend fun getBook(intent: Intent) {
         intent.getStringExtra(CATEGORY)?.let { category ->
             intent.getStringExtra(BOOK_NAME)?.let { book ->
-                val pdfFile = getCategoryDir(category)?.resolve(book)
-                if (pdfFile != null && !pdfFile.exists()) fetch(category, pdfFile)
-                sendResult(ACTION_GET_BOOK, category, book, pdfFile)
+                val path = downloadedPath(getCategoryDir(category), book) { fetch(category, book, it) }
+                sendResult(ACTION_GET_BOOK, category, book, path)
             }
         }
     }
@@ -81,21 +81,22 @@ class LibraryService : CoroutineIntentService("library") {
                     return
                 }
                 pdfFile.delete()
-                sendResult(ACTION_CHECK_BOOKS, category, book, pdfFile)
+                sendResult(ACTION_CHECK_BOOKS, category, book, null)
             }
         }
     }
 
-    private suspend fun fetch(category: String, pdfFile: File): Boolean {
+    /** Downloads [book] into [file], reporting progress under the book's own name */
+    private fun fetch(category: String, book: String, file: File): Boolean {
         try {
             val result = Bundle().apply {
                 putString(ACTION, ACTION_DOWNLOAD_PROGRESS)
-                putString(NetworkUtils.CONTENT_NAME, pdfFile.name)
+                putString(NetworkUtils.CONTENT_NAME, book)
             }
-            val path = LIBRARY_PATH + "/" + category + "/" + pdfFile.name + ".gz"
+            val path = "$LIBRARY_PATH/$category/$book.gz"
             return NetworkUtils.doHttpsGet1(
                 this, LIBRARY_HOST, path, null,
-                pdfFile, GZIPInputStream::class.java, ::progress, result
+                file, GZIPInputStream::class.java, ::progress, result
             )
         } catch (e: Exception) {
             UiUtils.showToast(this, e.message)
@@ -113,12 +114,12 @@ class LibraryService : CoroutineIntentService("library") {
         runBlocking { Events.post(progressResult) }
     }
 
-    private suspend fun sendResult(action: String, category: String, book: String, pdfFile: File?) {
+    private suspend fun sendResult(action: String, category: String, book: String, pdfPath: String?) {
         val result = Result(
             action = action,
             category = category,
             bookName = book,
-            pdfPath = pdfFile?.takeIf { it.isFile && it.canRead() }?.absolutePath
+            pdfPath = pdfPath
         )
         Events.post(result)
     }

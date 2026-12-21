@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.aeronav
 
+import com.nadmm.airports.utils.downloadedPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,7 +37,7 @@ class ChartFilesTest {
         for (root in listOf(null, folder.newFile(), folder.root.resolve("missing"))) {
             val cycle = chartCycleDirectory(root, "2612")
             assertNull(cycle)
-            assertNull(chartPath(cycle, "page.pdf") { error("No storage") })
+            assertNull(downloadedPath(cycle, "page.pdf") { error("No storage") })
             assertNull(classBGraphicPath(root, "SFO.pdf") { error("No storage") })
         }
     }
@@ -45,14 +46,14 @@ class ChartFilesTest {
     fun failedAndEmptyDownloadsDoNotReachTheViewerOrPoisonTheRetry() {
         val cycle = requireNotNull(chartCycleDirectory(folder.root, "2612"))
         val file = cycle.resolve("page.pdf")
-        assertNull(chartPath(cycle, file.name) { it.writeText("partial"); false })
-        assertNull(chartPath(cycle, file.name) { it.createNewFile() })
-        assertNull(chartPath(cycle, file.name))
+        assertNull(downloadedPath(cycle, file.name) { it.writeText("partial"); false })
+        assertNull(downloadedPath(cycle, file.name) { it.createNewFile() })
+        assertNull(downloadedPath(cycle, file.name))
         assertTrue(cycle.listFiles()!!.isEmpty())
 
-        val path = chartPath(cycle, file.name) { it.writeText("complete"); true }
+        val path = downloadedPath(cycle, file.name) { it.writeText("complete"); true }
         assertEquals(file.absolutePath, path)
-        assertEquals(path, chartPath(cycle, file.name) { error("Already downloaded") })
+        assertEquals(path, downloadedPath(cycle, file.name) { error("Already downloaded") })
         assertEquals("complete", file.readText())
     }
 

@@ -23,6 +23,7 @@ import android.text.format.DateUtils
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.ClassBUtils
 import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.utils.downloadedPath
 import java.io.File
 
 class ClassBService : AeroNavService("classb") {
@@ -59,5 +60,5 @@ internal fun classBGraphicPath(
             if (!file.delete() && file.name == name) return null
         }
     }
-    return chartPath(directory, name, download)
+    return downloadedPath(directory, name, download)
 }

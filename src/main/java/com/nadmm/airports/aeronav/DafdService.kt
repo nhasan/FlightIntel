@@ -20,6 +20,7 @@ package com.nadmm.airports.aeronav
 
 import android.content.Intent
 import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.utils.downloadedPath
 
 class DafdService : AeroNavService("dafd") {
 
@@ -31,9 +32,9 @@ class DafdService : AeroNavService("dafd") {
         val dir = getCycleDir(cycle)
         val path = if (action == ACTION_GET_AFD) {
             if (dir == null) UiUtils.showToast(this, "Chart Supplement storage is unavailable")
-            chartPath(dir, name) { fetch("/afd/$cycle/$name", it) }
+            downloadedPath(dir, name) { fetch("/afd/$cycle/$name", it) }
         } else {
-            chartPath(dir, name)
+            downloadedPath(dir, name)
         }
         Events.post(Result(action, path.orEmpty()))
     }

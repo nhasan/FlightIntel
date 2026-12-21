@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the app cache, so a share while shared storage is unavailable can't affect filepaths.xml -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

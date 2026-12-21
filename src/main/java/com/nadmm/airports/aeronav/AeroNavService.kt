@@ -62,19 +62,3 @@ internal fun chartCycleDirectory(root: File?, cycle: String): File? {
     root.listFiles()?.filter { it != dir }?.forEach(FileUtils::removeDir)
     return dir
 }
-
-/** Only a complete download or an existing, readable PDF can be passed to FileProvider. */
-internal fun chartPath(directory: File?, name: String, download: ((File) -> Boolean)? = null): String? {
-    if (directory == null || !directory.isDirectory) return null
-    val file = directory.resolve(name)
-    if (!file.isFile || file.length() == 0L) {
-        if (download == null) return null
-        val temp = directory.resolve("$name.part")
-        try {
-            if (!download(temp) || temp.length() == 0L || !temp.renameTo(file)) return null
-        } finally {
-            temp.delete()
-        }
-    }
-    return file.absolutePath.takeIf { file.canRead() }
-}

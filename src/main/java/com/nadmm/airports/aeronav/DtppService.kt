@@ -21,6 +21,7 @@ package com.nadmm.airports.aeronav
 import android.content.Intent
 import android.os.IBinder
 import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.utils.downloadedPath
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -63,9 +64,9 @@ class DtppService : AeroNavService("dtpp") {
             if (stopping.remove(tppVolume)) break
             val folder = if (pdfName == "legendAD.pdf" || pdfName == "frntmatter.pdf") cycleDir else dir
             val path = if (download) {
-                chartPath(folder, pdfName) { fetch("/d-tpp/$tppCycle/$pdfName", it) }
+                downloadedPath(folder, pdfName) { fetch("/d-tpp/$tppCycle/$pdfName", it) }
             } else {
-                chartPath(folder, pdfName)
+                downloadedPath(folder, pdfName)
             }
 
             Events.post(Result(
