@@ -191,9 +191,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
     val prefAlwaysShowNearby: Boolean
         get() = mPreferences.getBoolean(PreferencesActivity.KEY_ALWAYS_SHOW_NEARBY, false)
 
-    val prefAlertsEnabled: Boolean
-        get() = mPreferences.getBoolean(PreferencesActivity.KEY_FCM_ENABLE, false)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         mPreferences = PreferenceManager.getDefaultSharedPreferences(this)
 

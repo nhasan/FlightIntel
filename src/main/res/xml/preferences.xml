@@ -66,12 +66,6 @@
     </PreferenceCategory>
     <PreferenceCategory android:title="Miscellaneous">
         <SwitchPreferenceCompat
-            android:key="fcm_enable"
-            android:title="Enable app messages"
-            android:summaryOn="Display messages from application"
-            android:summaryOff="Suppress messages from application"
-            android:defaultValue="true" />
-        <SwitchPreferenceCompat
             android:key="auto_download_on_3G"
             android:title="Use mobile data freely"
             android:summaryOn="Do not ask before using mobile data"
