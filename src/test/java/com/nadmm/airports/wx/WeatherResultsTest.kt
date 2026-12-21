@@ -1,0 +1,125 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.wx
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WeatherResultsTest {
+    private val first = WeatherStation(
+        id = "KAAA", name = "Zulu", location = "Example, CA", sensor = "ASOS", elevationFeet = 100,
+        frequency = "120.000", phone = "", declination = -11f, distance = 8.2f, bearing = 103f,
+    )
+    private val second = first.copy(id = "KBBB", name = "alpha", sensor = "AWOS-3PT", distance = 14.2f)
+    private val third = first.copy(id = "KCCC", name = "Bravo", sensor = "AWOS-AV", distance = 1.05f)
+    private val fourth = first.copy(id = "KDDD", name = "Delta", sensor = "ASOS/AWOS", distance = null, bearing = null)
+    private val stations = listOf(first, second, third, fourth)
+    private val reports = mapOf(
+        first.id to report("VFR", 4000),
+        second.id to report("IFR", 9000),
+        third.id to report("VFR", 1000),
+    )
+
+    private fun report(category: String, time: Long) =
+        StationReport(Metar(isValid = true, flightCategory = category, observationTime = time), ReportStatus.AVAILABLE)
+
+    private fun sortedBy(order: WeatherOrder) =
+        WeatherResults(stations, reports, order).rows.map { it.station }
+
+    @Test fun sortByDistanceOrNameUsesStableTieBreaks() {
+        assertEquals(listOf(third, first, second, fourth), sortedBy(WeatherOrder.DISTANCE))
+        assertEquals(listOf(second, third, fourth, first), sortedBy(WeatherOrder.NAME))
+        val same = stations.reversed().map { it.copy(distance = 12f, name = "Same") }
+        val results = WeatherResults(same, reports, WeatherOrder.DISTANCE)
+        assertEquals(stations.map { it.id }, results.rows.map { it.station.id })
+    }
+
+    @Test fun latestObservationKeepsMissingTimesLast() {
+        assertEquals(listOf(second, first, third, fourth), sortedBy(WeatherOrder.LATEST))
+    }
+
+    @Test fun flightCategoryPutsMostRestrictiveFirstAndUnknownLast() {
+        val lifr = first.copy(id = "KEEE", distance = 50f)
+        val mvfr = first.copy(id = "KFFF", distance = 24f)
+        val unknown = first.copy(id = "KGGG", distance = 0.5f)
+        val observations = reports + mapOf(
+            lifr.id to report("LIFR", 1000).copy(status = ReportStatus.FAILED),
+            mvfr.id to report("MVFR", 2000),
+            unknown.id to report("UNKN", 3000),
+        )
+        val results = WeatherResults(
+            stations + listOf(unknown, mvfr, lifr), observations, WeatherOrder.CATEGORY,
+        )
+        assertEquals(listOf(lifr, second, mvfr, third, first, unknown, fourth), results.rows.map { it.station })
+    }
+
+    @Test fun categoryTiesUseDistanceThenNameEvenWithoutLocation() {
+        val selected = WeatherOrder.CATEGORY
+        val nearby = listOf(first.copy(distance = 1f), third)
+        val favorites = nearby.map { it.copy(distance = null, bearing = null) }
+        assertEquals(nearby, WeatherResults(nearby, reports, selected).rows.map { it.station })
+        assertEquals(favorites.reversed(), WeatherResults(favorites, reports, selected).rows.map { it.station })
+    }
+
+    @Test fun everySortKeepsAllStationsAndTheSameRefreshIds() {
+        val ids = stations.map { it.id }
+        for (order in WeatherOrder.entries) {
+            val results = WeatherResults(stations, reports, order)
+            assertEquals(ids, results.ids)
+            assertEquals(ids.sorted(), results.rows.map { it.station.id }.sorted())
+        }
+    }
+
+    @Test fun exactSensorTypeRemainsInTheStationSubtitle() {
+        for (sensor in listOf("ASOS", "AWOS", "AWOS-3", "AWOS-3PT", "AWOS-AV", "ASOS/AWOS")) {
+            assertTrue(first.copy(sensor = sensor).subtitle.endsWith(sensor))
+        }
+    }
+
+    @Test fun locationIsOptionalAndCompactOnBothTabs() {
+        assertEquals("8.2 NM ESE · 103° M", first.position?.replace('\u00a0', ' '))
+        assertEquals("1.1 NM N · 009° M",
+            first.copy(distance = 1.06f, bearing = 9f).position?.replace('\u00a0', ' '))
+        assertNull(fourth.position)
+        assertNull(first.copy(bearing = null).position)
+        assertEquals("100 ft MSL", fourth.elevation?.replace('\u00a0', ' '))
+        assertNull(fourth.copy(elevationFeet = null).elevation)
+        val results = WeatherResults(listOf(fourth), emptyMap(), WeatherOrder.DISTANCE)
+        assertFalse(results.hasDistance)
+        assertEquals(WeatherOrder.NAME, results.order)
+        assertEquals(fourth, results.rows.single().station)
+    }
+
+    @Test fun missingReportsAreUnknownAndSavedOnesKeepTheirCategory() {
+        val old = reports.getValue(first.id).copy(status = ReportStatus.FAILED)
+        val failed = reports + (first.id to old)
+        val results = WeatherResults(stations, failed, WeatherOrder.CATEGORY)
+        assertTrue(results.failed)
+        assertTrue(results.hasSaved)
+        assertEquals(fourth, results.rows.last().station)
+        assertEquals(FlightCategory.UNKNOWN, results.rows.last().category)
+        assertEquals(FlightCategory.VFR, results.rows.single { it.station == first }.category)
+        for (category in FlightCategory.entries) assertEquals(category, FlightCategory.of(category.name))
+        assertEquals(FlightCategory.UNKNOWN, FlightCategory.of("UNKN"))
+    }
+}

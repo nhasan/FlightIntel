@@ -28,21 +28,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.utils.DataUtils
 
 @Composable
@@ -69,14 +67,7 @@ internal fun AirportCard(
                     // Keep the city against the next line even when the heart is taller than the text.
                     AirportHeading(airport, Modifier.weight(1f).align(Alignment.Bottom).padding(top = 8.dp))
                 }
-                IconToggleButton(checked = favorite, onCheckedChange = setFavorite) {
-                    Icon(
-                        painterResource(if (favorite) R.drawable.ic_outline_favorite_24
-                            else R.drawable.ic_outline_favorite_border_24),
-                        if (favorite) "Remove ${airport.code} from favorites" else "Add ${airport.code} to favorites",
-                        tint = if (favorite) colors.primary else colors.onSurfaceVariant,
-                    )
-                }
+                FavoriteButton(airport.code, favorite, setFavorite)
             }
             if (!wide) AirportFacts(airport, Modifier.padding(end = 8.dp, bottom = 8.dp))
         }

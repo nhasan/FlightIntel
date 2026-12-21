@@ -101,9 +101,10 @@ class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
         val type = result.type
         if (NoaaService.TYPE_TEXT == type) {
             val metar = getResultObject(result, Metar::class.java)
-            // A newer report, or the same one fetched again by a refresh, whose
-            // fetch time must show; a cached copy on returning to the tab is neither
-            if (metar.observationTime > lastMetar.observationTime
+            if (metar.stationId != arguments?.getString(NoaaService.STATION_ID)) return
+            // Show the first result even when no report is available. Keep a good
+            // report visible during a failed refresh or on returning to this tab.
+            if (!lastMetar.isValid || metar.observationTime > lastMetar.observationTime
                 || (metar.observationTime == lastMetar.observationTime
                     && metar.fetchTime > lastMetar.fetchTime)) {
                 lastMetar = metar
@@ -416,15 +417,17 @@ class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
 
     private fun getWindsDescription(metar: Metar): String {
         val s = StringBuilder()
-        if (metar.windDirDegrees == 0 && metar.windSpeedKnots == 0) {
+        if (metar.windSpeedKnots == 0) {
             s.append("Winds are calm")
         } else {
-            if (metar.windDirDegrees == 0) {
-                s.append("Winds variable at ${metar.windSpeedKnots} kt")
-            } else {
-                val card = GeoUtils.getCardinalDirection(metar.windDirDegrees.toFloat())
-                val dir = formatDegrees(metar.windDirDegrees)
-                s.append("From $card ($dir true) at ${metar.windSpeedKnots} kt")
+            when (metar.windDirDegrees) {
+                0 -> s.append("Winds variable at ${metar.windSpeedKnots} kt")
+                in 1..360 -> {
+                    val card = GeoUtils.getCardinalDirection(metar.windDirDegrees.toFloat())
+                    val dir = formatDegrees(metar.windDirDegrees)
+                    s.append("From $card ($dir true) at ${metar.windSpeedKnots} kt")
+                }
+                else -> s.append("Wind speed ${metar.windSpeedKnots} kt")
             }
             if (metar.windGustKnots < Int.MAX_VALUE)
                 s.append(" gusting to ${metar.windGustKnots} kt")
@@ -452,7 +455,7 @@ class MetarFragment : WxFragmentBase(NoaaService.ACTION_GET_METAR) {
     private fun showWindInfo(layout: LinearLayout, metar: Metar) {
         val row = addRow(layout, getWindsDescription(metar))
         DetailRowItem2Binding.bind(row).apply {
-            if (metar.windDirDegrees > 0) {
+            if (metar.windDirDegrees in 1..360) {
                 val declination = location?.let { GeoUtils.getMagneticDeclination(it) } ?: 0F
                 val wind = getWindBarbDrawable(requireContext(), metar, declination)
                 setTextViewDrawable(itemLabel, wind)

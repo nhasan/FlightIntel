@@ -18,8 +18,6 @@
  */
 package com.nadmm.airports.wx
 
-import android.os.Parcelable
-import android.util.Log
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.NetworkUtils.doHttpsGet
 import java.io.File
@@ -27,21 +25,8 @@ import java.util.zip.GZIPInputStream
 
 abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : CoroutineIntentService(name) {
 
-    private var _wxCache: WxCache? = null
-    protected val wxCache get() = _wxCache!!
-
-    override fun onCreate() {
-        super.onCreate()
-
-        _wxCache = WxCache(this, serviceName, maxAgeMillis)
-
-        Log.d(TAG, "onCreate() called for $serviceName service")
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        Log.d(TAG, "onDestroy() called for $serviceName service")
-    }
+    // METAR has a dedicated cache that keeps expired observations for offline display.
+    protected val wxCache by lazy { WxCache(this, serviceName, maxAgeMillis) }
 
     protected fun fetchFromNoaa(path: String, query: String?, file: File, compressed: Boolean=false): Boolean {
         return fetch(AWC_HOST, path, query, file, compressed)
@@ -65,9 +50,7 @@ abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : Cor
     )
 
     companion object {
-        private val TAG: String = NoaaService::class.java.simpleName
-
-        protected const val AWC_HOST: String = "aviationweather.gov"
+        internal const val AWC_HOST: String = "aviationweather.gov"
 
         const val STATION_ID: String = "STATION_ID"
         const val STATION_IDS: String = "STATION_IDS"

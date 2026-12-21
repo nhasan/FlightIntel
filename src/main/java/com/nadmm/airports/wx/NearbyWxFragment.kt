@@ -18,89 +18,89 @@
  */
 package com.nadmm.airports.wx
 
-import android.database.Cursor
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.location.Location
 import android.os.Bundle
-import android.view.View
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.RecyclerView
-import com.nadmm.airports.LocationListFragmentBase
-import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.utils.CoroutineIntentService
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.core.net.toUri
+import androidx.fragment.app.viewModels
+import com.nadmm.airports.LocationFragmentBase
+import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.DatabaseManager.LocationColumns
+import com.nadmm.airports.ui.composeView
+import com.nadmm.airports.utils.DataUtils
+import com.nadmm.airports.utils.NetworkUtils
 
-class NearbyWxFragment : LocationListFragmentBase() {
-    private var mDelegate: WxDelegate? = null
+/** Weather home follows the device. The list from Airport Details keeps the supplied origin. */
+class NearbyWxFragment : LocationFragmentBase() {
+    private val model: WeatherViewModel by viewModels()
+    private var lastRadius: Int? = null
+    private var waitingForFix = false
+    private val radius: Int
+        get() = arguments?.getInt(LocationColumns.RADIUS, nearbyRadius) ?: nearbyRadius
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        mDelegate = WxDelegate(this)
+        if (isLocationUpdateEnabled) locationUse = LocationUse.INACTIVE
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        setEmptyText("No wx stations found nearby.")
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                CoroutineIntentService.Events.events.filterIsInstance<NoaaService.Result>().collect { result ->
-                    val resultAction = result.action
-                    if (resultAction == NoaaService.ACTION_GET_METAR) {
-                        val metar = result.result as? Metar ?: Metar()
-                        val adapter = recyclerView.adapter as? WxRecyclerViewAdapter
-                        adapter?.onMetarFetched(metar)
-                        isRefreshing = false
-                    }
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
+    ) = composeView {
+        WeatherLists(
+            model, singlePage = !isLocationUpdateEnabled, alwaysNearby = activityBase.prefAlwaysShowNearby,
+            onTabChanged = { nearby, hasFavorites ->
+                locationUse = when {
+                    nearby -> LocationUse.REQUIRED
+                    hasFavorites -> LocationUse.OPTIONAL
+                    else -> LocationUse.INACTIVE
                 }
-            }
+            },
+            savedOnly = { !NetworkUtils.canDownloadData(activityBase) },
+            open = { id ->
+                startActivity(Intent(requireContext(), WxDetailActivity::class.java).apply {
+                    putExtra(NoaaService.STATION_ID, id)
+                })
+            },
+            dial = { number ->
+                val uri = "tel:${DataUtils.decodePhoneNumber(number)}".toUri()
+                try {
+                    startActivity(Intent(Intent.ACTION_DIAL, uri))
+                } catch (_: ActivityNotFoundException) {
+                    model.dialUnavailable()
+                }
+            },
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!isLocationUpdateEnabled) {
+            val code = arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
+                ?: arguments?.getString(Airports.FAA_CODE)
+            val origin = code?.let { " of $it" }.orEmpty()
+            setActionBarTitle("Nearby Weather", "Within $radius NM$origin")
         }
     }
 
-    override fun isRefreshable(): Boolean {
-        val adapter = recyclerView.adapter as? WxRecyclerViewAdapter
-        return adapter != null && adapter.itemCount > 0
-    }
-
-    override fun requestDataRefresh() {
-        mDelegate?.requestMetars(true)
-    }
-
-    override fun newListAdapter(cursor: Cursor?): RecyclerView.Adapter<*>? {
-        return mDelegate?.newListAdapter(cursor)
-    }
-
-    override fun setCursor(cursor: Cursor) {
-        mDelegate?.let { delegate ->
-            delegate.setCursor(cursor)
-            super.setCursor(cursor)
-            activityBase.enableDisableSwipeRefresh(isRefreshable())
-            delegate.requestMetars(false)
-        }
-    }
-
-    private fun doQuery(): Array<Cursor> {
-        val db = getDatabase(DatabaseManager.DB_FADDS)
-        val c: Cursor = NearbyWxCursor(db, lastLocation!!, nearbyRadius)
-        return arrayOf(c)
+    override fun onLocationUpdate(location: Location) {
+        if (lastLocation != null && (waitingForFix || lastRadius != radius)) load(location)
     }
 
     override fun startLocationTask() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                doQuery()
-            }
-            setCursor(result[0])
-        }
+        lastLocation?.let(::load)
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        mDelegate = null
+    private fun load(location: Location) {
+        waitingForFix = false
+        lastRadius = radius
+        model.locate(location, radius, isLocationUpdateEnabled)
+    }
+
+    override fun showLocationMessage(message: String) {
+        waitingForFix = true
+        model.locationUnavailable(message)
     }
 }

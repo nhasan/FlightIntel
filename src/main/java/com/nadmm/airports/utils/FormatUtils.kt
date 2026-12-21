@@ -107,6 +107,11 @@ object FormatUtils {
         return sNMFormat.format(value.toDouble())
     }
 
+    fun formatDistanceAndCourse(distance: Float, bearing: Float): String =
+        "%.1f NM %s · %03.0f°\u00a0M".format(
+            Locale.US, distance, GeoUtils.getCardinalDirection(bearing), bearing,
+        )
+
     @JvmStatic
     fun formatTemperature(tempC: Float): String {
         return String.format(Locale.US, "%s (%s)",

@@ -39,10 +39,8 @@ class MetarParser {
             val factory = SAXParserFactory.newInstance()
             factory.newSAXParser().parse(xmlFile, handler)
             // Now put the missing ones
-            stationIds.forEach { stationId ->
-                parsedMetars.getOrPut(stationId) {
-                    Metar(stationId = stationId)
-                }
+            for (id in stationIds) {
+                if (id !in parsedMetars) parsedMetars[id] = Metar(stationId = id)
             }
         }
 
@@ -68,8 +66,8 @@ class MetarParser {
             if (qName.equals("metar", ignoreCase = true)) {
                 metar = Metar(fetchTime = xmlFile.lastModified())
             } else if (qName.equals("sky_condition", ignoreCase = true)) {
-                val skyCover = attributes.getValue("sky_cover")
-                val cloudBaseAGL = attributes.getValue("cloud_base_ft_agl")?.toInt() ?: 0
+                val skyCover = attributes.getValue("sky_cover") ?: return
+                val cloudBaseAGL = attributes.getValue("cloud_base_ft_agl")?.toIntOrNull() ?: 0
                 val skyCondition = SkyCondition.of(skyCover, cloudBaseAGL)
                 metar.skyConditions.add(skyCondition)
             }
@@ -81,12 +79,16 @@ class MetarParser {
 
             when (qName.lowercase()) {
                 "metar" -> {
-                    metar.isValid = metar.stationId != null && metar.rawText != null
+                    metar.isValid = !metar.stationId.isNullOrBlank() && !metar.rawText.isNullOrBlank()
                     if (metar.isValid) {
                         parseRemarks(metar)
                         setMissingFields(metar)
                     }
-                    metar.stationId?.let { parsedMetars[it] = metar }
+                    metar.stationId?.let { id ->
+                        if (metar.isValid && metar.observationTime >= (parsedMetars[id]?.observationTime ?: 0L)) {
+                            parsedMetars[id] = metar
+                        }
+                    }
                 }
                 "raw_text" -> metar.rawText = text
                 "observation_time" -> {
@@ -97,14 +99,16 @@ class MetarParser {
                     }
                 }
                 "station_id" -> metar.stationId = text
-                "elevation_m" -> metar.stationElevationMeters = text.toFloatOrNull() ?: 0.0f
-                "temp_c" -> metar.tempCelsius = text.toFloatOrNull() ?: 0.0f
-                "dewpoint_c" -> metar.dewpointCelsius = text.toFloatOrNull() ?: 0.0f
-                "wind_dir_degrees" -> metar.windDirDegrees = text.toIntOrNull() ?: 0
-                "wind_speed_kt" -> metar.windSpeedKnots = text.toIntOrNull() ?: 0
-                "wind_gust_kt" -> metar.windGustKnots = text.toIntOrNull() ?: 0
-                "visibility_statute_mi" -> metar.visibilitySM = text.toFloatOrNull() ?: 10.1f
-                "altim_in_hg" -> metar.altimeterHg = text.toFloatOrNull() ?: 0.0f
+                "elevation_m" -> metar.stationElevationMeters = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "temp_c" -> metar.tempCelsius = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "dewpoint_c" -> metar.dewpointCelsius = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "wind_dir_degrees" -> metar.windDirDegrees =
+                    if (text == "VRB") 0 else text.toIntOrNull() ?: Int.MAX_VALUE
+                "wind_speed_kt" -> metar.windSpeedKnots = text.toIntOrNull() ?: Int.MAX_VALUE
+                "wind_gust_kt" -> metar.windGustKnots = text.toIntOrNull() ?: Int.MAX_VALUE
+                "visibility_statute_mi" -> metar.visibilitySM =
+                    if (text == "10+") 10.1f else text.toFloatOrNull() ?: Float.MAX_VALUE
+                "altim_in_hg" -> metar.altimeterHg = text.toFloatOrNull() ?: Float.MAX_VALUE
                 "sea_level_pressure_mb" -> metar.seaLevelPressureMb = text.toFloatOrNull() ?: 0.0f
                 "wx_string" -> WxSymbol.parseWxSymbols(metar.wxList, text)
                 "flight_category" -> metar.flightCategory = text
@@ -139,7 +143,7 @@ class MetarParser {
         if (index == -1) {
             return
         }
-        val remarks = rawText.substring(index+4)
+        val remarks = rawText.substring(index + 3).trimStart()
             .split("\\s+".toRegex())
             .dropLastWhile { it.isEmpty() }
         val it = remarks.iterator()
@@ -175,7 +179,7 @@ class MetarParser {
          */
         fun parsePeakWind(group: String, metar: Metar) {
             val match = PEAK_WIND.matchEntire(group) ?: return
-            val (dir, speed, hour, minute) = match.destructured
+            val [dir, speed, hour, minute] = match.destructured
             metar.windPeakDirDegrees = dir.toInt()
             metar.windPeakKnots = speed.toInt()
             metar.windPeakHour = hour.toIntOrNull() ?: -1
@@ -184,13 +188,13 @@ class MetarParser {
     }
 
     private fun setMissingFields(metar: Metar) {
-        if (metar.flightCategory == WxUtils.FLIGHT_CATEGORY_UNKN) {
+        // Without visibility and sky data the default sentinel values would produce VFR.
+        if (metar.flightCategory == WxUtils.FLIGHT_CATEGORY_UNKN &&
+            metar.visibilitySM in 0f..<Float.MAX_VALUE && metar.skyConditions.isNotEmpty()) {
             metar.flightCategory = computeFlightCategory(metar.skyConditions, metar.visibilitySM)
         }
-        if (metar.vertVisibilityFeet < Int.MAX_VALUE) {
-            // Check to see if we have an OVX layer, if not add it
-            metar.skyConditions.find { sky -> sky.skyCover == "OVX" } ?:
-                metar.skyConditions.add(SkyCondition.of("OVX", 0))
+        if (metar.vertVisibilityFeet < Int.MAX_VALUE && metar.skyConditions.none { it.skyCover == "OVX" }) {
+            metar.skyConditions.add(SkyCondition.of("OVX", 0))
         }
         if (metar.skyConditions.isEmpty()) {
             // Sky condition is not available in the METAR
