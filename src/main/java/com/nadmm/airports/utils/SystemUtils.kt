@@ -52,10 +52,13 @@ object SystemUtils {
         if (canDisplayMimeType(context, MIME_TYPE_PDF)) {
             // Fire an intent to view the PDF chart
             val pdfFile = File(path)
-            val pdfUri = FileProvider.getUriForFile(
-                context,
-                "com.nadmm.airports.fileprovider", pdfFile
-            )
+            val pdfUri = try {
+                FileProvider.getUriForFile(context, "com.nadmm.airports.fileprovider", pdfFile)
+            } catch (_: IllegalArgumentException) {
+                // Shared storage can disappear between the download and opening the viewer.
+                showToast(context, "Unable to open the PDF")
+                return
+            }
             val intent = Intent(Intent.ACTION_VIEW)
             intent.setDataAndType(pdfUri, MIME_TYPE_PDF)
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

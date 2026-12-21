@@ -20,6 +20,7 @@ package com.nadmm.airports.aeronav
 
 import android.content.Intent
 import android.os.IBinder
+import com.nadmm.airports.utils.UiUtils
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -54,20 +55,17 @@ class DtppService : AeroNavService("dtpp") {
         val tppCycle = intent.getStringExtra(CYCLE_NAME) ?: return
         val tppVolume = intent.getStringExtra(TPP_VOLUME) ?: return
         val pdfNames = intent.getStringArrayListExtra(PDF_NAMES) ?: return
-        val dir = getVolumeDir(tppCycle, tppVolume)
+        val cycleDir = getCycleDir(tppCycle)
+        val dir = getVolumeDir(cycleDir, tppVolume)
+        val download = intent.getBooleanExtra(DOWNLOAD_IF_MISSING, true)
         for (pdfName in pdfNames) {
             // Asked to stop, as when the pilot stops a volume's download
             if (stopping.remove(tppVolume)) break
-            val pdfFile: File = if (pdfName == "legendAD.pdf" || pdfName == "frntmatter.pdf") {
-                File(getCycleDir(tppCycle), pdfName)
+            val folder = if (pdfName == "legendAD.pdf" || pdfName == "frntmatter.pdf") cycleDir else dir
+            val path = if (download) {
+                chartPath(folder, pdfName) { fetch("/d-tpp/$tppCycle/$pdfName", it) }
             } else {
-                File(dir, pdfName)
-            }
-            if (!pdfFile.exists()) {
-                val download = intent.getBooleanExtra(DOWNLOAD_IF_MISSING, true)
-                if (download) {
-                    downloadChart(tppCycle, pdfFile)
-                }
+                chartPath(folder, pdfName)
             }
 
             Events.post(Result(
@@ -75,7 +73,7 @@ class DtppService : AeroNavService("dtpp") {
                     cycle = tppCycle,
                     volume = tppVolume,
                     pdfName = pdfName,
-                    pdfPath = if (pdfFile.exists()) pdfFile.absolutePath else ""
+                    pdfPath = path.orEmpty()
                 )
             )
         }
@@ -85,12 +83,10 @@ class DtppService : AeroNavService("dtpp") {
         val tppCycle = intent.getStringExtra(CYCLE_NAME) ?: return
         val tppVolume = intent.getStringExtra(TPP_VOLUME) ?: return
         val pdfNames = intent.getStringArrayListExtra(PDF_NAMES) ?: return
-        val dir = getVolumeDir(tppCycle, tppVolume)
+        val dir = getVolumeDir(getCycleDir(tppCycle), tppVolume)
+        if (dir == null) UiUtils.showToast(this, "Chart storage is unavailable")
         for (pdfName in pdfNames) {
-            val pdfFile = File(dir, pdfName)
-            if (pdfFile.exists()) {
-                pdfFile.delete()
-            }
+            dir?.resolve(pdfName)?.delete()
 
             Events.post(Result(
                     action = ACTION_CHECK_CHARTS,
@@ -106,8 +102,8 @@ class DtppService : AeroNavService("dtpp") {
     private suspend fun countCharts(intent: Intent) {
         val tppCycle = intent.getStringExtra(CYCLE_NAME) ?: return
         val tppVolume = intent.getStringExtra(TPP_VOLUME) ?: return
-        val dir = getVolumeDir(tppCycle, tppVolume)
-        val files = dir.list()
+        val dir = getVolumeDir(getCycleDir(tppCycle), tppVolume)
+        val files = dir?.list { _, name -> !name.endsWith(".part") }
         val count = files?.size ?: 0
 
         Events.post(Result(
@@ -119,18 +115,8 @@ class DtppService : AeroNavService("dtpp") {
         )
     }
 
-    private fun downloadChart(tppCycle: String?, pdfFile: File) {
-        val path = "/d-tpp/$tppCycle/${pdfFile.name}"
-        fetch(path, pdfFile)
-    }
-
-    private fun getVolumeDir(cycle: String?, tppVolume: String): File {
-        val dir = File(getCycleDir(cycle!!), tppVolume)
-        if (!dir.exists()) {
-            dir.mkdir()
-        }
-        return dir
-    }
+    private fun getVolumeDir(cycleDir: File?, volume: String): File? =
+        cycleDir?.resolve(volume)?.takeIf { it.isDirectory || it.mkdir() }
 
     companion object {
         // The volumes whose download is to stop before its next chart

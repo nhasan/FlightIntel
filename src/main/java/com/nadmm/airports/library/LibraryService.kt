@@ -53,11 +53,10 @@ class LibraryService : CoroutineIntentService("library") {
     private suspend fun checkBooks(intent: Intent) {
         intent.getStringExtra(CATEGORY)?.let { category ->
             intent.getStringArrayListExtra(BOOK_NAMES)?.let { books ->
-                cleanupBooks(category, books)
-                val categoryDir = getCategoryDir(category)
+                val dir = getCategoryDir(category)
+                if (dir != null) cleanupBooks(dir, books)
                 for (book in books) {
-                    val pdfFile = File(categoryDir, book)
-                    sendResult(intent.action!!, category, pdfFile)
+                    sendResult(ACTION_CHECK_BOOKS, category, book, dir?.resolve(book))
                 }
             }
         }
@@ -66,12 +65,9 @@ class LibraryService : CoroutineIntentService("library") {
     private suspend fun getBook(intent: Intent) {
         intent.getStringExtra(CATEGORY)?.let { category ->
             intent.getStringExtra(BOOK_NAME)?.let { book ->
-                val categoryDir = getCategoryDir(category)
-                val pdfFile = File(categoryDir, book)
-                if (!pdfFile.exists()) {
-                    fetch(category, pdfFile)
-                }
-                sendResult(intent.action!!, category, pdfFile)
+                val pdfFile = getCategoryDir(category)?.resolve(book)
+                if (pdfFile != null && !pdfFile.exists()) fetch(category, pdfFile)
+                sendResult(ACTION_GET_BOOK, category, book, pdfFile)
             }
         }
     }
@@ -79,12 +75,13 @@ class LibraryService : CoroutineIntentService("library") {
     private suspend fun deleteBook(intent: Intent) {
         intent.getStringExtra(CATEGORY)?.let { category ->
             intent.getStringExtra(BOOK_NAME)?.let { book ->
-                val categoryDir = getCategoryDir(category)
-                val pdfFile = File(categoryDir, book)
-                if (pdfFile.exists()) {
-                    pdfFile.delete()
+                val pdfFile = getCategoryDir(category)?.resolve(book)
+                if (pdfFile == null) {
+                    UiUtils.showToast(this, "Library storage is unavailable")
+                    return
                 }
-                sendResult(ACTION_CHECK_BOOKS, category, pdfFile)
+                pdfFile.delete()
+                sendResult(ACTION_CHECK_BOOKS, category, book, pdfFile)
             }
         }
     }
@@ -116,19 +113,18 @@ class LibraryService : CoroutineIntentService("library") {
         runBlocking { Events.post(progressResult) }
     }
 
-    private suspend fun sendResult(action: String, category: String, pdfFile: File) {
+    private suspend fun sendResult(action: String, category: String, book: String, pdfFile: File?) {
         val result = Result(
             action = action,
             category = category,
-            bookName = pdfFile.name,
-            pdfPath = if (pdfFile.exists()) pdfFile.absolutePath else null
+            bookName = book,
+            pdfPath = pdfFile?.takeIf { it.isFile && it.canRead() }?.absolutePath
         )
         Events.post(result)
     }
 
-    private fun cleanupBooks(category: String, books: ArrayList<String>) {
+    private fun cleanupBooks(categoryDir: File, books: ArrayList<String>) {
         // Delete all books that are no longer in the library list for a category
-        val categoryDir = getCategoryDir(category)
         val list = categoryDir.listFiles()
         if (list != null) {
             for (pdfFile in list) {
@@ -139,13 +135,8 @@ class LibraryService : CoroutineIntentService("library") {
         }
     }
 
-    private fun getCategoryDir(category: String): File {
-        val categoryDir = File(localDataDir, category)
-        if (!categoryDir.exists()) {
-            categoryDir.mkdirs()
-        }
-        return categoryDir
-    }
+    private fun getCategoryDir(category: String): File? =
+        localDataDir?.resolve(category)?.takeIf { it.isDirectory || it.mkdirs() }
 
     data class Result(
         val action: String,
