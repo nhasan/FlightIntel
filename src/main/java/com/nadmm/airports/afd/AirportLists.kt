@@ -21,7 +21,6 @@ package com.nadmm.airports.afd
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,8 +48,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -59,12 +55,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FacilityFilter
+import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityListControls
 import com.nadmm.airports.ui.FacilitySort
 import com.nadmm.airports.ui.NearbyAndFavorites
-import com.nadmm.airports.ui.facilityListBottomPadding
 import com.nadmm.airports.ui.rememberFilterBarScroll
-import com.nadmm.airports.ui.scrollingFilterBar
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable
@@ -95,10 +90,10 @@ internal fun AirportLists(
         val ids = favoriteIds
         when {
             ids == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            singlePage != null -> AirportList(singlePage, wide, ids, open, model::setFavorite)
-            else -> NearbyAndFavorites(alwaysNearby, ids.isNotEmpty(), onTabChanged) { nearby, _ ->
+            singlePage != null -> AirportList(singlePage, true, wide, ids, open, model::setFavorite)
+            else -> NearbyAndFavorites(alwaysNearby, ids.isNotEmpty(), onTabChanged) { nearby, selected ->
                 val page = if (nearby) model.nearby else model.favorites
-                AirportList(page, wide, ids, open, model::setFavorite)
+                AirportList(page, selected, wide, ids, open, model::setFavorite)
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -108,6 +103,7 @@ internal fun AirportLists(
 @Composable
 private fun AirportList(
     page: AirportPage,
+    selected: Boolean,
     wide: Boolean,
     favorites: Set<String>,
     open: (AirportListDataModel) -> Unit,
@@ -138,29 +134,23 @@ private fun AirportList(
     // Deliberate changes restart at the top. Stable site numbers keep the same row on a new fix.
     val scroll = key(query, results.options) { rememberLazyListState() }
     val filterScroll = rememberFilterBarScroll(scroll, settleLeadingBar = true)
-    LazyColumn(
-        state = scroll,
-        modifier = Modifier.fillMaxSize()
-            .nestedScroll(rememberNestedScrollInteropConnection()).nestedScroll(filterScroll),
-        contentPadding = PaddingValues(bottom = facilityListBottomPadding(scroll)),
-    ) {
-        scrollingFilterBar(scroll, filterScroll) {
-            val options = results.options
-            FacilityListControls(wide, filters = {
-                for (field in AirportField.entries) {
-                    FacilityFilter(
-                        field.label, options.filters[field],
-                        results.choices.getValue(field).map { it.value to it.count }, AirportFilter::label,
-                    ) { page.select(options.choose(field, it)) }
-                }
-            }) { modifier ->
-                FacilitySort(
-                    modifier, "airport", results.visible.size,
-                    AirportOrder.entries.filter { page.nearest || it != AirportOrder.DISTANCE },
-                    options.order, AirportOrder::label, total = results.total,
-                ) { page.select(options.copy(order = it)) }
+    FacilityList(scroll, selected, filterScroll, controls = {
+        val options = results.options
+        FacilityListControls(wide, filters = {
+            for (field in AirportField.entries) {
+                FacilityFilter(
+                    field.label, options.filters[field],
+                    results.choices.getValue(field).map { it.value to it.count }, AirportFilter::label,
+                ) { page.select(options.choose(field, it)) }
             }
+        }) { modifier ->
+            FacilitySort(
+                modifier, "airport", results.visible.size,
+                AirportOrder.entries.filter { page.nearest || it != AirportOrder.DISTANCE },
+                options.order, AirportOrder::label, total = results.total,
+            ) { page.select(options.copy(order = it)) }
         }
+    }) {
         if (results.visible.isEmpty()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

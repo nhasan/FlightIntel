@@ -19,8 +19,10 @@
 
 package com.nadmm.airports.ui
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,6 +44,30 @@ class FilterBarScrollTest {
         assertEquals(1, scroll.leadingBarTarget(0, 36))
         assertEquals(1, scroll.leadingBarTarget(0, 70))
         assertNull(scroll.leadingBarTarget(1, 30))
+    }
+
+    @Test
+    fun airportControlsFollowTheirSpacerThenRevealOverLaterCards() {
+        val leading = LazyListState(firstVisibleItemIndex = 0, firstVisibleItemScrollOffset = 34)
+        assertEquals(-34f, leading.filterBarOffset(height = 96f, reveal = 0f), 0f)
+        val later = LazyListState(firstVisibleItemIndex = 8, firstVisibleItemScrollOffset = 12)
+        assertEquals(-96f, later.filterBarOffset(height = 96f, reveal = 0f), 0f)
+        assertEquals(-48f, later.filterBarOffset(height = 96f, reveal = 0.5f), 0f)
+        assertEquals(0f, later.filterBarOffset(height = 96f, reveal = 1f), 0f)
+    }
+
+    @Test
+    fun facilityListsPrepareUpcomingCardsAndRetainRecentOnesWithinOneExtraViewport() {
+        with(facilityListCacheWindow) {
+            with(Density(2f)) {
+                for (viewport in listOf(640, 1537, 2400)) {
+                    val ahead = calculateAheadWindow(viewport)
+                    val behind = calculateBehindWindow(viewport)
+                    assertTrue(ahead > 0 && behind > 0)
+                    assertTrue(ahead + behind <= viewport + 1) // Each side rounds to whole pixels.
+                }
+            }
+        }
     }
 
     @Test
