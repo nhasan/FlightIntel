@@ -190,6 +190,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   and the same map. The five-minute cache refreshes on demand. Replace
   cached JSON only after a complete, valid parse. A valid empty feed clears
   earlier notices.
+- Prepare `decodedText` and searchable text for every notice while loading
+  the feed off the UI thread. Reuse the parsed feed in memory across screens.
+  Honor file changes, expiry, manual refreshes and retries after a failure.
+  Keep the disk JSON, change history, Copy and Share based on published data.
+  Pass the decoded notice to details and leave the search index out of the intent.
 - On refresh failure, keep the last readable TFRs available across screens
   and app restarts. Evaluate them at the live or preview time. Show a warning
   with the original feed timestamp in Airport Info, both tabs and details.
@@ -210,9 +215,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   card and update it every minute in live mode. Keep saved nationwide
   choices out of nearby airport results.
 - Search both TFR tabs within the current time and distance limits. Match
-  partial IDs, names, city, state, type, reason and original text without
-  regard to case. Apply search before counting filter choices and preserve
-  distance order. Clear the map selection when editing and fit the results
+  partial IDs, names, city, state, type, reason, original and decoded text,
+  and individual FAA instructions in abbreviated and expanded form. Ignore
+  case and line wrapping. Keep fields separate and skip the general restriction
+  field shared by most notices. Apply search before counting filter choices
+  and preserve distance order. Clear the map selection when editing and fit the results
   after typing pauses, even when a pan left the same matches offscreen.
   Dismiss the keyboard on tab changes. Keep the query through refresh,
   rotation and details. Closing search clears only the query. Start each

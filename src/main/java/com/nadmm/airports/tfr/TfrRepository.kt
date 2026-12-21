@@ -64,6 +64,17 @@ internal object TfrRepository {
 
 /** Access is serialized by the repository. Never change the saved file's age on failure. */
 internal class TfrCache {
+    // Share parsed notices across screens, but keep refresh failure and visit state out of the cache.
+    private class Snapshot(val file: File, val list: TfrList) {
+        private val modified = file.lastModified()
+        private val size = file.length()
+
+        fun matches(saved: File) =
+            file == saved && saved.isFile && saved.lastModified() == modified && saved.length() == size
+    }
+
+    private var memory: Snapshot? = null
+
     // Retry on the next screen even if a failed manual refresh left a young file.
     private var retry = false
 
@@ -71,12 +82,20 @@ internal class TfrCache {
         val file = File(dir, "tfr.json")
         val age = System.currentTimeMillis() - file.lastModified()
         if (!force && !retry && age in 0 until 5.minutes.inWholeMilliseconds) {
-            read(file)?.let { return TfrFeed(it) }
+            saved(file)?.let { return TfrFeed(it) }
         }
         val latest = refresh(file, download)
         retry = latest == null
-        return if (latest != null) TfrFeed(latest)
-        else read(file)?.let { TfrFeed(it, refreshFailed = true) }
+        if (latest == null) return saved(file)?.let { TfrFeed(it, refreshFailed = true) }
+        memory = Snapshot(file, latest)
+        return TfrFeed(latest)
+    }
+
+    private fun saved(file: File): TfrList? {
+        memory?.takeIf { it.matches(file) }?.let { return it.list }
+        val list = read(file)
+        memory = list?.let { Snapshot(file, it) }
+        return list
     }
 
     /** Only replace the cached JSON after parsing the complete download. */

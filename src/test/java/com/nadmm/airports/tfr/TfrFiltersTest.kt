@@ -15,6 +15,7 @@ class TfrFiltersTest {
         facilityName = "Oakland"
         type = "Security"
         configure()
+        prepareText()
     })
 
     @Test fun searchMatchesPartialIdsNamesLocationsReasonsAndOriginalText() {
@@ -38,6 +39,52 @@ class TfrFiltersTest {
         assertTrue(rows.matchingText("Starbase Texas").isEmpty())
         assertTrue(rows.matchingText(".*").isEmpty())
         assertEquals(rows, rows.matchingText(" \t "))
+    }
+
+    @Test fun originalAndDecodedPhrasesMatchOnceWithoutIndexingTheGeneralRestriction() {
+        val first = row {
+            notamId = "6/3083"
+            text = "!FDC 6/3083 FDC AIRSPACE NOTICE...ACFT\\nBLW 400 FT AGL"
+            restriction = "No pilots may operate an aircraft in this area."
+        }
+        val unrelated = row { restriction = first.tfr.restriction }
+        val rows = listOf(unrelated, first)
+        for (query in listOf("!FDC 6/3083", "ACFT BLW", "Aircraft  BELOW", "400 feet above ground level")) {
+            assertEquals(query, listOf(first), rows.matchingText(query))
+        }
+        assertTrue(rows.matchingText("No pilots may operate").isEmpty())
+        assertTrue(rows.matchingText("security !FDC").isEmpty())
+    }
+
+    @Test fun instructionsAreSearchableInBothFormsEvenWithMissingOrDifferentOriginalText() {
+        val first = row {
+            instructions += "ACFT MUST CTC\\nTOWER"
+            instructions += "VFR ONLY"
+        }
+        val second = row {
+            text = "ACFT MUST CTC TOWER. UAS OPS."
+            instructions += "USE 300 FT AGL"
+        }
+        val rows = listOf(second, first)
+        for (query in listOf("ctc tower", "aircraft must contact tower")) {
+            assertEquals(query, rows, rows.matchingText(query))
+        }
+        assertEquals(listOf(second), rows.matchingText("unmanned aircraft system operations"))
+        assertEquals(listOf(second), rows.matchingText("above ground level"))
+        assertEquals(listOf(first), rows.matchingText("vfr only"))
+        assertTrue(rows.matchingText("tower vfr").isEmpty())
+        assertEquals(listOf("USE 300 FT AGL"), TfrDetailText(second.tfr).restrictions)
+    }
+
+    @Test fun decodedSearchRespectsPartBoundariesAndKeepsPublishedIdentifiers() {
+        val first = "!FDC 4/2565 ZDC PART 1 OF 2 MAINTENANCE TEST 2406241600-PERM END PART 1 OF 2"
+        val second = "!FDC 4/2565 ZDC PART 2 OF 2 FLIGHTS. 2406241600-PERM END PART 2 OF 2"
+        val complete = row { notamId = "4/2565"; text = "$first $second" }
+        val broken = row { notamId = "4/2565"; text = "$first ${second.replace("ZDC", "ZFW")}" }
+        val rows = listOf(complete, broken)
+        assertEquals(listOf(complete), rows.matchingText("maintenance test flights"))
+        assertEquals(rows, rows.matchingText("END PART 1 OF 2"))
+        assertEquals(rows, rows.matchingText("4/2565"))
     }
 
     @Test fun changeCountsRespectTimeSearchAndDropdownsButIgnoreTheChangeSelection() {

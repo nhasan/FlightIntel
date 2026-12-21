@@ -52,21 +52,12 @@ import androidx.core.content.edit
 import com.nadmm.airports.R
 import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.notams.matchesChange
-import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.NoticeChangeChips
-
-private val whitespace = Regex("""\s+""")
-
-/** Allow a phrase to span lines of FAA text, but never join unrelated fields. */
-internal fun Tfr.searchText(): String =
-    listOfNotNull(notamId, name, city, state, type, reason, text.noticeText()).joinToString("\n") {
-        it.replace(whitespace, " ").lowercase()
-    }
 
 /** Search the time- and distance-scoped rows in their existing order, before counting filter choices. */
 internal fun List<TfrRow>.matchingText(query: String): List<TfrRow> {
-    val term = query.trim().replace(whitespace, " ").lowercase()
-    return if (term.isEmpty()) this else filter { term in it.searchText }
+    val term = query.normalizedSearchText()
+    return if (term.isEmpty()) this else filter { term in it.tfr.searchText }
 }
 
 internal enum class TfrField(val title: String, val prefKey: String) {
@@ -101,7 +92,7 @@ internal class TfrFilters(
     val changes: Set<NotamChange> = emptySet(),
 ) {
     // Ignore a saved status that the menu no longer offers.
-    val selected = selected.filter { (field, value) ->
+    val selected = selected.filter { [field, value] ->
         field != TfrField.STATUS || statusOptions.any { it.name == value }
     }
 
@@ -120,7 +111,7 @@ internal class TfrFilters(
     }
 
     private fun List<Item>.matching(except: TfrField? = null) = filter { item ->
-        selected.all { (field, value) -> field == except || item.key(field) == value }
+        selected.all { [field, value] -> field == except || item.key(field) == value }
     }
 
     // Each chip counts its own changes regardless of which change chips are selected.
@@ -222,7 +213,7 @@ private fun FilterChoices(filters: TfrFilters, choose: (TfrField, String?) -> Un
                     },
                 )
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    for ((value, label, count) in filters.choices(field)) {
+                    for ([value, label, count] in filters.choices(field)) {
                         DropdownMenuItem(
                             text = { Text("$label ($count)") },
                             onClick = {

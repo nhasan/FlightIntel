@@ -32,7 +32,7 @@ package com.nadmm.airports.notams
  * Terms pilots know as they are, such as ILS, DA or PAPI, are kept too.
  */
 object NotamPlainLanguage {
-    private val word = Regex("(?<![A-Z0-9/])[A-Z]+(?:/[A-Z]+)?(?![A-Z0-9/])")
+    private val word = "(?<![A-Z0-9/])[A-Z]+(?:/[A-Z]+)?(?![A-Z0-9/])".toPattern()
     // An obstruction study's number: its year, the FAA region and a number,
     // then its kind, 2024-AGL-12377-NRA; and the end of a range, 14468-OE-PERM
     private val identifier = Regex("\\b\\d{4}-[A-Z]{3}-\\d+(?:-[A-Z0-9]+)*|\\b\\d+-(?:OE|NRA)\\b(?:-[A-Z]+)*")
@@ -187,9 +187,19 @@ object NotamPlainLanguage {
         val phrased = PHRASES.entries.fold(text) { s, [phrase, meaning] -> phrase.replace(s, meaning) }
         val identifiers = identifier.findAll(phrased).map { it.range }.toMutableList()
         preserve?.findAll(phrased)?.mapTo(identifiers) { it.range }
-        return word.replace(phrased) { match ->
-            if (identifiers.any { match.range.first in it }) match.value
-            else contractions[match.value] ?: match.value
+        // Reuse one matcher for the whole notice. Most words need no substitution.
+        val words = word.matcher(phrased)
+        return buildString(phrased.length) {
+            var offset = 0
+            while (words.find()) {
+                val meaning = contractions[words.group()] ?: continue
+                val start = words.start()
+                if (identifiers.any { start in it }) continue
+                append(phrased, offset, start)
+                append(meaning)
+                offset = words.end()
+            }
+            append(phrased, offset, phrased.length)
         }
     }
 }

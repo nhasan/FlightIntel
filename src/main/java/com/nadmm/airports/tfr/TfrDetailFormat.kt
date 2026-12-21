@@ -18,7 +18,6 @@
  */
 package com.nadmm.airports.tfr
 
-import com.nadmm.airports.notams.NotamPlainLanguage
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrAreaPart
 import com.nadmm.airports.tfr.TfrList.TfrVertex
@@ -64,36 +63,13 @@ internal fun TfrTiming.countdown(now: Long): String? = when (status) {
     TfrStatus.CHECK, TfrStatus.EXPIRED -> null
 }
 
-internal fun String?.noticeText(): String? = this?.replace("\\n", "\n")?.takeIf { it.isNotBlank() }
-
-// Only the opening heading can end in "...". Keep later sentences and multipart references.
-private val fdcHeading = Regex(
-    """^\s*!FDC\s+(\d+/\d+)(?=\s|$)(?:[^.!?\r\n]*\.{3,})?\s*""",
-    RegexOption.IGNORE_CASE,
-)
-
-private val tfrIdentifiers = Regex(
-    """\([A-Z]{2,}\)|(?:https?://|www\.)\S+""" + // Acronyms in definitions and web addresses
-        """|\b[A-Z]{2}(?:,\s*[A-Z]{2})*(?=\.\.)""" + // State codes such as AZ,NM,TX.. in a heading
-        """|(?<!\d )\bPCT\b""", // Potomac TRACON, unless this is a percentage such as 50 PCT
-    RegexOption.IGNORE_CASE,
-)
-
-private fun String.decodeNotice(notamId: String?): String? {
-    val notice = joinTfrParts(notamId)
-    // A remaining footer means the transmission could not be joined. Keep its first part label too.
-    val heading = fdcHeading.find(notice)?.takeIf { it.groupValues[1] == notamId && "END PART" !in notice }
-    val body = if (heading == null) notice else notice.drop(heading.value.length)
-    return body.takeIf { it.isNotBlank() }?.let { NotamPlainLanguage.decode(it, tfrIdentifiers) }
-}
-
 internal class TfrDetailText(tfr: Tfr) {
     val original = tfr.text.noticeText()
     private val instructions = tfr.instructions.mapNotNull { it.noticeText() }
     val restrictions = listOfNotNull(tfr.restriction.noticeText()) + instructions
 
     // A general restriction can be present even when the instructions exist only in the NOTAM.
-    val decoded = if (instructions.isEmpty()) original?.decodeNotice(tfr.notamId) else null
+    val decoded = tfr.decodedText.takeIf { instructions.isEmpty() }
 }
 
 internal val TfrAreaPart.circle: TfrVertex?
