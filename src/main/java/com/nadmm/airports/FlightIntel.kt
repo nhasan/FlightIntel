@@ -36,6 +36,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun appMessageTopics(homeAirport: String): List<String> = buildList {
+    add("all")
+    if (homeAirport == "TEST") add("test")
+}
+
 /**
  * The launcher: checks the installed data off the main thread, then opens
  * the disclaimer, the download screen, or the chosen home screen.
@@ -80,17 +85,8 @@ class FlightIntel : ActivityBase() {
     private fun startMainActivity(installed: Int?) {
         PreferenceManager.setDefaultValues(this, R.xml.preferences, false)
 
-        FirebaseMessaging.getInstance().apply {
-            if (prefAlertsEnabled) {
-                subscribeToTopic("all")
-                if (prefHomeAirport == "TEST") {
-                    subscribeToTopic("test")
-                }
-            } else {
-                unsubscribeFromTopic("all")
-                unsubscribeFromTopic("test")
-            }
-        }
+        val messaging = FirebaseMessaging.getInstance()
+        for (topic in appMessageTopics(prefHomeAirport)) messaging.subscribeToTopic(topic)
 
         val intent = when {
             !prefDisclaimerAgreed -> Intent(this, DisclaimerActivity::class.java)

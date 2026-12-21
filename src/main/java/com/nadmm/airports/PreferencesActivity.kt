@@ -18,24 +18,18 @@
  */
 package com.nadmm.airports
 
-import android.Manifest
-import android.content.SharedPreferences
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.os.Bundle
 import android.text.InputType
 import android.text.TextUtils
 import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.Toolbar
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.Preference.SummaryProvider
 import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.SwitchPreferenceCompat
-import com.google.firebase.messaging.FirebaseMessaging
 import com.nadmm.airports.utils.UiUtils
 
 class PreferencesActivity : FragmentActivityBase() {
@@ -79,19 +73,7 @@ class PreferencesActivity : FragmentActivityBase() {
         }
     }
 
-    class PreferencesFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeListener {
-        private var mSharedPrefs: SharedPreferences? = null
-        // Set while the system notification settings are open from here
-        private var mOpenedNotificationSettings = false
-        private val mNotificationPermissionLauncher = registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { granted ->
-            if (granted) appMessages?.isChecked = true
-        }
-
-        private val appMessages: SwitchPreferenceCompat?
-            get() = findPreference(KEY_FCM_ENABLE)
-
+    class PreferencesFragment : PreferenceFragmentCompat() {
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
 
@@ -108,9 +90,7 @@ class PreferencesActivity : FragmentActivityBase() {
                     })
 
                 homeAirport.setOnBindEditTextListener { editText: EditText? ->
-                    editText!!.setInputType(
-                        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                    )
+                    editText!!.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 }
             }
 
@@ -119,26 +99,6 @@ class PreferencesActivity : FragmentActivityBase() {
 
             val homeScreen = findPreference<ListPreference?>(KEY_HOME_SCREEN)
             homeScreen?.setSummaryProvider(SummaryProvider { _ : Preference? -> "Show " + homeScreen.entry + " screen on startup" })
-
-            // App messages need notification permission on Android 13 and
-            // later: turning them on asks for it, or opens the system
-            // settings once Android no longer shows the request
-            appMessages?.setOnPreferenceChangeListener { _, newValue ->
-                val context = requireContext()
-                if (newValue != true || NotificationPermission.isGranted(context)) {
-                    return@setOnPreferenceChangeListener true
-                }
-                if (NotificationPermission.wasRequested(context) &&
-                    !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-                ) {
-                    mOpenedNotificationSettings = true
-                    NotificationPermission.openSettings(context)
-                } else {
-                    NotificationPermission.markRequested(context)
-                    mNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                false
-            }
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -149,46 +109,6 @@ class PreferencesActivity : FragmentActivityBase() {
 
         override fun onCreatePreferences(bundle: Bundle?, s: String?) {
             addPreferencesFromResource(R.xml.preferences)
-            mSharedPrefs = preferenceScreen.getSharedPreferences()
-        }
-
-        override fun onResume() {
-            super.onResume()
-
-            // Initialize the preference screen
-            onSharedPreferenceChanged(mSharedPrefs, KEY_LOCATION_NEARBY_RADIUS)
-            onSharedPreferenceChanged(mSharedPrefs, KEY_HOME_AIRPORT)
-            onSharedPreferenceChanged(mSharedPrefs, KEY_HOME_SCREEN)
-
-            // Back from the system settings with notifications allowed
-            val granted = NotificationPermission.isGranted(requireContext())
-            if (mOpenedNotificationSettings && granted) {
-                appMessages?.isChecked = true
-            }
-            mOpenedNotificationSettings = false
-            // Notifications blocked in the system settings stop app messages
-            appMessages?.summaryOn = if (granted) "Display messages from application"
-                else "Notifications are off for FlightIntel in system settings"
-
-            // Set up a listener whenever a key changes
-            mSharedPrefs!!.registerOnSharedPreferenceChangeListener(this)
-        }
-
-        override fun onPause() {
-            super.onPause()
-            // Unregister the listener whenever a key changes
-            mSharedPrefs!!.unregisterOnSharedPreferenceChangeListener(this)
-        }
-
-        override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
-            if (KEY_FCM_ENABLE == key) {
-                val enabled = mSharedPrefs!!.getBoolean(KEY_FCM_ENABLE, true)
-                if (enabled) {
-                    FirebaseMessaging.getInstance().subscribeToTopic("all")
-                } else {
-                    FirebaseMessaging.getInstance().unsubscribeFromTopic("all")
-                }
-            }
         }
     }
 
@@ -202,6 +122,5 @@ class PreferencesActivity : FragmentActivityBase() {
         const val KEY_SHOW_LOCAL_TIME: String = "show_local_time"
         const val KEY_HOME_SCREEN: String = "home_screen"
         const val KEY_ALWAYS_SHOW_NEARBY: String = "always_show_nearby"
-        const val KEY_FCM_ENABLE: String = "fcm_enable"
     }
 }

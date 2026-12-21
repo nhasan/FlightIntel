@@ -43,6 +43,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
   controls in `rememberSaveable` where appropriate and key per-card state by
   stable item ID. Keep business logic testable outside Compose.
+- Subscribe to the Firebase `all` topic on launch. Add `test` for the `TEST`
+  home airport. Android notification settings control display. Keep the
+  one-time permission prompt on Android 13 and later. Skipping or denying it
+  leaves subscriptions unchanged. Keep the app messages switch out of Settings.
 
 ## NOTAM behavior to preserve
 
