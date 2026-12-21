@@ -24,9 +24,16 @@ import java.io.IOException
 /** Blank pads saved before strokes were stored as an image. */
 internal const val IMAGE_FILE = "scratchpad.png"
 
-/** Only a successful directory listing can establish that a pad is new. */
+/**
+ * The pad saved for [template] and, for the blank pad, the ink of an image
+ * saved before strokes, decoded from its bytes by [decodeInk]. Null when the
+ * files can't be read, as while shared storage is unavailable: only a
+ * successful directory listing can establish that a pad is new. An image
+ * that reads but won't decode is damaged for good, so the pad loads without
+ * it, and the next save removes it.
+ */
 internal fun <T : Any> readScratchPad(
-    directory: File?, template: ScratchPadTemplate, readInk: (File) -> T?,
+    directory: File?, template: ScratchPadTemplate, decodeInk: (ByteArray) -> T?,
 ): Pair<ScratchPadStrokes, T?>? {
     try {
         val names = directory?.list() ?: return null
@@ -34,7 +41,7 @@ internal fun <T : Any> readScratchPad(
             ScratchPadStrokes.parse(directory.resolve(template.fileName).readText())
         } else emptyList()
         val ink = if (template == ScratchPadTemplate.BLANK && IMAGE_FILE in names) {
-            readInk(directory.resolve(IMAGE_FILE)) ?: return null
+            decodeInk(directory.resolve(IMAGE_FILE).readBytes())
         } else null
         val pad = ScratchPadStrokes().apply { load(strokes, background = ink != null) }
         return pad to ink

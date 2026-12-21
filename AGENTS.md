@@ -521,9 +521,12 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Keep chart and library paths under their external directories. Report
   unavailable files without opening the PDF viewer. Expire Class B graphics
   older than 24 hours after resolving storage for each request.
-- Enable scratch pad editing and sharing only after the selected pad loads.
-  On a read failure, offer **Try again** and preserve saved strokes and
-  legacy images. Never save the placeholder over an unread pad.
+- Enable scratch pad editing and sharing once the selected pad has been
+  read. When storage is unavailable, still allow drawing and sharing on a
+  blank pad, but never save it over the unread files, so saved strokes
+  and legacy images survive. A legacy image that reads but won't decode
+  is damaged: load the pad without it. Write shared images to the app
+  cache's `shared` folder.
 - Call `ActivityBase.getDatabase` only inside a coroutine. When a database
   can't be opened, it redirects the screen and cancels the query with
   `DatabaseUnavailableException` rather than crashing.

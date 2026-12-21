@@ -20,6 +20,7 @@
 package com.nadmm.airports.scratchpad
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,7 +35,7 @@ class ScratchPadFilesTest {
     fun onlyAnAccessibleDirectoryCanYieldANewEditablePad() {
         assertNull(readScratchPad<String>(null, template) { error("No image") })
         assertNull(readScratchPad<String>(folder.root.resolve("missing"), template) { error("No image") })
-        val [pad, ink] = requireNotNull(readScratchPad(folder.root, template) { it.readText() })
+        val [pad, ink] = requireNotNull(readScratchPad(folder.root, template) { it.decodeToString() })
         assertTrue(pad.isEmpty)
         assertNull(ink)
     }
@@ -50,22 +51,38 @@ class ScratchPadFilesTest {
         assertTrue(file.delete())
         assertTrue(saved.renameTo(file))
 
-        val [pad, _] = requireNotNull(readScratchPad(folder.root, template) { it.readText() })
+        val [pad, _] = requireNotNull(readScratchPad(folder.root, template) { it.decodeToString() })
         assertEquals(file.readText(), pad.save())
         pad.add(Stroke(floatArrayOf(5f, 6f), 2f))
         assertEquals(2, ScratchPadStrokes.parse(pad.save()).size)
     }
 
     @Test
-    fun failedImageReadPreservesLegacyInkAndDoesNotBlockOtherTemplates() {
-        val image = folder.newFile(IMAGE_FILE).apply { writeText("ink") }
-        assertNull(readScratchPad<String>(folder.root, template) { null })
-        assertEquals("ink", image.readText())
+    fun unreadableImageLeavesThePadUnreadAndTheImageInPlace() {
+        // A directory at the image's path makes reading it throw, as unavailable storage would
+        val image = folder.root.resolve(IMAGE_FILE).apply { mkdir() }
+        assertNull(readScratchPad<String>(folder.root, template) { error("Not decoded") })
+        assertTrue(image.isDirectory)
         val [other, _] = requireNotNull(readScratchPad<String>(folder.root, ScratchPadTemplate.ATIS) {
             error("Only the blank pad reads legacy ink")
         })
         assertTrue(other.isEmpty)
-        val [pad, ink] = requireNotNull(readScratchPad(folder.root, template) { it.readText() })
+    }
+
+    @Test
+    fun damagedImageLoadsThePadWithoutItSoTheNextSaveRemovesIt() {
+        folder.newFile(IMAGE_FILE).writeText("not a picture")
+        folder.newFile(template.fileName).writeText("strokes 1\n2.0 3.0 4.0\n")
+        val [pad, ink] = requireNotNull(readScratchPad<String>(folder.root, template) { null })
+        assertNull(ink)
+        assertFalse(pad.background)
+        assertEquals(1, ScratchPadStrokes.parse(pad.save()).size)
+    }
+
+    @Test
+    fun legacyImageLoadsAsBackgroundInk() {
+        folder.newFile(IMAGE_FILE).writeText("ink")
+        val [pad, ink] = requireNotNull(readScratchPad(folder.root, template) { it.decodeToString() })
         assertTrue(pad.background)
         assertEquals("ink", ink)
     }

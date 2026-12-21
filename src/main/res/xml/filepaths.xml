@@ -5,4 +5,5 @@
     <external-files-path name="dafd" path="dafd" />
     <external-files-path name="classb" path="classb" />
     <external-files-path name="tmp" path="tmp" />
+    <cache-path name="shared" path="shared/" />
 </paths>
