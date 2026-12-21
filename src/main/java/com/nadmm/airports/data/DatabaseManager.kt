@@ -30,6 +30,11 @@ import android.provider.BaseColumns
 import android.util.Log
 import com.nadmm.airports.checklists.ChecklistStore
 import com.nadmm.airports.utils.SystemUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import java.io.File
 
 /**
@@ -631,6 +636,10 @@ class DatabaseManager private constructor(private val context: Context) {
     val aptFavorites: ArrayList<String>
         get() = getFavorites(FAVORITE_APT)
 
+    // Read the current set on subscription and after changes from any airport screen.
+    private val airportFavoriteChanges = MutableStateFlow(0L)
+    val favoriteAirportIds = airportFavoriteChanges.map { aptFavorites.toSet() }.flowOn(Dispatchers.IO)
+
     val wxFavorites: ArrayList<String>
         get() = getFavorites(FAVORITE_WX)
 
@@ -670,9 +679,20 @@ class DatabaseManager private constructor(private val context: Context) {
 
     fun isFavoriteAirport(siteNumber: String) = isFavorite(FAVORITE_APT, siteNumber)
 
-    fun addToFavoriteAirports(siteNumber: String) = addFavorite(FAVORITE_APT, siteNumber)
+    @Synchronized
+    fun addToFavoriteAirports(siteNumber: String): Boolean {
+        if (isFavoriteAirport(siteNumber)) return true
+        if (addFavorite(FAVORITE_APT, siteNumber) == -1L) return false
+        airportFavoriteChanges.update { it + 1 }
+        return true
+    }
 
-    fun removeFromFavoriteAirports(siteNumber: String) = removeFavorite(FAVORITE_APT, siteNumber)
+    @Synchronized
+    fun removeFromFavoriteAirports(siteNumber: String): Boolean {
+        val removed = removeFavorite(FAVORITE_APT, siteNumber) > 0
+        if (removed) airportFavoriteChanges.update { it + 1 }
+        return removed
+    }
 
     fun isFavoriteWx(facilityId: String) = isFavorite(FAVORITE_WX, facilityId)
 

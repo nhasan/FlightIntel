@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,49 +20,21 @@
 package com.nadmm.airports.afd
 
 import android.os.Bundle
+import com.nadmm.airports.FragmentActivityBase
 import com.nadmm.airports.R
-import com.nadmm.airports.TabPagerActivityBase
 
-class AfdMainActivity : TabPagerActivityBase() {
-
-    override val initialTabIndex: Int
-        get() = getIndex()
-
-    private val tabEntries = arrayOf(
-        R.string.nearby to NearbyAirportsFragment::class.java,
-        R.string.favorites to FavoriteAirportsFragment::class.java,
-    )
-
+class AfdMainActivity : FragmentActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        setActionBarTitle("Airports")
-        setActionBarSubtitle("")
-
-        for (entry in tabEntries) {
-            addTab(resources.getString(entry.first), entry.second)
-        }
+        setActionBarTitle("Airports", null)
+        addFragment(NearbyAirportsFragment::class.java, null)
     }
 
     override fun onResume() {
         super.onResume()
-        // The home screen asks once for permission to show app messages
         notificationPermission.askOnce()
     }
 
-    private fun getIndex() : Int {
-        if (prefAlwaysShowNearby) {
-            return tabEntries.indexOfFirst { it.first == R.string.nearby }
-        }
-
-        val fav = dbManager.aptFavorites
-        return if (fav.isNotEmpty())
-            tabEntries.indexOfFirst { it.first == R.string.favorites }
-        else
-            tabEntries.indexOfFirst { it.first == R.string.nearby }
-    }
-
     override val selfNavDrawerItem = R.id.navdrawer_afd
-
     override val showsSearch = true
 }

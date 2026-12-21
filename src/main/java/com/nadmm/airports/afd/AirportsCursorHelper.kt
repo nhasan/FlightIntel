@@ -43,6 +43,7 @@ object AirportsCursorHelper {
             Airports.ELEVATION_MSL,
             Airports.STATUS_CODE,
             Airports.FACILITY_USE,
+            Airports.TOWER_ON_SITE,
             Airports.REF_LATTITUDE_DEGREES,
             Airports.REF_LONGITUDE_DEGREES,
             States.STATE_NAME

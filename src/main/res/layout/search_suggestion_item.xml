@@ -19,7 +19,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
  -->
-<!-- A search suggestion, laid out and styled as airport_list_item is -->
+<!-- An airport suggestion or recent search in the toolbar dropdown. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
         android:orientation="horizontal"
         android:gravity="center_vertical"

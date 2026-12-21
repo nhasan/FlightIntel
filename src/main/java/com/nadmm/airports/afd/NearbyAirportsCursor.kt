@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -28,12 +28,31 @@ import com.nadmm.airports.data.DatabaseManager.*
 import com.nadmm.airports.utils.DbUtils
 import com.nadmm.airports.utils.GeoUtils
 
+/** One fix and magnetic variation per list, shared by Nearby and Favorites. */
+internal class AirportOrigin(private val location: Location) {
+    private val declination = GeoUtils.getMagneticDeclination(location)
+    private val results = FloatArray(2)
+
+    fun measure(latitude: Double, longitude: Double): AirportPosition {
+        Location.distanceBetween(location.latitude, location.longitude, latitude, longitude, results)
+        return AirportPosition.fromMeters(results[0], results[1], declination)
+    }
+}
+
+internal data class AirportPosition(val distance: Float, val bearing: Float) {
+    companion object {
+        fun fromMeters(meters: Float, trueBearing: Float, declination: Float) = AirportPosition(
+            meters / GeoUtils.METERS_PER_NAUTICAL_MILE, (trueBearing + declination + 360f) % 360f,
+        )
+    }
+}
+
 class NearbyAirportsCursor(db: SQLiteDatabase, location: Location, radius: Int,
                            extraSelection: String?) : MatrixCursor(sColumns) {
 
     init {
 
-        val declination = GeoUtils.getMagneticDeclination(location)
+        val origin = AirportOrigin(location)
 
         val selection = DbUtils.getBoundingBoxSelection(
                 Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES, location, radius)
@@ -49,7 +68,7 @@ class NearbyAirportsCursor(db: SQLiteDatabase, location: Location, radius: Int,
             val airports = arrayListOf<AirportData>()
             do {
                 val airport = AirportData()
-                airport.setFromCursor(c, location, declination)
+                airport.setFromCursor(c, origin)
                 airports.add(airport)
             } while (c.moveToNext())
 
@@ -73,6 +92,7 @@ class NearbyAirportsCursor(db: SQLiteDatabase, location: Location, radius: Int,
                             .add(airport.elevationMSL)
                             .add(airport.statusCode)
                             .add(airport.facilityUse)
+                            .add(airport.tower)
                             .add(airport.stateNAme)
                             .add(airport.distance)
                             .add(airport.bearing)
@@ -98,13 +118,12 @@ class NearbyAirportsCursor(db: SQLiteDatabase, location: Location, radius: Int,
         var elevationMSL: String? = null
         var statusCode: String? = null
         var facilityUse: String? = null
+        var tower: String? = null
         var stateNAme: String? = null
-        var lattitude: Double = 0.toDouble()
-        var longitude: Double = 0.toDouble()
         var distance: Float = 0.toFloat()
         var bearing: Float = 0.toFloat()
 
-        fun setFromCursor(c: Cursor, location: Location, declination: Float) {
+        fun setFromCursor(c: Cursor, origin: AirportOrigin) {
             id = c.getLong(c.getColumnIndexOrThrow(BaseColumns._ID))
             siteNumber = c.getString(c.getColumnIndexOrThrow(Airports.SITE_NUMBER))
             facilityNAme = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME))
@@ -118,16 +137,14 @@ class NearbyAirportsCursor(db: SQLiteDatabase, location: Location, radius: Int,
             ctafFreq = c.getString(c.getColumnIndexOrThrow(Airports.CTAF_FREQ))
             statusCode = c.getString(c.getColumnIndexOrThrow(Airports.STATUS_CODE))
             facilityUse = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_USE))
+            tower = c.getString(c.getColumnIndexOrThrow(Airports.TOWER_ON_SITE))
             stateNAme = c.getString(c.getColumnIndexOrThrow(States.STATE_NAME))
-            lattitude = c.getDouble(c.getColumnIndexOrThrow(Airports.REF_LATTITUDE_DEGREES))
-            longitude = c.getDouble(c.getColumnIndexOrThrow(Airports.REF_LONGITUDE_DEGREES))
-
-            // Now calculate the distance to this airport
-            val results = FloatArray(2)
-            Location.distanceBetween(location.latitude, location.longitude,
-                    lattitude, longitude, results)
-            distance = results[0] / GeoUtils.METERS_PER_NAUTICAL_MILE
-            bearing = (results[1] + declination + 360f) % 360
+            val position = origin.measure(
+                c.getDouble(c.getColumnIndexOrThrow(Airports.REF_LATTITUDE_DEGREES)),
+                c.getDouble(c.getColumnIndexOrThrow(Airports.REF_LONGITUDE_DEGREES)),
+            )
+            distance = position.distance
+            bearing = position.bearing
         }
 
     }
@@ -148,6 +165,7 @@ class NearbyAirportsCursor(db: SQLiteDatabase, location: Location, radius: Int,
                 Airports.ELEVATION_MSL,
                 Airports.STATUS_CODE,
                 Airports.FACILITY_USE,
+                Airports.TOWER_ON_SITE,
                 States.STATE_NAME,
                 LocationColumns.DISTANCE,
                 LocationColumns.BEARING

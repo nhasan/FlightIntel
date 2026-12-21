@@ -40,12 +40,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 
 /** Observe actual list travel without consuming any of it or counting overscroll. */
 internal class FilterBarScroll(
     private val revealPx: Float,
     private val hidePx: Float,
+    private val leadingBarList: LazyListState? = null,
 ) : NestedScrollConnection {
     var revealed by mutableStateOf(false)
         private set
@@ -63,12 +65,32 @@ internal class FilterBarScroll(
         return Offset.Zero
     }
 
+    /** Settle the leading controls without snapping the rows further down the list. */
+    fun leadingBarTarget(firstIndex: Int, offset: Int): Int? = when {
+        firstIndex != 0 || offset == 0 -> null
+        revealed || offset < hidePx -> 0
+        else -> 1
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        val list = leadingBarList ?: return Velocity.Zero
+        val target = leadingBarTarget(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+            ?: return Velocity.Zero
+        travel = 0f
+        list.animateScrollToItem(target)
+        return Velocity.Zero
+    }
+
     fun resetAtTop() {
         // At the top the header is already visible and should move with the list.
         revealed = false
         travel = 0f
     }
 }
+
+/** Add just enough scroll range to hide the bar when the rows fit only without it. */
+internal fun extraFilterBarScroll(barHeight: Int, overflow: Int): Int =
+    if (overflow in 1 until barHeight) barHeight - overflow else 0
 
 @Composable
 internal fun FilterBarScroll.revealFraction(keepVisible: Boolean = false) = animateFloatAsState(
@@ -91,11 +113,17 @@ internal fun LazyListState.filterBarOffset(height: Float, reveal: Float, index: 
 internal fun rememberFilterBarScroll(
     listState: LazyListState,
     onScrolledDown: (Boolean) -> Unit = {},
+    settleLeadingBar: Boolean = false,
 ): FilterBarScroll {
     val onScroll by rememberUpdatedState(onScrolledDown)
     val density = LocalDensity.current
-    val filterScroll = remember(density) {
-        with(density) { FilterBarScroll(revealPx = 24.dp.toPx(), hidePx = 36.dp.toPx()) }
+    val filterScroll = remember(density, listState, settleLeadingBar) {
+        with(density) {
+            FilterBarScroll(
+                revealPx = 24.dp.toPx(), hidePx = 36.dp.toPx(),
+                leadingBarList = listState.takeIf { settleLeadingBar },
+            )
+        }
     }
     LaunchedEffect(listState, filterScroll) {
         snapshotFlow { listState.canScrollBackward }.collect { scrolled ->

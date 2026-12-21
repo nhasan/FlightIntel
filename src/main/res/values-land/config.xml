@@ -22,4 +22,5 @@
 
 <resources>
     <bool name="IsScreenWide">true</bool>
+    <bool name="airport_wide_layout">true</bool>
 </resources>
