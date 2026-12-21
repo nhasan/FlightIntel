@@ -89,7 +89,7 @@ class NearbyWxCursor(db: SQLiteDatabase, location: Location, radius: Int) : Matr
         var stationPhoneNumber: String
         var associatedCity: String
         var associatedState: String
-        var stationElevation: Int
+        val stationElevation: Int?
         var stationLatitude: Double
         var stationLongitude: Double
         var DISTANCE: Double
@@ -107,7 +107,7 @@ class NearbyWxCursor(db: SQLiteDatabase, location: Location, radius: Int) : Matr
             stationPhoneNumber = c.getString(c.getColumnIndexOrThrow(Awos1.STATION_PHONE_NUMBER)) ?: ""
             associatedCity = c.getString(c.getColumnIndexOrThrow(Airports.ASSOC_CITY)) ?: ""
             associatedState = c.getString(c.getColumnIndexOrThrow(Airports.ASSOC_STATE)) ?: ""
-            stationElevation = c.getInt(c.getColumnIndexOrThrow(Wxs.STATION_ELEVATOIN_METER))
+            stationElevation = c.getString(c.getColumnIndexOrThrow(Wxs.STATION_ELEVATOIN_METER))?.toIntOrNull()
             stationLatitude = c.getDouble(c.getColumnIndexOrThrow(Wxs.STATION_LATITUDE_DEGREES))
             stationLongitude = c.getDouble(c.getColumnIndexOrThrow(Wxs.STATION_LONGITUDE_DEGREES))
 

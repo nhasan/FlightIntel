@@ -20,90 +20,34 @@ package com.nadmm.airports.wx
 
 import android.content.Context
 import android.content.Intent
-import android.text.format.DateUtils
-import android.util.Log
 import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.UiUtils.showToast
-import java.io.File
 
-class MetarService : NoaaService("metar", CACHE_MAX_AGE) {
+class MetarService : NoaaService("metar", MetarRepository.maxAge) {
 
     override suspend fun onHandleIntent(intent: Intent?) {
-        intent?.let {
-            val action = intent.action
-
-            if (action == ACTION_GET_METAR || action == ACTION_CACHE_METAR) {
-                val type = intent.getStringExtra(TYPE)
-                if (type == TYPE_TEXT) {
-                    getMetarText(intent)
-                }
-            }
-        }
-    }
-
-    private suspend fun getMetarText(intent: Intent) {
-        // Get request parameters
+        val action = intent?.action ?: return
+        if (action != ACTION_GET_METAR && action != ACTION_CACHE_METAR) return
+        if (intent.getStringExtra(TYPE) != TYPE_TEXT) return
         val stationIds = intent.getStringArrayListExtra(STATION_IDS) ?: return
-
-        val action = intent.action ?: return
-        var cacheOnly = intent.getBooleanExtra(CACHE_ONLY, false)
-        if (action == ACTION_CACHE_METAR) {
-            // Do not try to use the cache. We are populating the cache.
-            cacheOnly = false
+        val reports = MetarRepository.load(
+            this, stationIds,
+            force = intent.getBooleanExtra(FORCE_REFRESH, false),
+            cacheOnly = action == ACTION_GET_METAR && intent.getBooleanExtra(CACHE_ONLY, false),
+        )
+        if (action == ACTION_CACHE_METAR) return
+        if (reports.values.any { it.status == ReportStatus.FAILED }) {
+            showToast(this, "Unable to fetch METAR")
         }
-        val forceRefresh = intent.getBooleanExtra(FORCE_REFRESH, false)
-
-        Log.d(TAG, "getMetarText: stationIds=$stationIds, cacheOnly=$cacheOnly, forceRefresh=$forceRefresh")
-
-        if (forceRefresh) {
-            wxCache.cleanupCache(stationIds)
-        }
-
-        val missing = stationIds.filterNot { stationId -> cacheOnly || wxCache.fileExists(stationId) }
-        if (missing.isNotEmpty()) {
-            var xmlFile: File? = null
-            try {
-                xmlFile =  wxCache.createTempFile()
-                val query = "ids=${missing.joinToString(",")}&format=xml"
-                val success = fetchFromNoaa("/api/data/metar", query, xmlFile)
-                if (success) {
-                    parseMetars(xmlFile, missing)
-                }
-            } catch (e: Exception) {
-                showToast(this, "Unable to fetch METAR: ${e.message}")
-            } finally {
-                // Clean up the temporary file
-                xmlFile?.delete()
-            }
-        }
-
-        // Now read the METAR objects from the cache
-        if (action == ACTION_GET_METAR) {
-            for (stationId in stationIds) {
-                val metar = wxCache.deserializeObject<Metar>(stationId) ?: Metar(stationId = stationId)
-                val result = Result(
-                    action = action,
-                    type = TYPE_TEXT,
-                    result = metar
-                )
-                Events.post(result)
-            }
-        }
-    }
-
-    private suspend fun parseMetars(xmlFile: File, stationIds: List<String>) {
-        if (xmlFile.exists()) {
-            val parser = MetarParser()
-            parser.parse(xmlFile, stationIds).forEach { metar ->
-                wxCache.serializeObject(metar, metar.stationId!!)
-            }
+        for ([id, report] in reports) {
+            // Airport Details uses the returned winds for runway calculations. Never send
+            // a saved fallback to a screen that cannot identify it as such.
+            val metar = report.metar?.takeUnless { report.saved } ?: Metar(stationId = id)
+            Events.post(Result(action = action, type = TYPE_TEXT, result = metar))
         }
     }
 
     companion object {
-        private val TAG = MetarService::class.java.simpleName
-        private const val CACHE_MAX_AGE = 30 * DateUtils.MINUTE_IN_MILLIS
-
         // Helper function to start the service
         fun startService(context: Context, stationId: String, force: Boolean, cacheOnly: Boolean = false) {
             val intent = Intent(context, MetarService::class.java).apply {

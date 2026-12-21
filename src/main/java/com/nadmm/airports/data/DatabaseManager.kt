@@ -643,6 +643,9 @@ class DatabaseManager private constructor(private val context: Context) {
     val wxFavorites: ArrayList<String>
         get() = getFavorites(FAVORITE_WX)
 
+    private val wxFavoriteChanges = MutableStateFlow(0L)
+    val favoriteWxIds = wxFavoriteChanges.map { wxFavorites.toSet() }.flowOn(Dispatchers.IO)
+
     private fun getFavorites(type: String): ArrayList<String> {
         val favorites = ArrayList<String>()
         SQLiteQueryBuilder().apply {
@@ -696,9 +699,20 @@ class DatabaseManager private constructor(private val context: Context) {
 
     fun isFavoriteWx(facilityId: String) = isFavorite(FAVORITE_WX, facilityId)
 
-    fun addToFavoriteWx(facilityId: String) = addFavorite(FAVORITE_WX, facilityId)
+    @Synchronized
+    fun addToFavoriteWx(facilityId: String): Boolean {
+        if (isFavoriteWx(facilityId)) return true
+        if (addFavorite(FAVORITE_WX, facilityId) == -1L) return false
+        wxFavoriteChanges.update { it + 1 }
+        return true
+    }
 
-    fun removeFromFavoriteWx(facilityId: String) = removeFavorite(FAVORITE_WX, facilityId)
+    @Synchronized
+    fun removeFromFavoriteWx(facilityId: String): Boolean {
+        val removed = removeFavorite(FAVORITE_WX, facilityId) > 0
+        if (removed) wxFavoriteChanges.update { it + 1 }
+        return removed
+    }
 
     /** Returns false if storage is unavailable, distinct from an empty catalog. */
     @Synchronized

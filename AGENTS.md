@@ -86,9 +86,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Show distance in NM, direction and magnetic initial course on both
   nearby lists and Favorites, using the frequency line's neutral text style.
   Always use the compact **8.2 NM ESE · 103° M** format. In landscape
-  and on sw600dp or larger screens, use `R.bool.airport_wide_layout`
+  and on sw600dp or larger screens, use `R.bool.facility_wide_layout`
   to place the airport heading and facts side by side and keep filters
-  and sort order on one row.
+  and sort order on one row. When enlarged text leaves too little room
+  for the controls, put sorting and the count below the filters.
   Nearby and Favorites share the device fix. Keep all saved airports
   regardless of radius. Use existing location access on Favorites and
   omit position when unavailable, without prompting or blocking the list.
@@ -105,6 +106,46 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Keep heart buttons in sync across lists and Airport Details. Keep the
   48 dp tap target without adding space between the city and distance lines.
   Offer **Undo** when removing a favorite from a list.
+
+## Weather lists
+
+- Share `wx/WeatherStationCard.kt` between Nearby, Favorites and **More**
+  under Weather Stations in Airport Details. Use the same wide layouts as
+  Airports and share the tabs, sort menu and favorite button through
+  `ui/FacilityLists.kt`. Keep each tab's sort order and scroll position
+  independent. Use the existing startup preference. Weather favorites are
+  station IDs, separate from airport favorites. Sync with station details
+  and offer **Undo** for removal on a list.
+- Respect the nearby radius and exclude uncommissioned stations. Airport
+  results use the airport as the origin. Use the device fix for both home
+  tabs and keep every favorite even outside the radius. Never require a
+  location prompt on Favorites. Show compact NM, direction and magnetic
+  course with neutral styling. Keep elevation when location is unavailable.
+- Keep the station ID, name, city and state, exact sensor type, weather
+  frequency and tappable phone number. Keep the frequency on the left
+  and the phone number on the right even when no frequency is listed.
+  Open the dialer without calling.
+  Show the METAR's sky cover, wind barb and flight category in category
+  colors, with a text label as well. Show visibility, ceiling or sky,
+  significant weather, reported wind and gusts, temperature and dew point
+  in °F, and altimeter in inches of mercury. Use the same neutral text
+  style for the visibility and wind lines. Omit missing values.
+- Keep a single row with the sort menu and station count pinned above
+  the cards while scrolling. Omit filter chips on all Weather lists.
+  Offer **Nearest first**, **Station name**, **Flight category** and
+  **Latest observation**. Sort flight categories in LIFR, IFR, MVFR,
+  VFR, Unknown order, then by distance and station name. Put missing
+  observation times last. Default to nearest first on nearby lists and
+  name on Favorites. Disable distance sorting without a fix.
+- Share the METAR cache through `wx/MetarRepository.kt`. Use the 30-minute
+  download interval and respect the mobile data setting. Pull-to-refresh
+  covers the whole selected list. Key updates by station ID.
+  Keep the last valid observation and original file age
+  on failures, missing or older reports. Label saved fallbacks on the lists
+  and keep them out of Airport Details runway wind calculations. Use the
+  observation time for the card's age and sort order. Update ages every
+  minute without a network request and mark observations older than three
+  hours **Stale** in amber.
 
 ## D-ATIS
 

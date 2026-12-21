@@ -24,8 +24,6 @@ import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
-import com.nadmm.airports.utils.GeoUtils
-import java.util.Locale
 
 /** An airport row shared by the device, airport-relative, favorites and search lists. */
 internal data class AirportListDataModel(
@@ -97,9 +95,7 @@ internal data class AirportListDataModel(
 
     val position: String?
         get() = if (distance != null && bearing != null) {
-            "%.1f NM %s · %03.0f°\u00a0M".format(
-                Locale.US, distance, GeoUtils.getCardinalDirection(bearing), bearing,
-            )
+            FormatUtils.formatDistanceAndCourse(distance, bearing)
         } else null
 }
 

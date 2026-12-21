@@ -434,6 +434,10 @@ class AirportDetailsFragment : FragmentBase() {
                 val intent = Intent(activity, NearbyWxActivity::class.java)
                 intent.putExtra(LocationColumns.LOCATION, mLocation)
                 intent.putExtra(LocationColumns.RADIUS, mRadius)
+                result[0]?.let { apt ->
+                    intent.putExtra(Airports.ICAO_CODE, apt.getString(apt.getColumnIndexOrThrow(Airports.ICAO_CODE)))
+                }
+                intent.putExtra(Airports.FAA_CODE, mFAACode)
                 addClickableRow(layout, "More...", intent)
             }
         } else {
@@ -953,8 +957,13 @@ class AirportDetailsFragment : FragmentBase() {
                     if (metar.windSpeedKnots == 0) {
                         info.append(", winds calm")
                     } else {
-                        info.append(", ${metar.windSpeedKnots} knots ")
-                        info.append(GeoUtils.getCardinalDirection(metar.windDirDegrees.toFloat()))
+                        info.append(", ${metar.windSpeedKnots} knots")
+                        when (metar.windDirDegrees) {
+                            0 -> info.append(" variable")
+                            in 1..360 -> info.append(" ").append(
+                                GeoUtils.getCardinalDirection(metar.windDirDegrees.toFloat())
+                            )
+                        }
                         if (metar.windGustKnots < Integer.MAX_VALUE) {
                             info.append(" gusting")
                         }

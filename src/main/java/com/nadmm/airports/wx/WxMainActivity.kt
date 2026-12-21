@@ -19,45 +19,19 @@
 package com.nadmm.airports.wx
 
 import android.os.Bundle
+import com.nadmm.airports.FragmentActivityBase
 import com.nadmm.airports.R
-import com.nadmm.airports.TabPagerActivityBase
 
-class WxMainActivity : TabPagerActivityBase() {
-
-    override val initialTabIndex: Int
-        get() = getIndex()
-
-    private val tabEntries = arrayOf(
-        R.string.nearby to NearbyWxFragment::class.java,
-        R.string.favorites to FavoriteWxFragment::class.java,
-    )
-
+class WxMainActivity : FragmentActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setActionBarTitle("Weather", null)
-
-        for (entry in tabEntries) {
-            addTab(resources.getString(entry.first), entry.second)
-        }
+        addFragment(NearbyWxFragment::class.java, null)
     }
 
     override fun onResume() {
         super.onResume()
-        // The home screen asks once for permission to show app messages
         notificationPermission.askOnce()
-    }
-
-    private fun getIndex() : Int {
-        if (prefAlwaysShowNearby) {
-            return tabEntries.indexOfFirst { it.first == R.string.nearby }
-        }
-
-        val fav = dbManager.wxFavorites
-        return if (fav.isNotEmpty())
-            tabEntries.indexOfFirst { it.first == R.string.favorites }
-        else
-            tabEntries.indexOfFirst { it.first == R.string.nearby }
     }
 
     override val selfNavDrawerItem = R.id.navdrawer_wx

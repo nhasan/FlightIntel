@@ -62,7 +62,7 @@ object WxUtils {
         }
     }
 
-    private fun getFlightCategoryColor(flightCategory: String): Int {
+    internal fun getFlightCategoryColor(flightCategory: String): Int {
         return when (flightCategory) {
             FLIGHT_CATEGORY_VFR -> Color.argb(255, 0, 160, 32)
             FLIGHT_CATEGORY_MVFR -> Color.argb(255, 0, 144, 224)
@@ -109,6 +109,20 @@ object WxUtils {
         return UiUtils.getTintedDrawable(context, sky.drawable, ColorStateList.valueOf(color))
     }
 
+    internal fun windBarbResource(speed: Int) = when {
+        speed >= 48 -> R.drawable.windbarb50_24
+        speed >= 43 -> R.drawable.windbarb45_24
+        speed >= 38 -> R.drawable.windbarb40_24
+        speed >= 33 -> R.drawable.windbarb35_24
+        speed >= 28 -> R.drawable.windbarb30_24
+        speed >= 23 -> R.drawable.windbarb25_24
+        speed >= 18 -> R.drawable.windbarb20_24
+        speed >= 13 -> R.drawable.windbarb15_24
+        speed >= 8 -> R.drawable.windbarb10_24
+        speed >= 3 -> R.drawable.windbarb5_24
+        else -> R.drawable.windbarb0_24
+    }
+
     @JvmStatic
     fun getWindBarbDrawable(context: Context?, metar: Metar, declination: Float): Drawable? {
         var d: Drawable? = null
@@ -117,29 +131,7 @@ object WxUtils {
             val key = "Wind-${metar.flightCategory}-${metar.windSpeedKnots}-$dir"
             d = UiUtils.getDrawableFromCache(key)
             if (d == null) {
-                val resid: Int = if (metar.windSpeedKnots >= 48) {
-                    R.drawable.windbarb50_24
-                } else if (metar.windSpeedKnots >= 43) {
-                    R.drawable.windbarb45_24
-                } else if (metar.windSpeedKnots >= 38) {
-                    R.drawable.windbarb40_24
-                } else if (metar.windSpeedKnots >= 33) {
-                    R.drawable.windbarb35_24
-                } else if (metar.windSpeedKnots >= 28) {
-                    R.drawable.windbarb30_24
-                } else if (metar.windSpeedKnots >= 23) {
-                    R.drawable.windbarb25_24
-                } else if (metar.windSpeedKnots >= 18) {
-                    R.drawable.windbarb20_24
-                } else if (metar.windSpeedKnots >= 13) {
-                    R.drawable.windbarb15_24
-                } else if (metar.windSpeedKnots >= 8) {
-                    R.drawable.windbarb10_24
-                } else if (metar.windSpeedKnots >= 3) {
-                    R.drawable.windbarb5_24
-                } else {
-                    R.drawable.windbarb0_24
-                }
+                val resid = windBarbResource(metar.windSpeedKnots)
                 d = UiUtils.getRotatedDrawable(context!!, resid, dir.toFloat())
                 val color = getFlightCategoryColor(metar.flightCategory)
                 d.colorFilter = BlendModeColorFilterCompat.createBlendModeColorFilterCompat(
@@ -183,7 +175,7 @@ object WxUtils {
     }
 
     fun isWindAvailable(metar: Metar): Boolean {
-        return metar.windDirDegrees > 0 && metar.windDirDegrees < Int.MAX_VALUE
+        return metar.windDirDegrees in 1..360
                 && metar.windSpeedKnots > 0 && metar.windSpeedKnots < Int.MAX_VALUE
     }
 

@@ -59,25 +59,10 @@ class WxCache(
         return File(dataDirectory, filename)
     }
 
-    fun cleanupCache(stationIds: List<String>) {
-        stationIds.forEach { stationId ->
-            val jsonFile = getCachedFile(stationId)
-            if (jsonFile.exists()) {
-                Log.d(TAG, "Deleting cached file: ${jsonFile.name}")
-                jsonFile.delete()
-            }
-        }
-    }
-
     fun createTempFile(): File {
         return File.createTempFile(serviceName, ".tmp", dataDirectory).apply {
             deleteOnExit() // Ensure the temp file is deleted when the JVM exits
         }
-    }
-
-    fun fileExists(stationId: String): Boolean {
-        val file = getCachedFile(stationId)
-        return file.exists() && (Date().time - file.lastModified() <= maxAgeMillis)
     }
 
     fun getCachedFile(stationId: String): File {
