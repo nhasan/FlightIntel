@@ -514,6 +514,15 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Treat this separately from an empty catalog. Resolve the directory again
   on retry so the existing databases can be used. See `data/DatabaseManager.kt`
   and `utils/ExternalStorageActivity.kt`.
+- `SystemUtils.getExternalDir` returns null while shared storage is unavailable.
+  Look it up again on each use. Caches that can be downloaded again use
+  `SystemUtils.getCacheDir`. Never save user data or `FileProvider` files
+  to the fallback.
+- Call `ActivityBase.getDatabase` only inside a coroutine. When a database
+  can't be opened, it redirects the screen and cancels the query with
+  `DatabaseUnavailableException` rather than crashing.
+- Write weather caches atomically and treat unreadable copies as missing
+  so they are downloaded again. See `wx/WxCache.kt`.
 
 ## Git and review
 

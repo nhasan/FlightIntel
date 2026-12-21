@@ -70,13 +70,23 @@ object SystemUtils {
         }
     }
 
-    fun getExternalDir(context: Context, dirName: String?): File {
-        return context.getExternalFilesDirs(dirName)[0]
-    }
+    /**
+     * The app's directory [dirName] on primary shared storage, or null when
+     * Android can't provide it yet, as can happen while storage is being
+     * mounted. Ask again on each use so a retry can find it.
+     */
+    fun getExternalDir(context: Context, dirName: String?): File? =
+        context.getExternalFilesDir(dirName)
 
+    /** The file [fileName] in [getExternalDir], or null when that's unavailable. */
     @JvmStatic
-    fun getExternalFile(context: Context, dirName: String?, fileName: String): File {
-        val dir = getExternalDir(context, dirName)
-        return File(dir, fileName)
-    }
+    fun getExternalFile(context: Context, dirName: String?, fileName: String): File? =
+        getExternalDir(context, dirName)?.let { File(it, fileName) }
+
+    /**
+     * A directory for files the app can download again: [getExternalDir],
+     * or the app's private cache while shared storage is unavailable.
+     */
+    fun getCacheDir(context: Context, dirName: String): File =
+        getExternalDir(context, dirName) ?: File(context.cacheDir, dirName).apply { mkdirs() }
 }

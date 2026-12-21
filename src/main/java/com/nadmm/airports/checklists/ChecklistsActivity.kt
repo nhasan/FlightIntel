@@ -204,10 +204,11 @@ class ChecklistListViewModel(application: Application, private val saved: SavedS
 
     fun share(checklist: ChecklistSummary) {
         viewModelScope.launch {
-            val intent = withContext(Dispatchers.IO) {
+            val shared = withContext(Dispatchers.IO) {
                 store.text(checklist.id)?.let { ChecklistFiles.shareIntent(getApplication(), checklist.name, it) }
-            }
-            intent?.let { _events.send(ChecklistListEvent.Share(it)) }
+            } ?: return@launch
+            _events.send(shared.fold(
+                { ChecklistListEvent.Share(it) }, { ChecklistListEvent.Message("Can't share: ${it.message}") }))
         }
     }
 

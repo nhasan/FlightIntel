@@ -39,9 +39,10 @@ abstract class CoroutineIntentService(protected val serviceName: String) : Servi
 
     override fun onCreate() {
         super.onCreate()
-        localDataDir = SystemUtils.getExternalDir(this, serviceName)
         scope.launch {
             for ((intent, startId) in channel) {
+                // Null while shared storage is unavailable; looked up again for each request
+                localDataDir = SystemUtils.getExternalDir(this@CoroutineIntentService, serviceName)
                 onHandleIntent(intent)
                 stopSelf(startId)
             }

@@ -59,13 +59,15 @@ class PirepService : NoaaService("pirep", CACHE_MAX_AGE) {
 
         Log.d(TAG, "getPirepText: stationId=$stationId, forceRefresh=$forceRefresh")
 
-        if (!cachedFile.exists()) {
+        // A copy that can't be read is deleted as it's read, so it's fetched again
+        var pirep = wxCache.deserializeObject<Pirep>(stationId)
+        if (pirep == null) {
             var xmlFile: File? = null
             try {
                 xmlFile = wxCache.createTempFile()
                 val query = "id=$stationId&distance=$radiusSM&format=xml"
                 Log.d(TAG, "getPirepText: query=$query")
-                val pirep = try {
+                val fetched = try {
                     if (fetchFromNoaa("/api/data/pirep", query, xmlFile)) {
                         PirepParser.parse(xmlFile, location, radiusSM)
                     } else null
@@ -74,8 +76,9 @@ class PirepService : NoaaService("pirep", CACHE_MAX_AGE) {
                     // That's no error, and keeps for as long as a list would.
                     Pirep()
                 }
-                pirep?.let {
+                fetched?.let {
                     it.stationId = stationId
+                    pirep = it
                     wxCache.serializeObject(it, stationId)
                 }
             } catch (e: Exception) {
@@ -86,12 +89,10 @@ class PirepService : NoaaService("pirep", CACHE_MAX_AGE) {
             }
         }
         // Send the Pirep
-        val pirep = wxCache.deserializeObject<Pirep>(stationId) ?: Pirep()
-
         val result = Result(
             action = ACTION_GET_PIREP,
             type = TYPE_TEXT,
-            result = pirep
+            result = pirep ?: Pirep()
         )
         Events.post(result)
     }

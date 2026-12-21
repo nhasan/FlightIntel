@@ -62,12 +62,9 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     // The pads read so far, by template; each keeps its own undo
     private val mPads = HashMap<ScratchPadTemplate, ScratchPadStrokes>()
     private var mSnackbar: Snackbar? = null
-    private lateinit var mDir: File
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        mDir = SystemUtils.getExternalFile(requireContext(), DIR_NAME, IMAGE_FILE).parentFile!!
-    }
+    /** Where the pads are kept; null while shared storage is unavailable, so asked for on each use */
+    private fun directory(): File? = SystemUtils.getExternalDir(requireContext(), DIR_NAME)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -190,9 +187,13 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
     }
 
     private fun share() {
-        val image = mDrawView?.render() ?: return
-        val file = File(mDir, SHARE_FILE)
         val context = requireContext().applicationContext
+        val dir = directory() ?: run {
+            showToast(context, "Unable to share the scratch pad")
+            return
+        }
+        val image = mDrawView?.render() ?: return
+        val file = File(dir, SHARE_FILE)
         viewLifecycleOwner.lifecycleScope.launch {
             // The other app reads the file, so it has to be written first
             val written = withContext(sFileDispatcher) {
@@ -223,12 +224,16 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
      * temporary file so it's never seen half written; and once what an image
      * saved before strokes showed has been cleared, deletes that image.
      */
-    private fun save(): Job {
+    private fun save(): Job? {
+        if (mPads.isEmpty()) return null
+        val context = requireContext().applicationContext
+        val dir = directory() ?: run {
+            showToast(context, "Unable to save scratchpad data")
+            return null
+        }
         val texts = mPads.map { (template, pad) -> template.fileName to pad.save() }
         val blank = mPads[ScratchPadTemplate.BLANK]
         val deleteImage = blank != null && !blank.background
-        val dir = mDir
-        val context = requireContext().applicationContext
         return sFileScope.launch {
             try {
                 for ((name, text) in texts) {
@@ -249,8 +254,12 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
      * image saved before strokes, as ink.
      */
     private fun load(template: ScratchPadTemplate) {
-        val dir = mDir
         val context = requireContext().applicationContext
+        // Left unread, so it's read when next shown and nothing is saved over it
+        val dir = directory() ?: run {
+            showToast(context, "Unable to restore scratchpad data")
+            return
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             val (strokes, ink) = withContext(sFileDispatcher) {
                 val strokesFile = File(dir, template.fileName)

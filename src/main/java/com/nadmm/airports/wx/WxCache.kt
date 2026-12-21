@@ -24,6 +24,7 @@ import android.util.Log
 import com.nadmm.airports.utils.SystemUtils
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.util.Date
 
 class WxCache(
@@ -31,7 +32,8 @@ class WxCache(
     val serviceName: String,
     val maxAgeMillis: Long = DEFAULT_CACHE_AGE_MILLIS
     ) {
-    private val dataDirectory: File = SystemUtils.getExternalDir(context, "wx/$serviceName")
+    // The app cache stands in while shared storage is unavailable
+    private val dataDirectory: File = SystemUtils.getCacheDir(context, "wx/$serviceName")
 
     init {
         // Ensure the directory exists
@@ -70,28 +72,46 @@ class WxCache(
     }
 
     inline fun <reified T> serializeObject(obj: T, stationId: String) {
-        val jsonFile = getCachedFile(stationId)
-        jsonFile.bufferedWriter().use { writer ->
-            val json = Json.encodeToString(obj)
-            writer.write(json)
-        }
+        writeJson(getCachedFile(stationId), obj)
     }
 
-    inline fun <reified T> deserializeObject(stationId: String) : T? {
-        val jsonFile = getCachedFile(stationId)
-        return if (jsonFile.exists()) {
-            jsonFile.bufferedReader().use { reader ->
-                val json = reader.readText()
-                Json.decodeFromString<T>(json)
-            }
-        } else {
-            null
-        }
-    }
+    inline fun <reified T> deserializeObject(stationId: String): T? =
+        readJsonOrNull(getCachedFile(stationId))
 
     companion object {
         const val TAG = "WxCache"
         // Default cache age is 3 hours
         const val DEFAULT_CACHE_AGE_MILLIS = 3 * DateUtils.HOUR_IN_MILLIS
+    }
+}
+
+/**
+ * Writes [obj] to [file] as JSON through a temporary file, so a write cut
+ * short never leaves a partial file in its place.
+ */
+inline fun <reified T> writeJson(file: File, obj: T) {
+    val temporary = File(file.parentFile, "${file.name}.part")
+    try {
+        temporary.writeText(Json.encodeToString(obj))
+        if (!temporary.renameTo(file)) throw IOException("Unable to replace $file")
+    } finally {
+        temporary.delete()
+    }
+}
+
+/**
+ * The object saved in [file], or null when there is none. A file that can't
+ * be read or decoded, such as one left empty, is deleted so it's fetched again.
+ */
+inline fun <reified T> readJsonOrNull(file: File): T? {
+    if (!file.isFile) return null
+    return try {
+        Json.decodeFromString<T>(file.readText())
+    } catch (_: IllegalArgumentException) {
+        // Includes SerializationException
+        file.delete()
+        null
+    } catch (_: IOException) {
+        null
     }
 }
