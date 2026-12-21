@@ -145,6 +145,19 @@ class TfrList : Serializable {
         var activeTime: Long = Long.MAX_VALUE
         var expireTime: Long = Long.MAX_VALUE
 
+        internal var decodedText: String? = null
+            private set
+
+        // Details receive the decoded notice through the intent, but never need the search index.
+        @Transient private var searchIndex: String? = null
+        internal val searchText: String get() = searchIndex ?: buildSearchText()
+
+        /** Called once after the parser has populated all published fields. */
+        internal fun prepareText() {
+            decodedText = text.noticeText()?.decodeNotice(notamId)
+            searchIndex = buildSearchText()
+        }
+
         fun formatAltitudeRange(): String {
             val sb = StringBuilder()
             if (minAltitudeFeet < Int.MAX_VALUE && maxAltitudeFeet < Int.MAX_VALUE && maxAltitudeFeet > 0) {

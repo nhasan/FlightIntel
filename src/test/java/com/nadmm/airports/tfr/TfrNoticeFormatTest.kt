@@ -19,6 +19,7 @@ class TfrNoticeFormatTest {
         val tfr = Tfr().apply {
             notamId = id
             text = "$first\\n$second"
+            prepareText()
         }
         (val original, val decoded) = TfrDetailText(tfr)
         assertEquals("$first\n$second", original)
@@ -63,6 +64,7 @@ class TfrNoticeFormatTest {
         val tfr = Tfr().apply {
             notamId = id
             text = part(1, "AIRSPACE NOTICE...ALL ACFT")
+            prepareText()
         }
         val decoded = requireNotNull(TfrDetailText(tfr).decoded)
         assertTrue(decoded.contains("PART 1 OF 2 AIRSPACE NOTICE...ALL AIRCRAFT"))

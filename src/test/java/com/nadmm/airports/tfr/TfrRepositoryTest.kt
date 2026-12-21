@@ -2,14 +2,19 @@ package com.nadmm.airports.tfr
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 
@@ -23,6 +28,12 @@ class TfrRepositoryTest {
         {"loaded":"2026-12-18T02:25:03Z","count":1,"tfrs":[{"notamId":"6/1234","name":"Test"}]}
     """.trimIndent()
 
+    private val notice = """
+        {"loaded":"2026-12-18T02:25:03Z","count":1,"tfrs":[
+            {"notamId":"6/1234","text":"!FDC 6/1234 FDC AIRSPACE NOTICE...ACFT BLW 500 FT AGL"}
+        ]}
+    """.trimIndent()
+
     private fun load(force: Boolean = false, download: (File) -> Boolean) =
         cache.load(folder.root, force, download)
 
@@ -31,18 +42,90 @@ class TfrRepositoryTest {
         assertEquals("6/1234", first.list.entries.single().notamId)
         assertFalse(first.refreshFailed)
         val cached = checkNotNull(load { throw AssertionError("Unexpected download") })
+        assertSame(first.list, cached.list)
         assertEquals("6/1234", cached.list.entries.single().notamId)
         assertFalse(cached.refreshFailed)
         assertTrue(saved.setLastModified(System.currentTimeMillis() - 301_000))
         val latest = checkNotNull(load { it.writeText(feed.replace("6/1234", "6/5678")); true })
+        assertNotSame(first.list, latest.list)
         assertEquals("6/5678", latest.list.entries.single().notamId)
         assertFalse(latest.refreshFailed)
     }
 
-    @Test fun searchUsesOriginalTextFromTheSavedFeedAfterRefreshFailure() {
+    @Test fun preparesTheOriginalAndDecodedTextOncePerSavedFeed() {
+        val first = checkNotNull(load { it.writeText(notice); true })
+        val entry = first.list.entries.single()
+        assertEquals("!FDC 6/1234 FDC AIRSPACE NOTICE...ACFT BLW 500 FT AGL", entry.text)
+        assertEquals("AIRCRAFT BELOW 500 FEET ABOVE GROUND LEVEL", entry.decodedText)
+        assertSame(entry.decodedText, TfrDetailText(entry).decoded)
+        val index = entry.searchText
+        val results = TfrResults(first.list.entries)
+        for (time in listOf(updatedAt, updatedAt + 60_000, updatedAt + 7_200_000)) {
+            val rows = results.rowsAt(time)
+            assertSame(index, rows.single().tfr.searchText)
+            assertEquals(rows, rows.matchingText("ACFT BLW"))
+            assertEquals(rows, rows.matchingText("aircraft below"))
+        }
+        val cached = checkNotNull(load { throw AssertionError("Unexpected download") })
+        assertSame(entry, cached.list.entries.single())
+        assertSame(index, cached.list.entries.single().searchText)
+        assertEquals(notice, saved.readText())
+        val restarted = checkNotNull(TfrCache().load(folder.root, false) { throw AssertionError("Unexpected download") })
+        val restored = restarted.list.entries.single()
+        assertNotSame(entry, restored)
+        assertEquals(entry.decodedText, restored.decodedText)
+        assertEquals(index, restored.searchText)
+        assertEquals(entry.fingerprint(), restored.fingerprint())
+    }
+
+    @Test fun detailTransferKeepsBothVersionsOfTheNoticeWithoutTheSearchIndex() {
+        val entry = checkNotNull(load { it.writeText(notice); true }).list.entries.single()
+        val bytes = ByteArrayOutputStream()
+        ObjectOutputStream(bytes).use { it.writeObject(entry) }
+        val data = bytes.toByteArray()
+        assertFalse(data.toString(Charsets.UTF_8).contains("aircraft below"))
+        val copy = ObjectInputStream(data.inputStream()).use { it.readObject() as TfrList.Tfr }
+        val details = TfrDetailText(copy)
+        assertEquals(entry.text, details.original)
+        assertEquals(entry.decodedText, details.decoded)
+        assertEquals(entry.searchText, copy.searchText)
+    }
+
+    @Test fun anUnsuccessfulRefreshKeepsThePreparedFeedAndRetriesEvenWhenTheFileIsYoung() {
+        val original = checkNotNull(load { it.writeText(notice); true })
+        val modified = saved.lastModified()
+        val fallback = checkNotNull(load(force = true) { it.writeText("{"); true })
+        assertTrue(fallback.refreshFailed)
+        assertSame(original.list, fallback.list)
+        assertEquals(modified, saved.lastModified())
+        assertEquals(notice, saved.readText())
+        val next = checkNotNull(load { it.writeText(notice.replace("BLW", "ABV")); true })
+        assertFalse(next.refreshFailed)
+        assertNotSame(original.list, next.list)
+        assertEquals(original.list.fetchTime, next.list.fetchTime)
+        val rows = TfrResults(next.list.entries).rowsAt(updatedAt)
+        assertEquals(rows, rows.matchingText("aircraft above"))
+        assertTrue(rows.matchingText("aircraft below").isEmpty())
+        assertTrue(original.list.entries.single().searchText.contains("aircraft below"))
+        assertSame(next.list, checkNotNull(load { false }).list)
+    }
+
+    @Test fun replacingOrRemovingTheSavedFileInvalidatesTheMemoryCopy() {
+        val first = checkNotNull(load { it.writeText(notice); true })
+        val timestamp = saved.lastModified()
+        saved.writeText(notice.replace("500", "1500"))
+        assertTrue(saved.setLastModified(timestamp))
+        val replaced = checkNotNull(load { throw AssertionError("Unexpected download") })
+        assertNotSame(first.list, replaced.list)
+        assertTrue("1500 feet" in replaced.list.entries.single().searchText)
+        assertTrue(saved.delete())
+        assertNull(load { false })
+    }
+
+    @Test fun searchUsesBothFormsOfTheSavedFeedAfterRefreshFailure() {
         saved.writeText("""
             {"loaded":"2026-12-18T02:25:03Z","count":1,"tfrs":[
-                {"notamId":"6/1234","text":"SPECIAL SECURITY INSTRUCTIONS"}
+                {"notamId":"6/1234","text":"SPECIAL SECURITY INSTRUCTIONS FOR ACFT"}
             ]}
         """.trimIndent())
         val fallback = checkNotNull(load(force = true) { false })
@@ -52,6 +135,8 @@ class TfrRepositoryTest {
         val state = TfrListState(data, null, updatedAt)
         val rows = requireNotNull(state.rows)
         assertEquals("6/1234", rows.matchingText("security instructions").single().tfr.notamId)
+        assertEquals(rows, rows.matchingText("for acft"))
+        assertEquals(rows, rows.matchingText("for aircraft"))
         assertTrue(rows.matchingText("unknown").isEmpty())
         assertEquals(updatedAt, state.cachedAt)
     }

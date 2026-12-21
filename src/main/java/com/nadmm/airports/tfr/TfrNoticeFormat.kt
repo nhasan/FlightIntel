@@ -18,6 +18,52 @@
  */
 package com.nadmm.airports.tfr
 
+import com.nadmm.airports.notams.NotamPlainLanguage
+import com.nadmm.airports.tfr.TfrList.Tfr
+
+internal fun String?.noticeText(): String? = this?.replace("\\n", "\n")?.takeIf { it.isNotBlank() }
+
+// Only the opening heading can end in "...". Keep later sentences and multipart references.
+private val fdcHeading = Regex(
+    """^\s*!FDC\s+(\d+/\d+)(?=\s|$)(?:[^.!?\r\n]*\.{3,})?\s*""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val tfrIdentifiers = Regex(
+    """\([A-Z]{2,}\)|(?:https?://|www\.)\S+""" + // Acronyms in definitions and web addresses
+        """|\b[A-Z]{2}(?:,\s*[A-Z]{2})*(?=\.\.)""" + // State codes such as AZ,NM,TX.. in a heading
+        """|(?<!\d )\bPCT\b""", // Potomac TRACON, unless this is a percentage such as 50 PCT
+    RegexOption.IGNORE_CASE,
+)
+
+internal fun String.decodeNotice(notamId: String?): String? {
+    val notice = joinTfrParts(notamId)
+    // A remaining footer means the transmission could not be joined. Keep its first part label too.
+    val heading = fdcHeading.find(notice)?.takeIf { it.groupValues[1] == notamId && "END PART" !in notice }
+    val body = if (heading == null) notice else notice.drop(heading.value.length)
+    return body.takeIf { it.isNotBlank() }?.let { NotamPlainLanguage.decode(it, tfrIdentifiers) }
+}
+
+// A single space already has the desired form. Skip it when normalizing long notices.
+private val whitespace = Regex("""\s{2,}|[^\S ]""")
+
+internal fun String.normalizedSearchText(): String = trim().replace(whitespace, " ").lowercase()
+
+/** Keep fields separate so phrases can span lines in a notice without joining unrelated text.
+ * The standard general restriction is shared by most notices and would swamp specific matches. */
+internal fun Tfr.buildSearchText(): String = buildList {
+    val original = text.noticeText()
+    val decoded = decodedText
+    addAll(listOfNotNull(notamId, name, city, state, type, reason, original, decoded.takeUnless { it == original }))
+    // Most instructions already appear in the full notice.
+    for (instruction in instructions) {
+        val line = instruction.noticeText() ?: continue
+        if (original == null || line !in original) add(line)
+        val expanded = NotamPlainLanguage.decode(line, tfrIdentifiers)
+        if (expanded != line && (decoded == null || expanded !in decoded)) add(expanded)
+    }
+}.joinToString("\n") { it.normalizedSearchText() }
+
 private val partHeader = Regex("""(?<!\S)!FDC\s+(\d+/\d+)\s+([A-Z0-9]{3,4})\s+PART\s+(\d+)\s+OF\s+(\d+)\s+""")
 private val partFooter = Regex("""\s+(\d{10}-(?:\d{10}|PERM))\s+END\s+PART\s+(\d+)\s+OF\s+(\d+)\s*$""")
 // Match the entire shared fragment. A common prefix can also contain repeated instructions.

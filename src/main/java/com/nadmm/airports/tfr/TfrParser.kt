@@ -137,6 +137,7 @@ internal object TfrParser {
             val mapped = (tfr.areas + tfr.shapes).flatMapTo(mutableSetOf()) { it.windows }
             allWindows.filterNotTo(tfr.unmappedWindows) { it in mapped }
         }
+        tfr.prepareText()
         return tfr
     }
 
