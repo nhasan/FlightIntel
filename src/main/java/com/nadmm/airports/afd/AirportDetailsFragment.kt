@@ -541,7 +541,9 @@ class AirportDetailsFragment : FragmentBase() {
         addClickableRow(layout, "View NOTAMs", notams)
         nearbyTfrs?.let { showNearbyTfrs(layout, it) }
         if (mIcaoCode.isNotBlank() && DataUtils.isDatisAvailable(mIcaoCode)) {
-            addClickableRow(layout, "View D-ATIS", DatisFragment::class.java, arguments)
+            // Search suggestions can supply only a site number. Pass the code we resolved here.
+            val datis = Bundle().apply { putString(Airports.ICAO_CODE, mIcaoCode) }
+            addClickableRow(layout, "View D-ATIS", DatisFragment::class.java, datis)
         }
     }
 

@@ -48,6 +48,22 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   one-time permission prompt on Android 13 and later. Skipping or denying it
   leaves subscriptions unchanged. Keep the app messages switch out of Settings.
 
+## D-ATIS
+
+- Keep `@Keep` on the `Datis` model in `datis/DatisParser.kt` so R8 preserves
+  the class and its members in minified release builds.
+- Pass the ICAO code resolved by Airport Details, including when a search
+  suggestion supplies only the site number. Show it with the fetch time
+  in the toolbar. Leave the airport header and database dates in Airport Details.
+- Show combined reports or separate arrival and departure cards in that
+  order. Keep the information letter, phonetic name and issue time visible.
+  Give each card **Copy** and **Share** actions for that report's full
+  displayed text with its line breaks.
+- Reuse reports for five minutes. Pulling down or tapping **Refresh** checks
+  again. Replace the whole set on success, including an empty response.
+  On failure, label any reports still on screen as saved, keep their fetch
+  time distinct from the issue time and offer a retry.
+
 ## NOTAM behavior to preserve
 
 Airport and navaid screens share `notams/NotamScreen.kt`. See the NOTAMs
