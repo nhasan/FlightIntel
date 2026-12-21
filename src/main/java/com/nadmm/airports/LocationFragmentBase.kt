@@ -96,9 +96,24 @@ abstract class LocationFragmentBase : FragmentBase() {
         }
     }
 
+    /** Optional pages can use a fix without prompting for permission or device settings. */
+    protected enum class LocationUse { INACTIVE, OPTIONAL, REQUIRED }
+
+    protected var locationUse = LocationUse.REQUIRED
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!isResumed || !isLocationUpdateEnabled) return
+            mSnackbar?.dismiss()
+            if (value == LocationUse.INACTIVE) stopLocationUpdates() else resumeLocation()
+        }
+
     override fun onResume() {
         super.onResume()
+        if (locationUse != LocationUse.INACTIVE) resumeLocation()
+    }
 
+    private fun resumeLocation() {
         if (!isLocationUpdateEnabled) {
             // Location was passed to us, so just run the task
             startLocationTask()
@@ -109,7 +124,7 @@ abstract class LocationFragmentBase : FragmentBase() {
             isLocationPermissionGranted() -> {
                 activityBase.postRunnable({ startLocationUpdates() }, 0)
             }
-            !mPermissionAsked && !wasPermissionRequested() -> {
+            locationUse == LocationUse.REQUIRED && !mPermissionAsked && !wasPermissionRequested() -> {
                 // First time: the screen makes the reason clear, so ask right away
                 requestPermission()
             }
@@ -192,6 +207,7 @@ abstract class LocationFragmentBase : FragmentBase() {
      */
     private fun showPermissionNeeded() {
         showLocationMessage(PERMISSION_MESSAGE)
+        if (locationUse != LocationUse.REQUIRED) return
         if (ActivityCompat.shouldShowRequestPermissionRationale(
                 requireActivity(), permission.ACCESS_FINE_LOCATION)
         ) {
@@ -206,6 +222,8 @@ abstract class LocationFragmentBase : FragmentBase() {
     }
 
     private fun startLocationUpdates() {
+        // A posted request can outlive the fragment during a configuration change.
+        if (!isResumed || locationUse == LocationUse.INACTIVE || view == null) return
         mSnackbar?.dismiss()
         // First check if location is enabled in the settings
         val builder = LocationSettingsRequest.Builder()
@@ -216,7 +234,7 @@ abstract class LocationFragmentBase : FragmentBase() {
             .addOnSuccessListener(requireActivity()) {
                 // The check finished after the screen was left, as on
                 // switching tabs: updates would go on with no one to stop them
-                if (!isResumed) return@addOnSuccessListener
+                if (!isResumed || locationUse == LocationUse.INACTIVE) return@addOnSuccessListener
                 try {
                     mFusedLocationClient.lastLocation
                         .addOnSuccessListener(requireActivity()) { updateLocation(it) }
@@ -230,7 +248,8 @@ abstract class LocationFragmentBase : FragmentBase() {
             }
             // Location is off: show the system dialog to turn it on, once
             .addOnFailureListener(requireActivity()) { exception ->
-                if (exception is ResolvableApiException && !mSettingsAsked) {
+                if (!isResumed || locationUse == LocationUse.INACTIVE) return@addOnFailureListener
+                if (locationUse == LocationUse.REQUIRED && exception is ResolvableApiException && !mSettingsAsked) {
                     mSettingsAsked = true
                     launchLocationSettings(exception)
                 } else {
@@ -251,6 +270,7 @@ abstract class LocationFragmentBase : FragmentBase() {
 
     private fun showLocationOff(exception: ResolvableApiException?) {
         showLocationMessage(LOCATION_OFF_MESSAGE)
+        if (locationUse != LocationUse.REQUIRED) return
         showSnackbar("Location is turned off.", "Turn on") {
             if (exception != null) launchLocationSettings(exception)
             else showLocationSettings()
@@ -267,7 +287,7 @@ abstract class LocationFragmentBase : FragmentBase() {
     private fun updateLocation(location: Location?) {
         // A result already on its way when updates were removed, or one after
         // the view went: its task needs the view (viewLifecycleOwner)
-        if (!isResumed || view == null) return
+        if (!isResumed || locationUse == LocationUse.INACTIVE || view == null) return
         location?.let {
             onLocationUpdate(it)
             if (lastLocation == null || it.distanceTo(lastLocation!!) > refreshDistanceMeters) {
@@ -308,8 +328,7 @@ abstract class LocationFragmentBase : FragmentBase() {
 
     /**
      * How far the location has to move, in meters, before [startLocationTask]
-     * runs again. Nearby lists refresh, and start again from the top, each
-     * time, so they wait for a good distance.
+     * runs again. This limits how often nearby lists recalculate distances.
      */
     protected open val refreshDistanceMeters: Float = 500f
 

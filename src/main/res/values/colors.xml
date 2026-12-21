@@ -29,6 +29,9 @@
 
     <color name="dashed_line">@color/blue_300</color>
 
+    <color name="airport_towered">#4080C0</color>
+    <color name="airport_non_towered">#A0305C</color>
+
     <!-- What a TFR or NOTAM covers, on its map -->
     <color name="red_700">#d32f2f</color>
     <color name="tfr_upcoming">#805295</color>

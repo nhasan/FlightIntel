@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,6 +33,36 @@ class FilterBarScrollTest {
     private fun move(dy: Float) {
         val consumed = scroll.onPostScroll(Offset(0f, dy), Offset.Zero, NestedScrollSource.UserInput)
         assertEquals(Offset.Zero, consumed)
+    }
+
+    @Test
+    fun leadingControlsSettleTogetherAfterAShortSwipe() {
+        assertNull(scroll.leadingBarTarget(0, 0))
+        assertEquals(0, scroll.leadingBarTarget(0, 35))
+        assertEquals(1, scroll.leadingBarTarget(0, 36))
+        assertEquals(1, scroll.leadingBarTarget(0, 70))
+        assertNull(scroll.leadingBarTarget(1, 30))
+    }
+
+    @Test
+    fun onlyListsThatOverflowByLessThanTheBarNeedExtraSpace() {
+        assertEquals(0, extraFilterBarScroll(barHeight = 96, overflow = -30))
+        assertEquals(0, extraFilterBarScroll(barHeight = 96, overflow = 0))
+        assertEquals(95, extraFilterBarScroll(barHeight = 96, overflow = 1))
+        assertEquals(10, extraFilterBarScroll(barHeight = 96, overflow = 86))
+        assertEquals(0, extraFilterBarScroll(barHeight = 96, overflow = 96))
+        assertEquals(0, extraFilterBarScroll(barHeight = 48, overflow = 86))
+    }
+
+    @Test
+    fun downwardSwipeRestoresTheFirstRowWithoutMovingDeeperRows() {
+        move(24f)
+        assertEquals(0, scroll.leadingBarTarget(0, 60))
+        assertNull(scroll.leadingBarTarget(2, 60))
+        move(-35f)
+        assertEquals(0, scroll.leadingBarTarget(0, 95))
+        move(-1f)
+        assertEquals(1, scroll.leadingBarTarget(0, 96))
     }
 
     @Test

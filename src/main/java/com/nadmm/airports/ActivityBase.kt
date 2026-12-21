@@ -26,7 +26,6 @@ import android.content.SharedPreferences
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteQueryBuilder
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -691,11 +690,15 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         return db!!
     }
 
+    private fun airportTitleColor(c: Cursor): Int {
+        val tower = c.getString(c.getColumnIndexOrThrow(Airports.TOWER_ON_SITE))
+        return getColor(if (tower == "Y") R.color.airport_towered else R.color.airport_non_towered)
+    }
+
     @SuppressLint("SetTextI18n")
     fun showAirportTitle(c: Cursor, binding: AirportTitleLayoutBinding) {
         with (binding) {
-            val tower = c.getString(c.getColumnIndexOrThrow(Airports.TOWER_ON_SITE))
-            val color = if (tower == "Y") Color.rgb(64, 128, 192) else Color.rgb(160, 48, 92)
+            val color = airportTitleColor(c)
             facilityName.setTextColor(color)
             val name = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME))
             val siteNumber = c.getString(c.getColumnIndexOrThrow(Airports.SITE_NUMBER))
@@ -773,8 +776,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         if (code.isNullOrBlank()) {
             code = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))
         }
-        val tower = c.getString(c.getColumnIndexOrThrow(Airports.TOWER_ON_SITE))
-        val color = if (tower == "Y") Color.rgb(64, 128, 192) else Color.rgb(160, 48, 92)
+        val color = airportTitleColor(c)
         tv.setTextColor(color)
         val name = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME))
         val siteNumber = c.getString(c.getColumnIndexOrThrow(Airports.SITE_NUMBER))

@@ -48,6 +48,64 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   one-time permission prompt on Android 13 and later. Skipping or denying it
   leaves subscriptions unchanged. Keep the app messages switch out of Settings.
 
+## Airports list behavior to preserve
+
+- Share the Material 3 airport card and controls across Nearby, Favorites,
+  search results and Nearby Airports opened from Airport Details. Show ICAO
+  with FAA fallback. Use the same blue `R.color.airport_towered` and magenta
+  `R.color.airport_non_towered` as Airport Details in both themes. Give
+  **Public** and **Private** the same neutral text style and regular weight.
+  Show **Heliport** between the location and use on heliport cards.
+- Place field elevation at the right of the distance and initial course
+  line. When there is no distance line, keep elevation beside **Public**
+  or **Private** in the subtitle. Keep the value and ft MSL together
+  when the line wraps. For non-operational airports omit elevation
+  and show status in place of radio, runway and fuel. Use `surfaceContainerHigh`
+  for dark airport cards and `surfaceContainer` in light mode.
+- On towered airport cards, show primary VHF **TWR** and **GND**
+  frequencies from the offline tower3 records by FAA code. Include **ATIS**
+  from ATIS and D-ATIS records wherever published, including non-towered
+  airports. Show **Multiple** independently for each service with more
+  than one distinct VHF frequency. Omit missing services. Keep CTAF with
+  UNICOM fallback at non-towered airports or when neither TWR nor GND
+  is available, even if the airport has ATIS.
+- Keep the frequencies on their own line. Show the longest published
+  runway ID and length in feet on the bottom line with available fuel.
+  Match runways by site number, skip helipads and missing or nonpositive
+  lengths, and use the first ID in alphabetical order for equal lengths.
+  Show either runway or fuel on its own when the other is missing.
+- At heliports, replace the runway text with the largest helipad's
+  published ID and length × width in feet. Match Airport Details' H-prefixed
+  pad IDs. Compare positive length × width and use the first ID in
+  alphabetical order on ties. Keep the runway when no pad has complete
+  dimensions. Exclude pads from **Longest runway** sorting.
+- Default to nearest first on both nearby lists and airport name elsewhere.
+  Offer **Airport name**, **Identifier** and **Longest runway** on all
+  airport lists. Sort **Longest runway** by descending length in feet,
+  then airport name and identifier, with missing runway data last.
+  Show distance in NM, direction and magnetic initial course on both
+  nearby lists and Favorites, using the frequency line's neutral text style.
+  Always use the compact **8.2 NM ESE · 103° M** format. In landscape
+  and on sw600dp or larger screens, use `R.bool.airport_wide_layout`
+  to place the airport heading and facts side by side and keep filters
+  and sort order on one row.
+  Nearby and Favorites share the device fix. Keep all saved airports
+  regardless of radius. Use existing location access on Favorites and
+  omit position when unavailable, without prompting or blocking the list.
+  From Airport Details, measure from the selected airport and exclude it
+  from results. Keep positions out of search results. Honor the startup
+  tab preference and keep each tab's filters, order and scroll position.
+- Show counts for each Use, Tower and Fuel choice with the other filters
+  applied. Clearing filters keeps the sort order. Keep search suggestions
+  and recents working offline and clear old results on a new query.
+- Hide the filters, sort order and count together on an upward swipe in
+  every airport list. Use the shared NOTAM and TFR scroll thresholds. Keep
+  Nearby and Favorites pinned and bring the controls back on a downward
+  swipe anywhere. A short swipe should never leave half a bar showing.
+- Keep heart buttons in sync across lists and Airport Details. Keep the
+  48 dp tap target without adding space between the city and distance lines.
+  Offer **Undo** when removing a favorite from a list.
+
 ## D-ATIS
 
 - Keep `@Keep` on the `Datis` model in `datis/DatisParser.kt` so R8 preserves

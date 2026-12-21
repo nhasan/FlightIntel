@@ -18,43 +18,40 @@
  */
 package com.nadmm.airports.afd
 
-import com.nadmm.airports.FragmentActivityBase
-import android.os.Bundle
-import android.content.Intent
 import android.app.SearchManager
+import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.activity.viewModels
+import androidx.fragment.app.activityViewModels
+import com.nadmm.airports.FragmentActivityBase
+import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
-import android.database.Cursor
-import com.nadmm.airports.providers.AirportsProvider
-import com.nadmm.airports.ListFragmentBase
-import android.content.Context
-import android.widget.ListView
-import android.view.View
-import androidx.cursoradapter.widget.CursorAdapter
-import com.nadmm.airports.utils.makeAirportBundle
+import com.nadmm.airports.ui.composeView
 
 class SearchActivity : FragmentActivityBase() {
-    private var mFragment: SearchFragment? = null
+    private val model: AirportsViewModel by viewModels()
 
-    public override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mFragment = addFragment(SearchFragment::class.java, null) as SearchFragment
-        handleIntent()
+        handleIntent(savedInstanceState == null)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIntent()
+        handleIntent(true)
     }
 
-    private fun handleIntent() {
+    private fun handleIntent(remember: Boolean) {
         if (Intent.ACTION_SEARCH == intent.action) {
-            // Perform the search using user provided query string
-            intent.getStringExtra(SearchManager.QUERY)?.let { query ->
-                RecentSearches.addQuery(this, query)
-                showResults(query)
-            }
+            val query = intent.getStringExtra(SearchManager.QUERY).orEmpty().trim()
+            if (remember) RecentSearches.addQuery(this, query)
+            setActionBarTitle("Search results", query)
+            addFragment(SearchFragment::class.java, null)
+            model.searchFor(query)
         } else if (Intent.ACTION_VIEW == intent.action) {
             // User clicked on a suggestion
             intent.extras?.getString(SearchManager.EXTRA_DATA_KEY)?.let { siteNumber ->
@@ -82,44 +79,13 @@ class SearchActivity : FragmentActivityBase() {
         }
     }
 
-    private fun showResults(query: String?) {
-        contentResolver.query(AirportsProvider.CONTENT_URI, null, null, arrayOf(query), null )
-        ?.apply {
-            if (!moveToFirst()) {
-                close()
-            } else {
-                mFragment!!.setSearchCursor(this)
-            }
-        }
-    }
+    class SearchFragment : FragmentBase() {
+        private val model: AirportsViewModel by activityViewModels()
 
-    class SearchFragment : ListFragmentBase() {
-        private var mCursor: Cursor? = null
-        override fun newListAdapter(context: Context?, c: Cursor?): CursorAdapter {
-            return AirportsCursorAdapter(context, c)
-        }
-
-        override fun onListItemClick(l: ListView, v: View, position: Int) {
-            val apt = Intent(activity, AirportActivity::class.java).apply {
-                putExtras(mCursor!!.makeAirportBundle())
-            }
-            startActivity(apt)
-        }
-
-        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-            super.onViewCreated(view, savedInstanceState)
-            mCursor?.let {
-                setCursor(it)
-            }
-        }
-
-        fun setSearchCursor(c: Cursor) {
-            mCursor = c
-            if (activity != null && view != null) {
-                mCursor?.let {
-                    setCursor(it)
-                }
-            }
+        override fun onCreateView(
+            inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
+        ) = composeView {
+            AirportLists(model, ::openAirport, singlePage = model.search)
         }
     }
 

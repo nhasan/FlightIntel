@@ -20,63 +20,84 @@
 package com.nadmm.airports.afd
 
 import android.content.Intent
-import android.database.Cursor
+import android.location.Location
 import android.os.Bundle
-import android.view.View
-import androidx.lifecycle.lifecycleScope
-import com.nadmm.airports.LocationListFragmentBase
-import com.nadmm.airports.data.DatabaseManager
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.fragment.app.viewModels
+import com.nadmm.airports.FragmentBase
+import com.nadmm.airports.LocationFragmentBase
 import com.nadmm.airports.data.DatabaseManager.Airports
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.nadmm.airports.ui.composeView
 
-class NearbyAirportsFragment : LocationListFragmentBase() {
+/** Hosts both home tabs, or a single nearby list when opened from Airport Details. */
+class NearbyAirportsFragment : LocationFragmentBase() {
+    private val model: AirportsViewModel by viewModels()
+    private var lastRadius: Int? = null
+    private var waitingForFix = false
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // On the home screen wait for the initial tab before requesting location.
+        if (isLocationUpdateEnabled) locationUse = LocationUse.INACTIVE
+    }
 
-        setEmptyText("No airports found nearby.")
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
+    ) = composeView {
+        AirportLists(
+            model, ::openAirport,
+            singlePage = if (isLocationUpdateEnabled) null else model.nearby,
+            alwaysNearby = activityBase.prefAlwaysShowNearby,
+            onTabChanged = { nearby, hasFavorites ->
+                locationUse = when {
+                    nearby -> LocationUse.REQUIRED
+                    hasFavorites -> LocationUse.OPTIONAL
+                    else -> LocationUse.INACTIVE
+                }
+            },
+        )
+    }
 
+    override fun onResume() {
+        super.onResume()
         if (!isLocationUpdateEnabled) {
-            setActionBarTitle("Nearby Airports")
-            setActionBarSubtitle("Within $nearbyRadius NM radius")
+            val code = arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
+                ?: arguments?.getString(Airports.FAA_CODE)
+            val origin = code?.let { " of $it" }.orEmpty()
+            setActionBarTitle("Nearby Airports", "Within $nearbyRadius NM$origin")
+        }
+    }
+
+    override fun onLocationUpdate(location: Location) {
+        // Also refresh after a radius change or a permission grant with a stationary fix.
+        if (lastLocation != null && (waitingForFix || lastRadius != nearbyRadius)) {
+            load(location)
         }
     }
 
     override fun startLocationTask() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                doQuery()
-            }
-            setCursor(result[0])
-        }
+        lastLocation?.let(::load)
     }
 
-    override fun newListAdapter(cursor: Cursor?): AirportsRecyclerViewAdapter? {
-        return if (cursor != null) {
-            AirportsRecyclerViewAdapter(cursor, ::onRecyclerItemClick)
-        } else {
-            null
-        }
+    private fun load(location: Location) {
+        waitingForFix = false
+        lastRadius = nearbyRadius
+        if (isLocationUpdateEnabled) model.setFavoriteLocation(location)
+        model.loadNearby(location, nearbyRadius, arguments?.getString(Airports.SITE_NUMBER))
     }
 
-    private fun onRecyclerItemClick(model: AirportListDataModel) {
-        Intent(activity, AirportActivity::class.java).apply {
-            putExtras(model.makeBundle())
-            startActivity(this)
-        }
+    override fun showLocationMessage(message: String) {
+        waitingForFix = true
+        model.setFavoriteLocation(null)
+        model.nearby.showMessage(message)
     }
+}
 
-    private fun doQuery(): Array<Cursor> {
-        val db = getDatabase(DatabaseManager.DB_FADDS)
-
-        val extraSelection = arguments?.getString(Airports.SITE_NUMBER)?.let {
-            "AND ${Airports.SITE_NUMBER} <> '$it'"
-        }
-
-        val c = NearbyAirportsCursor(db, lastLocation!!, nearbyRadius, extraSelection)
-        return arrayOf(c)
-    }
-
+internal fun FragmentBase.openAirport(airport: AirportListDataModel) {
+    startActivity(Intent(requireContext(), AirportActivity::class.java).apply {
+        putExtra(Airports.SITE_NUMBER, airport.siteNumber)
+        putExtra(Airports.FAA_CODE, airport.faa)
+        putExtra(Airports.ICAO_CODE, airport.icao)
+    })
 }

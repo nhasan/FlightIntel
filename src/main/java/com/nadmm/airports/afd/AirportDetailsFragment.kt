@@ -221,6 +221,13 @@ class AirportDetailsFragment : FragmentBase() {
         val apt = result[0] ?: return
 
         showAirportTitle(apt, binding.airportTitle)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                dbManager.favoriteAirportIds.collect { ids ->
+                    binding.airportTitle.airportStar.isChecked = mSiteNumber in ids
+                }
+            }
+        }
         keyNotams = emptyList()
         nearbyTfrs = null
         showKeyNotams(apt)
@@ -481,7 +488,11 @@ class AirportDetailsFragment : FragmentBase() {
         val layout = binding.detailNearbyLayout
 
         arguments?.putParcelable(LocationColumns.LOCATION, mLocation)
-        addClickableRow(layout, "Airports", NearbyAirportsFragment::class.java, arguments)
+        val nearbyAirports = Bundle(requireArguments()).apply {
+            putString(Airports.ICAO_CODE, apt.getString(apt.getColumnIndexOrThrow(Airports.ICAO_CODE)))
+            putString(Airports.FAA_CODE, mFAACode)
+        }
+        addClickableRow(layout, "Airports", NearbyAirportsFragment::class.java, nearbyAirports)
         addClickableRow(layout, "FSS outlets", NearbyFssFragment::class.java, arguments)
         addClickableRow(layout, "Navaids", NearbyNavaidsFragment::class.java, arguments)
         // The Obstacles screen, with its list and map, around this airport
