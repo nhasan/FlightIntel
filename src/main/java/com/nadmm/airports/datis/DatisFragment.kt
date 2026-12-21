@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2023 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2023-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,119 +19,89 @@
 
 package com.nadmm.airports.datis
 
-import android.database.Cursor
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.lifecycle.lifecycleScope
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.MenuProvider
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
-import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.utils.DataUtils
+import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.TimeUtils
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class DatisFragment : FragmentBase() {
+    private val model: DatisViewModel by viewModels()
+    private var localTime by mutableStateOf(false)
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?,
-    ): View? {
-        val view = inflater.inflate(R.layout.datis_detail_view, container, false)
-        return createContentView(view)
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
+    ): View = composeView {
+        val state by model.state.collectAsStateWithLifecycle()
+        LaunchedEffect(state.feed, state.failed, localTime) {
+            val title = model.location?.let { "$it D-ATIS" } ?: getString(R.string.datis_details)
+            val checked = state.feed?.let {
+                val label = if (state.failed) "Saved" else "Fetched"
+                "$label ${TimeUtils.formatDateTime(activityBase, it.fetchedAt)}"
+            }
+            activityBase.setActionBarTitle(title, checked)
+        }
+        DatisScreen(
+            state = state,
+            localTime = localTime,
+            onRefresh = model::refresh,
+            onCopy = ::copyReport,
+            onShare = ::shareReport,
+        )
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        val title = resources.getString(R.string.datis_details)
-        setActionBarTitle(title)
-        arguments?.let { bundle ->
-            val siteNumber = bundle.getString(DatabaseManager.Airports.SITE_NUMBER)
-            viewLifecycleOwner.lifecycleScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    doQuery(siteNumber!!)
-                }
-                result[0]?.let { apt ->
-                    showAirportTitle(apt)
-                }
-                fetchDatis()
+        requireActivity().addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                menu.add(Menu.NONE, R.id.menu_notice_refresh, Menu.NONE, R.string.refresh)
+                    .setIcon(R.drawable.ic_outline_refresh_24)
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                if (menuItem.itemId != R.id.menu_notice_refresh) return false
+                model.refresh()
+                return true
+            }
+        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        localTime = activityBase.prefShowLocalTime
+    }
+
+    @Suppress("UsePropertyAccessSyntax")
+    private fun copyReport(text: String) {
+        requireContext().getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newPlainText("D-ATIS", text))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(requireContext(), "D-ATIS copied", Toast.LENGTH_SHORT).show()
         }
     }
 
-    override fun isRefreshable(): Boolean {
-        return true
-    }
-
-    override fun requestDataRefresh() {
-        fetchDatis(true)
-    }
-
-    private fun fetchDatis(force: Boolean = false) {
-        val icaoCode = arguments?.getString(DatabaseManager.Airports.ICAO_CODE) ?: return
-        DatisWorker.enqueueWork(applicationContext, icaoCode, force).also { work ->
-            onWorkCompletion(work) { workInfo ->
-                DatisWorker.getDatis(workInfo)?.let { datis ->
-                    showDatis(datis)
-                }
-            }
-        }
-    }
-
-    private fun showDatis(datisList: DatisList) {
-        for (datis in datisList) {
-            when (datis.atisType) {
-                COMBINED -> {
-                    findViewById<TextView>(R.id.datis_combined_label)?.visibility = View.VISIBLE
-                    findViewById<LinearLayout>(R.id.datis_combined_details)?.let { layout ->
-                        showDatisEntry(layout, datis)
-                    }
-                }
-                ARRIVAL -> {
-                    findViewById<TextView>(R.id.datis_arrival_label)?.visibility = View.VISIBLE
-                    findViewById<LinearLayout>(R.id.datis_arrival_details)?.let { layout ->
-                        showDatisEntry(layout, datis)
-                    }
-                }
-                DEPARTURE -> {
-                    findViewById<TextView>(R.id.datis_departure_label)?.visibility = View.VISIBLE
-                    findViewById<LinearLayout>(R.id.datis_departure_details)?.let { layout ->
-                        showDatisEntry(layout, datis)
-                    }
-                }
-            }
-        }
-        isRefreshing = false
-        setFragmentContentShown(true)
-    }
-
-    private fun showDatisEntry(layout: LinearLayout, datis: Datis) {
-        layout.removeAllViews()
-        val code = DataUtils.getPhoneticAlphabet(datis.atisCode).uppercase()
-        val issued = TimeUtils.formatDateTime(
-            activityBase, datis.issuedTimestamp.toEpochSecond() * 1000)
-        if (code.isNotBlank())
-            addTwoLineRow(layout, "Information $code is current", "Issued at $issued")
-        addRow(layout, datis.atisBody.dropWhile { !it.isLetter() })
-        layout.visibility = View.VISIBLE
-    }
-
-    private fun doQuery(siteNumber: String): Array<Cursor?> {
-        val result = arrayOfNulls<Cursor>(9)
-        val apt = getAirportDetails(siteNumber)
-        result[0] = apt
-        return result
-    }
-
-    companion object {
-        const val COMBINED = "C"
-        const val ARRIVAL = "A"
-        const val DEPARTURE = "D"
+    private fun shareReport(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, "Share D-ATIS"))
     }
 }

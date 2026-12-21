@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2023 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2023-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,80 +19,51 @@
 
 package com.nadmm.airports.datis
 
-import com.google.gson.GsonBuilder
-import com.google.gson.TypeAdapter
-import com.google.gson.annotations.SerializedName
-import com.google.gson.stream.JsonReader
-import com.google.gson.stream.JsonToken
-import com.google.gson.stream.JsonWriter
-import java.io.File
-import java.io.FileInputStream
-import java.io.IOException
-import java.io.InputStreamReader
-import java.nio.charset.StandardCharsets
-import java.time.OffsetDateTime
+import androidx.annotation.Keep
+import com.nadmm.airports.utils.DataUtils
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.time.Instant
 import java.time.format.DateTimeParseException
 
-object DatisParser {
-    fun parse(datisfile: File): DatisList {
-        val input = FileInputStream(datisfile)
-        val datisList = DatisList()
-        try {
-            val gson = GsonBuilder()
-                .registerTypeAdapter(OffsetDateTime::class.java, DateTypeAdapter())
-                .create()
-            val reader = JsonReader(InputStreamReader(input, StandardCharsets.UTF_8))
-            reader.beginArray()
-            while (reader.hasNext()) {
-                val datis = gson.fromJson<Datis>(reader, Datis::class.java)
-                datisList.add(datis)
-            }
-            reader.endArray()
-            reader.close()
-        } catch (e: IOException) {
-            e.printStackTrace()
-        } finally {
-            try {
-                input.close()
-            } catch (ignored: IOException) {
-            }
-        }
-        return datisList
-    }
+internal enum class DatisType(val id: String) { Combined("C"), Arrival("A"), Departure("D") }
 
-    class DateTypeAdapter : TypeAdapter<OffsetDateTime?>() {
-        @Throws(IOException::class)
-        override fun read(reader: JsonReader): OffsetDateTime? {
-            // Allows to parse empty strings
-            if (reader.peek() == JsonToken.NULL) {
-                reader.nextNull()
-                return null
-            }
-            val stringValue = reader.nextString()
-            return try {
-                OffsetDateTime.parse(stringValue)
-            } catch (e: DateTimeParseException) {
-                null
-            }
-        }
-
-        override fun write(out: JsonWriter, value: OffsetDateTime?) {}
-    }
+@Keep
+internal data class Datis(
+    val type: DatisType,
+    val code: String,
+    val issued: Instant?,
+    val text: String,
+) {
+    val phonetic = DataUtils.getPhoneticAlphabet(code).uppercase()
 }
 
-data class Datis(
-    @SerializedName("icaolocation")
-    var icaoLocation: String,
-    @SerializedName("issuedtimestamp")
-    var issuedTimestamp: OffsetDateTime,
-    @SerializedName("atistype")
-    var atisType: String,
-    @SerializedName("atiscode")
-    var atisCode: String,
-    @SerializedName("atisheader")
-    var atisHeader: String,
-    @SerializedName("atisbody")
-    var atisBody: String
+internal object DatisParser {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Serializable
+    private class Report(
+        val icaolocation: String,
+        val atistype: String,
+        val atiscode: String? = null,
+        val issuedtimestamp: String? = null,
+        val atisbody: String,
     )
 
-typealias DatisList = ArrayList<Datis>
+    fun parse(location: String, jsonText: String): List<Datis> {
+        val reports = json.decodeFromString<List<Report>>(jsonText)
+        return reports.map { report ->
+            require(report.icaolocation == location)
+            val type = DatisType.entries.first { it.id == report.atistype }
+            val issued = try {
+                report.issuedtimestamp?.let(Instant::parse)
+            } catch (_: DateTimeParseException) {
+                null
+            }
+            // Strip the feed's leading dash without losing numbers, punctuation or line breaks.
+            val text = report.atisbody.trim().removePrefix("- ").trimStart()
+            require(text.isNotBlank() && text != "-")
+            Datis(type, report.atiscode.orEmpty().trim().uppercase(), issued, text)
+        }.sortedBy { it.type }
+    }
+}
