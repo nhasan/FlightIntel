@@ -64,6 +64,22 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   On failure, label any reports still on screen as saved, keep their fetch
   time distinct from the issue time and offer a retry.
 
+## Obstacles behavior to preserve
+
+- Use the same map viewport and saved Height, Lighting and Type filters on
+  both tabs. Count each menu choice with the other filters applied. Include
+  unknown lighting under Unlit and identify it as unknown on the card.
+- Start the list tallest first (AGL). Nearest first uses distance from the
+  device or selected airport. Highest elevation uses MSL. Keep map rendering
+  and height highlights independent of list order. The ten tallest over
+  100 ft AGL get map labels. Reserve red on both tabs for obstacles at least
+  100 ft AGL within 1 NM of the device or selected airport.
+- Tapping a card selects that exact obstacle on the map, even in a cluster.
+  Draw the selected FAA symbol in blue with a white outline. Hide other
+  height labels that overlap the selection until it is dismissed.
+  Keep the list position across tab switches and location updates. Show the
+  same details on both tabs and add FAA accuracy to the map popup.
+
 ## NOTAM behavior to preserve
 
 Airport and navaid screens share `notams/NotamScreen.kt`. See the NOTAMs

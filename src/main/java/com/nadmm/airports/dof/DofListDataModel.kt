@@ -4,24 +4,17 @@ import android.location.Location
 import com.nadmm.airports.utils.GeoUtils
 import java.util.Locale
 
-data class DofListDataModel(
+internal enum class ObstacleLighting { LIGHTED, UNLIT, UNKNOWN }
+
+internal data class DofListDataModel(
     val obstacleType: String,
     val mslHeight: Int,
     val aglHeight: Int,
     val markingType: String,
     val lightingType: String,
     val location: String,
-    // Where the obstacle is, and how far from the search position in NM,
-    // when the cursor has them
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val distanceNm: Float? = null,
-    // How many obstacles the entry stands for, and whether they are lighted
-    val count: Int = 1,
-    val isLighted: Boolean = false,
-    // How far off the FAA's position and height may be, or that it hasn't
-    // verified them
-    val accuracy: String = ""
+    val lighting: ObstacleLighting,
+    val accuracy: String,
 ) {
     companion object {
         /**
@@ -40,13 +33,9 @@ data class DofListDataModel(
                 row.aglHeight,
                 decodeMarking(row.markingCode),
                 decodeLighting(row.lightingCode),
-                "%.1f NM %s, heading %.0f\u00B0 M".format(
+                "%.1f NM %s · %03.0f° M".format(
                     distance, GeoUtils.getCardinalDirection(bearing), bearing),
-                row.latitude,
-                row.longitude,
-                distance,
-                row.count.coerceAtLeast(1),
-                row.isLighted,
+                lighting(row.lightingCode),
                 decodeAccuracy(row.verification, row.horizontalAccuracy, row.verticalAccuracy)
             )
         }
@@ -118,7 +107,7 @@ data class DofListDataModel(
 
         private fun decodeMarking(code: String?): String {
             return when (code) {
-                "P" -> "Orange/White paint marker"
+                "P" -> "Orange/white paint marker"
                 "W" -> "White paint marker"
                 "M" -> "Marked"
                 "F" -> "Flag marker"
@@ -128,23 +117,30 @@ data class DofListDataModel(
             }
         }
 
-        /** True for any lighting code other than not lighted or unknown. */
-        fun isLighted(code: String?): Boolean =
-            code != null && code in "RDHMSFCWL" && code.length == 1
+        fun isLighted(code: String?) = lighting(code) == ObstacleLighting.LIGHTED
+
+        fun lighting(code: String?) = when (code) {
+            "N" -> ObstacleLighting.UNLIT
+            in lightingLabels -> ObstacleLighting.LIGHTED
+            else -> ObstacleLighting.UNKNOWN
+        }
+
+        private val lightingLabels = mapOf(
+            "R" to "Red lighting",
+            "D" to "Medium-intensity white strobe and red lighting",
+            "H" to "High-intensity white strobe and red lighting",
+            "M" to "Medium-intensity white strobe lighting",
+            "S" to "High-intensity white strobe lighting",
+            "F" to "Flood lighting",
+            "C" to "Dual medium catenary lighting",
+            "W" to "Synchronized red lighting",
+            "L" to "Lighted",
+        )
 
         private fun decodeLighting(type: String?): String {
             return when (type) {
-                "R" -> "Red lighting"
-                "D" -> "Medium intensity White Strobe & Red lighting"
-                "H" -> "High intensity White Strobe & Red lighting"
-                "M" -> "Medium intensity White Strobe lighting"
-                "S" -> "High intensity White Strobe lighting"
-                "F" -> "Flood lighting"
-                "C" -> "Dual medium catenary lighting"
-                "W" -> "Synchronized Red lighting"
-                "L" -> "Lighted"
                 "N" -> "Not lighted"
-                else -> "Unknown lighting"
+                else -> lightingLabels[type] ?: "Unknown lighting"
             }
         }
     }

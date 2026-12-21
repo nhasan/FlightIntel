@@ -31,7 +31,7 @@ class NearbyObstaclesActivity : FragmentActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The fragment gives the subtitle, as it knows how many are in view
-        setActionBarTitle("Obstacles")
+        setActionBarTitle("Obstacles", null)
         addFragment(NearbyObstaclesFragment::class.java, intent.extras)
     }
 

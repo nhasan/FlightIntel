@@ -19,12 +19,14 @@
 package com.nadmm.airports.dof
 
 import android.database.sqlite.SQLiteDatabase
+import android.provider.BaseColumns
 import com.nadmm.airports.data.DatabaseManager.DOF
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.PointL
 
 /** An obstacle as loaded for an area: what choosing and drawing it need. */
 class ObstacleRow(
+    val id: Long,
     val latitude: Double,
     val longitude: Double,
     val aglHeight: Int,
@@ -77,7 +79,7 @@ class ObstacleArea(val box: BoundingBox, val rows: List<ObstacleRow>) {
                 arrayOf(DOF.LATITUDE_DEGREES, DOF.LONGITUDE_DEGREES, DOF.HEIGHT_AGL,
                     DOF.HEIGHT_MSL, DOF.OBSTACLE_TYPE, DOF.COUNT, DOF.LIGHTING_TYPE,
                     DOF.MARKING_TYPE, DOF.VERIFICATION_STATUS, DOF.ACCURACY_HOR,
-                    DOF.ACCURACY_VER),
+                    DOF.ACCURACY_VER, BaseColumns._ID),
                 "${DOF.LATITUDE_DEGREES} BETWEEN ? AND ? AND ${DOF.LONGITUDE_DEGREES} BETWEEN ? AND ?",
                 arrayOf(box.latSouth.toString(), box.latNorth.toString(),
                     box.lonWest.toString(), box.lonEast.toString()),
@@ -86,7 +88,7 @@ class ObstacleArea(val box: BoundingBox, val rows: List<ObstacleRow>) {
                 rows.ensureCapacity(c.count)
                 while (c.moveToNext()) {
                     rows.add(ObstacleRow(
-                        c.getDouble(0), c.getDouble(1), c.getInt(2), c.getInt(3),
+                        c.getLong(11), c.getDouble(0), c.getDouble(1), c.getInt(2), c.getInt(3),
                         share(c.getString(4)).orEmpty(), c.getInt(5),
                         share(c.getString(6)), share(c.getString(7)),
                         share(c.getString(8)), share(c.getString(9)), share(c.getString(10))))
