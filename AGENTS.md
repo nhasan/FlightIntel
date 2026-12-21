@@ -35,6 +35,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Reuse `FragmentColumn` or `MenuList` where they fit. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
   Use the shared theme for light and dark colors and tablet typography.
+- Use `FacilityList` in `ui/FacilityLists.kt` for Airports and Weather. Keep
+  controls above the list with a matching spacer as the first item. A sticky
+  header at index zero prevents Compose from preparing earlier cards on the
+  way back up. Drive the fixed toolbar's lift from the selected list's
+  `canScrollBackward` and keep nested scrolling for collapsible app bars.
 - Always use `R.color.dashed_line` for dashed lines and outlines, including
   NOTAM reference lines and TFR radius circles.
 - Keep the Obstacles and TFR map popup backgrounds at 15% transparency

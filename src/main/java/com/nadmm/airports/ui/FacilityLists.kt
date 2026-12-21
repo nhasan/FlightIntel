@@ -20,18 +20,26 @@
 package com.nadmm.airports.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -42,23 +50,35 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.google.android.material.appbar.AppBarLayout
 import com.nadmm.airports.R
 import kotlinx.coroutines.launch
 
@@ -102,8 +122,81 @@ internal fun FavoriteButton(code: String, favorite: Boolean, onChange: (Boolean)
     }
 }
 
+// Keep recent cards through reversals. Bound the extra work by the viewport, even on large searches.
+internal val facilityListCacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0.5f)
+
 @Composable
-internal fun facilityListBottomPadding(scroll: LazyListState): Dp {
+private fun Modifier.facilityAppBar(scroll: LazyListState, selected: Boolean): Modifier {
+    val view = LocalView.current
+    val bar = remember(view) { view.rootView.findViewById<AppBarLayout>(R.id.appbar) }
+    if (bar == null || !bar.isLiftOnScroll || bar.totalScrollRange > 0) {
+        return nestedScroll(rememberNestedScrollInteropConnection())
+    }
+    // The fixed toolbar just needs the active tab's transitions to and from the top.
+    // Forwarding every drag makes AppBarLayout walk the Compose semantics tree on each frame.
+    if (selected) {
+        DisposableEffect(bar) {
+            bar.setLiftable(true)
+            onDispose {
+                bar.setLiftableOverrideEnabled(false)
+                bar.setLifted(false)
+            }
+        }
+        LaunchedEffect(bar, scroll) {
+            snapshotFlow { scroll.canScrollBackward }.collect { bar.setLifted(it) }
+        }
+    }
+    return this
+}
+
+/**
+ * A sticky header stays at index zero in visibleItemsInfo, so Compose never prefetches
+ * earlier cards. Overlay the controls and let the list see the actual first visible row.
+ */
+@Composable
+internal fun FacilityList(
+    scroll: LazyListState,
+    selected: Boolean,
+    filterScroll: FilterBarScroll? = null,
+    controls: @Composable () -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    val movement = if (filterScroll == null) Modifier else {
+        val reveal by filterScroll.revealFraction()
+        Modifier.graphicsLayer { translationY = scroll.filterBarOffset(size.height, reveal) }
+    }
+    val bottom = if (filterScroll == null) 12.dp else facilityListBottomPadding(scroll)
+    var controlsHeight by remember { mutableIntStateOf(0) }
+    Box(
+        Modifier.fillMaxSize().clipToBounds()
+            .facilityAppBar(scroll, selected)
+            .then(if (filterScroll == null) Modifier else Modifier.nestedScroll(filterScroll)),
+    ) {
+        // Measure first so even the initial layout reserves exactly the height of the controls.
+        Surface(
+            Modifier.fillMaxWidth().zIndex(1f).onSizeChanged { controlsHeight = it.height }
+                .then(movement)
+                // A swipe starting on the controls still scrolls the cards.
+                .scrollable(scroll, Orientation.Vertical, reverseDirection = true),
+            content = controls,
+        )
+        LazyColumn(
+            state = scroll,
+            cacheWindow = facilityListCacheWindow,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottom),
+        ) {
+            // A stable first item keeps the top anchored when a new favorite sorts first.
+            item(key = "controls", contentType = "controls") {
+                Spacer(Modifier.height(with(LocalDensity.current) { controlsHeight.toDp() }))
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun facilityListBottomPadding(scroll: LazyListState): Dp {
     val minimum = 12.dp
     val density = LocalDensity.current
     val padding by remember(scroll, density) {
