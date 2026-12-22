@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,23 +18,23 @@
  */
 package com.nadmm.airports.wx
 
-import android.database.Cursor
-import android.database.sqlite.SQLiteQueryBuilder
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
-import androidx.lifecycle.lifecycleScope
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.TabPagerActivityBase
-import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.Awos1
-import com.nadmm.airports.data.DatabaseManager.Wxs
-import com.nadmm.airports.databinding.WxStationHeaderBinding
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.utils.DataUtils
+import com.nadmm.airports.utils.UiUtils.showToast
 
 /** A weather station's reports and charts as tabs, under the station's header. */
 class WxDetailActivity : TabPagerActivityBase() {
-    private var header: WxStationHeader? = null
+    private val model: StationDetailViewModel by viewModels()
     private val tabNameFragmentMap = mapOf(
         "METAR" to MetarFragment::class.java,
         "TAF" to TafFragment::class.java,
@@ -57,40 +57,29 @@ class WxDetailActivity : TabPagerActivityBase() {
             addTab(name, fragment, args)
         }
 
-        // The station once, above the tabs, rather than on each tab
-        val stationId = args?.getString(NoaaService.STATION_ID) ?: return
-        val stationHeader = WxStationHeader(this, WxStationHeaderBinding.inflate(layoutInflater))
-        header = stationHeader
-        lifecycleScope.launch {
-            val (wxs, awos) = withContext(Dispatchers.IO) { queryStation(stationId) }
-            if (wxs != null) {
-                stationHeader.show(wxs, awos)
-                setPagerHeader(stationHeader.binding.root)
-            }
-            wxs?.close()
-            awos?.close()
+        if (model.id.isBlank()) {
+            finish()
+            return
         }
+        setPagerHeader(ComposeView(this).apply {
+            setContent {
+                FlightIntelTheme {
+                    val state by model.state.collectAsStateWithLifecycle()
+                    val favorite by model.favorite.collectAsStateWithLifecycle(initialValue = null)
+                    LaunchedEffect(model) {
+                        model.messages.collect { showToast(context, it) }
+                    }
+                    WxStationHeader(model.id, state, favorite, model::setFavorite, ::dial)
+                }
+            }
+        })
     }
 
-    /** Shows the flight category from the station's latest METAR in the header. */
-    fun showFlightCategory(flightCategory: String) {
-        header?.showFlightCategory(flightCategory)
-    }
-
-    private fun queryStation(stationId: String): Pair<Cursor?, Cursor?> {
-        val db = dbManager.getDatabase(DatabaseManager.DB_FADDS) ?: return null to null
-        val wxs = SQLiteQueryBuilder().apply { tables = Wxs.TABLE_NAME }.query(
-            db, arrayOf("*"), "${Wxs.STATION_ID}=?", arrayOf(stationId),
-            null, null, null, null)
-        val awos = SQLiteQueryBuilder().apply {
-            tables = "${Airports.TABLE_NAME} a LEFT JOIN ${Awos1.TABLE_NAME} w" +
-                    " ON a.${Airports.FAA_CODE} = w.${Awos1.WX_SENSOR_IDENT}"
-        }.query(
-            db,
-            arrayOf(Awos1.WX_SENSOR_IDENT, Awos1.WX_SENSOR_TYPE, Awos1.STATION_FREQUENCY,
-                Awos1.SECOND_STATION_FREQUENCY, Awos1.STATION_PHONE_NUMBER,
-                Airports.ASSOC_CITY, Airports.ASSOC_STATE),
-            "a.${Airports.ICAO_CODE}=?", arrayOf(stationId), null, null, null, null)
-        return wxs to awos
+    private fun dial(number: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL, "tel:${DataUtils.decodePhoneNumber(number)}".toUri()))
+        } catch (_: ActivityNotFoundException) {
+            showToast(this, "No phone app available.")
+        }
     }
 }

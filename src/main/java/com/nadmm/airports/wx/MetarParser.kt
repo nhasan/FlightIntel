@@ -109,19 +109,19 @@ class MetarParser {
                 "visibility_statute_mi" -> metar.visibilitySM =
                     if (text == "10+") 10.1f else text.toFloatOrNull() ?: Float.MAX_VALUE
                 "altim_in_hg" -> metar.altimeterHg = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "sea_level_pressure_mb" -> metar.seaLevelPressureMb = text.toFloatOrNull() ?: 0.0f
+                "sea_level_pressure_mb" -> metar.seaLevelPressureMb = text.toFloatOrNull() ?: Float.MAX_VALUE
                 "wx_string" -> WxSymbol.parseWxSymbols(metar.wxList, text)
                 "flight_category" -> metar.flightCategory = text
-                "three_hr_pressure_tendency_mb" -> metar.pressureTend3HrMb = text.toFloatOrNull() ?: 0.0f
-                "maxt_c" -> metar.maxTempCelsiusLast6Hours = text.toFloatOrNull() ?: 0.0f
-                "mint_c" -> metar.minTempCelsiusLast6Hours = text.toFloatOrNull() ?: 0.0f
-                "maxt24hr_c" -> metar.maxTempCelsiusLast24Hours = text.toFloatOrNull() ?: 0.0f
-                "mint24hr_c" -> metar.minTempCelsiusLast24Hours = text.toFloatOrNull() ?: 0.0f
-                "precip_in" -> metar.precipInches = text.toFloatOrNull() ?: 0.0f
-                "pcp3hr_in" -> metar.precip3HrInches = text.toFloatOrNull() ?: 0.0f
-                "pcp6hr_in" -> metar.precip6HrInches = text.toFloatOrNull() ?: 0.0f
-                "pcp24hr_in" -> metar.precip24HrInches = text.toFloatOrNull() ?: 0.0f
-                "snow_in" -> metar.snowInches = text.toFloatOrNull() ?: 0.0f
+                "three_hr_pressure_tendency_mb" -> metar.pressureTend3HrMb = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "maxt_c" -> metar.maxTempCelsiusLast6Hours = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "mint_c" -> metar.minTempCelsiusLast6Hours = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "maxt24hr_c" -> metar.maxTempCelsiusLast24Hours = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "mint24hr_c" -> metar.minTempCelsiusLast24Hours = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "precip_in" -> metar.precipInches = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "pcp3hr_in" -> metar.precip3HrInches = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "pcp6hr_in" -> metar.precip6HrInches = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "pcp24hr_in" -> metar.precip24HrInches = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "snow_in" -> metar.snowInches = text.toFloatOrNull() ?: Float.MAX_VALUE
                 "vert_vis_ft" -> metar.vertVisibilityFeet = text.toIntOrNull() ?: Int.MAX_VALUE
                 "metar_type" -> metar.metarType = text
 

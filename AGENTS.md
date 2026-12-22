@@ -152,6 +152,32 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   minute without a network request and mark observations older than three
   hours **Stale** in amber.
 
+## Weather station details
+
+- Share one Compose station header across the nine Weather tabs. Keep
+  the tabs pinned as the header scrolls away. Sync the heart with Weather
+  favorites. Put the METAR flight category chip at the left of the contact
+  row. Group the available frequencies next to the tappable phone number
+  on the right. Keep the phone right-aligned even without a frequency.
+- In **METAR**, show the decoded overview first, with the observation date,
+  time and live age. Honor the local or UTC display preference for both
+  the observation and the separate fetch time. Start **Raw METAR**
+  collapsed, preserve expansion across rotation and tab switches and let
+  **Copy** and **Share** use the original text even when collapsed.
+  Omit missing readings and calculations without all their inputs. Keep
+  the overview and raw text together on wide screens.
+- Show **Ceiling** in the METAR overview only when reported. Omit the
+  sky row otherwise. List every reported layer in **Sky & weather** in
+  report order, including the layer that sets the ceiling.
+- Show the whole-degree temperature and dew point from the METAR body in
+  the overview. Show the hourly T group's tenths separately in **Temperature
+  & humidity** when reported. Use the most precise available readings for
+  relative humidity and density altitude. Keep the original METAR intact.
+- Use the lists' METAR repository, interval and saved and stale labels.
+  Individual stations can fetch on mobile data. Pull to refresh just this
+  station. Keep the last valid report on failure with a warning and retry.
+  Never pass a saved fallback to Airport Details for runway winds.
+
 ## D-ATIS
 
 - Keep `@Keep` on the `Datis` model in `datis/DatisParser.kt` so R8 preserves

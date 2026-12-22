@@ -64,12 +64,9 @@ internal fun WeatherStationCard(
     setFavorite: (Boolean) -> Unit,
 ) {
     val station = row.station
-    val colors = MaterialTheme.colorScheme
     Card(
         onClick = open, modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSystemInDarkTheme()) colors.surfaceContainerHigh else colors.surfaceContainer,
-        ),
+        colors = weatherCardColors(),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -97,7 +94,14 @@ internal fun WeatherStationCard(
 }
 
 @Composable
-private fun StationHeading(station: WeatherStation, modifier: Modifier = Modifier) {
+internal fun weatherCardColors() = CardDefaults.cardColors(
+    containerColor = with(MaterialTheme.colorScheme) {
+        if (isSystemInDarkTheme()) surfaceContainerHigh else surfaceContainer
+    },
+)
+
+@Composable
+internal fun StationHeading(station: WeatherStation, modifier: Modifier = Modifier, subtitle: String = station.subtitle) {
     Column(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -106,7 +110,7 @@ private fun StationHeading(station: WeatherStation, modifier: Modifier = Modifie
             )
             Text(station.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
         }
-        StationText(station.subtitle)
+        StationText(subtitle)
     }
 }
 
@@ -131,8 +135,7 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val base = Color(WxUtils.getFlightCategoryColor(metar.flightCategory))
-                val tint = if (isSystemInDarkTheme()) lerp(base, Color.White, 0.34f) else lerp(base, Color.Black, 0.23f)
+                val tint = flightCategoryTint(metar.flightCategory)
                 WeatherSymbols(metar, station.declination, tint)
                 Column(Modifier.weight(1f)) {
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -161,12 +164,18 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
                 }
             }
         }
-        StationContact(station, dial)
+        StationContact(station, dial, Modifier.padding(top = 4.dp))
     }
 }
 
 @Composable
-private fun staleColor() = if (isSystemInDarkTheme()) Color(0xFFFFCA76) else Color(0xFF865000)
+internal fun staleColor() = if (isSystemInDarkTheme()) Color(0xFFFFCA76) else Color(0xFF865000)
+
+@Composable
+internal fun flightCategoryTint(category: String): Color {
+    val base = Color(WxUtils.getFlightCategoryColor(category))
+    return if (isSystemInDarkTheme()) lerp(base, Color.White, 0.34f) else lerp(base, Color.Black, 0.23f)
+}
 
 @Composable
 private fun WeatherSymbols(metar: Metar, variation: Float, tint: Color) {
@@ -187,13 +196,19 @@ private fun WeatherSymbols(metar: Metar, variation: Float, tint: Color) {
 }
 
 @Composable
-private fun StationContact(station: WeatherStation, dial: (String) -> Unit) {
+internal fun StationContact(
+    station: WeatherStation, dial: (String) -> Unit, modifier: Modifier = Modifier, grouped: Boolean = false,
+) {
     if (station.phone.isBlank() && station.frequency.isBlank()) return
     val context = LocalContext.current
     val canDial = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) }
-    FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = if (grouped) Arrangement.spacedBy(16.dp, Alignment.End) else Arrangement.End,
+    ) {
         if (station.frequency.isNotBlank()) {
-            Row(Modifier.weight(1f).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val frequency = if (grouped) Modifier else Modifier.weight(1f).padding(end = 8.dp)
+            Row(frequency, verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_outline_antenna_16), "Frequency", Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 StationText(station.frequency, Modifier.padding(start = 4.dp))

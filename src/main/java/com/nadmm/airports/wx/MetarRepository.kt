@@ -37,9 +37,19 @@ internal enum class ReportStatus { AVAILABLE, NOT_FETCHED, UNAVAILABLE, FAILED }
 
 internal data class StationReport(val metar: Metar?, val status: ReportStatus) {
     val saved = metar != null && status != ReportStatus.AVAILABLE
+
+    /** A failed refresh or a late cache read mustn't replace a newer observation or correction. */
+    fun keepingNewer(previous: Metar?): StationReport = when {
+        previous == null -> this
+        metar == null || metar.observationTime < previous.observationTime ->
+            StationReport(previous, if (status == ReportStatus.AVAILABLE) ReportStatus.UNAVAILABLE else status)
+        metar.observationTime == previous.observationTime && metar.fetchTime < previous.fetchTime ->
+            copy(metar = previous)
+        else -> this
+    }
 }
 
-/** One cache for the lists, Airport Details and station reports. Only lists label saved fallbacks. */
+/** One cache for station lists, station reports and Airport Details. */
 internal object MetarRepository {
     val maxAge = 30.minutes.inWholeMilliseconds
     private val lock = Mutex()

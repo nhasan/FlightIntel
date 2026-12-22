@@ -49,7 +49,7 @@ class SkyCondition(
 
         fun of(skyCover: String, cloudBaseAGL: Int = 0): SkyCondition {
             return when (skyCover) {
-                "CLR" -> SkyCondition(skyCover, 0, R.drawable.clr, "Sky clear below 12,000 ft AGL")
+                "CLR" -> SkyCondition(skyCover, 0, R.drawable.clr, "Clear below 12,000 ft AGL")
                 "SKC" -> SkyCondition(skyCover, 0, R.drawable.skc, "Sky clear")
                 "FEW" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.few, "Few clouds")
                 "SCT" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.sct, "Scattered clouds")

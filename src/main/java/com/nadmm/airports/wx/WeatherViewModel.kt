@@ -132,20 +132,7 @@ internal class WeatherPage(
 
 /** Keep a last good in-memory report even if its file was unavailable or an older request finished late. */
 internal fun Map<String, StationReport>.withReports(latest: Map<String, StationReport>) = this +
-    latest.mapValues { [id, incoming] ->
-        val previous = get(id)?.metar
-        val next = incoming.metar
-        when {
-            previous == null -> incoming
-            next == null || next.observationTime < previous.observationTime -> {
-                val status = if (incoming.status == ReportStatus.AVAILABLE) ReportStatus.UNAVAILABLE else incoming.status
-                StationReport(previous, status)
-            }
-            next.observationTime == previous.observationTime && next.fetchTime < previous.fetchTime ->
-                incoming.copy(metar = previous)
-            else -> incoming
-        }
-    }
+    latest.mapValues { [id, incoming] -> incoming.keepingNewer(get(id)?.metar) }
 
 internal data class WeatherNotice(val message: String, val removedId: String? = null)
 
@@ -190,15 +177,17 @@ internal class WeatherViewModel(application: Application) : AndroidViewModel(app
 
     fun setFavorite(id: String, favorite: Boolean) {
         viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) {
-                try {
-                    if (favorite) db.addToFavoriteWx(id) else db.removeFromFavoriteWx(id)
-                } catch (_: SQLiteException) {
-                    false
-                }
-            }
+            val success = db.setStationFavorite(id, favorite)
             if (!success) notices.send(WeatherNotice("Couldn’t update favorites."))
             else if (!favorite) notices.send(WeatherNotice("$id removed from favorites", id))
         }
+    }
+}
+
+internal suspend fun DatabaseManager.setStationFavorite(id: String, favorite: Boolean) = withContext(Dispatchers.IO) {
+    try {
+        if (favorite) addToFavoriteWx(id) else removeFromFavoriteWx(id)
+    } catch (_: SQLiteException) {
+        false
     }
 }
