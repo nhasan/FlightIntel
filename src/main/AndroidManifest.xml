@@ -244,10 +244,6 @@
                 android:value=".afd.AfdMainActivity" />
         </activity>
 
-        <activity
-            android:label=""
-            android:name=".utils.TextFileViewActivity" />
-
     	<activity
             android:label="@string/search"
             android:launchMode="singleTop"
@@ -296,7 +292,6 @@
         <service android:name=".wx.AirSigmetService" />
         <service android:name=".wx.ProgChartService" />
         <service android:name=".wx.IcingService" />
-        <service android:name=".wx.AreaForecastService" />
         <service android:name=".library.LibraryService" />
         <service android:name=".aeronav.DtppService" />
         <service android:name=".aeronav.DafdService" />

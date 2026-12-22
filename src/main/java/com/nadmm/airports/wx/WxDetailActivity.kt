@@ -32,20 +32,20 @@ import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.UiUtils.showToast
 
+internal val weatherTabs = mapOf(
+    "METAR" to MetarFragment::class.java,
+    "TAF" to TafFragment::class.java,
+    "PIREP" to PirepFragment::class.java,
+    "WINDS ALOFT" to WindsAloftFragment::class.java,
+    "GFA" to GfaFragment::class.java,
+    "AIRMET/SIGMET" to AirSigmetGraphicFragment::class.java,
+    "PROG CHARTS" to ProgChartFragment::class.java,
+    "ICING" to IcingFragment::class.java,
+)
+
 /** A weather station's reports and charts as tabs, under the station's header. */
 class WxDetailActivity : TabPagerActivityBase() {
     private val model: StationDetailViewModel by viewModels()
-    private val tabNameFragmentMap = mapOf(
-        "METAR" to MetarFragment::class.java,
-        "TAF" to TafFragment::class.java,
-        "PIREP" to PirepFragment::class.java,
-        "WINDS ALOFT" to WindsAloftFragment::class.java,
-        "GFA" to GfaFragment::class.java,
-        "AREA FORECAST" to AreaForecastFragment::class.java,
-        "AIRMET/SIGMET" to AirSigmetGraphicFragment::class.java,
-        "PROG CHARTS" to ProgChartFragment::class.java,
-        "ICING" to IcingFragment::class.java
-    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,7 +53,7 @@ class WxDetailActivity : TabPagerActivityBase() {
         setActionBarTitle("Weather", null)
 
         val args = intent.extras
-        tabNameFragmentMap.forEach { name, fragment ->
+        weatherTabs.forEach { name, fragment ->
             addTab(name, fragment, args)
         }
 
