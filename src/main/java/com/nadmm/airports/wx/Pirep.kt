@@ -18,108 +18,64 @@
  */
 package com.nadmm.airports.wx
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
-import org.xml.sax.Attributes
+import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 
-@Parcelize
 @Serializable
-class PirepSkyCondition(
-    var skyCover: String,
-    var baseFeetMSL: Int,
-    var topFeetMSL: Int
-) : Parcelable {
-    companion object {
-        fun of(attributes: Attributes): PirepSkyCondition {
-            val skyCover = attributes.getValue("sky_cover") ?: "SKM"
-            val baseFeetMSL = attributes.getValue("cloud_base_ft_msl")?.toInt() ?: Int.MAX_VALUE
-            val topFeetMSL = attributes.getValue("cloud_top_ft_msl")?.toInt() ?: Int.MAX_VALUE
-            return PirepSkyCondition(skyCover, baseFeetMSL, topFeetMSL)
-        }
-    }
+internal data class PirepSkyCondition(
+    val skyCover: String = "",
+    val baseFeetMSL: Int? = null,
+    val topFeetMSL: Int? = null,
+)
+
+@Serializable
+internal data class PirepTurbulenceCondition(
+    val type: String = "",
+    val intensity: String = "",
+    val frequency: String = "",
+    val baseFeetMSL: Int? = null,
+    val topFeetMSL: Int? = null,
+)
+
+@Serializable
+internal data class PirepIcingCondition(
+    val type: String = "",
+    val intensity: String = "",
+    val baseFeetMSL: Int? = null,
+    val topFeetMSL: Int? = null,
+)
+
+internal enum class PirepFlags {
+    NoTimeStamp, AglIndicated, BadLocation, NoFlightLevel, FlightLevelRange,
 }
 
-@Parcelize
+// Older files also stored a guessed facility, rounded distance, bearing and partially decoded remarks.
+// Derive these from the original report and selected station every time the cache is read.
+@JsonIgnoreUnknownKeys
 @Serializable
-class PirepTurbulenceCondition(
-    var type: String,
-    var intensity: String,
-    var frequency: String,
-    var baseFeetMSL: Int,
-    var topFeetMSL: Int
-) : Parcelable {
-    companion object {
-        fun of(attributes: Attributes): PirepTurbulenceCondition {
-            val type = attributes.getValue("turbulence_type") ?: ""
-            val intensity = attributes.getValue("turbulence_intensity") ?: ""
-            val frequency = attributes.getValue("turbulence_freq") ?: ""
-            val baseFeetMSL = attributes.getValue("turbulence_base_ft_msl")?.toInt() ?: Int.MAX_VALUE
-            val topFeetMSL = attributes.getValue("turbulence_top_ft_msl")?.toInt() ?: Int.MAX_VALUE
-            return PirepTurbulenceCondition(type, intensity, frequency, baseFeetMSL, topFeetMSL)
-        }
-    }
-}
-
-@Parcelize
-@Serializable
-class PirepIcingCondition(
-    var type: String,
-    var intensity: String,
-    var baseFeetMSL: Int,
-    var topFeetMSL: Int
-) : Parcelable {
-    companion object {
-        fun of(attributes: Attributes): PirepIcingCondition {
-            val type = attributes.getValue("icing_type") ?: ""
-            val intensity = attributes.getValue("icing_intensity") ?: ""
-            val baseFeetMSL = attributes.getValue("icing_base_ft_msl")?.toInt() ?: Int.MAX_VALUE
-            val topFeetMSL = attributes.getValue("icing_top_ft_msl")?.toInt() ?: Int.MAX_VALUE
-            return PirepIcingCondition(type, intensity, baseFeetMSL, topFeetMSL)
-        }
-    }
-}
-
-enum class PirepFlags(var description: String) {
-    NoTimeStamp("No timestamp"),
-    AglIndicated("AGL indicated"),
-    BadLocation("Bad location");
-
-    override fun toString(): String = description
-}
-
-@Parcelize
-@Serializable
-class PirepEntry(
-    var isValid: Boolean = false,
-    var stationId: String = "",
-    var receiptTime: Long = Long.MAX_VALUE,
-    var observationTime: Long = Long.MAX_VALUE,
+internal class PirepEntry(
+    var observationTime: Long? = null,
     var reportType: String = "",
     var rawText: String = "",
     var aircraftRef: String = "",
-    var latitude: Float = 0f,
-    var longitude: Float = 0f,
-    var distanceNM: Int = 0,
-    var bearing: Int = 0,
-    var altitudeFeetMsl: Int = Int.MAX_VALUE,
-    var visibilitySM: Int = Int.MAX_VALUE,
-    var tempCelsius: Int = Int.MAX_VALUE,
-    var windDirDegrees: Int = Int.MAX_VALUE,
-    var windSpeedKnots: Int = Int.MAX_VALUE,
-    var vertGustKnots: Int = Int.MAX_VALUE,
-    var flags: MutableList<PirepFlags> = mutableListOf(),
-    var skyConditions: MutableList<PirepSkyCondition> = mutableListOf(),
-    var wxList: MutableList<WxSymbol> = mutableListOf(),
-    var turbulenceConditions: MutableList<PirepTurbulenceCondition> = mutableListOf(),
-    var icingConditions: MutableList<PirepIcingCondition> = mutableListOf(),
-    var remarks: MutableList<String> = mutableListOf()
-) : Parcelable
+    var latitude: Double? = null,
+    var longitude: Double? = null,
+    var altitudeFeetMsl: Int? = null,
+    var visibilitySM: Int? = null,
+    var tempCelsius: Float? = null,
+    var windDirDegrees: Int? = null,
+    var windSpeedKnots: Int? = null,
+    var vertGustKnots: Int? = null,
+    val flags: MutableList<PirepFlags> = mutableListOf(),
+    val skyConditions: MutableList<PirepSkyCondition> = mutableListOf(),
+    val wxList: MutableList<WxSymbol> = mutableListOf(),
+    val turbulenceConditions: MutableList<PirepTurbulenceCondition> = mutableListOf(),
+    val icingConditions: MutableList<PirepIcingCondition> = mutableListOf(),
+)
 
-@Parcelize
 @Serializable
-class Pirep(
-    var fetchTime: Long = System.currentTimeMillis(),
-    var stationId: String = "",
-    var entries: MutableList<PirepEntry> = mutableListOf()
-) : Parcelable
+internal data class Pirep(
+    val fetchTime: Long,
+    val stationId: String,
+    val entries: List<PirepEntry> = emptyList(),
+)

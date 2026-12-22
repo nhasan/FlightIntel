@@ -23,9 +23,9 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.widget.TextView
+import androidx.annotation.ColorInt
+import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.core.graphics.BlendModeColorFilterCompat
-import androidx.core.graphics.BlendModeCompat
 import com.nadmm.airports.R
 import com.nadmm.airports.wx.Metar
 import com.nadmm.airports.wx.SkyCondition
@@ -62,12 +62,13 @@ object WxUtils {
         }
     }
 
+    @ColorInt
     internal fun getFlightCategoryColor(flightCategory: String): Int {
         return when (flightCategory) {
-            FLIGHT_CATEGORY_VFR -> Color.argb(255, 0, 160, 32)
-            FLIGHT_CATEGORY_MVFR -> Color.argb(255, 0, 144, 224)
-            FLIGHT_CATEGORY_IFR -> Color.argb(255, 192, 32, 0)
-            FLIGHT_CATEGORY_LIFR -> Color.argb(255, 200, 0, 160)
+            FLIGHT_CATEGORY_VFR -> 0xFF00A020.toInt()
+            FLIGHT_CATEGORY_MVFR -> 0xFF0090E0.toInt()
+            FLIGHT_CATEGORY_IFR -> 0xFFC02000.toInt()
+            FLIGHT_CATEGORY_LIFR -> 0xFFC800A0.toInt()
             else -> Color.GRAY
         }
     }
@@ -103,12 +104,6 @@ object WxUtils {
         showColorizedDrawable(tv, metar.flightCategory, sky.drawable)
     }
 
-    private fun getSkycoverDrawable(context: Context?, metar: Metar): Drawable? {
-        val sky = metar.skyConditions[metar.skyConditions.size - 1]
-        val color = getFlightCategoryColor(metar.flightCategory)
-        return UiUtils.getTintedDrawable(context, sky.drawable, ColorStateList.valueOf(color))
-    }
-
     internal fun windBarbResource(speed: Int) = when {
         speed >= 48 -> R.drawable.windbarb50_24
         speed >= 43 -> R.drawable.windbarb45_24
@@ -123,23 +118,29 @@ object WxUtils {
         else -> R.drawable.windbarb0_24
     }
 
-    @JvmStatic
-    fun getWindBarbDrawable(context: Context?, metar: Metar, declination: Float): Drawable? {
-        var d: Drawable? = null
-        if (isWindAvailable(metar)) {
-            val dir = GeoUtils.applyDeclination(metar.windDirDegrees, declination)
-            val key = "Wind-${metar.flightCategory}-${metar.windSpeedKnots}-$dir"
-            d = UiUtils.getDrawableFromCache(key)
-            if (d == null) {
-                val resid = windBarbResource(metar.windSpeedKnots)
-                d = UiUtils.getRotatedDrawable(context!!, resid, dir.toFloat())
-                val color = getFlightCategoryColor(metar.flightCategory)
-                d.colorFilter = BlendModeColorFilterCompat.createBlendModeColorFilterCompat(
-                    color, BlendModeCompat.SRC_ATOP)
-                UiUtils.putDrawableIntoCache(key, d)
-            }
-        }
-        return d
+    internal data class StationSymbol(
+        @param:DrawableRes val sky: Int,
+        @param:DrawableRes val barb: Int?,
+        val rotation: Float,
+        @param:ColorInt val tint: Int,
+    )
+
+    internal fun stationSymbol(metar: Metar, declination: Float): StationSymbol {
+        val wind = isWindAvailable(metar)
+        return StationSymbol(
+            sky = SkyCondition.of(metar.skyConditions.lastOrNull()?.skyCover.orEmpty()).drawable,
+            barb = if (wind) windBarbResource(metar.windSpeedKnots) else null,
+            rotation = if (wind) GeoUtils.applyDeclination(metar.windDirDegrees, declination).toFloat() else 0f,
+            tint = getFlightCategoryColor(metar.flightCategory),
+        )
+    }
+
+    private fun StationSymbol.drawable(context: Context): Drawable? {
+        val cover = AppCompatResources.getDrawable(context, sky) ?: return null
+        val wind = barb?.let { AppCompatResources.getDrawable(context, it) }?.let { UiUtils.rotateDrawable(it, rotation) }
+        // A rotated drawable forwards color filters to its child. Tint only this row's finished
+        // bitmap so a station using the same wind barb cannot change either half of the symbol.
+        return UiUtils.combineDrawables(context, cover, wind, 4).apply { setTint(tint) }
     }
 
     @JvmStatic
@@ -156,22 +157,12 @@ object WxUtils {
 
     @JvmStatic
     fun setColorizedWxDrawable(tv: TextView, metar: Metar?, declination: Float) {
-        if (metar != null) {
-            val context = tv.context
-            if (metar.isValid) {
-                val d1 = getSkycoverDrawable(context, metar)
-                d1?.let {
-                    val d2 = getWindBarbDrawable(tv.context, metar, declination)
-                    val result = UiUtils.combineDrawables(context, d1, d2, 4)
-                    UiUtils.setTextViewDrawable(tv, result)
-                }
-            } else {
-                val d = getErrorDrawable(context)
-                UiUtils.setTextViewDrawable(tv, d)
-            }
-        } else {
-            UiUtils.setTextViewDrawable(tv, null)
+        val drawable = when {
+            metar == null -> null
+            !metar.isValid -> getErrorDrawable(tv.context)
+            else -> stationSymbol(metar, declination).drawable(tv.context)
         }
+        UiUtils.setTextViewDrawable(tv, drawable)
     }
 
     fun isWindAvailable(metar: Metar): Boolean {

@@ -130,8 +130,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   frequency and tappable phone number. Keep the frequency on the left
   and the phone number on the right even when no frequency is listed.
   Open the dialer without calling.
-  Show the METAR's sky cover, wind barb and flight category in category
-  colors, with a text label as well. Show visibility, ceiling or sky,
+  Use one flight category color for both sky cover and wind barb, including
+  in Airport Details. Keep the category text label. Show visibility, ceiling or sky,
   significant weather, reported wind and gusts, temperature and dew point
   in °F, and altimeter in inches of mercury. Use the same neutral text
   style for the visibility and wind lines. Omit missing values.
@@ -159,9 +159,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   favorites. Put the METAR flight category chip at the left of the contact
   row. Group the available frequencies next to the tappable phone number
   on the right. Keep the phone right-aligned even without a frequency.
-- Show **Weather** once in the METAR overview and once per TAF forecast
-  group. Keep additional conditions and their icons right-aligned below
-  the first reading in report order.
+- Show **Weather** once in the METAR overview, per TAF forecast group
+  and per PIREP. Keep additional conditions and their icons right-aligned
+  below the first reading in report order.
 - In **METAR**, show the decoded overview first, with the observation date,
   time and live age. Honor the local or UTC display preference for both
   the observation and the separate fetch time. Start **Raw METAR**
@@ -200,6 +200,25 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   forecasts separately. Share the METAR card and raw report controls.
   Start **Raw TAF** collapsed and format change groups only for display.
   **Copy** and **Share** always use the original report.
+- In **PIREP**, search within 50 statute miles of the selected station.
+  Show distance in NM and compact magnetic direction from the station.
+  Omit unreliable positions. Sort newest observations first, with unknown
+  times last. Honor the time zone preference and update ages every minute.
+- Count urgent reports and mark only source-designated urgent reports in
+  muted red. Use the facility beside UA or UUA when identifiable. Keep
+  AIREP and AMDAR distinct. Show turbulence, wind shear and icing first.
+  Keep every reported layer and its heights under one label per group.
+- Give each reported hazard its own chip in a wrapping row below the
+  urgency, distance and age. Omit the row when there are no chips.
+  Use the decoded conditions and explicit observations in the original
+  groups and remarks. Keep wind shear distinct from turbulence. Leave
+  negative, smooth-only and uncertain readings in the details without
+  adding chips. Never infer urgency.
+- Keep **Raw PIREP** collapsed initially. Preserve per-report expansion
+  across tab switches and rotation. **Copy** and **Share** use the original
+  text in either state. Cache results for one hour. A successful empty
+  response replaces the list. A failed refresh keeps the last readable
+  results, with their original fetch time, a warning and **Retry**.
 
 ## D-ATIS
 

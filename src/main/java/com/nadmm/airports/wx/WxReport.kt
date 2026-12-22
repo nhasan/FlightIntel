@@ -104,33 +104,41 @@ internal fun RawReport(
     type: String, text: String, expanded: Boolean, toggle: () -> Unit, copy: (String) -> Unit, share: (String) -> Unit,
     displayText: String = text,
 ) {
-    val tint = MaterialTheme.colorScheme.onSurfaceVariant
     Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
-        Row(
-            Modifier.fillMaxWidth().clickable(
-                role = Role.Button, onClickLabel = if (expanded) "Collapse raw $type" else "Expand raw $type",
-                onClick = toggle,
-            ).padding(start = 16.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Raw $type", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            IconButton(onClick = { copy(text) }) {
-                Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy raw $type", tint = tint)
-            }
-            IconButton(onClick = { share(text) }) {
-                Icon(painterResource(R.drawable.ic_outline_share_24), "Share raw $type", tint = tint)
-            }
-            Icon(
-                painterResource(R.drawable.ic_outline_expand_more_24), null,
-                Modifier.rotate(if (expanded) 180f else 0f), tint = tint,
-            )
+        RawReportContent(type, text, expanded, toggle, copy, share, displayText)
+    }
+}
+
+@Composable
+internal fun RawReportContent(
+    type: String, text: String, expanded: Boolean, toggle: () -> Unit, copy: (String) -> Unit, share: (String) -> Unit,
+    displayText: String = text,
+) {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().clickable(
+            role = Role.Button, onClickLabel = if (expanded) "Collapse raw $type" else "Expand raw $type",
+            onClick = toggle,
+        ).padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Raw $type", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        IconButton(onClick = { copy(text) }) {
+            Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy raw $type", tint = tint)
         }
-        if (expanded) SelectionContainer {
-            Text(
-                displayText, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace,
-            )
+        IconButton(onClick = { share(text) }) {
+            Icon(painterResource(R.drawable.ic_outline_share_24), "Share raw $type", tint = tint)
         }
+        Icon(
+            painterResource(R.drawable.ic_outline_expand_more_24), null,
+            Modifier.rotate(if (expanded) 180f else 0f), tint = tint,
+        )
+    }
+    if (expanded) SelectionContainer {
+        Text(
+            displayText, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace,
+        )
     }
 }
 

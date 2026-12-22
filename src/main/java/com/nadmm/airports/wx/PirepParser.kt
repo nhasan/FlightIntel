@@ -18,157 +18,107 @@
  */
 package com.nadmm.airports.wx
 
-import android.location.Location
-import com.nadmm.airports.utils.GeoUtils
-import com.nadmm.airports.utils.GeoUtils.getMagneticDeclination
 import org.xml.sax.Attributes
-import org.xml.sax.InputSource
+import org.xml.sax.SAXException
 import org.xml.sax.helpers.DefaultHandler
 import java.io.File
-import java.io.FileReader
 import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import javax.xml.parsers.SAXParserFactory
-import kotlin.math.roundToInt
 
-class PirepParser {
-
-    companion object {
-        fun parse(xml: File, location: Location, radiusNM: Int): Pirep {
-            val pirep = Pirep()
-            pirep.fetchTime = xml.lastModified()
-            val input = InputSource(FileReader(xml))
-            val factory = SAXParserFactory.newInstance()
-            val parser = factory.newSAXParser()
-            val magneticDeclination = getMagneticDeclination(location)
-            val handler = PirepHandler(pirep, location, radiusNM, magneticDeclination)
-            val xmlReader = parser.xmlReader
-            xmlReader.contentHandler = handler
-            xmlReader.parse(input)
-            return pirep
-        }
+internal object PirepParser {
+    fun parse(xml: File): List<PirepEntry> {
+        val handler = Handler()
+        SAXParserFactory.newInstance().newSAXParser().parse(xml, handler)
+        // A truncated, unrelated or error response must never clear a saved list.
+        require(handler.expected == handler.entries.size)
+        return handler.entries
     }
 
-    private class PirepHandler(
-        private val pirep: Pirep,
-        private val currentLocation: Location,
-        private val searchRadiusNM: Int,
-        private val magneticDeclination: Float
-    ) : DefaultHandler() {
-        private var entry: PirepEntry = PirepEntry()
-        private val sb = StringBuilder()
+    private class Handler : DefaultHandler() {
+        val entries = mutableListOf<PirepEntry>()
+        var expected: Int? = null
+        private var depth = 0
+        private var inData = false
+        private var entry: PirepEntry? = null
+        private val content = StringBuilder()
 
-        override fun characters(ch: CharArray?, start: Int, length: Int) {
-            sb.append(ch, start, length)
+        override fun resolveEntity(publicId: String?, systemId: String?): Nothing =
+            throw SAXException("Unexpected external entity")
+
+        override fun characters(ch: CharArray, start: Int, length: Int) {
+            content.append(ch, start, length)
         }
 
-        override fun startElement(uri: String?, localName: String?, qName: String, attributes: Attributes) {
-            if (qName.equals("AircraftReport", ignoreCase = true)) {
-                entry = PirepEntry()
-            } else if (qName.equals("sky_condition", ignoreCase = true)) {
-                val skyCondition = PirepSkyCondition.of(attributes)
-                entry.skyConditions.add(skyCondition)
-            } else if (qName.equals("turbulence_condition", ignoreCase = true)) {
-                val turbulenceCondition = PirepTurbulenceCondition.of(attributes)
-                entry.turbulenceConditions.add(turbulenceCondition)
-            } else if (qName.equals("icing_condition", ignoreCase = true)) {
-                val icingCondition = PirepIcingCondition.of(attributes)
-                entry.icingConditions.add(icingCondition)
-            } else {
-                sb.setLength(0)
+        override fun startElement(uri: String, localName: String, qName: String, attributes: Attributes) {
+            content.setLength(0)
+            depth++
+            if (depth == 1) require(qName.equals("response", ignoreCase = true))
+            fun value(name: String) = attributes.getValue(name).orEmpty().trim()
+            fun height(name: String) = value(name).toIntOrNull()
+            when (qName.lowercase()) {
+                "error" -> throw SAXException("Aircraft report request failed")
+                "data_source" -> require(value("name").equals("aircraftreport", ignoreCase = true))
+                "data" -> {
+                    require(depth == 2 && expected == null)
+                    inData = true
+                    expected = value("num_results").toInt()
+                }
+                "aircraftreport" -> {
+                    require(inData && depth == 3 && entry == null)
+                    entry = PirepEntry()
+                }
+                "sky_condition" -> entry?.skyConditions?.add(PirepSkyCondition(
+                    value("sky_cover"), height("cloud_base_ft_msl"), height("cloud_top_ft_msl"),
+                ))
+                "turbulence_condition" -> entry?.turbulenceConditions?.add(PirepTurbulenceCondition(
+                    value("turbulence_type"), value("turbulence_intensity"), value("turbulence_freq"),
+                    height("turbulence_base_ft_msl"), height("turbulence_top_ft_msl"),
+                ))
+                "icing_condition" -> entry?.icingConditions?.add(PirepIcingCondition(
+                    value("icing_type"), value("icing_intensity"), height("icing_base_ft_msl"), height("icing_top_ft_msl"),
+                ))
             }
         }
 
-        override fun endElement(uri: String?, localName: String?, qName: String) {
-            val text = sb.toString().trim()
-            if (qName.equals("raw_text", ignoreCase = true)) {
-                entry.rawText = text
-                entry.stationId = text.take(3)
-                addRemarks()
-            } else if (qName.equals("report_type", ignoreCase = true)) {
-                entry.reportType = text
-            } else if (qName.equals("receipt_time", ignoreCase = true)) {
-                entry.receiptTime = parseDateTime(text)
-            } else if (qName.equals("observation_time", ignoreCase = true)) {
-                entry.observationTime = parseDateTime(text)
-            } else if (qName.equals("wx_string", ignoreCase = true)) {
-                WxSymbol.parseWxSymbols(entry.wxList, text)
-            } else if (qName.equals("aircraft_ref", ignoreCase = true)) {
-                entry.aircraftRef = if (text == "UNKN") "Unknown" else text
-            } else if (qName.equals("latitude", ignoreCase = true)) {
-                entry.latitude = text.toFloat()
-            } else if (qName.equals("longitude", ignoreCase = true)) {
-                entry.longitude = text.toFloat()
-            } else if (qName.equals("altitude_ft_msl", ignoreCase = true)) {
-                entry.altitudeFeetMsl = text.toInt()
-            } else if (qName.equals("visibility_statute_mi", ignoreCase = true)) {
-                entry.visibilitySM = text.toInt()
-            } else if (qName.equals("temp_c", ignoreCase = true)) {
-                entry.tempCelsius = text.toInt()
-            } else if (qName.equals("wind_dir_degrees", ignoreCase = true)) {
-                entry.windDirDegrees = text.toInt()
-            } else if (qName.equals("wind_speed_kt", ignoreCase = true)) {
-                entry.windSpeedKnots = text.toInt()
-            } else if (qName.equals("vert_gust_kt", ignoreCase = true)) {
-                entry.vertGustKnots = text.toInt()
-            } else if (qName.equals("no_time_stamp", ignoreCase = true)) {
-                if (text.equals("true", ignoreCase = true)) {
-                    entry.flags.add(PirepFlags.NoTimeStamp)
-                }
-            } else if (qName.equals("above_ground_level_indicated", ignoreCase = true)) {
-                if (text.equals("true", ignoreCase = true)) {
-                    entry.flags.add(PirepFlags.AglIndicated)
-                }
-            } else if (qName.equals("AircraftReport", ignoreCase = true)) {
-                if (validateEntry(entry)) {
-                    pirep.entries.add(entry)
-                }
+        override fun endElement(uri: String, localName: String, qName: String) {
+            depth--
+            if (qName.equals("data", ignoreCase = true)) inData = false
+            if (qName.equals("errors", ignoreCase = true)) require(content.isBlank())
+            val report = entry ?: return
+            val text = content.toString().trim()
+            fun flag(value: PirepFlags) {
+                if (text.equals("true", ignoreCase = true)) report.flags += value
             }
-        }
-
-        private fun addRemarks() {
-            val remarksStart = entry.rawText.indexOf("/RM ")
-            if (remarksStart == -1) return
-
-            val remark = entry.rawText.substring(remarksStart + 4).trim()
-            when (remark) {
-                "DURC" -> entry.remarks.add("During climb")
-                "DURD" -> entry.remarks.add("During descent")
-                else -> {
-                    entry.remarks.add(remark)
-                    if (entry.rawText.contains(" DURC ")) {
-                        entry.remarks.add("During climb")
-                    }
-                    if (entry.rawText.contains(" DURD ")) {
-                        entry.remarks.add("During descent")
-                    }
+            when (qName.lowercase()) {
+                "raw_text" -> report.rawText = content.toString()
+                "report_type" -> report.reportType = text
+                "observation_time" -> report.observationTime = try {
+                    OffsetDateTime.parse(text).toInstant().toEpochMilli()
+                } catch (_: DateTimeParseException) {
+                    null
+                }
+                "wx_string" -> WxSymbol.parseWxSymbols(report.wxList, text)
+                "aircraft_ref" -> report.aircraftRef = text
+                "latitude" -> report.latitude = text.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+                "longitude" -> report.longitude = text.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+                "altitude_ft_msl" -> report.altitudeFeetMsl = text.toIntOrNull()
+                "visibility_statute_mi" -> report.visibilitySM = text.toIntOrNull()
+                "temp_c" -> report.tempCelsius = text.toFloatOrNull()?.takeIf(Float::isFinite)
+                "wind_dir_degrees" -> report.windDirDegrees = text.toIntOrNull()
+                "wind_speed_kt" -> report.windSpeedKnots = text.toIntOrNull()
+                "vert_gust_kt" -> report.vertGustKnots = text.toIntOrNull()
+                "no_time_stamp" -> flag(PirepFlags.NoTimeStamp)
+                "above_ground_level_indicated" -> flag(PirepFlags.AglIndicated)
+                "bad_location" -> flag(PirepFlags.BadLocation)
+                "no_flt_lvl" -> flag(PirepFlags.NoFlightLevel)
+                "flt_lvl_range" -> flag(PirepFlags.FlightLevelRange)
+                "aircraftreport" -> {
+                    require(report.rawText.isNotBlank())
+                    entries += report
+                    entry = null
                 }
             }
-        }
-
-        private fun parseDateTime(text: String): Long {
-            try {
-                val odt = OffsetDateTime.parse(text, DateTimeFormatter.ISO_DATE_TIME)
-                return odt.toInstant().toEpochMilli()
-            } catch (_: Exception) {
-            }
-            return Long.MAX_VALUE
-        }
-
-        private fun validateEntry(entry: PirepEntry): Boolean {
-            val results = FloatArray(2)
-            Location.distanceBetween(
-                currentLocation.latitude, currentLocation.longitude,
-                entry.latitude.toDouble(), entry.longitude.toDouble(),
-                results
-            )
-            val distanceNM = results[0] / GeoUtils.METERS_PER_NAUTICAL_MILE
-            if (distanceNM <= searchRadiusNM || entry.flags.contains(PirepFlags.BadLocation)) {
-                entry.distanceNM = distanceNM.roundToInt()
-                entry.bearing = GeoUtils.applyDeclination(results[1].roundToInt(),  magneticDeclination)
-                entry.isValid = true
-            }
-            return entry.isValid
         }
     }
 }

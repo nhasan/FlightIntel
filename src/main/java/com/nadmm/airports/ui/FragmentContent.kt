@@ -63,7 +63,7 @@ fun Fragment.composeView(content: @Composable () -> Unit) = ComposeView(requireC
 }
 
 /** The insets a fragment's content keeps clear of: the app bar takes care of the top */
-private val fragmentInsets
+internal val fragmentInsets
     @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
 
 /**

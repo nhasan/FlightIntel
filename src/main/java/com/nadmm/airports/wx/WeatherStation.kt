@@ -44,6 +44,8 @@ internal data class WeatherStation(
     val distance: Float? = null,
     val bearing: Float? = null,
     val commissionedSensor: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 ) {
     val subtitle = listOf(location, sensor).filter(String::isNotBlank).joinToString("\u00a0· ")
     val position = if (distance != null && bearing != null) {
@@ -141,6 +143,7 @@ internal fun Cursor.weatherStations(origin: Location? = null, includeAlternate: 
                 phone = text(phone), declination = coordinates?.let(GeoUtils::getMagneticDeclination) ?: 0f,
                 distance = nm, bearing = course,
                 commissionedSensor = if (status >= 0 && text(status) == "Y") text(sensor) else null,
+                latitude = coordinates?.latitude, longitude = coordinates?.longitude,
             ))
         }
     }

@@ -106,16 +106,13 @@ object UiUtils {
         return result.toDrawable(context.resources)
     }
 
-    @JvmStatic
-    fun getRotatedDrawable(context: Context, resid: Int, rotation: Float): Drawable {
-        val rotate = RotateDrawable()
-        rotate.drawable = getDefaultTintedDrawable(context, resid)
-        rotate.fromDegrees = rotation
-        rotate.toDegrees = rotation
-        rotate.pivotX = .5f
-        rotate.pivotY = .5f
-        rotate.level = 1
-        return rotate
+    internal fun rotateDrawable(source: Drawable?, rotation: Float) = RotateDrawable().apply {
+        drawable = source
+        fromDegrees = rotation
+        toDegrees = rotation
+        pivotX = .5f
+        pivotY = .5f
+        level = 1
     }
 
     fun getBitmap(drawable: VectorDrawable): Bitmap {
@@ -242,7 +239,7 @@ object UiUtils {
                 R.drawable.runway0_24
             }
         }
-        val d = getRotatedDrawable(context, resid, heading.toFloat())
+        val d = rotateDrawable(getDefaultTintedDrawable(context, resid), heading.toFloat())
         tv.setCompoundDrawablesWithIntrinsicBounds(d, null, null, null)
         tv.compoundDrawablePadding = convertDpToPx(context, 5f)
     }
