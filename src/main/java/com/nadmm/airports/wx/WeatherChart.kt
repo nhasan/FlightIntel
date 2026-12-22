@@ -19,13 +19,17 @@
 
 package com.nadmm.airports.wx
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 internal enum class ChartProduct(
     val folder: String, val cacheDirectory: String, private val mimeType: String, val aspectRatio: Float,
+    val maxAge: Duration = 30.minutes, val source: String = "NOAA Aviation Weather Center",
 ) {
     GFA("gfa", "wx/gfa", "image/png", 1500f / 1050f),
-    SIGMET("sigmet", "wx/airsigmet", "image/gif", 1000f / 720f);
+    SIGMET("sigmet", "wx/airsigmet", "image/gif", 1000f / 720f),
+    PROG("progs", "wx/progchart", "image/gif", 1000f / 720f, 3.hours, "NOAA Weather Prediction Center");
 
     fun accepts(mime: String, width: Int, height: Int) =
         mime == mimeType && width > 0 && height > 0 && width.toLong() * height <= 16_000_000
@@ -34,6 +38,7 @@ internal enum class ChartProduct(
 internal sealed interface WeatherChart {
     val product: ChartProduct
     val fileName: String
+    val cacheName get() = fileName
     val description: String
     val path get() = "/data/products/${product.folder}/$fileName"
 
@@ -60,7 +65,8 @@ internal data class ChartState<T : Any>(
 ) {
     val loading get() = status == ReportStatus.NOT_FETCHED
 
-    fun isFresh(now: Long) = image != null && fetched > 0 && now - fetched in 0 until 30.minutes.inWholeMilliseconds
+    fun isFresh(now: Long) = image != null && fetched > 0 &&
+        now - fetched in 0 until chart.product.maxAge.inWholeMilliseconds
 
     // A previous image may stay visible during refresh only for the exact same chart.
     fun beginLoad(next: WeatherChart): ChartState<T> =

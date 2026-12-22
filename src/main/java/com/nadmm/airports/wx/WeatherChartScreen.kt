@@ -97,7 +97,7 @@ internal fun WeatherChartScreen(
         onRefresh = refresh, modifier = Modifier.fillMaxSize(),
     ) {
         ChartLayout(
-            state, fetched, select, refresh, fullScreen = false, toggle = { fullScreen = true },
+            state, zone, fetched, select, refresh, fullScreen = false, toggle = { fullScreen = true },
             modifier = Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection())
                 .windowInsetsPadding(fragmentInsets),
         )
@@ -120,7 +120,7 @@ internal fun WeatherChartScreen(
             }
             Surface {
                 ChartLayout(
-                    state, fetched, select, refresh, fullScreen = true, toggle = close,
+                    state, zone, fetched, select, refresh, fullScreen = true, toggle = close,
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                 )
             }
@@ -130,7 +130,7 @@ internal fun WeatherChartScreen(
 
 @Composable
 private fun ChartLayout(
-    state: ChartState<Bitmap>, fetched: String?, select: (WeatherChart) -> Unit, refresh: () -> Unit,
+    state: ChartState<Bitmap>, zone: ZoneId, fetched: String?, select: (WeatherChart) -> Unit, refresh: () -> Unit,
     fullScreen: Boolean, toggle: () -> Unit, modifier: Modifier,
 ) {
     val padding = dimensionResource(R.dimen.item_padding)
@@ -143,16 +143,18 @@ private fun ChartLayout(
             val em = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.fontSize.toDp() }
             // Use the space beside the fitted chart for the selectors on longer phones.
             val spare = (maxWidth - height * state.chart.product.aspectRatio).coerceAtMost(400.dp)
-            val panel = minOf(maxWidth * .46f, maxOf(em * 11 + 96.dp, spare))
+            // Leave room for four forecast hours and the valid time between both arrows.
+            val controls = if (state.chart is ProgChart) em * 12 + 128.dp else em * 11 + 96.dp
+            val panel = minOf(maxWidth * .46f, maxOf(controls, spare))
             Row(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.width(panel).verticalScroll(rememberScrollState())
                         .padding(horizontal = padding, vertical = 4.dp),
                 ) {
-                    ChartControls(state.chart, select, close)
+                    ChartControls(state.chart, zone, select, close)
                     ChartStatus(state, refresh)
                     if (fetched != null) {
-                        ChartInfo(fetched, Modifier.padding(top = 4.dp))
+                        ChartInfo(fetched, state.chart.product.source, Modifier.padding(top = 4.dp))
                         if (!fullScreen) {
                             TextButton(onClick = toggle) {
                                 Icon(painterResource(R.drawable.ic_outline_fullscreen_24), null)
@@ -176,14 +178,14 @@ private fun ChartLayout(
         } else {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.padding(horizontal = padding, vertical = 4.dp)) {
-                    ChartControls(state.chart, select, close)
+                    ChartControls(state.chart, zone, select, close)
                 }
                 if (fullScreen) {
                     Box(Modifier.padding(horizontal = padding)) { ChartStatus(state, refresh) }
                     ZoomableChart(state, Modifier.weight(1f).fillMaxWidth())
                     // Keep the chart's viewport the same height while switching charts.
                     if (fetched != null || state.loading) {
-                        ChartInfo(fetched, Modifier.padding(horizontal = padding, vertical = 8.dp))
+                        ChartInfo(fetched, state.chart.product.source, Modifier.padding(horizontal = padding, vertical = 8.dp))
                     }
                 } else {
                     Column(
@@ -200,7 +202,7 @@ private fun ChartLayout(
                                         .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    ChartInfo(fetched, Modifier.weight(1f))
+                                    ChartInfo(fetched, state.chart.product.source, Modifier.weight(1f))
                                     Icon(painterResource(R.drawable.ic_outline_fullscreen_24), "Full screen")
                                 }
                             }
@@ -234,10 +236,11 @@ private fun Modifier.fitBelowHeader(): Modifier {
 }
 
 @Composable
-private fun ChartControls(chart: WeatherChart, select: (WeatherChart) -> Unit, close: (() -> Unit)?) {
+private fun ChartControls(chart: WeatherChart, zone: ZoneId, select: (WeatherChart) -> Unit, close: (() -> Unit)?) {
     when (chart) {
         is GfaForecast -> GfaControls(chart, select, close)
         is SigmetCategory -> SigmetControls(chart, select, close)
+        is ProgChart -> ProgChartControls(chart, zone, select, close)
     }
 }
 
@@ -259,11 +262,11 @@ private fun ChartStatus(state: ChartState<Bitmap>, refresh: () -> Unit) {
 }
 
 @Composable
-private fun ChartInfo(fetched: String?, modifier: Modifier) {
+private fun ChartInfo(fetched: String?, source: String, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(fetched?.let { "Fetched $it" } ?: "Loading chart…", style = MaterialTheme.typography.bodySmall)
         Text(
-            "NOAA Aviation Weather Center", style = MaterialTheme.typography.bodySmall,
+            source, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -290,6 +293,7 @@ private fun ZoomableChart(state: ChartState<Bitmap>, modifier: Modifier) {
                 factory = { ImageZoomView(it).apply { clipToOutline = true } },
                 modifier = Modifier.fillMaxSize(),
                 update = { view ->
+                    view.preserveZoomOnResize = state.chart is ProgChart
                     view.isInvisible = state.image == null
                     view.contentDescription = state.chart.description
                     state.image?.let(view::replaceChart)

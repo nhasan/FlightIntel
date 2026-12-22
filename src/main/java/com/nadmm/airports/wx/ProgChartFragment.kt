@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,42 +16,95 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.wx
 
-import android.content.Intent
+import android.app.Application
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.nadmm.airports.FragmentBase
+import com.nadmm.airports.ui.FragmentColumn
+import com.nadmm.airports.ui.composeView
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
-class ProgChartFragment
-    : WxGraphicFragmentBase(ACTION, progChartCodes)
-{
-    init {
-        title = "Prognosis Charts"
-        graphicLabel = "Select Prognosis Chart"
-        helpText = "Prognosis charts provide a visual representation of expected weather patterns, " +
-                "including temperature, precipitation, and other meteorological elements."
+internal class ProgChartFragment : FragmentBase() {
+    private val model: ProgChartViewModel by viewModels()
+    private var localTime by mutableStateOf(false)
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
+    ) = composeView {
+        val state by model.state.collectAsStateWithLifecycle()
+        val chart = state.chart
+        val refresh = { model.load(force = true) }
+        if (chart != null) {
+            WeatherChartScreen(chart, localTime, select = { model.load(it as ProgChart) }, refresh = refresh)
+        } else {
+            PullToRefreshBox(isRefreshing = false, onRefresh = refresh, modifier = Modifier.fillMaxSize()) {
+                FragmentColumn {
+                    if (state.loading) {
+                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
+                    } else {
+                        RetryMessage("Couldn’t fetch forecast times.", refresh)
+                    }
+                }
+            }
+        }
     }
 
-    override val serviceIntent: Intent
-        get() = Intent(requireActivity(), ProgChartService::class.java)
-            .setAction(ACTION)
+    override fun onResume() {
+        super.onResume()
+        localTime = activityBase.prefShowLocalTime
+        model.load()
+    }
+}
 
-    companion object {
-        private const val ACTION = NoaaService.ACTION_GET_PROGCHART
+internal data class ProgChartState(val chart: ChartState<Bitmap>? = null, val loading: Boolean = true)
 
-        private val progChartCodes = mapOf(
-            "F000_wpc_sfc" to "Current Surface Analysis",
-            "F006_wpc_prog" to "6 hr Surface Prognosis",
-            "F012_wpc_prog" to "12 hr Surface Prognosis",
-            "F018_wpc_prog" to "18 hr Surface Prognosis",
-            "F024_wpc_prog" to "24 hr Surface Prognosis",
-            "F030_wpc_prog" to "30 hr Surface Prognosis",
-            "F036_wpc_prog" to "36 hr Surface Prognosis",
-            "F048_wpc_prog" to "48 hr Surface Prognosis",
-            "F060_wpc_prog" to "60 hr Surface Prognosis",
-            "F072_wpc_prog" to "3 day Surface Prognosis",
-            "F096_wpc_prog" to "4 day Surface Prognosis",
-            "F120_wpc_prog" to "5 day Surface Prognosis",
-            "F144_wpc_prog" to "6 day Surface Prognosis",
-            "F168_wpc_prog" to "7 day Surface Prognosis"
-        )
+internal class ProgChartViewModel(application: Application, private val saved: SavedStateHandle) :
+    AndroidViewModel(application) {
+    private val mutableState = MutableStateFlow(ProgChartState())
+    val state = mutableState.asStateFlow()
+    private var download: Job? = null
+
+    fun load(selection: ProgChart? = null, force: Boolean = false) {
+        val current = state.value.chart
+        val same = selection == null || selection == current?.chart
+        if (same && download?.isActive == true) return
+        if (same && !force && current?.status == ReportStatus.AVAILABLE && current.isFresh(System.currentTimeMillis())) return
+
+        download?.cancel()
+        // Save the instant so a different lead hour can be selected after a cycle change.
+        if (selection != null) saved["forecast"] = selection.forecast
+        val forecast = saved.get<Long>("forecast")
+        val request = current?.beginLoad(selection ?: current.chart)
+        mutableState.value = ProgChartState(request)
+        val retry = force || (same && current != null && !current.loading && current.status != ReportStatus.AVAILABLE)
+        download = viewModelScope.launch {
+            ProgChartRepository.charts(getApplication(), request, forecast, retry).collect { result ->
+                if (result != null && !result.loading) saved["forecast"] = (result.chart as ProgChart).forecast
+                mutableState.value = ProgChartState(result, result?.loading == true)
+            }
+        }
     }
 }

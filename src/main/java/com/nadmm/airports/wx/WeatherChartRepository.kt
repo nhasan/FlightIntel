@@ -45,7 +45,7 @@ internal object WeatherChartRepository {
         emit(latest)
     }.flowOn(Dispatchers.IO)
 
-    private fun decode(file: File, product: ChartProduct): Bitmap? = try {
+    internal fun decode(file: File, product: ChartProduct): Bitmap? = try {
         // ImageDecoder rejects partial images. Check the header before allocating the full bitmap.
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { _, info, _ ->
             if (!product.accepts(info.mimeType, info.size.width, info.size.height)) {
@@ -54,6 +54,14 @@ internal object WeatherChartRepository {
         }
     } catch (_: IOException) {
         null
+    }
+
+    internal fun <T : Any> cached(directory: File, request: ChartState<T>, decode: (File) -> T?): ChartState<T> {
+        val file = directory.resolve(request.chart.cacheName)
+        val modified = file.lastModified()
+        if (modified <= request.fetched || !file.isFile) return request
+        val image = decode(file) ?: return request
+        return request.copy(image = image, fetched = modified)
     }
 
     internal suspend fun <T : Any> load(
@@ -65,14 +73,10 @@ internal object WeatherChartRepository {
         onCached: suspend (ChartState<T>) -> Unit = {},
         fetch: suspend (File) -> Boolean,
     ): ChartState<T> {
-        val file = directory.resolve(request.chart.fileName)
-        val modified = file.lastModified()
-        val cached = if (modified > request.fetched && file.isFile) {
-            decode(file)?.let { request.copy(image = it, fetched = modified) }
-        } else null
-        val previous = cached ?: request
+        val file = directory.resolve(request.chart.cacheName)
+        val previous = cached(directory, request, decode)
         if (!force && previous.isFresh(now())) return previous.copy(status = ReportStatus.AVAILABLE)
-        if (cached != null) onCached(cached)
+        if (previous !== request) onCached(previous)
 
         val failed = previous.copy(status = ReportStatus.FAILED)
         return try {
