@@ -25,11 +25,11 @@ import org.junit.Test
 class WeatherTabsTest {
     @Test fun chartTabsFollowGfaInSwipeOrder() {
         assertEquals(
-            listOf("METAR", "TAF", "PIREP", "WINDS ALOFT", "GFA", "AIRMET/SIGMET", "PROG CHARTS", "ICING"),
+            listOf("METAR", "TAF", "PIREP", "WINDS ALOFT", "GFA", "SIGMETs", "PROG CHARTS", "ICING"),
             weatherTabs.keys.toList(),
         )
         assertEquals(GfaFragment::class.java, weatherTabs.getValue("GFA"))
-        assertEquals(AirSigmetGraphicFragment::class.java, weatherTabs.getValue("AIRMET/SIGMET"))
+        assertEquals(SigmetFragment::class.java, weatherTabs.getValue("SIGMETs"))
         assertEquals(ProgChartFragment::class.java, weatherTabs.getValue("PROG CHARTS"))
         assertEquals(IcingFragment::class.java, weatherTabs.getValue("ICING"))
     }

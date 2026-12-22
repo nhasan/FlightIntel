@@ -21,7 +21,6 @@ package com.nadmm.airports.wx
 
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
-import kotlin.time.Duration.Companion.minutes
 
 // Keep the regional choices in map order, from the northwestern corner across each row.
 internal enum class GfaRegion(val code: String, val label: String) {
@@ -40,31 +39,18 @@ internal data class GfaForecast(
     val region: GfaRegion = GfaRegion.US,
     val layer: GfaLayer = GfaLayer.CLOUDS,
     val hour: Int = 3,
-) : Parcelable {
+) : Parcelable, WeatherChart {
     init {
         require(hour in hours)
     }
 
     // The AWC product name is also the key used by the existing station-independent cache.
-    val fileName get() = "F${hour.toString().padStart(2, '0')}_gfa_${layer.code}_${region.code}.png"
-    val description get() = "${region.label}, ${layer.label}, $hour hour forecast"
+    override val product get() = ChartProduct.GFA
+    override val zoomKey get() = region.code
+    override val fileName get() = "F${hour.toString().padStart(2, '0')}_gfa_${layer.code}_${region.code}.png"
+    override val description get() = "${region.label}, ${layer.label}, $hour hour forecast"
 
     companion object {
         val hours = listOf(3, 6, 9, 12, 15, 18)
     }
-}
-
-internal data class GfaState<T : Any>(
-    val forecast: GfaForecast,
-    val image: T? = null,
-    val fetched: Long = 0,
-    val status: ReportStatus = ReportStatus.NOT_FETCHED,
-) {
-    val loading get() = status == ReportStatus.NOT_FETCHED
-
-    fun isFresh(now: Long) = image != null && fetched > 0 && now - fetched in 0 until 30.minutes.inWholeMilliseconds
-
-    // A previous image may stay visible during refresh only for this exact region, layer and hour.
-    fun beginLoad(next: GfaForecast): GfaState<T> =
-        if (next == forecast) copy(status = ReportStatus.NOT_FETCHED) else GfaState(next)
 }

@@ -27,18 +27,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ui.composeView
 
-class GfaFragment : FragmentBase() {
-    private val model: GfaViewModel by viewModels()
+internal class GfaFragment : WeatherChartFragment(GfaForecast())
+internal class SigmetFragment : WeatherChartFragment(SigmetCategory.ALL)
+
+internal abstract class WeatherChartFragment(private val initial: WeatherChart) : FragmentBase() {
+    private val model: WeatherChartViewModel by viewModels {
+        viewModelFactory {
+            initializer { WeatherChartViewModel(requireActivity().application, createSavedStateHandle(), initial) }
+        }
+    }
     private var localTime by mutableStateOf(false)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ) = composeView {
         val state by model.state.collectAsStateWithLifecycle()
-        GfaScreen(state, localTime, select = { model.load(it) }, refresh = { model.load(force = true) })
+        WeatherChartScreen(state, localTime, select = { model.load(it) }, refresh = { model.load(force = true) })
     }
 
     override fun onResume() {

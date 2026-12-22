@@ -34,21 +34,22 @@ import kotlinx.coroutines.flow.flowOn
 import java.io.File
 import java.io.IOException
 
-internal object GfaRepository {
-    fun charts(context: Context, request: GfaState<Bitmap>, force: Boolean): Flow<GfaState<Bitmap>> = flow {
+internal object WeatherChartRepository {
+    fun charts(context: Context, request: ChartState<Bitmap>, force: Boolean): Flow<ChartState<Bitmap>> = flow {
         // WxCache removes expired files on construction. Keep this chart until a replacement decodes.
-        val directory = SystemUtils.getCacheDir(context, "wx/gfa")
-        val latest = load(directory, request, force, decode = ::decode, onCached = { emit(it) }) { file ->
-            NetworkUtils.doHttpsGet(context, NoaaService.AWC_HOST, "/data/products/gfa/${request.forecast.fileName}", file)
+        val product = request.chart.product
+        val directory = SystemUtils.getCacheDir(context, product.cacheDirectory)
+        val latest = load(directory, request, force, decode = { decode(it, product) }, onCached = { emit(it) }) { file ->
+            NetworkUtils.doHttpsGet(context, NoaaService.AWC_HOST, request.chart.path, file)
         }
         emit(latest)
     }.flowOn(Dispatchers.IO)
 
-    private fun decode(file: File): Bitmap? = try {
+    private fun decode(file: File, product: ChartProduct): Bitmap? = try {
         // ImageDecoder rejects partial images. Check the header before allocating the full bitmap.
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { _, info, _ ->
-            if (info.mimeType != "image/png" || info.size.width.toLong() * info.size.height > 16_000_000) {
-                throw IOException("Invalid GFA chart")
+            if (!product.accepts(info.mimeType, info.size.width, info.size.height)) {
+                throw IOException("Invalid $product chart")
             }
         }
     } catch (_: IOException) {
@@ -57,14 +58,14 @@ internal object GfaRepository {
 
     internal suspend fun <T : Any> load(
         directory: File,
-        request: GfaState<T>,
+        request: ChartState<T>,
         force: Boolean,
         decode: (File) -> T?,
         now: () -> Long = System::currentTimeMillis,
-        onCached: suspend (GfaState<T>) -> Unit = {},
+        onCached: suspend (ChartState<T>) -> Unit = {},
         fetch: suspend (File) -> Boolean,
-    ): GfaState<T> {
-        val file = directory.resolve(request.forecast.fileName)
+    ): ChartState<T> {
+        val file = directory.resolve(request.chart.fileName)
         val modified = file.lastModified()
         val cached = if (modified > request.fetched && file.isFile) {
             decode(file)?.let { request.copy(image = it, fetched = modified) }
@@ -77,7 +78,7 @@ internal object GfaRepository {
         return try {
             currentCoroutineContext().ensureActive()
             // Rapid switches can leave an earlier download unwinding, even for the same product.
-            val temp = File.createTempFile("gfa", ".part", directory)
+            val temp = File.createTempFile(request.chart.product.folder, ".part", directory)
             try {
                 if (!fetch(temp)) return failed
                 currentCoroutineContext().ensureActive()
@@ -87,7 +88,7 @@ internal object GfaRepository {
                 // Replace atomically. Even if storage disappears, the decoded chart is usable in memory.
                 temp.setLastModified(fetched)
                 temp.renameTo(file)
-                GfaState(request.forecast, image, fetched, ReportStatus.AVAILABLE)
+                ChartState(request.chart, image, fetched, ReportStatus.AVAILABLE)
             } finally {
                 temp.delete()
             }
