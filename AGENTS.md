@@ -245,15 +245,24 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   **All**, **Convective**, **Icing**, **IFR** and **Turbulence** chips
   visible in that order. Start on **All**. Show the published chart even
   when there are no markings. Keep the existing `wx/airsigmet` GIF cache.
-- Share the chart viewer between GFA and SIGMETs. Tap the chart or its
+- In **Prog Charts**, start on the surface **Analysis**. Group forecasts
+  by date in the selected local or UTC zone. Offer hours only for days with
+  multiple forecasts. Keep the selected valid time and zone between the
+  previous and next arrows. Step across days in order, including Analysis.
+- Read the Aviation Weather Center `/api/site/progchart` schedule. Use
+  `fore` for the Weather Prediction Center GIF and `vsecs` for validity.
+  Forecast filenames change meaning with each cycle. Cache by chart type
+  and valid instant for three hours. Keep a selected forecast by instant
+  across cycle changes and return to Analysis when it leaves the schedule.
+- Share the chart viewer across GFA, SIGMETs and Prog Charts. Tap the chart or its
   Material Symbols Outlined full-screen icon to enlarge it. Keep the
   controls available in full screen and preserve each tab's selection on
   rotation and tab switches. Keep zoom and pan when comparing charts of
   the same region and dimensions. Fit the chart when changing regions.
 - Fetch only the selected chart when opening the tab. Pull down to
-  refresh it right away. Reuse the Aviation Weather Center filenames and
-  30-minute cache across stations. Validate and decode the GFA PNG or
-  SIGMET GIF before replacing the saved chart. On failure
+  refresh it right away. Share the cache across stations. Keep the
+  30-minute cache and Aviation Weather Center filenames for GFA and SIGMETs.
+  Validate and decode each PNG or GIF before replacing the saved chart. On failure
   show only a matching saved chart with a warning, its original fetch time
   and **Retry**. Use the local or UTC preference for fetch times and keep
   the chart's own printed times and legend visible.

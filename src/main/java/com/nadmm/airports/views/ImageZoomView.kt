@@ -60,6 +60,9 @@ class ImageZoomView @JvmOverloads constructor(
     // False while the superclass constructor runs, before the fields above exist
     private var ready = false
 
+    /** Keep the same point centered when the chart controls above this view change height. */
+    var preserveZoomOnResize = false
+
     private val scaleDetector = ScaleGestureDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -149,6 +152,19 @@ class ImageZoomView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        val zoom = currentZoom
+        if (preserveZoomOnResize && zoom > MIN_ZOOM && w > 0 && h > 0 && !displayRect.isEmpty) {
+            val x = (oldw / 2f - displayRect.left) / displayRect.width()
+            val y = (oldh / 2f - displayRect.top) / displayRect.height()
+            resetZoom()
+            zoomMatrix.setScale(zoom, zoom)
+            zoomMatrix.postTranslate(
+                w / 2f - zoom * (displayRect.left + x * displayRect.width()),
+                h / 2f - zoom * (displayRect.top + y * displayRect.height()),
+            )
+            applyMatrix()
+            return
+        }
         resetZoom()
     }
 
@@ -185,6 +201,7 @@ class ImageZoomView @JvmOverloads constructor(
         if (dx != 0f || dy != 0f) {
             zoomMatrix.postTranslate(dx, dy)
             drawMatrix.postTranslate(dx, dy)
+            displayRect.offset(dx, dy)
         }
         imageMatrix = drawMatrix
     }
