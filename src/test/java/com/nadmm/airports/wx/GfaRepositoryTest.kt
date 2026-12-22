@@ -1,0 +1,151 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.wx
+
+import com.nadmm.airports.utils.NetworkUtils
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import kotlin.time.Duration.Companion.minutes
+
+class GfaRepositoryTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val request = GfaState<String>(GfaForecast())
+    private val file get() = folder.root.resolve(request.forecast.fileName)
+    private val time = 1_800_000_000_000L
+    private val expired = time - 30.minutes.inWholeMilliseconds
+
+    private fun seed(fetched: Long = expired, data: String = "chart 1") {
+        file.writeText(data)
+        assertTrue(file.setLastModified(fetched))
+    }
+
+    private suspend fun load(
+        start: GfaState<String> = request, force: Boolean = false,
+        onCached: (GfaState<String>) -> Unit = {},
+        fetch: suspend (File) -> Boolean,
+    ) = GfaRepository.load(
+        folder.root, start, force, decode = { it.readText().takeIf { content -> content.startsWith("chart") } },
+        now = { time }, onCached = { onCached(it) }, fetch = fetch,
+    )
+
+    @Test fun reusesExistingPngAndForcesAnAtomicReplacementOnRefresh() = runBlocking {
+        seed(time - 1000)
+        val first = load { error("Unexpected download") }
+        assertEquals(GfaState(request.forecast, "chart 1", time - 1000, ReportStatus.AVAILABLE), first)
+        val refreshed = load(first.beginLoad(first.forecast), force = true) { temp ->
+            temp.writeText("chart 2")
+            assertEquals("chart 1", file.readText())
+            true
+        }
+        assertEquals(GfaState(request.forecast, "chart 2", time, ReportStatus.AVAILABLE), refreshed)
+        assertEquals("chart 2", file.readText())
+        assertEquals(time, file.lastModified())
+        assertEquals(listOf(file), folder.root.listFiles()?.toList())
+    }
+
+    @Test fun showsExpiredChartDuringDownloadAndRetainsItOnAnyFailure() = runBlocking {
+        seed()
+        val failures: List<suspend (File) -> Boolean> = listOf(
+            { false }, { throw IOException("offline") }, { true }, { it.writeText("incomplete"); true },
+        )
+        for (failure in failures) {
+            var saved: GfaState<String>? = null
+            val result = load(onCached = { saved = it }) {
+                assertEquals(request.copy(image = "chart 1", fetched = expired), saved)
+                failure(it)
+            }
+            assertEquals(saved?.copy(status = ReportStatus.FAILED), result)
+            assertEquals("chart 1", file.readText())
+            assertEquals(expired, file.lastModified())
+            assertEquals(listOf(file), folder.root.listFiles()?.toList())
+        }
+        val unavailable = load { throw NetworkUtils.NoContentException() }
+        assertEquals(ReportStatus.UNAVAILABLE, unavailable.status)
+        assertEquals("chart 1", unavailable.image)
+        val next = load { it.writeText("chart 2"); true }
+        assertEquals(ReportStatus.AVAILABLE, next.status)
+        assertEquals("chart 2", file.readText())
+    }
+
+    @Test fun unreadableFileIsAMissAndOnlyAValidDownloadIsSaved() = runBlocking {
+        seed(time, "broken")
+        val failed = load { it.writeText("error page"); true }
+        assertNull(failed.image)
+        assertEquals(ReportStatus.FAILED, failed.status)
+        val replacement = load { it.writeText("chart 2"); true }
+        assertEquals("chart 2", replacement.image)
+        assertEquals("chart 2", file.readText())
+    }
+
+    @Test fun differentSelectionsNeverBorrowASavedImage() = runBlocking {
+        seed(time)
+        val shown = load { error("Unexpected download") }
+        for (choice in listOf(
+            GfaForecast(hour = 6), GfaForecast(region = GfaRegion.EAST), GfaForecast(layer = GfaLayer.SURFACE),
+        )) {
+            val offline = load(shown.beginLoad(choice)) { false }
+            assertEquals(GfaState<String>(choice, status = ReportStatus.FAILED), offline)
+            assertFalse(folder.root.resolve(choice.fileName).exists())
+        }
+    }
+
+    @Test fun newerInMemoryChartSurvivesAStorageFailure() = runBlocking {
+        seed()
+        val latest = request.copy(image = "chart 2", fetched = time)
+        val retained = load(latest, force = true) { throw IOException("offline") }
+        assertEquals(latest.copy(status = ReportStatus.FAILED), retained)
+    }
+
+    @Test fun cancelledDownloadCannotOverwriteANewerRequestForTheSameChart() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val late = launch {
+            load {
+                started.complete(Unit)
+                // Simulate a blocking request that finishes after the user has switched away and back.
+                withContext(NonCancellable) { finish.await() }
+                it.writeText("chart 1")
+                true
+            }
+            error("A cancelled download reached the UI")
+        }
+        started.await()
+        late.cancel()
+        val fresh = load { it.writeText("chart 2"); true }
+        finish.complete(Unit)
+        late.join()
+        assertTrue(late.isCancelled)
+        assertEquals("chart 2", fresh.image)
+        assertEquals("chart 2", file.readText())
+        assertEquals(listOf(file), folder.root.listFiles()?.toList())
+    }
+}

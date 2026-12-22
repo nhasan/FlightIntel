@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2017-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2017-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,50 +18,33 @@
  */
 package com.nadmm.airports.wx
 
-import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nadmm.airports.FragmentBase
+import com.nadmm.airports.ui.composeView
 
-class GfaFragment
-    : WxGraphicFragmentBase(ACTION, regions, forecasts)
-{
-    init {
-        title = "Graphical Forecast"
-        graphicTypeLabel = "Select Forecast"
-        graphicLabel = "Select Region"
+class GfaFragment : FragmentBase() {
+    private val model: GfaViewModel by viewModels()
+    private var localTime by mutableStateOf(false)
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
+    ) = composeView {
+        val state by model.state.collectAsStateWithLifecycle()
+        GfaScreen(state, localTime, select = { model.load(it) }, refresh = { model.load(force = true) })
     }
 
-    override val serviceIntent: Intent
-        get() = Intent(requireActivity(), GfaService::class.java)
-            .setAction(ACTION)
-
-    companion object {
-        private const val ACTION = NoaaService.ACTION_GET_GFA
-
-        private val forecasts: Map<String, String> = mapOf(
-            "F03_gfa_clouds" to "3 Hour Clouds",
-            "F03_gfa_sfc" to "3 Hour Surface",
-            "F06_gfa_clouds" to "6 Hour Clouds",
-            "F06_gfa_sfc" to "6 Hour Surface",
-            "F09_gfa_clouds" to "9 Hour Clouds",
-            "F09_gfa_sfc" to "9 Hour Surface",
-            "F12_gfa_clouds" to "12 Hour Clouds",
-            "F12_gfa_sfc" to  "12 Hour Surface",
-            "F15_gfa_clouds" to "15 Hour Clouds",
-            "F15_gfa_sfc" to "15 Hour Surface",
-            "F18_gfa_clouds" to "18 Hour Clouds",
-            "F18_gfa_sfc" to "18 Hour Surface"
-        )
-
-        private val regions: Map<String, String> = mapOf(
-            "us" to "Continental US",
-            "ne" to "Northeast",
-            "e" to "East",
-            "se" to "Southeast",
-            "nc" to "North Central",
-            "c" to "Central",
-            "sc" to "South Central",
-            "nw" to "Northwest",
-            "w" to "West",
-            "sw" to "Southwest"
-        )
+    override fun onResume() {
+        super.onResume()
+        // ViewPager may create the adjacent tab before the user opens it.
+        localTime = activityBase.prefShowLocalTime
+        model.load()
     }
 }

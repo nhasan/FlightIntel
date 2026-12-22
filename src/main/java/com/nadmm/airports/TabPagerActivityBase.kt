@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2015-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2015-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -46,7 +46,9 @@ abstract class TabPagerActivityBase : ActivityBase() {
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
 
-        TabLayoutMediator(tabs, fragmentPager) { tab, position ->
+        // A long animated jump (e.g. METAR to GFA) can leave another page under the
+        // selected tab. Tap straight through to the destination. Swipes still animate.
+        TabLayoutMediator(tabs, fragmentPager, /* autoRefresh = */ true, /* smoothScroll = */ false) { tab, position ->
             tab.text = pagerAdapter.getPageTitle(position)
         }.attach()
 

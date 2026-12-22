@@ -155,7 +155,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 ## Weather station details
 
 - Share one Compose station header across the nine Weather tabs. Keep
-  the tabs pinned as the header scrolls away. Sync the heart with Weather
+  the tabs pinned as the header scrolls away. Tapping a tab opens its
+  page directly. Keep swipe navigation. Sync the heart with Weather
   favorites. Put the METAR flight category chip at the left of the contact
   row. Group the available frequencies next to the tappable phone number
   on the right. Keep the phone right-aligned even without a frequency.
@@ -235,6 +236,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   hour changes while visible. On failure keep the last usable forecast
   and original fetch time, show **Retry** and label saved periods by
   their actual times. Never label an earlier hour **Now**.
+- In **GFA**, show the chart inline. Start with Continental US, Clouds
+  and 3h. Give Clouds and Surface their own selector. Offer hours from
+  3h through 18h in three-hour steps. Place Continental US above the nine
+  regions in geographic order. Tap the chart or its Material Symbols Outlined
+  full-screen icon to enlarge it. Share the selection with the full-screen viewer
+  and preserve it on rotation and tab switches. Keep the zoom and pan
+  when comparing charts of the same region and dimensions. Fit the chart
+  to the screen when changing regions.
+- Fetch only the selected GFA chart. Pull down to refresh it right away.
+  Reuse the Aviation Weather Center PNG filenames and 30-minute
+  cache across stations. Decode before replacing the saved chart. On failure
+  show only a matching saved chart with a warning, its original fetch time
+  and **Retry**. Use the local or UTC preference for fetch times and keep
+  the chart's own printed times and legend visible.
 
 ## D-ATIS
 
@@ -639,6 +654,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   GitHub checks on the reviewed commit, merge it with a merge commit, then
   verify the result. Fast-forward local `master` when safe. Report the PR,
   merge commit, verification results and any remaining local changes.
+- After every merge, fetch and prune, then delete all local and remote
+  branches fully merged into the repository's default branch. Keep the
+  default branch. Check each local and remote tip independently against
+  the fetched default branch and guard remote deletions against new pushes.
+  Verify the remaining branches and report any cleanup still pending.
 - A merge does not authorize publishing an app release.
 
 ## Release workflow
