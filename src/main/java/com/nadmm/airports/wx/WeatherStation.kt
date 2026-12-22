@@ -24,6 +24,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.location.Location
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Awos1
+import com.nadmm.airports.data.DatabaseManager.Awos2
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.data.DatabaseManager.Wxs
 import com.nadmm.airports.utils.DataUtils
@@ -42,6 +43,7 @@ internal data class WeatherStation(
     val declination: Float,
     val distance: Float? = null,
     val bearing: Float? = null,
+    val commissionedSensor: String? = null,
 ) {
     val subtitle = listOf(location, sensor).filter(String::isNotBlank).joinToString("\u00a0· ")
     val position = if (distance != null && bearing != null) {
@@ -49,6 +51,28 @@ internal data class WeatherStation(
     } else null
     val elevation: String?
         get() = elevationFeet?.let { FormatUtils.formatFeetMsl(it.toFloat()).replace(' ', '\u00a0') }
+}
+
+internal data class StationDetails(val station: WeatherStation, val remarks: List<String>)
+
+/** As in Airport Details, use the full ICAO code. The FAA ID needn't be the last three letters. */
+internal fun SQLiteDatabase.stationDetails(id: String): StationDetails? {
+    val station = WxCursorHelper.query(
+        this, "x.${Wxs.STATION_ID}=?", arrayOf(id), null, null,
+        "w.${Awos1.COMMISSIONING_STATUS} DESC", "1", matchIcao = true,
+    ).weatherStations(includeAlternate = true).firstOrNull() ?: return null
+    val remarks = station.commissionedSensor?.let { sensor ->
+        query(
+            Awos2.TABLE_NAME, arrayOf(Awos2.WX_STATION_REMARKS),
+            "${Awos2.WX_SENSOR_IDENT}=? AND ${Awos2.WX_SENSOR_TYPE}=?", arrayOf(sensor, station.sensor),
+            null, null, null,
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) cursor.getString(0)?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+            }
+        }
+    }
+    return StationDetails(station, remarks.orEmpty())
 }
 
 internal fun SQLiteDatabase.favoriteWeatherStations(
@@ -61,10 +85,12 @@ internal fun SQLiteDatabase.favoriteWeatherStations(
 }
 
 /** NearbyWxCursor already includes the distance and course. Favorites can be anywhere. */
-internal fun Cursor.weatherStations(origin: Location? = null): List<WeatherStation> = use { c ->
+internal fun Cursor.weatherStations(origin: Location? = null, includeAlternate: Boolean = false): List<WeatherStation> = use { c ->
     val id = getColumnIndexOrThrow(Wxs.STATION_ID)
     val name = getColumnIndexOrThrow(Wxs.STATION_NAME)
     val type = getColumnIndexOrThrow(Awos1.WX_SENSOR_TYPE)
+    val sensor = getColumnIndexOrThrow(Awos1.WX_SENSOR_IDENT)
+    val status = getColumnIndex(Awos1.COMMISSIONING_STATUS)
     val city = getColumnIndexOrThrow(Airports.ASSOC_CITY)
     val state = getColumnIndexOrThrow(Airports.ASSOC_STATE)
     val frequency = getColumnIndexOrThrow(Awos1.STATION_FREQUENCY)
@@ -100,15 +126,21 @@ internal fun Cursor.weatherStations(origin: Location? = null): List<WeatherStati
                 nm = if (distance >= 0) c.getFloat(distance) else null
                 course = if (bearing >= 0) c.getFloat(bearing) else null
             }
-            val freq = text(frequency).ifBlank { text(alternate) }
+            val primary = text(frequency)
+            val secondary = text(alternate)
+            fun format(value: String) = value.toFloatOrNull()?.let(FormatUtils::formatFreq) ?: value
+            val freq = if (includeAlternate && primary.isNotBlank() && secondary.isNotBlank()) {
+                listOf(format(primary), format(secondary)).distinct().joinToString(" · ")
+            } else format(primary.ifBlank { secondary })
             add(WeatherStation(
                 id = stationId, name = text(name),
                 location = listOf(text(city), text(state)).filter(String::isNotBlank).joinToString(", "),
                 sensor = text(type).ifBlank { "ASOS/AWOS" },
                 elevationFeet = text(elevation).toIntOrNull()?.let(DataUtils::metersToFeet),
-                frequency = freq.toFloatOrNull()?.let(FormatUtils::formatFreq) ?: freq,
+                frequency = freq,
                 phone = text(phone), declination = coordinates?.let(GeoUtils::getMagneticDeclination) ?: 0f,
                 distance = nm, bearing = course,
+                commissionedSensor = if (status >= 0 && text(status) == "Y") text(sensor) else null,
             ))
         }
     }

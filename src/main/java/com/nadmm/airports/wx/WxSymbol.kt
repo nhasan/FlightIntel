@@ -222,7 +222,13 @@ class WxSymbol(
             WxSymbol("NSW", 0, "No significant weather")
         }
 
+        // Captured before any cached reports can register old resource IDs.
+        private val icons = sWxSymbolsMap.mapValues { it.value.drawable }
+
+        internal fun iconFor(symbol: String) = icons[symbol] ?: 0
+
         fun parseWxSymbols(wxList: MutableList<WxSymbol>, wxString: String) {
+            if (wxString.isBlank()) return
             val groups = wxString.split("\\s+".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()
             for (group in groups) {
                 var offset = 0

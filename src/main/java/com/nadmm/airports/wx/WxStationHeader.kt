@@ -16,100 +16,92 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.wx
 
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.database.Cursor
-import android.view.View
-import android.widget.CheckBox
-import android.widget.TextView
-import androidx.core.net.toUri
-import com.nadmm.airports.ActivityBase
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.Awos1
-import com.nadmm.airports.data.DatabaseManager.Wxs
-import com.nadmm.airports.databinding.WxStationHeaderBinding
-import com.nadmm.airports.utils.DataUtils
-import com.nadmm.airports.utils.FormatUtils
-import com.nadmm.airports.utils.UiUtils
-import com.nadmm.airports.utils.WxUtils
+import com.nadmm.airports.ui.FavoriteButton
+import com.nadmm.airports.ui.liveTimeMillis
 
-/**
- * The weather station header: its name, type and place, elevation, the
- * favorite star, and its phone and frequencies.
- */
-class WxStationHeader(private val activity: ActivityBase, val binding: WxStationHeaderBinding) {
-
-    init {
-        // Report ages belong to each tab's own report
-        binding.wxSubtitle.wxAge.visibility = View.GONE
+/** A single, collapsible station heading for all the report and chart tabs. */
+@Composable
+internal fun WxStationHeader(
+    id: String, state: StationDetailState, favorite: Boolean?, setFavorite: (Boolean) -> Unit, dial: (String) -> Unit,
+) {
+    val station = state.details?.station
+    val wide = booleanResource(R.bool.facility_wide_layout)
+    Column(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (station == null) {
+                Text(id, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            } else {
+                val subtitle = listOfNotNull(station.sensor, station.location, station.elevation)
+                    .filter(String::isNotBlank).joinToString("\u00a0· ")
+                StationHeading(station, Modifier.weight(1f), subtitle)
+            }
+            if (wide) {
+                StationReportRow(station, state.report, dial, Modifier.weight(1f).padding(horizontal = 12.dp))
+            }
+            if (favorite != null) FavoriteButton(id, favorite, setFavorite)
+        }
+        if (!wide) {
+            StationReportRow(station, state.report, dial, Modifier.fillMaxWidth().padding(top = 4.dp, end = 8.dp))
+        }
     }
+}
 
-    /**
-     * Fills the header from a station cursor ([Wxs]) and its AWOS and
-     * airport details ([Awos1] with the airport's city and state).
-     */
-    @SuppressLint("SetTextI18n")
-    fun show(wxs: Cursor, awos: Cursor?) {
-        val title = binding.wxTitle
-        val subtitle = binding.wxSubtitle
-        if (!wxs.moveToFirst()) return
-        val icaoCode = wxs.getString(wxs.getColumnIndexOrThrow(Wxs.STATION_ID))
-        val stationName = wxs.getString(wxs.getColumnIndexOrThrow(Wxs.STATION_NAME))
-        title.wxStationName.text = "$icaoCode - $stationName"
-        title.wxStationInfo.text = "ASOS/AWOS"
-        if (awos != null && awos.moveToFirst()) {
-            val type = awos.getString(awos.getColumnIndexOrThrow(Awos1.WX_SENSOR_TYPE))
-                .takeUnless { it.isNullOrBlank() } ?: "ASOS/AWOS"
-            val city = awos.getString(awos.getColumnIndexOrThrow(Airports.ASSOC_CITY))
-            val state = awos.getString(awos.getColumnIndexOrThrow(Airports.ASSOC_STATE))
-            title.wxStationInfo.text = "$type, $city, $state"
-
-            awos.getString(awos.getColumnIndexOrThrow(Awos1.STATION_PHONE_NUMBER))
-                ?.takeIf { it.isNotBlank() }?.let {
-                    subtitle.wxStationPhone.text = it
-                    makeClickToCall(subtitle.wxStationPhone)
-                    subtitle.wxStationPhone.visibility = View.VISIBLE
+@Composable
+private fun StationReportRow(
+    station: WeatherStation?, report: StationReport?, dial: (String) -> Unit, modifier: Modifier,
+) {
+    val metar = report?.metar
+    if (metar == null && station?.frequency.isNullOrBlank() && station?.phone.isNullOrBlank()) return
+    Row(
+        modifier, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (metar != null) {
+            val tint = flightCategoryTint(metar.flightCategory)
+            val stale = isStaleObservation(metar.observationTime, liveTimeMillis())
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Surface(shape = CircleShape, color = tint.copy(alpha = 0.13f), contentColor = tint) {
+                    Text(
+                        FlightCategory.of(metar.flightCategory).label,
+                        Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    )
                 }
-            showFrequency(subtitle.wxStationFreq,
-                awos.getString(awos.getColumnIndexOrThrow(Awos1.STATION_FREQUENCY)))
-            showFrequency(subtitle.wxStationFreq2,
-                awos.getString(awos.getColumnIndexOrThrow(Awos1.SECOND_STATION_FREQUENCY)))
+                if (stale || report.saved) {
+                    Text(
+                        if (stale) "Stale" else "Saved", style = MaterialTheme.typography.labelMedium,
+                        color = if (stale) staleColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
-
-        val meters = wxs.getInt(wxs.getColumnIndexOrThrow(Wxs.STATION_ELEVATOIN_METER))
-        val elev = FormatUtils.formatFeet(DataUtils.metersToFeet(meters).toFloat())
-        title.wxStationInfo2.text = "Located at $elev MSL elevation"
-
-        val dbManager = activity.dbManager
-        title.airportStar.isChecked = dbManager.isFavoriteWx(icaoCode)
-        title.airportStar.setOnClickListener { v ->
-            if ((v as CheckBox).isChecked) dbManager.addToFavoriteWx(icaoCode)
-            else dbManager.removeFromFavoriteWx(icaoCode)
-        }
-    }
-
-    /** The station's current flight category, from its latest METAR. */
-    fun showFlightCategory(flightCategory: String) {
-        WxUtils.setFlightCategoryDrawable(binding.wxTitle.wxStationInfo, flightCategory)
-    }
-
-    private fun showFrequency(tv: TextView, freq: String?) {
-        if (freq.isNullOrBlank()) return
-        UiUtils.setTextViewDrawable(tv, R.drawable.ic_outline_antenna_16)
-        tv.text = freq
-        tv.visibility = View.VISIBLE
-    }
-
-    private fun makeClickToCall(tv: TextView) {
-        if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) return
-        UiUtils.setTextViewDrawable(tv, R.drawable.ic_outline_phone_16)
-        tv.setOnClickListener {
-            val phone = DataUtils.decodePhoneNumber(tv.text.toString())
-            activity.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()))
-        }
+        if (station != null) StationContact(station, dial, grouped = true)
     }
 }

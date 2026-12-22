@@ -18,9 +18,7 @@
  */
 package com.nadmm.airports.wx
 
-import android.content.Context
 import android.content.Intent
-import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.UiUtils.showToast
 
 class MetarService : NoaaService("metar", MetarRepository.maxAge) {
@@ -44,20 +42,6 @@ class MetarService : NoaaService("metar", MetarRepository.maxAge) {
             // a saved fallback to a screen that cannot identify it as such.
             val metar = report.metar?.takeUnless { report.saved } ?: Metar(stationId = id)
             Events.post(Result(action = action, type = TYPE_TEXT, result = metar))
-        }
-    }
-
-    companion object {
-        // Helper function to start the service
-        fun startService(context: Context, stationId: String, force: Boolean, cacheOnly: Boolean = false) {
-            val intent = Intent(context, MetarService::class.java).apply {
-                action = ACTION_GET_METAR
-                putExtra(STATION_IDS, arrayListOf(stationId))
-                putExtra(TYPE, TYPE_TEXT)
-                putExtra(FORCE_REFRESH, force)
-                putExtra(CACHE_ONLY, cacheOnly)
-            }
-            ServiceStarter.start(context, intent)
         }
     }
 }

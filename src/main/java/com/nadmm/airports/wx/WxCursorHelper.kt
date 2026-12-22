@@ -46,13 +46,19 @@ object WxCursorHelper {
 
     fun query(
         db: SQLiteDatabase, selection: String, selectionArgs: Array<String>?,
-        groupBy: String?, having: String?, sortOrder: String?, limit: String?
+        groupBy: String?, having: String?, sortOrder: String?, limit: String?,
+        matchIcao: Boolean = false,
     ): Cursor {
+        val airport = if (matchIcao) {
+            "x.${Wxs.STATION_ID} = a.${Airports.ICAO_CODE}"
+        } else {
+            "substr(x.${Wxs.STATION_ID}, 2) = a.${Airports.FAA_CODE}"
+        }
         val builder = SQLiteQueryBuilder()
         builder.setTables(
             (Wxs.TABLE_NAME + " x"
                     + " LEFT JOIN " + Airports.TABLE_NAME + " a"
-                    + " ON substr(x." + Wxs.STATION_ID + ", 2) = a." + Airports.FAA_CODE
+                    + " ON " + airport
                     + " LEFT JOIN " + Awos1.TABLE_NAME + " w"
                     + " ON w." + Awos1.WX_SENSOR_IDENT + " = a." + Airports.FAA_CODE)
         )
