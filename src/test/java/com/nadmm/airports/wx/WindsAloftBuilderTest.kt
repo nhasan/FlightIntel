@@ -10,18 +10,18 @@ import java.time.Instant
 
 class WindsAloftBuilderTest {
     private fun level(heightFt: Double, dir: Double, speed: Double, temp: Double): Level {
-        val (u, v) = WindsAloftBuilder.components(dir, speed)
+        val [u, v] = WindsAloftBuilder.components(dir, speed)
         return Level(heightFt, u, v, temp)
     }
 
     @Test
     fun convertsBetweenDirectionAndComponents() {
         for (dir in listOf(10.0, 90.0, 180.0, 270.0, 359.0)) {
-            val (u, v) = WindsAloftBuilder.components(dir, 20.0)
+            val [u, v] = WindsAloftBuilder.components(dir, 20.0)
             assertEquals(dir.toInt(), WindsAloftBuilder.direction(u, v))
         }
         // North is 360, as in forecasts, not 0
-        val (u, v) = WindsAloftBuilder.components(0.0, 20.0)
+        val [u, v] = WindsAloftBuilder.components(0.0, 20.0)
         assertEquals(360, WindsAloftBuilder.direction(u, v))
     }
 
@@ -77,7 +77,7 @@ class WindsAloftBuilderTest {
     fun buildsForecastsFromOpenMeteo() {
         // Two hours, with every pressure level the same apart from height
         val hpa = WindsAloftBuilder.PRESSURE_LEVELS_HPA
-        val vars = hpa.withIndex().joinToString(",") { (i, p) ->
+        val vars = hpa.withIndex().joinToString(",") { [i, p] ->
             val height = 100.0 + i * 700.0
             """
             "geopotential_height_${p}hPa":[$height,$height],
@@ -100,5 +100,25 @@ class WindsAloftBuilderTest {
         assertEquals(6, second.hoursAhead)
         assertEquals(300, second.rows[0].directionDeg)
         assertEquals(40, second.rows[0].speedKt)
+
+        // A later model hour cannot stand in for the missing current hour.
+        val gap = WindsAloftBuilder.build(json, "KTTN", 200, now - 6 * forecastHourMillis)
+        assertEquals(listOf(6, 12), gap.forecasts.map { it.hoursAhead })
+        assertEquals(first.timeMillis, gap.forecasts.first().timeMillis)
+        val missing = json.replace("[25.0,40.0]", "[null,null]")
+        assertTrue(WindsAloftBuilder.build(missing, "KTTN", 200, now).forecasts.isEmpty())
+    }
+
+    @Test fun respectsTheExactWindAndTemperatureBoundaries() {
+        val levels = listOf(level(3000.0, 90.0, 4.99, 7.0), level(6000.0, 90.0, 5.0, 0.0))
+        val low = WindsAloftBuilder.rows(levels, 1500)
+        assertTrue(low[0].lightAndVariable)
+        assertNull(low[0].temperatureC)
+        assertFalse(WindsAloftBuilder.rows(levels, 1501)[0].hasWind)
+        val high = WindsAloftBuilder.rows(levels, 3500)
+        assertEquals(5, high[1].speedKt)
+        assertEquals(0, high[1].temperatureC)
+        assertNull(WindsAloftBuilder.rows(levels, 3501)[1].temperatureC)
+        assertFalse(high[2].hasWind)
     }
 }
