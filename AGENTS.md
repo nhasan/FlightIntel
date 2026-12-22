@@ -219,6 +219,22 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   text in either state. Cache results for one hour. A successful empty
   response replaces the list. A failed refresh keeps the last readable
   results, with their original fetch time, a warning and **Retry**.
+- In **Winds Aloft**, keep the **Now**, **+6h**, **+12h** and **+24h**
+  selector pinned above a single altitude table. Tap a row with data to
+  compare all four forecasts inline. Tap again to collapse. On landscape phones
+  and tablets with enough room, align all four forecast times side by
+  side and let a tap highlight the whole altitude. Preserve selection
+  and scroll position across tab changes and rotation.
+- Use the shared station coordinates and elevation for NOAA GFS via
+  Open-Meteo. Keep the source credit, nine altitudes in feet MSL, wind
+  from degrees true in knots and signed temperatures in °C. Use neutral
+  wind barbs with 50 kt pennants for higher speeds. Show **Light and
+  variable** below 5 kt. Preserve the elevation rules in `WindsAloftBuilder`.
+- Match exact model hours. Honor local or UTC display for valid and
+  fetch times. Recheck on opening after 30 minutes and when the model
+  hour changes while visible. On failure keep the last usable forecast
+  and original fetch time, show **Retry** and label saved periods by
+  their actual times. Never label an earlier hour **Now**.
 
 ## D-ATIS
 
@@ -520,8 +536,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   when expanded. Match the NOTAM Copy and Share icons and keep both
   available in either state. Use the full original text with line breaks
   for both actions. Preserve the TFR warning.
-- Check resource references across the app during Compose migrations.
-  `wx/WindsAloftFragment.kt` still uses `tfr_detail_label` and `tfr_detail_card`.
+- Check resource references across the app before removing shared layouts
+  during Compose migrations.
 
 ## Verification and user guide
 

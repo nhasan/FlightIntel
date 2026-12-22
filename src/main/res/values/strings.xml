@@ -111,10 +111,6 @@
     <!-- 1-800-WX-BRIEF is a phone number, not a range -->
     <string name="tfr_warning" tools:ignore="TypographyDashes">Depicted TFR data may not be a complete listing. Pilots should not use the information for flight planning purposes. For the latest information, call your local Flight Service Station at 1-800-WX-BRIEF.</string>
     <string name="dof_map_hint">Tap an obstacle to see its details.</string>
-    <!-- A forecast's label, such as "Now, Nov 28 18:00" -->
-    <string name="winds_aloft_time">%1$s, %2$s</string>
-    <!-- How long ago the forecast was fetched, such as "Fetched 5 min ago" -->
-    <string name="winds_aloft_fetched">Fetched %1$s</string>
     <string name="winds_aloft_source">Forecast from the NOAA GFS model, via Open-Meteo.com (CC BY 4.0).</string>
     <string name="select_charts_volume">Select Charts Volume</string>
     <string name="select_type">Select Type</string>

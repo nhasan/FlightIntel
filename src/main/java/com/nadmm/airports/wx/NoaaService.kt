@@ -56,7 +56,6 @@ abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : Cor
         const val STATION_IDS: String = "STATION_IDS"
         const val CACHE_ONLY: String = "CACHE_ONLY"
         const val FORCE_REFRESH: String = "FORCE_REFRESH"
-        const val LOCATION: String = "LOCATION"
         const val IMAGE_TYPE: String = "IMAGE_TYPE"
         const val IMAGE_CODE: String = "IMAGE_CODE"
         const val TEXT_TYPE: String = "TEXT_TYPE"
@@ -71,7 +70,6 @@ abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : Cor
         const val ACTION_GET_AIRSIGMET: String = "flightintel.intent.wx.action.GET_AIRSIGMET"
         const val ACTION_GET_PROGCHART: String = "flightintel.intent.wx.action.GET_PROGCHART"
         const val ACTION_GET_ICING: String = "flightintel.intent.action.wx.GET_ICING"
-        const val ACTION_GET_WINDS_ALOFT: String = "flightintel.intent.action.wx.GET_WINDS_ALOFT"
         const val ACTION_GET_FA: String = "flightintel.intent.action.wx.GET_FA"
         const val ACTION_GET_GFA: String = "flightintel.intent.action.wx.GET_GFA"
     }

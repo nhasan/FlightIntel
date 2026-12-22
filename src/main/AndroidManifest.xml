@@ -295,7 +295,6 @@
 		<service android:name=".wx.MetarService" />
         <service android:name=".wx.AirSigmetService" />
         <service android:name=".wx.ProgChartService" />
-        <service android:name=".wx.WindsAloftService" />
         <service android:name=".wx.IcingService" />
         <service android:name=".wx.AreaForecastService" />
         <service android:name=".wx.GfaService" />

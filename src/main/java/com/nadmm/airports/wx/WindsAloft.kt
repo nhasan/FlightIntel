@@ -34,6 +34,10 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.hours
+
+internal val forecastHourMillis = 1.hours.inWholeMilliseconds
+internal fun forecastHour(timeMillis: Long) = timeMillis - timeMillis % forecastHourMillis
 
 /** One altitude of a winds aloft forecast; nulls where the forecast omits them. */
 @Serializable
@@ -111,13 +115,15 @@ object WindsAloftBuilder {
             ?: return WindsAloft(stationId, nowMillis)
 
         val forecasts = hoursAhead.mapNotNull { ahead ->
-            val target = nowMillis + ahead * HOUR_MILLIS
-            // The first hour at or after the target, so "now" is this hour
-            val index = times.indexOfFirst { it != null && it >= target - HOUR_MILLIS + 1 }
+            // A gap in the model must not shift a later hour into the "Now" column.
+            val target = forecastHour(nowMillis) + ahead * forecastHourMillis
+            val index = times.indexOf(target)
             if (index < 0) return@mapNotNull null
             val levels = levelsAt(hourly, index)
             if (levels.isEmpty()) return@mapNotNull null
-            WindsAloftForecast(times[index]!!, ahead, rows(levels, elevationFt))
+            val rows = rows(levels, elevationFt)
+            if (rows.none { it.hasWind }) return@mapNotNull null
+            WindsAloftForecast(target, ahead, rows)
         }
         return WindsAloft(stationId, nowMillis, forecasts)
     }
@@ -183,12 +189,13 @@ object WindsAloftBuilder {
             val speed = value(hourly, "wind_speed_${p}hPa", index) ?: return@mapNotNull null
             val dir = value(hourly, "wind_direction_${p}hPa", index) ?: return@mapNotNull null
             val temp = value(hourly, "temperature_${p}hPa", index) ?: return@mapNotNull null
-            val (u, v) = components(dir, speed)
+            if (speed < 0 || dir !in 0.0..360.0) return@mapNotNull null
+            val [u, v] = components(dir, speed)
             Level(height * FEET_PER_METER, u, v, temp)
         }
 
     private fun value(hourly: JsonObject, name: String, index: Int): Double? =
-        (hourly[name] as? JsonArray)?.getOrNull(index)?.jsonPrimitive?.doubleOrNull
+        (hourly[name] as? JsonArray)?.getOrNull(index)?.jsonPrimitive?.doubleOrNull?.takeIf(Double::isFinite)
 
     // Open-Meteo times are "2026-11-27T22:00" in UTC
     private fun parseTime(text: String?): Long? = try {
@@ -196,6 +203,4 @@ object WindsAloftBuilder {
     } catch (_: Exception) {
         null
     }
-
-    private const val HOUR_MILLIS = 60 * 60 * 1000L
 }
