@@ -19,25 +19,18 @@
 
 package com.nadmm.airports.wx
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,14 +40,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FragmentColumn
@@ -95,7 +84,7 @@ internal fun MetarScreen(
             val tint = flightCategoryTint(metar.flightCategory)
             val overview: @Composable () -> Unit = {
                 ObservationCard(metar, details, tint)
-                metar.rawText?.let { RawMetar(it, expanded, { expanded = !expanded }, copy, share) }
+                metar.rawText?.let { RawReport("METAR", it, expanded, { expanded = !expanded }, copy, share) }
             }
             val sections = details.sections
             if (booleanResource(R.bool.facility_wide_layout) && sections.isNotEmpty()) {
@@ -122,25 +111,6 @@ internal fun MetarScreen(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun RetryMessage(message: String, refresh: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = refresh) { Text("Retry") }
-    }
-}
-
-@Composable
-private fun ReportCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
     }
 }
 
@@ -174,63 +144,5 @@ private fun DetailCard(section: MetarSection, tint: Color) {
     ReportCard {
         Text(section.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         for (field in section.fields) Measurement(field, tint)
-    }
-}
-
-@Composable
-private fun Measurement(field: MetarField, tint: Color) {
-    // Wrap the whole reading below its label if large text or a long weather description needs the room.
-    FlowRow(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        if (field.label != null) {
-            Text(
-                field.label, Modifier.align(Alignment.CenterVertically).padding(end = 8.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (field.icon != 0) {
-                Icon(painterResource(field.icon), null, Modifier.size(22.dp).rotate(field.rotation), tint = tint)
-            }
-            Text(field.value, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
-@Composable
-private fun RawMetar(text: String, expanded: Boolean, toggle: () -> Unit, copy: (String) -> Unit, share: (String) -> Unit) {
-    val tint = MaterialTheme.colorScheme.onSurfaceVariant
-    Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
-        Row(
-            Modifier.fillMaxWidth().clickable(
-                role = Role.Button, onClickLabel = if (expanded) "Collapse raw METAR" else "Expand raw METAR",
-                onClick = toggle,
-            ).padding(start = 16.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Raw METAR", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            IconButton(onClick = { copy(text) }) {
-                Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy raw METAR", tint = tint)
-            }
-            IconButton(onClick = { share(text) }) {
-                Icon(painterResource(R.drawable.ic_outline_share_24), "Share raw METAR", tint = tint)
-            }
-            Icon(
-                painterResource(R.drawable.ic_outline_expand_more_24), null,
-                Modifier.rotate(if (expanded) 180f else 0f), tint = tint,
-            )
-        }
-        if (expanded) SelectionContainer {
-            Text(
-                text, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace,
-            )
-        }
     }
 }

@@ -20,6 +20,7 @@
 package com.nadmm.airports.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -73,6 +74,7 @@ private val fragmentInsets
 @Composable
 fun FragmentColumn(
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -80,7 +82,7 @@ fun FragmentColumn(
             .fillMaxSize()
             .nestedScroll(rememberNestedScrollInteropConnection())
             .windowInsetsPadding(fragmentInsets)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(dimensionResource(R.dimen.item_padding)),
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.item_padding)),
         content = content,

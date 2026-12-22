@@ -30,31 +30,26 @@ class SkyCondition(
     val skyCover: String,
     val cloudBaseAGL: Int,
     val drawable: Int,
-    val description: String
+    val description: String,
+    val cloudType: String? = null,
 ) : Parcelable {
 
-    override fun toString(): String {
-        return description.plus(formatCloudBase())
-    }
-
-    protected fun formatCloudBase(): String {
-        return if (cloudBaseAGL > 0) {
-            " at ${formatFeetAgl(cloudBaseAGL.toFloat())}"
-        } else {
-            ""
-        }
+    override fun toString() = buildString {
+        append(description)
+        if (cloudBaseAGL > 0) append(" at ").append(formatFeetAgl(cloudBaseAGL.toFloat()))
+        if (!cloudType.isNullOrBlank()) append(" ($cloudType)")
     }
 
     companion object {
 
-        fun of(skyCover: String, cloudBaseAGL: Int = 0): SkyCondition {
+        fun of(skyCover: String, cloudBaseAGL: Int = 0, cloudType: String? = null): SkyCondition {
             return when (skyCover) {
                 "CLR" -> SkyCondition(skyCover, 0, R.drawable.clr, "Clear below 12,000 ft AGL")
                 "SKC" -> SkyCondition(skyCover, 0, R.drawable.skc, "Sky clear")
-                "FEW" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.few, "Few clouds")
-                "SCT" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.sct, "Scattered clouds")
-                "BKN" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.bkn, "Broken clouds")
-                "OVC" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.ovc, "Overcast clouds")
+                "FEW" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.few, "Few clouds", cloudType)
+                "SCT" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.sct, "Scattered clouds", cloudType)
+                "BKN" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.bkn, "Broken clouds", cloudType)
+                "OVC" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.ovc, "Overcast clouds", cloudType)
                 "OVX" -> SkyCondition(skyCover, 0, R.drawable.ovx, "Indefinite ceiling")
                 "NSC" -> SkyCondition(skyCover, cloudBaseAGL, R.drawable.skm, "No significant clouds")
                 else -> SkyCondition(skyCover, 0, R.drawable.skm, "Clouds")

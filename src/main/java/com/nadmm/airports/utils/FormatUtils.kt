@@ -81,7 +81,7 @@ object FormatUtils {
             String.format("%s to %s ft AGL", sNumberFormat.format(base.toLong()),
                 sNumberFormat.format(top.toLong()))
         } else if (base < Int.MAX_VALUE) {
-            String.format("%s ft AGL and above", sNumberFormat.format(top.toLong()))
+            String.format("%s ft AGL and above", sNumberFormat.format(base.toLong()))
         } else if (top < Int.MAX_VALUE) {
             String.format("%s ft AGL and below", sNumberFormat.format(top.toLong()))
         } else {
