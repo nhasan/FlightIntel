@@ -52,10 +52,13 @@ object SystemUtils {
         if (canDisplayMimeType(context, MIME_TYPE_PDF)) {
             // Fire an intent to view the PDF chart
             val pdfFile = File(path)
-            val pdfUri = FileProvider.getUriForFile(
-                context,
-                "com.nadmm.airports.fileprovider", pdfFile
-            )
+            val pdfUri = try {
+                FileProvider.getUriForFile(context, "com.nadmm.airports.fileprovider", pdfFile)
+            } catch (_: IllegalArgumentException) {
+                // Shared storage can disappear between the download and opening the viewer.
+                showToast(context, "Unable to open the PDF")
+                return
+            }
             val intent = Intent(Intent.ACTION_VIEW)
             intent.setDataAndType(pdfUri, MIME_TYPE_PDF)
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -70,13 +73,23 @@ object SystemUtils {
         }
     }
 
-    fun getExternalDir(context: Context, dirName: String?): File {
-        return context.getExternalFilesDirs(dirName)[0]
-    }
+    /**
+     * The app's directory [dirName] on primary shared storage, or null when
+     * Android can't provide it yet, as can happen while storage is being
+     * mounted. Ask again on each use so a retry can find it.
+     */
+    fun getExternalDir(context: Context, dirName: String?): File? =
+        context.getExternalFilesDir(dirName)
 
+    /** The file [fileName] in [getExternalDir], or null when that's unavailable. */
     @JvmStatic
-    fun getExternalFile(context: Context, dirName: String?, fileName: String): File {
-        val dir = getExternalDir(context, dirName)
-        return File(dir, fileName)
-    }
+    fun getExternalFile(context: Context, dirName: String?, fileName: String): File? =
+        getExternalDir(context, dirName)?.let { File(it, fileName) }
+
+    /**
+     * A directory for files the app can download again: [getExternalDir],
+     * or the app's private cache while shared storage is unavailable.
+     */
+    fun getCacheDir(context: Context, dirName: String): File =
+        getExternalDir(context, dirName) ?: File(context.cacheDir, dirName).apply { mkdirs() }
 }

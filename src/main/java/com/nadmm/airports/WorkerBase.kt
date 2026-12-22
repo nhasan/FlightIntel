@@ -38,7 +38,7 @@ abstract class WorkerBase(appContext: Context, workerParams: WorkerParameters,
                           name: String, age: Long):
     CoroutineWorker(appContext, workerParams) {
 
-    private val dataDir: File = SystemUtils.getExternalDir(appContext, name)
+    private val dataDir: File = SystemUtils.getCacheDir(appContext, name)
     private val maxAge: Long = age
     private val workerName: String = name
 

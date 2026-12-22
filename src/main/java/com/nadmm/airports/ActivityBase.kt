@@ -76,6 +76,7 @@ import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import com.nadmm.airports.data.DatabaseManager.Nav1
 import com.nadmm.airports.data.DatabaseManager.States
 import com.nadmm.airports.data.DatabaseManager.Companion.instance
+import com.nadmm.airports.data.DatabaseUnavailableException
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.databinding.AirportTitleLayoutBinding
 import com.nadmm.airports.dof.NearbyObstaclesActivity
@@ -679,15 +680,29 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         return c
     }
 
-    fun getDatabase(type: String): SQLiteDatabase {
-        val db = dbManager.getDatabase(type)
-        if (db == null) {
-            val intent = Intent(this, DownloadActivity::class.java)
-            intent.putExtra("MSG", "Database is corrupted. Please delete and re-install")
-            startActivity(intent)
-            finish()
+    /**
+     * The database of [type], for a query a screen runs in a coroutine, often
+     * off the main thread. When it can't be opened, this screen gives way to
+     * the storage retry dialog or to Download, and the query is cancelled with
+     * [DatabaseUnavailableException] rather than crashing the app.
+     */
+    fun getDatabase(type: String): SQLiteDatabase =
+        dbManager.getDatabase(type) ?: run {
+            runOnUiThread(::showDatabaseUnavailable)
+            throw DatabaseUnavailableException(type)
         }
-        return db!!
+
+    private fun showDatabaseUnavailable() {
+        // Several queries can fail together; the first one redirects
+        if (isFinishing || isDestroyed) return
+        val intent = if (dbManager.databaseDirectory == null) {
+            Intent(this, ExternalStorageActivity::class.java)
+        } else {
+            Intent(this, DownloadActivity::class.java)
+                .putExtra("MSG", "Database is corrupted. Please delete and re-install")
+        }
+        startActivity(intent)
+        finish()
     }
 
     private fun airportTitleColor(c: Cursor): Int {

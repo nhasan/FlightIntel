@@ -26,14 +26,7 @@ import java.io.File
 
 abstract class AeroNavService(name: String) : CoroutineIntentService(name) {
 
-    protected fun getCycleDir(cycle: String): File {
-        val dir = File(localDataDir, cycle)
-        if (!dir.exists()) {
-            cleanupOldCycles()
-            dir.mkdir()
-        }
-        return dir
-    }
+    protected fun getCycleDir(cycle: String): File? = chartCycleDirectory(localDataDir, cycle)
 
     protected fun fetch(path: String, file: File): Boolean {
         try {
@@ -42,13 +35,6 @@ abstract class AeroNavService(name: String) : CoroutineIntentService(name) {
             UiUtils.showToast(this, "Error: " + e.message)
         }
         return false
-    }
-
-    private fun cleanupOldCycles() {
-        val cycles = localDataDir?.listFiles() ?: return
-        for (cycle in cycles) {
-            FileUtils.removeDir(cycle)
-        }
     }
 
     companion object {
@@ -65,4 +51,14 @@ abstract class AeroNavService(name: String) : CoroutineIntentService(name) {
         const val PDF_NAMES = "PDF_NAMES"
         const val DOWNLOAD_IF_MISSING = "DOWNLOAD_IF_MISSING"
     }
+}
+
+/** Never construct a relative chart path when the external directory is unavailable. */
+internal fun chartCycleDirectory(root: File?, cycle: String): File? {
+    if (root == null || !root.isDirectory) return null
+    val dir = root.resolve(cycle)
+    if (dir.isDirectory) return dir
+    if (!dir.mkdir()) return null
+    root.listFiles()?.filter { it != dir }?.forEach(FileUtils::removeDir)
+    return dir
 }

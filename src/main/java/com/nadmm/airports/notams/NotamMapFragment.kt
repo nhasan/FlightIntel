@@ -144,10 +144,11 @@ class NotamMapFragment : FragmentBase() {
         OsmMaps.showWhenOffline(map, viewLifecycleOwner)
 
         setFragmentContentShown(true)
-        val db = if (stated != null) getDatabase(DatabaseManager.DB_FADDS) else null
         viewLifecycleOwner.lifecycleScope.launch {
-            val candidates = if (stated == null || db == null) emptyList()
-            else withContext(Dispatchers.IO) { referencesNamed(db, stated.ident) }
+            val candidates = if (stated == null) emptyList()
+            else withContext(Dispatchers.IO) {
+                referencesNamed(getDatabase(DatabaseManager.DB_FADDS), stated.ident)
+            }
             val named = stated?.let { NotamGeometry.matchReference(it, candidates) }
             fit += drawReferences(map, referencesAt, shapes, airport, named, stated)
             zoomTo(map, fit)

@@ -282,6 +282,16 @@
                 android:resource="@xml/filepaths" />
         </provider>
 
+        <provider
+            android:name=".scratchpad.ScratchPadFileProvider"
+            android:authorities="com.nadmm.airports.scratchpad.fileprovider"
+            android:grantUriPermissions="true"
+            android:exported="false">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/scratchpad_paths" />
+        </provider>
+
 		<service android:name=".wx.MetarService" />
         <service android:name=".wx.TafService" />
         <service android:name=".wx.PirepService" />

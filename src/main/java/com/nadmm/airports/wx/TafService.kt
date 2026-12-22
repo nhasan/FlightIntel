@@ -54,16 +54,18 @@ class TafService : NoaaService("taf", CACHE_MAX_AGE) {
 
         Log.d(TAG, "getTafText: stationId=$stationId, forceRefresh=$forceRefresh")
 
-        if (!cachedFile.exists()) {
+        // A copy that can't be read is deleted as it's read, so it's fetched again
+        var taf = wxCache.deserializeObject<Taf>(stationId)
+        if (taf == null) {
             var xmlFile: File? = null
             try {
                 xmlFile = wxCache.createTempFile()
                 val query = "ids=${stationId}&format=xml"
                 val success = fetchFromNoaa("/api/data/taf", query, xmlFile)
                 if (success) {
-                    val parser = TafParser()
-                    val taf = parser.parse(xmlFile)
-                    wxCache.serializeObject(taf, stationId)
+                    val parsed = TafParser().parse(xmlFile)
+                    taf = parsed
+                    wxCache.serializeObject(parsed, stationId)
                 }
             } catch (e: Exception) {
                 showToast(this, "Unable to fetch TAF: " + e.message)
@@ -72,11 +74,10 @@ class TafService : NoaaService("taf", CACHE_MAX_AGE) {
             }
         }
 
-        val taf = wxCache.deserializeObject<Taf>(stationId) ?: Taf()
         val result = Result(
             action = ACTION_GET_TAF,
             type = TYPE_TEXT,
-            result = taf
+            result = taf ?: Taf()
         )
         Events.post(result)
     }

@@ -63,9 +63,14 @@ object ChecklistFiles {
             ?: throw IOException("The file can't be written")
     }
 
-    /** An intent to send the checklist [text], named [name], to another app as a file. */
-    fun shareIntent(context: Context, name: String, text: String): Intent {
+    /**
+     * An intent to send the checklist [text], named [name], to another app as
+     * a file; a failure when the file can't be written, such as while shared
+     * storage is unavailable.
+     */
+    fun shareIntent(context: Context, name: String, text: String): Result<Intent> = runCatching {
         val file = SystemUtils.getExternalFile(context, "tmp", fileName(name))
+            ?: throw IOException("Storage is unavailable")
         file.parentFile?.mkdirs()
         file.writeText(text)
         val uri = FileProvider.getUriForFile(context, AUTHORITY, file)
@@ -75,6 +80,6 @@ object ChecklistFiles {
             putExtra(Intent.EXTRA_SUBJECT, name)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        return Intent.createChooser(send, "Share checklist")
+        Intent.createChooser(send, "Share checklist")
     }
 }

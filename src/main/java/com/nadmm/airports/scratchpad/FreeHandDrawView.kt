@@ -154,6 +154,7 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isEnabled) return false
         val x = event.x
         val y = event.y
         when (event.actionMasked) {

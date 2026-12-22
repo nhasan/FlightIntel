@@ -46,10 +46,10 @@ sealed interface NotamResult {
  * an older one serves when no newer one can be had.
  */
 class NotamRepository(private val context: Context) {
-    private val dir: File by lazy { SystemUtils.getExternalDir(context, DIR_NAME) }
-
     suspend fun load(location: String, force: Boolean): NotamResult = withContext(Dispatchers.IO) {
-        removeOld()
+        // Found again on each load: the app cache stands in while shared storage is unavailable
+        val dir = SystemUtils.getCacheDir(context, DIR_NAME)
+        removeOld(dir)
         val file = File(dir, "NOTAM_$location.json")
         val age = System.currentTimeMillis() - file.lastModified()
         if (!force && file.exists() && age < MAX_AGE) {
@@ -80,7 +80,7 @@ class NotamRepository(private val context: Context) {
     }
 
     /** Copies too old to serve even when no newer one can be had */
-    private fun removeOld() {
+    private fun removeOld(dir: File) {
         val now = System.currentTimeMillis()
         dir.listFiles()?.filter { now - it.lastModified() > MAX_KEEP }?.forEach { it.delete() }
     }

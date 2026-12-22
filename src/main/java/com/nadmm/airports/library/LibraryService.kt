@@ -24,6 +24,7 @@ import android.os.IBinder
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.utils.downloadedPath
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.zip.GZIPInputStream
@@ -53,11 +54,10 @@ class LibraryService : CoroutineIntentService("library") {
     private suspend fun checkBooks(intent: Intent) {
         intent.getStringExtra(CATEGORY)?.let { category ->
             intent.getStringArrayListExtra(BOOK_NAMES)?.let { books ->
-                cleanupBooks(category, books)
-                val categoryDir = getCategoryDir(category)
+                val dir = getCategoryDir(category)
+                if (dir != null) cleanupBooks(dir, books)
                 for (book in books) {
-                    val pdfFile = File(categoryDir, book)
-                    sendResult(intent.action!!, category, pdfFile)
+                    sendResult(ACTION_CHECK_BOOKS, category, book, downloadedPath(dir, book))
                 }
             }
         }
@@ -66,12 +66,8 @@ class LibraryService : CoroutineIntentService("library") {
     private suspend fun getBook(intent: Intent) {
         intent.getStringExtra(CATEGORY)?.let { category ->
             intent.getStringExtra(BOOK_NAME)?.let { book ->
-                val categoryDir = getCategoryDir(category)
-                val pdfFile = File(categoryDir, book)
-                if (!pdfFile.exists()) {
-                    fetch(category, pdfFile)
-                }
-                sendResult(intent.action!!, category, pdfFile)
+                val path = downloadedPath(getCategoryDir(category), book) { fetch(category, book, it) }
+                sendResult(ACTION_GET_BOOK, category, book, path)
             }
         }
     }
@@ -79,26 +75,29 @@ class LibraryService : CoroutineIntentService("library") {
     private suspend fun deleteBook(intent: Intent) {
         intent.getStringExtra(CATEGORY)?.let { category ->
             intent.getStringExtra(BOOK_NAME)?.let { book ->
-                val categoryDir = getCategoryDir(category)
-                val pdfFile = File(categoryDir, book)
-                if (pdfFile.exists()) {
-                    pdfFile.delete()
+                val dir = getCategoryDir(category)
+                if (dir == null) {
+                    UiUtils.showToast(this, "Library storage is unavailable")
+                    return
                 }
-                sendResult(ACTION_CHECK_BOOKS, category, pdfFile)
+                val path = removeBook(dir, book)
+                if (path != null) UiUtils.showToast(this, "Unable to delete the book")
+                sendResult(ACTION_CHECK_BOOKS, category, book, path)
             }
         }
     }
 
-    private suspend fun fetch(category: String, pdfFile: File): Boolean {
+    /** Downloads [book] into [file], reporting progress under the book's own name */
+    private fun fetch(category: String, book: String, file: File): Boolean {
         try {
             val result = Bundle().apply {
                 putString(ACTION, ACTION_DOWNLOAD_PROGRESS)
-                putString(NetworkUtils.CONTENT_NAME, pdfFile.name)
+                putString(NetworkUtils.CONTENT_NAME, book)
             }
-            val path = LIBRARY_PATH + "/" + category + "/" + pdfFile.name + ".gz"
+            val path = "$LIBRARY_PATH/$category/$book.gz"
             return NetworkUtils.doHttpsGet1(
                 this, LIBRARY_HOST, path, null,
-                pdfFile, GZIPInputStream::class.java, ::progress, result
+                file, GZIPInputStream::class.java, ::progress, result
             )
         } catch (e: Exception) {
             UiUtils.showToast(this, e.message)
@@ -116,19 +115,18 @@ class LibraryService : CoroutineIntentService("library") {
         runBlocking { Events.post(progressResult) }
     }
 
-    private suspend fun sendResult(action: String, category: String, pdfFile: File) {
+    private suspend fun sendResult(action: String, category: String, book: String, pdfPath: String?) {
         val result = Result(
             action = action,
             category = category,
-            bookName = pdfFile.name,
-            pdfPath = if (pdfFile.exists()) pdfFile.absolutePath else null
+            bookName = book,
+            pdfPath = pdfPath
         )
         Events.post(result)
     }
 
-    private fun cleanupBooks(category: String, books: ArrayList<String>) {
+    private fun cleanupBooks(categoryDir: File, books: ArrayList<String>) {
         // Delete all books that are no longer in the library list for a category
-        val categoryDir = getCategoryDir(category)
         val list = categoryDir.listFiles()
         if (list != null) {
             for (pdfFile in list) {
@@ -139,13 +137,8 @@ class LibraryService : CoroutineIntentService("library") {
         }
     }
 
-    private fun getCategoryDir(category: String): File {
-        val categoryDir = File(localDataDir, category)
-        if (!categoryDir.exists()) {
-            categoryDir.mkdirs()
-        }
-        return categoryDir
-    }
+    private fun getCategoryDir(category: String): File? =
+        localDataDir?.resolve(category)?.takeIf { it.isDirectory || it.mkdirs() }
 
     data class Result(
         val action: String,
@@ -170,4 +163,14 @@ class LibraryService : CoroutineIntentService("library") {
         const val BOOK_NAMES = "BOOK_NAMES"
         const val PDF_PATH = "PDF_PATH"
     }
+}
+
+/**
+ * Deletes [book] from [directory]. The result is the book's path when it's
+ * still there and readable, so a failed removal leaves it available offline;
+ * null once it's gone, including when it was already missing.
+ */
+internal fun removeBook(directory: File, book: String): String? {
+    directory.resolve(book).delete()
+    return downloadedPath(directory, book)
 }

@@ -19,70 +19,22 @@
 package com.nadmm.airports.aeronav
 
 import android.content.Intent
-import android.os.IBinder
 import android.text.format.DateUtils
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.ClassBUtils
-import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.utils.downloadedPath
 import java.io.File
-import java.util.Date
 
 class ClassBService : AeroNavService("classb") {
 
     override suspend fun onHandleIntent(intent: Intent?) {
-        intent?.action?.let { action ->
-            if (action == ACTION_GET_CLASSB_GRAPHIC) {
-                getClassBGraphic(intent)
-            }
-        }
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-
-        localDataDir?.let { cleanupCache(it) }
-    }
-
-    private fun cleanupCache(dir: File) {
-        // Delete all files that are older
-        val now = Date()
-        dir.listFiles()?.let {
-            for (file in it) {
-                val age = now.time - file.lastModified()
-                if (age > DateUtils.DAY_IN_MILLIS) {
-                    file.delete()
-                }
-            }
-        }
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    private suspend fun getClassBGraphic(intent: Intent) {
+        if (intent?.action != ACTION_GET_CLASSB_GRAPHIC) return
         val faaCode = intent.getStringExtra(Airports.FAA_CODE)
-        val classBFilename = ClassBUtils.getClassBFilename(faaCode) ?: return
-        val pdfFile = File(localDataDir, classBFilename)
-        if (!pdfFile.exists()) {
-            try {
-                NetworkUtils.doHttpsGet(
-                    this,
-                    FAA_HOST,
-                    "$CLASS_B_PATH/$classBFilename",
-                    pdfFile
-                )
-            } catch (e: Exception) {
-                UiUtils.showToast(this, "Error: " + e.message)
-            }
-        }
-
-        if (pdfFile.exists()) {
-            Events.post(Result(
-                action = intent.action!!,
-                path = pdfFile.absolutePath,
-                faaCode = faaCode
-            ))
-        }
+        val name = ClassBUtils.getClassBFilename(faaCode) ?: return
+        val path = classBGraphicPath(localDataDir, name) { fetch("$CLASS_B_PATH/$name", it) }
+        if (path == null) UiUtils.showToast(this, "Unable to open the Class B graphic")
+        Events.post(Result(ACTION_GET_CLASSB_GRAPHIC, path, faaCode))
     }
 
     data class Result(
@@ -94,7 +46,19 @@ class ClassBService : AeroNavService("classb") {
     companion object {
         const val ACTION_GET_CLASSB_GRAPHIC = "flightintel.intent.action.ACTION_GET_CLASSB_GRAPHIC"
         const val PDF_PATH = "PDF_PATH"
-        private const val FAA_HOST = "aeronav.faa.gov"
         private const val CLASS_B_PATH = "/visual/vfr_class_B/"
     }
+}
+
+/** The service resolves the directory for each request, after onCreate. */
+internal fun classBGraphicPath(
+    directory: File?, name: String, now: Long = System.currentTimeMillis(), download: (File) -> Boolean,
+): String? {
+    val files = directory?.listFiles() ?: return null
+    for (file in files) {
+        if (now - file.lastModified() > DateUtils.DAY_IN_MILLIS) {
+            if (!file.delete() && file.name == name) return null
+        }
+    }
+    return downloadedPath(directory, name, download)
 }

@@ -19,49 +19,24 @@
 package com.nadmm.airports.aeronav
 
 import android.content.Intent
-import android.os.IBinder
-import java.io.File
+import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.utils.downloadedPath
 
 class DafdService : AeroNavService("dafd") {
 
     override suspend fun onHandleIntent(intent: Intent?) {
-        intent?.action?.let { action ->
-            if (action == ACTION_GET_AFD) {
-                getAfd(intent)
-            } else if (action == ACTION_CHECK_AFD) {
-                checkAfd(intent)
-            }
+        val action = intent?.action ?: return
+        if (action != ACTION_GET_AFD && action != ACTION_CHECK_AFD) return
+        val cycle = intent.getStringExtra(CYCLE_NAME) ?: return
+        val name = intent.getStringExtra(PDF_NAME) ?: return
+        val dir = getCycleDir(cycle)
+        val path = if (action == ACTION_GET_AFD) {
+            if (dir == null) UiUtils.showToast(this, "Chart Supplement storage is unavailable")
+            downloadedPath(dir, name) { fetch("/afd/$cycle/$name", it) }
+        } else {
+            downloadedPath(dir, name)
         }
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    private suspend fun getAfd(intent: Intent) {
-        val afdCycle = intent.getStringExtra(CYCLE_NAME) ?: return
-        val pdfName = intent.getStringExtra(PDF_NAME) ?: return
-        val cycleDir = getCycleDir(afdCycle)
-        val pdfFile = File(cycleDir, pdfName)
-        if (!pdfFile.exists()) {
-            val path = String.format("/afd/%s/%s", afdCycle, pdfName)
-            fetch(path, pdfFile)
-        }
-
-        Events.post(Result(
-            action = intent.action!!,
-            path = pdfFile.absolutePath
-        ))
-    }
-
-    private suspend fun checkAfd(intent: Intent) {
-        val afdCycle = intent.getStringExtra(CYCLE_NAME) ?: return
-        val pdfName = intent.getStringExtra(PDF_NAME) ?: return
-        val cycleDir = getCycleDir(afdCycle)
-        val pdfFile = File(cycleDir, pdfName)
-
-        Events.post(Result(
-            action = intent.action!!,
-            path = if (pdfFile.exists()) pdfFile.absolutePath else ""
-        ))
+        Events.post(Result(action, path.orEmpty()))
     }
 
     data class Result(
