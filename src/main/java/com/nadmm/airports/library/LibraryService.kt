@@ -75,13 +75,14 @@ class LibraryService : CoroutineIntentService("library") {
     private suspend fun deleteBook(intent: Intent) {
         intent.getStringExtra(CATEGORY)?.let { category ->
             intent.getStringExtra(BOOK_NAME)?.let { book ->
-                val pdfFile = getCategoryDir(category)?.resolve(book)
-                if (pdfFile == null) {
+                val dir = getCategoryDir(category)
+                if (dir == null) {
                     UiUtils.showToast(this, "Library storage is unavailable")
                     return
                 }
-                pdfFile.delete()
-                sendResult(ACTION_CHECK_BOOKS, category, book, null)
+                val path = removeBook(dir, book)
+                if (path != null) UiUtils.showToast(this, "Unable to delete the book")
+                sendResult(ACTION_CHECK_BOOKS, category, book, path)
             }
         }
     }
@@ -162,4 +163,14 @@ class LibraryService : CoroutineIntentService("library") {
         const val BOOK_NAMES = "BOOK_NAMES"
         const val PDF_PATH = "PDF_PATH"
     }
+}
+
+/**
+ * Deletes [book] from [directory]. The result is the book's path when it's
+ * still there and readable, so a failed removal leaves it available offline;
+ * null once it's gone, including when it was already missing.
+ */
+internal fun removeBook(directory: File, book: String): String? {
+    directory.resolve(book).delete()
+    return downloadedPath(directory, book)
 }
