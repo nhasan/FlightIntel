@@ -45,8 +45,6 @@ abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : Cor
         val result: Any? = null,
         val imageCode: String? = null,
         val imageType: String? = null,
-        val textCode: String? = null,
-        val textType: String? = null
     )
 
     companion object {
@@ -58,8 +56,6 @@ abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : Cor
         const val FORCE_REFRESH: String = "FORCE_REFRESH"
         const val IMAGE_TYPE: String = "IMAGE_TYPE"
         const val IMAGE_CODE: String = "IMAGE_CODE"
-        const val TEXT_TYPE: String = "TEXT_TYPE"
-        const val TEXT_CODE: String = "TEXT_CODE"
 
         const val TYPE: String = "TYPE"
         const val TYPE_TEXT: String = "TYPE_TEXT"
@@ -70,6 +66,5 @@ abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : Cor
         const val ACTION_GET_AIRSIGMET: String = "flightintel.intent.wx.action.GET_AIRSIGMET"
         const val ACTION_GET_PROGCHART: String = "flightintel.intent.wx.action.GET_PROGCHART"
         const val ACTION_GET_ICING: String = "flightintel.intent.action.wx.GET_ICING"
-        const val ACTION_GET_FA: String = "flightintel.intent.action.wx.GET_FA"
     }
 }

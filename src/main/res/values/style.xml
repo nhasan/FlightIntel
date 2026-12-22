@@ -54,9 +54,6 @@
         <item name="android:textColor">?android:attr/textColorHint</item>
     </style>
 
-    <style name="TextSmall.Monospace">
-        <item name="android:typeface">monospace</item>
-    </style>
     <style name="TextMedium" parent="TextAppearance.Material3.BodyMedium">
         <item name="android:textSize">@dimen/medium_text_size</item>
     </style>

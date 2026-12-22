@@ -154,7 +154,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Weather station details
 
-- Share one Compose station header across the nine Weather tabs. Keep
+- Share one Compose station header across the eight Weather tabs.
+  Place **AIRMET/SIGMET** immediately after **GFA** at every station. Keep
   the tabs pinned as the header scrolls away. Tapping a tab opens its
   page directly. Keep swipe navigation. Sync the heart with Weather
   favorites. Put the METAR flight category chip at the left of the contact
