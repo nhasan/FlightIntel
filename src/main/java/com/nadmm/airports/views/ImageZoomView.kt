@@ -21,8 +21,10 @@ package com.nadmm.airports.views
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.GestureDetector
@@ -130,6 +132,19 @@ class ImageZoomView @JvmOverloads constructor(
     override fun setImageDrawable(drawable: Drawable?) {
         super.setImageDrawable(drawable)
         if (ready) resetZoom()
+    }
+
+    /** Keep the point of interest when comparing successive charts of the same region. */
+    fun replaceChart(bitmap: Bitmap) {
+        val previous = (drawable as? BitmapDrawable)?.bitmap
+        if (previous === bitmap) return
+        val sameSize = previous != null && previous.width == bitmap.width && previous.height == bitmap.height
+        val transform = if (sameSize) Matrix(zoomMatrix) else null
+        setImageBitmap(bitmap)
+        if (transform != null) {
+            zoomMatrix.set(transform)
+            applyMatrix()
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
