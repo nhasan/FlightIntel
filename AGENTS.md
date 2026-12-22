@@ -155,7 +155,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 ## Weather station details
 
 - Share one Compose station header across the eight Weather tabs.
-  Place **AIRMET/SIGMET** immediately after **GFA** at every station. Keep
+  Place **SIGMETs** immediately after **GFA** at every station. Keep
   the tabs pinned as the header scrolls away. Tapping a tab opens its
   page directly. Keep swipe navigation. Sync the heart with Weather
   favorites. Put the METAR flight category chip at the left of the contact
@@ -240,14 +240,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - In **GFA**, show the chart inline. Start with Continental US, Clouds
   and 3h. Give Clouds and Surface their own selector. Offer hours from
   3h through 18h in three-hour steps. Place Continental US above the nine
-  regions in geographic order. Tap the chart or its Material Symbols Outlined
-  full-screen icon to enlarge it. Share the selection with the full-screen viewer
-  and preserve it on rotation and tab switches. Keep the zoom and pan
-  when comparing charts of the same region and dimensions. Fit the chart
-  to the screen when changing regions.
-- Fetch only the selected GFA chart. Pull down to refresh it right away.
-  Reuse the Aviation Weather Center PNG filenames and 30-minute
-  cache across stations. Decode before replacing the saved chart. On failure
+  regions in geographic order.
+- In **SIGMETs**, show the national chart inline. Keep the single-select
+  **All**, **Convective**, **Icing**, **IFR** and **Turbulence** chips
+  visible in that order. Start on **All**. Show the published chart even
+  when there are no markings. Keep the existing `wx/airsigmet` GIF cache.
+- Share the chart viewer between GFA and SIGMETs. Tap the chart or its
+  Material Symbols Outlined full-screen icon to enlarge it. Keep the
+  controls available in full screen and preserve each tab's selection on
+  rotation and tab switches. Keep zoom and pan when comparing charts of
+  the same region and dimensions. Fit the chart when changing regions.
+- Fetch only the selected chart when opening the tab. Pull down to
+  refresh it right away. Reuse the Aviation Weather Center filenames and
+  30-minute cache across stations. Validate and decode the GFA PNG or
+  SIGMET GIF before replacing the saved chart. On failure
   show only a matching saved chart with a warning, its original fetch time
   and **Retry**. Use the local or UTC preference for fetch times and keep
   the chart's own printed times and legend visible.

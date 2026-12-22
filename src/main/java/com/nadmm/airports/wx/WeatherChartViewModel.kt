@@ -29,24 +29,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-internal class GfaViewModel(application: Application, private val saved: SavedStateHandle) : AndroidViewModel(application) {
-    private val mutableState = MutableStateFlow(GfaState<Bitmap>(saved["forecast"] ?: GfaForecast()))
+internal class WeatherChartViewModel(
+    application: Application, private val saved: SavedStateHandle, initial: WeatherChart,
+) : AndroidViewModel(application) {
+    private val mutableState = MutableStateFlow(ChartState<Bitmap>(saved["chart"] ?: initial))
     val state = mutableState.asStateFlow()
     private var download: Job? = null
 
-    fun load(forecast: GfaForecast = state.value.forecast, force: Boolean = false) {
+    fun load(chart: WeatherChart = state.value.chart, force: Boolean = false) {
         val current = state.value
-        val same = forecast == current.forecast
+        val same = chart == current.chart
         if (same && download?.isActive == true) return
         if (same && !force && current.status == ReportStatus.AVAILABLE && current.isFresh(System.currentTimeMillis())) return
 
         download?.cancel()
-        saved["forecast"] = forecast
-        val request = current.beginLoad(forecast)
+        saved["chart"] = chart
+        val request = current.beginLoad(chart)
         mutableState.value = request
         val retry = force || (same && !current.loading && current.status != ReportStatus.AVAILABLE)
         download = viewModelScope.launch {
-            GfaRepository.charts(getApplication(), request, retry).collect { mutableState.value = it }
+            WeatherChartRepository.charts(getApplication(), request, retry).collect { mutableState.value = it }
         }
     }
 }

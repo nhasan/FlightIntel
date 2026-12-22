@@ -63,7 +63,6 @@ abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : Cor
         const val ACTION: String = "ACTION"
         const val ACTION_GET_METAR: String = "flightintel.intent.wx.action.GET_METAR"
         const val ACTION_CACHE_METAR: String = "flightintel.intent.wx.action.CACHE_METAR"
-        const val ACTION_GET_AIRSIGMET: String = "flightintel.intent.wx.action.GET_AIRSIGMET"
         const val ACTION_GET_PROGCHART: String = "flightintel.intent.wx.action.GET_PROGCHART"
         const val ACTION_GET_ICING: String = "flightintel.intent.action.wx.GET_ICING"
     }

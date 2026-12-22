@@ -38,7 +38,7 @@ internal val weatherTabs = mapOf(
     "PIREP" to PirepFragment::class.java,
     "WINDS ALOFT" to WindsAloftFragment::class.java,
     "GFA" to GfaFragment::class.java,
-    "AIRMET/SIGMET" to AirSigmetGraphicFragment::class.java,
+    "SIGMETs" to SigmetFragment::class.java,
     "PROG CHARTS" to ProgChartFragment::class.java,
     "ICING" to IcingFragment::class.java,
 )

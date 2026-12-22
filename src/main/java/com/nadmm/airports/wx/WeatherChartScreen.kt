@@ -44,6 +44,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,11 +84,11 @@ import com.nadmm.airports.views.ImageZoomView
 import java.time.Instant
 import java.time.ZoneId
 
-private const val gfaAspectRatio = 1500f / 1050f
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GfaScreen(state: GfaState<Bitmap>, localTime: Boolean, select: (GfaForecast) -> Unit, refresh: () -> Unit) {
+internal fun WeatherChartScreen(
+    state: ChartState<Bitmap>, localTime: Boolean, select: (WeatherChart) -> Unit, refresh: () -> Unit,
+) {
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
     val fetched = state.image?.let { reportTime.format(Instant.ofEpochMilli(state.fetched).atZone(zone)) }
@@ -129,7 +130,7 @@ internal fun GfaScreen(state: GfaState<Bitmap>, localTime: Boolean, select: (Gfa
 
 @Composable
 private fun ChartLayout(
-    state: GfaState<Bitmap>, fetched: String?, select: (GfaForecast) -> Unit, refresh: () -> Unit,
+    state: ChartState<Bitmap>, fetched: String?, select: (WeatherChart) -> Unit, refresh: () -> Unit,
     fullScreen: Boolean, toggle: () -> Unit, modifier: Modifier,
 ) {
     val padding = dimensionResource(R.dimen.item_padding)
@@ -140,15 +141,15 @@ private fun ChartLayout(
         if (wide) {
             // Beside a landscape chart, the selectors leave its full height available for zooming.
             val em = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.fontSize.toDp() }
-            // On longer phones use the space beside the fitted chart for a single row of hours.
-            val spare = (maxWidth - height * gfaAspectRatio).coerceAtMost(400.dp)
+            // Use the space beside the fitted chart for the selectors on longer phones.
+            val spare = (maxWidth - height * state.chart.product.aspectRatio).coerceAtMost(400.dp)
             val panel = minOf(maxWidth * .46f, maxOf(em * 11 + 96.dp, spare))
             Row(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.width(panel).verticalScroll(rememberScrollState())
                         .padding(horizontal = padding, vertical = 4.dp),
                 ) {
-                    GfaControls(state.forecast, select, close)
+                    ChartControls(state.chart, select, close)
                     ChartStatus(state, refresh)
                     if (fetched != null) {
                         ChartInfo(fetched, Modifier.padding(top = 4.dp))
@@ -175,12 +176,12 @@ private fun ChartLayout(
         } else {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.padding(horizontal = padding, vertical = 4.dp)) {
-                    GfaControls(state.forecast, select, close)
+                    ChartControls(state.chart, select, close)
                 }
                 if (fullScreen) {
                     Box(Modifier.padding(horizontal = padding)) { ChartStatus(state, refresh) }
                     ZoomableChart(state, Modifier.weight(1f).fillMaxWidth())
-                    // Keep the chart's viewport the same height while changing forecast times.
+                    // Keep the chart's viewport the same height while switching charts.
                     if (fetched != null || state.loading) {
                         ChartInfo(fetched, Modifier.padding(horizontal = padding, vertical = 8.dp))
                     }
@@ -190,7 +191,7 @@ private fun ChartLayout(
                             .padding(horizontal = padding).padding(bottom = padding),
                     ) {
                         ChartStatus(state, refresh)
-                        val ratio = state.image?.let { it.width.toFloat() / it.height } ?: gfaAspectRatio
+                        val ratio = state.image?.let { it.width.toFloat() / it.height } ?: state.chart.product.aspectRatio
                         Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
                             ChartPreview(state, toggle, Modifier.fillMaxWidth().padding(8.dp).aspectRatio(ratio))
                             if (fetched != null) {
@@ -233,7 +234,22 @@ private fun Modifier.fitBelowHeader(): Modifier {
 }
 
 @Composable
-private fun ChartStatus(state: GfaState<Bitmap>, refresh: () -> Unit) {
+private fun ChartControls(chart: WeatherChart, select: (WeatherChart) -> Unit, close: (() -> Unit)?) {
+    when (chart) {
+        is GfaForecast -> GfaControls(chart, select, close)
+        is SigmetCategory -> SigmetControls(chart, select, close)
+    }
+}
+
+@Composable
+internal fun ExitFullScreenButton(close: () -> Unit) {
+    IconButton(onClick = close) {
+        Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Exit full screen")
+    }
+}
+
+@Composable
+private fun ChartStatus(state: ChartState<Bitmap>, refresh: () -> Unit) {
     val message = when (state.status) {
         ReportStatus.FAILED -> if (state.image == null) "Couldn’t fetch chart." else "Refresh failed. Showing saved chart."
         ReportStatus.UNAVAILABLE -> if (state.image == null) "Chart unavailable." else "No new chart. Showing saved chart."
@@ -254,10 +270,10 @@ private fun ChartInfo(fetched: String?, modifier: Modifier) {
 }
 
 @Composable
-private fun ChartPreview(state: GfaState<Bitmap>, expand: () -> Unit, modifier: Modifier) {
+private fun ChartPreview(state: ChartState<Bitmap>, expand: () -> Unit, modifier: Modifier) {
     if (state.image != null) {
         Image(
-            bitmap = state.image.asImageBitmap(), contentDescription = state.forecast.description,
+            bitmap = state.image.asImageBitmap(), contentDescription = state.chart.description,
             modifier = modifier.clickable(onClickLabel = "Full screen", role = Role.Button, onClick = expand),
         )
     } else if (state.loading) {
@@ -266,16 +282,16 @@ private fun ChartPreview(state: GfaState<Bitmap>, expand: () -> Unit, modifier: 
 }
 
 @Composable
-private fun ZoomableChart(state: GfaState<Bitmap>, modifier: Modifier) {
+private fun ZoomableChart(state: ChartState<Bitmap>, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        // Keep the same view across periods and layers. A region change always starts fitted.
-        key(state.forecast.region) {
+        // Keep zoom and pan when the coverage area is unchanged.
+        key(state.chart.zoomKey) {
             AndroidView(
                 factory = { ImageZoomView(it).apply { clipToOutline = true } },
                 modifier = Modifier.fillMaxSize(),
                 update = { view ->
                     view.isInvisible = state.image == null
-                    view.contentDescription = state.forecast.description
+                    view.contentDescription = state.chart.description
                     state.image?.let(view::replaceChart)
                 },
             )

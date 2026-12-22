@@ -36,10 +36,10 @@ import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.minutes
 
-class GfaRepositoryTest {
+class WeatherChartRepositoryTest {
     @get:Rule val folder = TemporaryFolder()
-    private val request = GfaState<String>(GfaForecast())
-    private val file get() = folder.root.resolve(request.forecast.fileName)
+    private val request = ChartState<String>(GfaForecast())
+    private val file get() = folder.root.resolve(request.chart.fileName)
     private val time = 1_800_000_000_000L
     private val expired = time - 30.minutes.inWholeMilliseconds
 
@@ -49,10 +49,10 @@ class GfaRepositoryTest {
     }
 
     private suspend fun load(
-        start: GfaState<String> = request, force: Boolean = false,
-        onCached: (GfaState<String>) -> Unit = {},
+        start: ChartState<String> = request, force: Boolean = false,
+        onCached: (ChartState<String>) -> Unit = {},
         fetch: suspend (File) -> Boolean,
-    ) = GfaRepository.load(
+    ) = WeatherChartRepository.load(
         folder.root, start, force, decode = { it.readText().takeIf { content -> content.startsWith("chart") } },
         now = { time }, onCached = { onCached(it) }, fetch = fetch,
     )
@@ -60,13 +60,13 @@ class GfaRepositoryTest {
     @Test fun reusesExistingPngAndForcesAnAtomicReplacementOnRefresh() = runBlocking {
         seed(time - 1000)
         val first = load { error("Unexpected download") }
-        assertEquals(GfaState(request.forecast, "chart 1", time - 1000, ReportStatus.AVAILABLE), first)
-        val refreshed = load(first.beginLoad(first.forecast), force = true) { temp ->
+        assertEquals(ChartState(request.chart, "chart 1", time - 1000, ReportStatus.AVAILABLE), first)
+        val refreshed = load(first.beginLoad(first.chart), force = true) { temp ->
             temp.writeText("chart 2")
             assertEquals("chart 1", file.readText())
             true
         }
-        assertEquals(GfaState(request.forecast, "chart 2", time, ReportStatus.AVAILABLE), refreshed)
+        assertEquals(ChartState(request.chart, "chart 2", time, ReportStatus.AVAILABLE), refreshed)
         assertEquals("chart 2", file.readText())
         assertEquals(time, file.lastModified())
         assertEquals(listOf(file), folder.root.listFiles()?.toList())
@@ -78,7 +78,7 @@ class GfaRepositoryTest {
             { false }, { throw IOException("offline") }, { true }, { it.writeText("incomplete"); true },
         )
         for (failure in failures) {
-            var saved: GfaState<String>? = null
+            var saved: ChartState<String>? = null
             val result = load(onCached = { saved = it }) {
                 assertEquals(request.copy(image = "chart 1", fetched = expired), saved)
                 failure(it)
@@ -113,9 +113,36 @@ class GfaRepositoryTest {
             GfaForecast(hour = 6), GfaForecast(region = GfaRegion.EAST), GfaForecast(layer = GfaLayer.SURFACE),
         )) {
             val offline = load(shown.beginLoad(choice)) { false }
-            assertEquals(GfaState<String>(choice, status = ReportStatus.FAILED), offline)
+            assertEquals(ChartState<String>(choice, status = ReportStatus.FAILED), offline)
             assertFalse(folder.root.resolve(choice.fileName).exists())
         }
+    }
+
+    @Test fun sigmetsReuseTheOldGifAndNeverShowItForAnotherCategory() = runBlocking {
+        val all = SigmetCategory.ALL
+        val gif = folder.newFile("sigmet_all.gif")
+        gif.writeText("chart without polygons")
+        assertTrue(gif.setLastModified(expired + 1000))
+        val shown = load(ChartState(all)) { error("Unexpected download") }
+        assertEquals(ChartState(all, "chart without polygons", expired + 1000, ReportStatus.AVAILABLE), shown)
+
+        val failed = load(shown.beginLoad(all), force = true) { false }
+        assertEquals(shown.copy(status = ReportStatus.FAILED), failed)
+        for (category in SigmetCategory.entries.drop(1)) {
+            val next = failed.beginLoad(category)
+            assertEquals(ChartState<String>(category), next)
+            assertEquals(next.copy(status = ReportStatus.FAILED), load(next) { false })
+        }
+        assertEquals(listOf(gif), folder.root.listFiles()?.toList())
+    }
+
+    @Test fun missingSigmetAndValidChartHaveDistinctStates() = runBlocking {
+        val start = ChartState<String>(SigmetCategory.IFR)
+        val missing = load(start) { throw NetworkUtils.NoContentException() }
+        assertEquals(start.copy(status = ReportStatus.UNAVAILABLE), missing)
+        val result = load(start) { it.writeText("chart IFR"); true }
+        assertEquals(start.copy(image = "chart IFR", fetched = time, status = ReportStatus.AVAILABLE), result)
+        assertEquals("chart IFR", folder.root.resolve("sigmet_if.gif").readText())
     }
 
     @Test fun newerInMemoryChartSurvivesAStorageFailure() = runBlocking {

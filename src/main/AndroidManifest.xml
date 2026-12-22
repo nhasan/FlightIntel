@@ -289,7 +289,6 @@
         </provider>
 
 		<service android:name=".wx.MetarService" />
-        <service android:name=".wx.AirSigmetService" />
         <service android:name=".wx.ProgChartService" />
         <service android:name=".wx.IcingService" />
         <service android:name=".library.LibraryService" />

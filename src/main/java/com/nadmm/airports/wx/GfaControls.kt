@@ -38,7 +38,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -72,11 +71,7 @@ internal fun GfaControls(
     var choosing by rememberSaveable { mutableStateOf(false) }
     val region = @Composable { modifier: Modifier ->
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            if (close != null) {
-                IconButton(onClick = close) {
-                    Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Exit full screen")
-                }
-            }
+            if (close != null) ExitFullScreenButton(close)
             OutlinedButton(
                 onClick = { choosing = true },
                 modifier = Modifier.weight(1f),

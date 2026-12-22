@@ -30,6 +30,8 @@ class GfaForecastTest {
     @Test fun defaultsToContinentalUsThreeHourClouds() {
         val forecast = GfaForecast()
         assertEquals("F03_gfa_clouds_us.png", forecast.fileName)
+        assertEquals("/data/products/gfa/F03_gfa_clouds_us.png", forecast.path)
+        assertEquals("wx/gfa", forecast.product.cacheDirectory)
         assertEquals("Continental US, Clouds, 3 hour forecast", forecast.description)
         assertEquals("F18_gfa_sfc_sw.png", GfaForecast(GfaRegion.SOUTHWEST, GfaLayer.SURFACE, 18).fileName)
     }
@@ -61,7 +63,7 @@ class GfaForecastTest {
 
     @Test fun changingAnySelectorClearsThePreviousImageAndItsTimeImmediately() {
         val initial = GfaForecast()
-        val shown = GfaState(initial, "clouds", 123L, ReportStatus.AVAILABLE)
+        val shown = ChartState(initial, "clouds", 123L, ReportStatus.AVAILABLE)
         val refreshing = shown.beginLoad(initial)
         assertTrue(refreshing.loading)
         assertEquals("clouds", refreshing.image)
@@ -70,7 +72,7 @@ class GfaForecastTest {
             initial.copy(hour = 9), initial.copy(region = GfaRegion.CENTRAL), initial.copy(layer = GfaLayer.SURFACE),
         )) {
             val next = shown.beginLoad(forecast)
-            assertEquals(forecast, next.forecast)
+            assertEquals(forecast, next.chart)
             assertTrue(next.loading)
             assertNull(next.image)
             assertEquals(0L, next.fetched)
@@ -78,7 +80,7 @@ class GfaForecastTest {
     }
 
     @Test fun cacheAgeExpiresAtThirtyMinutesAndRejectsFutureTimes() {
-        val saved = GfaState(GfaForecast(), "chart", 1000L, ReportStatus.AVAILABLE)
+        val saved = ChartState(GfaForecast(), "chart", 1000L, ReportStatus.AVAILABLE)
         val expires = 1000L + 30.minutes.inWholeMilliseconds
         assertTrue(saved.isFresh(expires - 1))
         assertFalse(saved.isFresh(expires))
