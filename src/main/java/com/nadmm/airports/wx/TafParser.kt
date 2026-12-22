@@ -18,31 +18,28 @@
  */
 package com.nadmm.airports.wx
 
-import com.nadmm.airports.utils.TimeUtils
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.DefaultHandler
 import java.io.File
-import java.text.ParseException
-import java.util.Date
+import java.time.Instant
+import java.time.format.DateTimeParseException
 import javax.xml.parsers.SAXParserFactory
 
 class TafParser {
 
-    fun parse(xmlFile: File): Taf {
-        val taf = Taf().apply {
-            fetchTime = xmlFile.lastModified()
-        }
-        val handler = TafHandler(taf)
-        val factory = SAXParserFactory.newInstance()
-        factory.newSAXParser().parse(xmlFile, handler)
-        return taf
+    fun parse(xmlFile: File, stationId: String? = null): Taf {
+        val handler = TafHandler()
+        SAXParserFactory.newInstance().newSAXParser().parse(xmlFile, handler)
+        return handler.reports.filter { stationId == null || it.stationId == stationId }
+            .maxByOrNull { it.issueTime }?.apply { fetchTime = xmlFile.lastModified() } ?: Taf()
     }
 
-    class TafHandler(private var taf: Taf) : DefaultHandler() {
+    private class TafHandler : DefaultHandler() {
+        val reports = mutableListOf<Taf>()
+        private var taf = Taf()
         private var forecast: Forecast? = null
         private var temperature: Temperature? = null
         private val sb = StringBuilder()
-        private val now = Date()
 
         override fun characters(ch: CharArray, start: Int, length: Int) {
             sb.append(ch, start, length)
@@ -52,33 +49,31 @@ class TafParser {
             uri: String, localName: String, qName: String,
             attributes: Attributes
         ) {
-            // Reset the string builder for elements that will contain character data.
-            // This is safer inside a when statement on a per-element basis.
             sb.setLength(0)
 
             when (qName.lowercase()) {
-                "taf" -> taf.isValid = false
+                "taf" -> taf = Taf()
                 "forecast" -> forecast = Forecast()
                 "temperature" -> temperature = Temperature()
                 "sky_condition" -> {
-                    val name = attributes.getValue("sky_cover")
+                    val name = attributes.getValue("sky_cover") ?: return
                     val cloudBase = attributes.getValue("cloud_base_ft_agl")?.toIntOrNull() ?: 0
-                    val skyCondition = SkyCondition.of(name, cloudBase)
+                    val skyCondition = SkyCondition.of(name, cloudBase, attributes.getValue("cloud_type"))
                     forecast?.skyConditions?.add(skyCondition)
                 }
                 "turbulence_condition" -> {
                     val turbulence = TurbulenceCondition().apply {
-                        intensity = attributes.getValue("turbulence_intensity")?.toIntOrNull() ?: 0
-                        minAltitudeFeetAGL = attributes.getValue("turbulence_min_alt_ft_agl")?.toIntOrNull() ?: 0
-                        maxAltitudeFeetAGL = attributes.getValue("turbulence_max_alt_ft_agl")?.toIntOrNull() ?: 0
+                        intensity = attributes.getValue("turbulence_intensity").measurement()
+                        minAltitudeFeetAGL = attributes.getValue("turbulence_min_alt_ft_agl").measurement()
+                        maxAltitudeFeetAGL = attributes.getValue("turbulence_max_alt_ft_agl").measurement()
                     }
                     forecast?.turbulenceConditions?.add(turbulence)
                 }
                 "icing_condition" -> {
                     val icing = IcingCondition().apply {
-                        intensity = attributes.getValue("icing_intensity")?.toIntOrNull() ?: 0
-                        minAltitudeFeetAGL = attributes.getValue("icing_min_alt_ft_agl")?.toIntOrNull() ?: 0
-                        maxAltitudeFeetAGL = attributes.getValue("icing_max_alt_ft_agl")?.toIntOrNull() ?: 0
+                        intensity = attributes.getValue("icing_intensity").measurement()
+                        minAltitudeFeetAGL = attributes.getValue("icing_min_alt_ft_agl").measurement()
+                        maxAltitudeFeetAGL = attributes.getValue("icing_max_alt_ft_agl").measurement()
                     }
                     forecast?.icingConditions?.add(icing)
                 }
@@ -90,51 +85,53 @@ class TafParser {
 
             when (qName.lowercase()) {
                 "raw_text" -> taf.rawText = text
+                "station_id" -> taf.stationId = text
                 "issue_time" -> taf.issueTime = safeParseTime(text)
                 "bulletin_time" -> taf.bulletinTime = safeParseTime(text)
                 "valid_time_from" -> taf.validTimeFrom = safeParseTime(text)
                 "valid_time_to" -> taf.validTimeTo = safeParseTime(text)
-                "elevation_m" -> taf.stationElevationMeters = text.toFloatOrNull() ?: 0f
+                "elevation_m" -> taf.stationElevationMeters = text.toFloatOrNull() ?: Float.MAX_VALUE
                 "remarks" -> taf.remarks = text
                 "forecast" -> {
-                    forecast?.let { currentForecast ->
-                        // Only add forecasts that have not yet expired.
-                        if (now.time < currentForecast.timeTo) {
-                            if (currentForecast.wxList.isEmpty()) {
-                                WxSymbol.get("NSW", "")?.let { wx -> currentForecast.wxList.add(wx) }
-                            }
-                            taf.forecasts.add(currentForecast)
-                        }
-                    }
+                    // The timeline needs the entire forecast, including earlier prevailing conditions.
+                    forecast?.let(taf.forecasts::add)
+                    forecast = null
                 }
-                "temperature" -> temperature?.let { forecast?.temperatures?.add(it) }
+                "temperature" -> {
+                    temperature?.let { forecast?.temperatures?.add(it) }
+                    temperature = null
+                }
                 "wx_string" -> forecast?.let { WxSymbol.parseWxSymbols(it.wxList, text) }
                 "fcst_time_from" -> forecast?.timeFrom = safeParseTime(text)
                 "fcst_time_to" -> forecast?.timeTo = safeParseTime(text)
                 "time_becoming" -> forecast?.timeBecoming = safeParseTime(text)
                 "change_indicator" -> forecast?.changeIndicator = text
-                "probability" -> forecast?.probability = text.toIntOrNull() ?: 0
-                "wind_dir_degrees" -> forecast?.windDirDegrees = text.toIntOrNull() ?: 0
-                "wind_speed_kt" -> forecast?.windSpeedKnots = text.toIntOrNull() ?: 0
-                "wind_gust_kt" -> forecast?.windGustKnots = text.toIntOrNull() ?: 0
-                "wind_shear_dir_degrees" -> forecast?.windShearDirDegrees = text.toIntOrNull() ?: 0
-                "wind_shear_speed_kt" -> forecast?.windShearSpeedKnots = text.toIntOrNull() ?: 0
-                "wind_shear_hgt_ft_agl" -> forecast?.windShearHeightFeetAGL = text.toIntOrNull() ?: 0
-                "visibility_statute_mi" -> forecast?.visibilitySM = text.toFloatOrNull() ?: 6.1f
-                "altim_in_hg" -> forecast?.altimeterHg = text.toFloatOrNull() ?: 0f
-                "vert_vis_ft" -> forecast?.vertVisibilityFeet = text.toIntOrNull() ?: 0
+                "probability" -> forecast?.probability = text.measurement()
+                "wind_dir_degrees" -> forecast?.windDirDegrees = if (text == "VRB") 0 else text.measurement()
+                "wind_speed_kt" -> forecast?.windSpeedKnots = text.measurement()
+                "wind_gust_kt" -> forecast?.windGustKnots = text.measurement()
+                "wind_shear_dir_degrees" -> forecast?.windShearDirDegrees = text.measurement()
+                "wind_shear_speed_kt" -> forecast?.windShearSpeedKnots = text.measurement()
+                "wind_shear_hgt_ft_agl" -> forecast?.windShearHeightFeetAGL = text.measurement()
+                "visibility_statute_mi" -> forecast?.visibilitySM =
+                    if (text == "6+") 6.1f else text.toFloatOrNull() ?: Float.MAX_VALUE
+                "altim_in_hg" -> forecast?.altimeterHg = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "vert_vis_ft" -> forecast?.vertVisibilityFeet = text.measurement()
                 "valid_time" -> temperature?.validTime = safeParseTime(text)
                 "sfc_temp_c" -> temperature?.surfaceTempCentigrade = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "taf" -> taf.isValid = true
+                "taf" -> {
+                    taf.isValid = true
+                    reports.add(taf)
+                }
             }
         }
 
-        private fun safeParseTime(timeStr: String): Long {
-            return try {
-                TimeUtils.parse3339(timeStr)?.time ?: 0L
-            } catch (_: ParseException) {
-                0L // Return epoch on parsing failure
-            }
+        private fun String?.measurement() = this?.toIntOrNull()?.takeIf { it >= 0 } ?: Int.MAX_VALUE
+
+        private fun safeParseTime(timeStr: String): Long = try {
+            Instant.parse(timeStr).toEpochMilli()
+        } catch (_: DateTimeParseException) {
+            0L
         }
     }
 }

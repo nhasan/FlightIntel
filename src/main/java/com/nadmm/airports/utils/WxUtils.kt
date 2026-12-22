@@ -288,8 +288,10 @@ object WxUtils {
     }
 
     @JvmStatic
-    fun computeFlightCategory(skyConditions: List<SkyCondition>, visibilitySM: Float): String {
-        val ceiling = getCeiling(skyConditions).cloudBaseAGL
+    fun computeFlightCategory(skyConditions: List<SkyCondition>, visibilitySM: Float): String =
+        computeFlightCategory(getCeiling(skyConditions).cloudBaseAGL, visibilitySM)
+
+    internal fun computeFlightCategory(ceiling: Int, visibilitySM: Float): String {
         return when {
             (ceiling < 500 || visibilitySM < 1.0) -> "LIFR"
             (ceiling < 1000 || visibilitySM < 3.0) -> "IFR"

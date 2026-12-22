@@ -84,16 +84,9 @@ private fun StationReportRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (metar != null) {
-            val tint = flightCategoryTint(metar.flightCategory)
             val stale = isStaleObservation(metar.observationTime, liveTimeMillis())
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(shape = CircleShape, color = tint.copy(alpha = 0.13f), contentColor = tint) {
-                    Text(
-                        FlightCategory.of(metar.flightCategory).label,
-                        Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    )
-                }
+                FlightCategoryBadge(FlightCategory.of(metar.flightCategory))
                 if (stale || report.saved) {
                     Text(
                         if (stale) "Stale" else "Saved", style = MaterialTheme.typography.labelMedium,
@@ -103,5 +96,16 @@ private fun StationReportRow(
             }
         }
         if (station != null) StationContact(station, dial, grouped = true)
+    }
+}
+
+@Composable
+internal fun FlightCategoryBadge(category: FlightCategory) {
+    val tint = flightCategoryTint(category.name)
+    Surface(shape = CircleShape, color = tint.copy(alpha = 0.13f), contentColor = tint) {
+        Text(
+            category.label, Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+        )
     }
 }

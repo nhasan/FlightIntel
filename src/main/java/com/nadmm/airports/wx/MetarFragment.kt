@@ -19,14 +19,9 @@
 
 package com.nadmm.airports.wx
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -43,26 +38,15 @@ class MetarFragment : FragmentBase() {
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ) = composeView {
         val state by model.state.collectAsStateWithLifecycle()
-        MetarScreen(model.id, state, localTime, model::refresh, ::copyReport, ::shareReport)
+        MetarScreen(
+            model.id, state, localTime, model::refresh,
+            copy = { copyReport("METAR", it) }, share = { shareReport("METAR", it) },
+        )
     }
 
     override fun onResume() {
         super.onResume()
         localTime = activityBase.prefShowLocalTime
         model.checkForUpdates()
-    }
-
-    @Suppress("UsePropertyAccessSyntax")
-    private fun copyReport(text: String) {
-        requireContext().getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newPlainText("METAR", text))
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(requireContext(), "METAR copied", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun shareReport(text: String) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        startActivity(Intent.createChooser(send, "Share METAR"))
     }
 }

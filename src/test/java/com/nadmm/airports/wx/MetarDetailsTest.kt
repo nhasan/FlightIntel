@@ -75,6 +75,16 @@ class MetarDetailsTest {
         assertTrue(details.value("Pressure altitude")!!.endsWith(" ft"))
     }
 
+    @Test fun weatherLabelAppearsOnlyOnTheFirstVisibleEntry() {
+        val conditions = mutableListOf(WxSymbol("BR", 0, " "))
+        WxSymbol.parseWxSymbols(conditions, "-RA BR")
+        val fields = MetarDetails(Metar(wxList = conditions), null).overview
+        assertEquals(listOf("Weather", null), fields.map { it.label })
+        assertEquals(listOf("Light rain", "Mist"), fields.map { it.value })
+        assertEquals(listOf(R.drawable.l_ra, R.drawable.br), fields.map { it.icon })
+        assertTrue(fields.last().continuation)
+    }
+
     @Test fun publishedBodyAndHourlyRemarkStayDistinctEvenWhenTheFeedHasTenths() {
         val raw = "METAR KTTN 212353Z 27005KT 10SM CLR 08/M11 A2995 RMK AO2 SLP139 T00831106 10128 20078"
         val report = sample.copy(rawText = raw, tempCelsius = 8.3f, dewpointCelsius = -10.6f)
@@ -182,9 +192,9 @@ class MetarDetailsTest {
     @Test fun calmAndVariableWindsHaveNoDirectionalBarb() {
         fun wind(dir: Int, speed: Int) =
             MetarDetails(Metar(windSpeedKnots = speed, windDirDegrees = dir), null).overview.single()
-        assertEquals(MetarField("Wind", "Calm"), wind(0, 0))
-        assertEquals(MetarField("Wind", "Variable at 5 kt"), wind(0, 5))
-        assertEquals(MetarField("Wind", "5 kt"), wind(Int.MAX_VALUE, 5))
+        assertEquals(ReportField("Wind", "Calm"), wind(0, 0))
+        assertEquals(ReportField("Wind", "Variable at 5 kt"), wind(0, 5))
+        assertEquals(ReportField("Wind", "5 kt"), wind(Int.MAX_VALUE, 5))
     }
 
     @Test fun remarksUseReportTimeForAnAbbreviatedPeakAndAppearOnlyOnce() {

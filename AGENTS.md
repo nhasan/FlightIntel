@@ -159,6 +159,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   favorites. Put the METAR flight category chip at the left of the contact
   row. Group the available frequencies next to the tappable phone number
   on the right. Keep the phone right-aligned even without a frequency.
+- Show **Weather** once in the METAR overview and once per TAF forecast
+  group. Keep additional conditions and their icons right-aligned below
+  the first reading in report order.
 - In **METAR**, show the decoded overview first, with the observation date,
   time and live age. Honor the local or UTC display preference for both
   the observation and the separate fetch time. Start **Raw METAR**
@@ -177,6 +180,26 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Individual stations can fetch on mobile data. Pull to refresh just this
   station. Keep the last valid report on failure with a warning and retry.
   Never pass a saved fallback to Airport Details for runway winds.
+- In **TAF**, keep the header and its observed category tied to the
+  selected station. When it does not issue a TAF, identify the nearest
+  issuer within 25 NM and show its distance from the selected station.
+  Honor the time zone preference for all decoded times.
+- Use the same forecast periods for the proportional flight category
+  timeline and cards. Keep TEMPO and PROB windows separate from prevailing
+  conditions and each other. Show BECMG completion times. If FM and
+  BECMG begin together, show both groups on the same card. Update the
+  current period and countdown every minute. A timeline tap jumps to
+  its card, opening **Earlier periods** for a past forecast.
+- Use **From** and **30% probability** (with the published percentage)
+  on decoded TAF cards. Keep FM and PROB codes in the raw report.
+  Show **In** and the time remaining until each upcoming period begins,
+  once per card. Update every minute.
+  At the start switch to **Now** or **In window**. Omit timing on past cards.
+- Keep the entire TAF in the 30-minute cache. Preserve the last valid
+  forecast and fetch time on a failed refresh. Label saved and expired
+  forecasts separately. Share the METAR card and raw report controls.
+  Start **Raw TAF** collapsed and format change groups only for display.
+  **Copy** and **Share** always use the original report.
 
 ## D-ATIS
 
