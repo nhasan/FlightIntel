@@ -101,7 +101,7 @@ internal fun TfrDetailScreen(
             }
             itemsIndexed(tfr.areas, key = { index, _ -> "area-$index" }) { index, area ->
                 val areaSchedules = remember(tfr, area) { tfr.schedules(area) }
-                AreaCard(activity, area, index, areaSchedules, now, showCountdown = schedules.size > 1)
+                AreaCard(activity, area, index, areaSchedules, now)
             }
         }
         if (metadata.isNotEmpty()) item("information") {
@@ -250,7 +250,6 @@ private fun ScheduleFields(activity: ActivityBase, schedules: List<TfrSchedule>,
 @Composable
 private fun AreaCard(
     activity: ActivityBase, area: TfrArea, index: Int, schedules: List<TfrSchedule>, now: Long,
-    showCountdown: Boolean,
 ) {
     val timing = schedules.timingAt(now)
     val name = area.name?.takeIf { it.isNotBlank() } ?: "Area ${index + 1}"
@@ -264,7 +263,7 @@ private fun AreaCard(
                 itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 StatusBadge(timing.status, compact = true)
-                if (showCountdown) CountdownBadge(timing, now, compact = true)
+                CountdownBadge(timing, now, compact = true)
                 singleCircle?.radius?.let {
                     Text("${TfrAreaFormat.formatNm(it)} radius", color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.titleSmall)

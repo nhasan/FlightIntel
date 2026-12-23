@@ -583,7 +583,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   and identical across all parts, including line-wrapped headings.
   Keep uncertain wording intact.
 - Give each affected area its own card with its altitude, effective dates
-  and all applicable windows.
+  and all applicable windows. Show **Starts in** or **Ends in** beside
+  each area's status using its own schedule and the same countdown rules
+  as the summary, even for a single area or a shared schedule.
   Keep circle centers, radii and exclusions visible when boundary details
   are collapsed. Preserve point and arc order and close each polygon once.
 - Start **Original TFR text** collapsed. Keep the full text selectable
