@@ -1,6 +1,8 @@
 package com.nadmm.airports.tfr
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType.AGL
 import com.nadmm.airports.tfr.TfrList.AltitudeType.MSL
@@ -18,6 +20,56 @@ import kotlin.math.sin
 class TfrMapLabelsTest {
     private val lat0 = 38.85
     private val lon0 = -77.04
+
+    // Measured at the default landscape zoom with 115% text.
+    private val landscape = Rect(31.5f, 31.5f, 2250.5f, 491.5f)
+    private val title = Rect(31.5f, 31.5f, 747.5f, 234.5f)
+
+    private fun area(x: Int, y: Int, width: Int, height: Int = 101) =
+        Rect(Offset(x - width / 2f, y - height / 2f), Size(width.toFloat(), height.toFloat()))
+
+    @Test
+    fun mayportLandscapeKeepsBothSidesInGeographicOrder() {
+        val areas = listOf(
+            area(1185, 246, 332), area(1117, 294, 289),
+            area(1072, 353, 312), area(1087, 319, 312),
+        )
+        val boxes = requireNotNull(TfrMapLabels.sideLabels(areas, title.copy(right = 572.5f), landscape, 31.5f))
+        val [b, a, c, d] = boxes
+        assertTrue(b.bottom < a.top && d.bottom < c.top)
+        for (i in areas.indices) {
+            val route = TfrMapLabels.leaderBounds(areas[i].center, boxes[i], 8f)
+            assertTrue(boxes.indices.none { it != i && boxes[it].overlaps(route) })
+        }
+        val longerTitle = requireNotNull(TfrMapLabels.sideLabels(areas, title, landscape, 31.5f))
+        assertTrue(longerTitle.all { !it.overlaps(title) })
+    }
+
+    @Test
+    fun clearLandscapeFitsSharedScheduleAndKeepsAnchorsBetweenColumns() {
+        val areas = listOf(
+            area(1150, 274, 222), area(1112, 226, 320),
+            area(1168, 213, 716, 305), area(1118, 381, 320),
+        )
+        val boxes = requireNotNull(TfrMapLabels.sideLabels(areas, title, landscape, 31.5f))
+        for ([i, box] in boxes.withIndex()) {
+            assertEquals(areas[i].size, box.size)
+            assertTrue(box.intersect(landscape) == box)
+            assertFalse(box.overlaps(title))
+            assertTrue(boxes.indices.none { it != i && boxes[it].overlaps(box) })
+            assertTrue(box.right < 1112 || box.left > 1168)
+        }
+        assertNull(TfrMapLabels.sideLabels(areas, title, landscape.copy(bottom = 350f), 31.5f))
+    }
+
+    @Test
+    fun skipColumnsForSeparatedOrPannedAreas() {
+        val left = area(200, 300, 100)
+        val right = area(900, 300, 100)
+        val outside = area(-10, 300, 400)
+        assertNull(TfrMapLabels.sideLabels(listOf(left, right), title, landscape, 31.5f))
+        assertNull(TfrMapLabels.sideLabels(listOf(left, outside), title, landscape, 31.5f))
+    }
 
     @Test
     fun mayportAtDefaultZoomKeepsAreaDLeaderClearOfAreaC() {

@@ -552,7 +552,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   and schedule, with no popup. Keep separate labels for areas that share
   an outline. Connect displaced labels to their area with a leader line.
   Prefer on-screen positions with a clear line to the area and keep
-  later labels clear of earlier leader lines.
+  later labels clear of earlier leader lines. On wide detail maps, use
+  the space to the left for the title when it fits. When area labels
+  overlap, place them in geographic order on either side of the areas
+  if both columns fit clear of the title, scale and attribution.
   Use schedule links before filtering geometry. Without links,
   use feed order only for matching area and outline counts. Leave area
   names off the nationwide and nearby overview maps.

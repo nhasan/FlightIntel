@@ -67,6 +67,50 @@ object TfrMapLabels {
         return Rect(min(x, anchor.x), min(y, anchor.y), max(x, anchor.x), max(y, anchor.y)).inflate(gap)
     }
 
+    /**
+     * A short map can put several anchors inside the first label. Keep the whole
+     * cluster clear by placing two columns outside it, in the anchors' vertical
+     * order. Return null when the usual placement is preferable or space runs out.
+     */
+    internal fun sideLabels(
+        desired: List<Rect>, title: Rect?, available: Rect, gap: Float,
+    ): List<Rect>? {
+        if (desired.size < 2 || desired.any { it.center !in available }) return null
+        val crowded = desired.indices.any { i ->
+            (0 until i).any { j -> desired[i].overlaps(desired[j]) }
+        }
+        if (!crowded) return null
+
+        val order = desired.indices.sortedBy { desired[it].center.x }
+        val split = (order.size + 1) / 2
+        val result = desired.toMutableList()
+        fun column(indices: List<Int>, edge: Float, left: Boolean): Boolean {
+            val rows = indices.sortedBy { desired[it].center.y }
+            val width = rows.maxOf { desired[it].width }
+            val start = if (left) edge - width else edge
+            if (start < available.left || start + width > available.right) return false
+            val top = if (title != null && start < title.right && start + width > title.left) {
+                max(available.top, title.bottom)
+            } else available.top
+            val height = rows.fold(-gap) { sum, i -> sum + desired[i].height + gap }
+            val lastTop = available.bottom - height
+            if (lastTop < top) return false
+            val center = (desired[rows.first()].center.y + desired[rows.last()].center.y) / 2
+            var y = (center - height / 2).coerceIn(top, lastTop)
+            for (i in rows) {
+                val label = desired[i]
+                val x = if (left) edge - label.width else edge
+                val box = Rect(x, y, x + label.width, y + label.height)
+                result[i] = box
+                y = box.bottom + gap
+            }
+            return true
+        }
+        if (!column(order.take(split), desired[order.first()].center.x - gap, true)) return null
+        if (!column(order.drop(split), desired[order.last()].center.x + gap, false)) return null
+        return result
+    }
+
     /** In screen pixels, try the gaps between earlier labels before moving past a whole stack. */
     internal fun placeLabel(
         desired: Rect, occupied: List<Rect>, width: Int, height: Int, gap: Float,
@@ -133,7 +177,7 @@ object TfrMapLabels {
             // Smaller areas inside this one cover part of it, as with
             // concentric circles, so label the part that is left
             val holes = groups.map { it[0] }.filter { it !== outline && outline.encloses(it) }
-            val (x, y) = labelPoint(outline, holes)
+            val [x, y] = labelPoint(outline, holes)
             Label(y, x / scale, group.map { it.shape })
         }
     }
