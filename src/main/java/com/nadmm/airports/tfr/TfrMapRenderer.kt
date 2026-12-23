@@ -191,9 +191,23 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
 
         override fun draw(canvas: Canvas, projection: Projection) {
             occupied.clear()
-            title?.place(projection, occupied)
-            for (label in labels) {
-                label.place(projection, occupied)
+            val width = projection.width.toFloat()
+            val height = projection.height.toFloat()
+            val wide = width > height
+            val margin = TITLE_MARGIN_DP * density
+            title?.let {
+                val x = if (wide && it.width + 2 * margin <= width / 2) margin else (width - it.width) / 2
+                it.bounds = Rect(x, margin, x + it.width, margin + it.height)
+                occupied.add(it.bounds)
+            }
+            for (label in labels) label.project(projection)
+            val columns = if (wide && labels.size > 1) {
+                val halo = LABEL_HALO_DP * density
+                val available = Rect(margin, margin, width - margin, height - SCALE_MARGIN_DP * density - halo)
+                TfrMapLabels.sideLabels(labels.map { it.bounds }, title?.bounds?.inflate(halo), available, margin)
+            } else null
+            labels.forEachIndexed { index, label ->
+                if (columns != null) label.bounds = columns[index] else label.place(projection, occupied)
                 label.drawLeader(canvas)
             }
             title?.draw(canvas)
@@ -269,6 +283,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         private const val LABEL_TEXT_SP = 14f
         private const val LABEL_HALO_DP = 3f
         private const val TITLE_MARGIN_DP = 12f
+        private const val SCALE_MARGIN_DP = 36f
         // Name, type, altitudes and times, smaller than the NOTAM id
         private const val SMALL_SCALE = 0.85f
 
@@ -321,7 +336,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
 
     /**
      * Draws text with a halo for contrast with the tiles: centered on [position]
-     * when given, so it moves with the map, or else fixed at the top center.
+     * when given, so it moves with the map, or else fixed at the top.
      */
     private class MapLabel(
         text: CharSequence,
@@ -329,7 +344,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         textColor: Int,
         private val position: GeoPoint? = null
     ) {
-        private var bounds = Rect.Zero
+        var bounds = Rect.Zero
         private val fillLayout: StaticLayout
         private val haloLayout: StaticLayout
         private val point = Point()
@@ -339,6 +354,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             strokeCap = Paint.Cap.ROUND
         }
 
+        val width get() = fillLayout.width
         val height get() = fillLayout.height
 
         init {
@@ -366,19 +382,16 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
                 .build()
 
+        fun project(projection: Projection) {
+            projection.toPixels(checkNotNull(position), point)
+            val x = point.x - width / 2f
+            val y = point.y - height / 2f
+            bounds = Rect(x, y, x + width, y + height)
+        }
+
         fun place(projection: Projection, occupied: MutableList<Rect>) {
-            val x: Float
-            val y: Float
-            if (position != null) {
-                projection.toPixels(position, point)
-                x = point.x - fillLayout.width / 2f
-                y = point.y - fillLayout.height / 2f
-            } else {
-                x = (projection.width - fillLayout.width) / 2f
-                y = TITLE_MARGIN_DP * metrics.density
-            }
             val gap = LABEL_HALO_DP * metrics.density
-            val desired = Rect(x, y, x + fillLayout.width, y + height)
+            val desired = bounds
             bounds = TfrMapLabels.placeLabel(desired, occupied, projection.width, projection.height, gap)
             occupied.add(bounds)
             if (desired.center !in bounds) {
