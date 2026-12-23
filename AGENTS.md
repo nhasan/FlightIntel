@@ -548,17 +548,30 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   as NOTAMs for **Ends in** when the current uninterrupted interval ends
   in less than 30 days. Show a known end even when the start is missing.
 - Expand **Operating restrictions** by default. Keep the published general
-  restriction and show the FAA's instructions in order. If the instructions
-  are missing or blank, decode the notice with `NotamPlainLanguage.decode`
-  even when a general restriction is present. In this fallback only, omit
+  restriction, decoded instructions and all following text, including
+  response agencies and contacts. Expand **AUTH** to **Authorized**,
+  **EMERG** to **Emergency**, **TEL** to **Telephone** and **CDN FAC**
+  to **Coordination Facility**. Omit repeated area descriptions only
+  when the coordinates match **Affected areas** and the first instruction
+  confirms the boundary. Without separate instructions, accept a matching
+  surface circle with a clear radius and altitude. Keep the hazard reason
+  once when omitting the standard 91.137 introduction. In a rule with an
+  equivalent published fix, keep the fix and all limits. Preserve coordinates
+  without area cards. Omit the trailing UTC validity range from the
+  decoded text only when it matches **Effective**. Preserve other time
+  ranges and warnings. Keep the full notice searchable and retain the
+  decoded body when the boundary is unclear. Keep additional instructions
+  in published order without repeating those in the notice body. Use
+  `NotamPlainLanguage.decode` for the notice. In the decoded view only, omit
   the matching leading `!FDC` number and the opening heading through
   `...` when present. Preserve later references, state codes in headings,
   acronyms in parentheses and website addresses.
-- In the decoded fallback, separate section headings, numbered or lettered
+- In the decoded notice, separate section headings, numbered or lettered
   items and long paragraphs. Preserve published labels and citations. Join
   multipart notices only when the ID, center, order, totals, end markers and
   validity times agree. Remove a repeated subject only when it is recognized
-  and identical across all parts. Keep uncertain wording intact.
+  and identical across all parts, including line-wrapped headings.
+  Keep uncertain wording intact.
 - Give each affected area its own card with its altitude, effective dates
   and all applicable windows.
   Keep circle centers, radii and exclusions visible when boundary details

@@ -147,6 +147,8 @@ class TfrList : Serializable {
 
         internal var decodedText: String? = null
             private set
+        internal var additionalInstructions: List<String> = emptyList()
+            private set
 
         // Details receive the decoded notice through the intent, but never need the search index.
         @Transient private var searchIndex: String? = null
@@ -154,7 +156,9 @@ class TfrList : Serializable {
 
         /** Called once after the parser has populated all published fields. */
         internal fun prepareText() {
-            decodedText = text.noticeText()?.decodeNotice(notamId)
+            val body = text.noticeText()?.noticeBody(notamId)
+            decodedText = body?.decodeNotice()
+            additionalInstructions = findAdditionalInstructions(body)
             searchIndex = buildSearchText()
         }
 

@@ -4,10 +4,12 @@ import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrAreaPart
 import com.nadmm.airports.tfr.TfrList.TfrVertex
 import com.nadmm.airports.tfr.TfrList.TfrVertexType
+import java.time.Instant
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TfrDetailFormatTest {
@@ -141,18 +143,95 @@ class TfrDetailFormatTest {
         assertEquals("ZAB AZ,NM,TX..AIRSPACE WITHIN 5 NAUTICAL MILES", TfrDetailText(tfr).decoded)
     }
 
-    @Test fun structuredInstructionsStayInOrderAndSuppressTheDecodedFallback() {
+    @Test fun anchorageRestrictionsStartAtTheReliefInstructionAndKeepTheCoordinationContact() {
+        val tfr = Tfr().apply {
+            notamId = "6/4971"
+            activeTime = Instant.parse("2026-12-23T16:00:00Z").toEpochMilli()
+            expireTime = Instant.parse("2026-12-23T19:00:00Z").toEpochMilli()
+            val points = arrayListOf(
+                TfrVertex(TfrVertexType.POINT, 60.95722, -149.11917),
+                TfrVertex(TfrVertexType.POINT, 60.97833, -149.08222),
+                TfrVertex(TfrVertexType.POINT, 60.96111, -149.04694),
+                TfrVertex(TfrVertexType.POINT, 60.94278, -149.09472),
+            )
+            areas += TfrList.TfrArea(null, null, null, activeTime, expireTime, null, null,
+                arrayListOf(TfrAreaPart(false, points)))
+            restriction = "No pilots may operate an aircraft in the areas covered by this NOTAM (except as described)."
+            instructions += "ONLY RELIEF ACFT OPS ARE AUTH IN THE AIRSPACE"
+            text = "!FDC 6/4971 ZAN AK..AIRSPACE ANCHORAGE, AK..TEMPORARY FLIGHT RESTRICTIONS " +
+                "PURSUANT TO 14 CFR SECTION 91.137(A)(1), AVALANCHE CONTROL, WI AN AREA DEFINED AS " +
+                "605726N1490709W (TED099028) TO 605842N1490456W (TED096028) TO 605740N1490249W (TED097029) " +
+                "TO 605634N1490541W (TED100029) TO POINT OF ORIGIN SFC-6000FT. " +
+                "ONLY RELIEF ACFT OPS ARE AUTH IN THE AIRSPACE. ALYESKA RESORT AVALANCHE CONTROL IS IN " +
+                "CHARGE OF ON SCENE EMERG RESPONSE ACTIVITY. ANCHORAGE /ZAN/ ARTCC TEL 907-269-1103 " +
+                "IS THE FAA CDN FAC. 2612231600-2612231900"
+            prepareText()
+        }
+        (val restrictions, val original, val decoded) = TfrDetailText(tfr)
+        assertEquals(tfr.text, original)
+        assertEquals(listOf(tfr.restriction), restrictions)
+        assertEquals(
+            "ONLY RELIEF AIRCRAFT OPERATIONS ARE AUTHORIZED IN THE AIRSPACE. ALYESKA RESORT AVALANCHE CONTROL " +
+                "IS IN CHARGE OF ON SCENE EMERGENCY RESPONSE ACTIVITY. ANCHORAGE /ZAN/ ARTCC TELEPHONE 907-269-1103 " +
+                "IS THE FAA COORDINATION FACILITY.",
+            decoded,
+        )
+        assertTrue("within an area defined as 605726n1490709w" in tfr.searchText)
+        assertTrue("operations are authorized" in tfr.searchText)
+        assertTrue("emergency response" in tfr.searchText)
+        assertTrue("telephone 907-269-1103" in tfr.searchText)
+        assertTrue("tel 907-269-1103" in tfr.searchText)
+        assertTrue("faa coordination facility" in tfr.searchText)
+        assertTrue("faa cdn fac" in tfr.searchText)
+        assertTrue("2612231600-2612231900" in tfr.searchText)
+    }
+
+    @Test fun onlyTheTrailingRangeAlreadyShownInEffectiveIsRemoved() {
+        val range = "2612231600-2612231900"
+        val tfr = Tfr().apply {
+            activeTime = Instant.parse("2026-12-23T16:00:00Z").toEpochMilli()
+            expireTime = Instant.parse("2026-12-23T19:00:00Z").toEpochMilli()
+            text = "SEE $range FOR DETAILS.\n$range"
+            prepareText()
+        }
+        assertEquals("SEE $range FOR DETAILS.", TfrDetailText(tfr).decoded)
+        tfr.expireTime += 1.minutes.inWholeMilliseconds
+        assertEquals(tfr.text, TfrDetailText(tfr).decoded)
+        tfr.expireTime = Long.MAX_VALUE
+        assertEquals(tfr.text, TfrDetailText(tfr).decoded)
+        tfr.text = "REMAIN CLEAR. 2612231600-PERM"
+        tfr.prepareText()
+        assertEquals("REMAIN CLEAR.", TfrDetailText(tfr).decoded)
+        tfr.activeTime = Long.MAX_VALUE
+        assertEquals("REMAIN CLEAR. 2612231600-PERMANENT", TfrDetailText(tfr).decoded)
+    }
+
+    @Test fun additionalInstructionsStayInOrderAlongsideTheDecodedNotice() {
         val tfr = Tfr().apply {
             restriction = "Restriction"
-            instructions.addAll(listOf("First\\nline", " ", "Second"))
+            instructions.addAll(listOf("First\\nline", " ", "ACFT\\n WI 5NM", "Second", "ACFT WI 5"))
             text = "ACFT WI 5NM"
             prepareText()
         }
         (val restrictions, val original, val decoded) = TfrDetailText(tfr)
-        assertEquals(listOf("Restriction", "First\nline", "Second"), restrictions)
+        assertEquals(listOf("Restriction", "First\nline", "Second", "ACFT WI 5"), restrictions)
         assertEquals("AIRCRAFT WITHIN 5NM", tfr.decodedText)
-        assertNull(decoded)
+        assertEquals(tfr.decodedText, decoded)
         assertEquals("ACFT WI 5NM", original)
+    }
+
+    @Test fun instructionsRemainWhenTheNoticeHasNoBody() {
+        val tfr = Tfr().apply {
+            notamId = "6/3083"
+            instructions += "ACFT MUST REMAIN CLEAR"
+        }
+        for (notice in listOf(null, " ", "!FDC 6/3083 FDC AIRSPACE NOTICE...")) {
+            tfr.text = notice
+            tfr.prepareText()
+            (val restrictions, val decoded) = TfrDetailText(tfr)
+            assertEquals(tfr.instructions, restrictions)
+            assertNull(decoded)
+        }
     }
 
     @Test fun blankInstructionsUseTheNoticeEvenWithoutAGeneralRestriction() {
