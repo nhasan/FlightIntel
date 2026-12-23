@@ -35,7 +35,28 @@ object TfrMapLabels {
      * A label position. [shapes] are the areas it describes: more than one when
      * areas share an outline and differ only in altitude.
      */
-    class Label(val latitude: Double, val longitude: Double, val shapes: List<TfrShape>)
+    class Label(val latitude: Double, val longitude: Double, val shapes: List<TfrShape>) {
+        /** Stack shared outlines highest first. Even identical limits can have different area times. */
+        internal fun sections(
+            statuses: Map<TfrShape, TfrStatus>,
+            times: (TfrShape) -> List<String>,
+        ): List<Section> {
+            val mixed = shapes.map { statuses.getValue(it) }.distinct().size > 1
+            return shapes.sortedWith(compareByDescending<TfrShape> {
+                it.maxAltitude?.feet ?: it.minAltitude?.feet ?: 0
+            }.thenBy { it.activeTime ?: 0L })
+                .groupBy { Triple(it.areaLabel, formatAltitudeRange(it), statuses.getValue(it)) }
+                .map { [key, group] ->
+                    val [name, altitude, status] = key
+                    val limits = if (mixed || status == TfrStatus.EXPIRED) {
+                        listOfNotNull(status.label, altitude).joinToString(" · ")
+                    } else altitude
+                    Section(name, listOfNotNull(limits) + group.flatMap(times).distinct())
+                }
+        }
+    }
+
+    internal data class Section(val name: String?, val lines: List<String>)
 
     private const val GRID_SIZE = 24
     private const val REFINE_STEPS = 3

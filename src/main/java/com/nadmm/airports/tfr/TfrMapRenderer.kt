@@ -191,8 +191,13 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
 
         override fun draw(canvas: Canvas, projection: Projection) {
             occupied.clear()
-            title?.let { occupied.add(it.draw(canvas, projection, emptyList())) }
-            for (label in labels) occupied.add(label.draw(canvas, projection, occupied))
+            title?.let { occupied.add(it.place(projection, emptyList())) }
+            for (label in labels) {
+                occupied.add(label.place(projection, occupied))
+                label.drawLeader(canvas)
+            }
+            title?.draw(canvas)
+            for (label in labels) label.draw(canvas)
         }
     }
 
@@ -283,34 +288,16 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             return text.takeIf { it.isNotEmpty() }
         }
 
-        /**
-         * The altitudes of the areas under a label, each followed by the times
-         * [times] gives for its areas. Areas sharing an outline are stacked, so
-         * the highest come first, and areas at the same altitudes but different
-         * times share the altitude line.
-         */
         private fun areaText(
             label: TfrMapLabels.Label,
             statuses: Map<TfrShape, TfrStatus>,
             times: (TfrShape) -> List<String>,
         ): CharSequence? {
             val text = SpannableStringBuilder()
-            val mixed = label.shapes.map { statuses.getValue(it) }.distinct().size > 1
-            label.shapes
-                .sortedWith(compareByDescending<TfrShape> {
-                    it.maxAltitude?.feet ?: it.minAltitude?.feet ?: 0
-                }.thenBy { it.activeTime ?: 0L })
-                .groupBy { TfrMapLabels.formatAltitudeRange(it) to statuses.getValue(it) }
-                .forEach { [key, shapes] ->
-                    val [altitude, status] = key
-                    val header = if (mixed || status == TfrStatus.EXPIRED) {
-                        listOfNotNull(status.label, altitude).joinToString(" · ")
-                    } else altitude
-                    header?.let { text.appendLine(it, RelativeSizeSpan(SMALL_SCALE)) }
-                    shapes.flatMap(times).distinct().forEach {
-                        text.appendLine(it, RelativeSizeSpan(SMALL_SCALE))
-                    }
-                }
+            for (section in label.sections(statuses, times)) {
+                section.name?.let { text.appendLine(it, StyleSpan(Typeface.BOLD)) }
+                for (line in section.lines) text.appendLine(line, RelativeSizeSpan(SMALL_SCALE))
+            }
             return text.takeIf { it.isNotEmpty() }
         }
 
@@ -346,6 +333,11 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         private val fillLayout: StaticLayout
         private val haloLayout: StaticLayout
         private val point = Point()
+        private val leader = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor
+            strokeWidth = metrics.density * 1.5f
+            strokeCap = Paint.Cap.ROUND
+        }
 
         val height get() = fillLayout.height
 
@@ -374,7 +366,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
                 .build()
 
-        fun draw(canvas: Canvas, projection: Projection, occupied: List<RectF>): RectF {
+        fun place(projection: Projection, occupied: List<RectF>): RectF {
             val x: Float
             val y: Float
             if (position != null) {
@@ -391,21 +383,57 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             if (occupied.any { RectF.intersects(it, bounds) }) {
                 var above = y
                 var below = y
-                // Each pass clears at least one more obstruction in either direction.
+                var left = x
+                var right = x
+                val width = bounds.width()
+                // Each pass clears at least one more obstruction in each direction.
                 repeat(occupied.size) {
                     for (box in occupied) {
-                        if (box.right <= bounds.left || box.left >= bounds.right) continue
-                        if (above < box.bottom && above + height > box.top) above = box.top - height - gap
-                        if (below < box.bottom && below + height > box.top) below = box.bottom + gap
+                        if (box.right > bounds.left && box.left < bounds.right) {
+                            if (above < box.bottom && above + height > box.top) above = box.top - height - gap
+                            if (below < box.bottom && below + height > box.top) below = box.bottom + gap
+                        }
+                        if (box.bottom > bounds.top && box.top < bounds.bottom) {
+                            if (left < box.right && left + width > box.left) left = box.left - width - gap
+                            if (right < box.right && right + width > box.left) right = box.right + gap
+                        }
                     }
                 }
-                bounds.offsetTo(x, if (above >= 0 && y - above <= below - y) above else below)
+                val top = if (above >= 0 && (y - above <= below - y || below + height > projection.height)) above else below
+                val side = if (left >= 0 && (x - left <= right - x || right + width > projection.width)) left else right
+                if (side >= 0 && side + width <= projection.width &&
+                    kotlin.math.abs(x - side) - width / 2 < kotlin.math.abs(y - top) - height / 2f) {
+                    bounds.offsetTo(side, y)
+                } else {
+                    bounds.offsetTo(x, top)
+                }
             }
+            return bounds
+        }
+
+        // A displaced label can land over a different area. Point back to its own outline.
+        fun drawLeader(canvas: Canvas) {
+            val x = point.x.toFloat()
+            val y = point.y.toFloat()
+            if (bounds.contains(x, y)) return
+            val endX = x.coerceIn(bounds.left, bounds.right)
+            val endY = y.coerceIn(bounds.top, bounds.bottom)
+            val color = leader.color
+            leader.color = Color.WHITE
+            leader.strokeWidth = 3.5f * metrics.density
+            canvas.drawLine(x, y, endX, endY, leader)
+            canvas.drawCircle(x, y, 4f * metrics.density, leader)
+            leader.color = color
+            leader.strokeWidth = 1.5f * metrics.density
+            canvas.drawLine(x, y, endX, endY, leader)
+            canvas.drawCircle(x, y, 3f * metrics.density, leader)
+        }
+
+        fun draw(canvas: Canvas) {
             canvas.withTranslation(bounds.left, bounds.top) {
                 haloLayout.draw(this)
                 fillLayout.draw(this)
             }
-            return bounds
         }
     }
 }
