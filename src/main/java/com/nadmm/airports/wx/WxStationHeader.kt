@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.wx.metar.StationReport
+import com.nadmm.airports.wx.taf.TafStation
+import com.nadmm.airports.wx.utils.isStaleObservation
 
 /** The reporting station, including its own observed category and contacts. */
 @Composable

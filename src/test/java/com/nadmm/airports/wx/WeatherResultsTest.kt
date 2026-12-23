@@ -19,6 +19,8 @@
 
 package com.nadmm.airports.wx
 
+import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.StationReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

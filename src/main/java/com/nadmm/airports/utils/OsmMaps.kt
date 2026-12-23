@@ -73,8 +73,8 @@ object OsmMaps {
     }
 
     /**
-     * Sets up a map shown as a page of a ViewPager2. Call [MapView.onDetach]
-     * from the fragment's onDestroyView.
+     * Sets up a map that can survive tab changes. Call [MapView.onDetach]
+     * when the map's owner is destroyed.
      */
     @SuppressLint("ClickableViewAccessibility")
     fun setUp(map: MapView) {

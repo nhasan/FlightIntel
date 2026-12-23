@@ -85,13 +85,13 @@ import com.nadmm.airports.utils.ServiceStarter
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.utils.UiUtils
-import com.nadmm.airports.utils.WxUtils
-import com.nadmm.airports.wx.Metar
-import com.nadmm.airports.wx.MetarService
 import com.nadmm.airports.wx.NearbyWxActivity
-import com.nadmm.airports.wx.NearbyWxCursor
 import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.WxDetailActivity
+import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.MetarService
+import com.nadmm.airports.wx.utils.NearbyWxCursor
+import com.nadmm.airports.wx.utils.WxUtils
 import java.time.DateTimeException
 import java.time.Instant
 import java.time.ZoneId

@@ -25,6 +25,11 @@ import android.location.Location
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.wx.metar.MetarRepository
+import com.nadmm.airports.wx.metar.StationReport
+import com.nadmm.airports.wx.utils.NearbyWxCursor
+import com.nadmm.airports.wx.utils.favoriteWeatherStations
+import com.nadmm.airports.wx.utils.weatherStations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

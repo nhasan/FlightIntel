@@ -25,7 +25,7 @@ import com.nadmm.airports.ui.NumberKeys.SignedDecimal
 import com.nadmm.airports.ui.NumberKeys.SignedWhole
 import com.nadmm.airports.ui.NumberKeys.Whole
 import com.nadmm.airports.utils.GeoUtils
-import com.nadmm.airports.utils.WxUtils
+import com.nadmm.airports.wx.utils.WxUtils
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2

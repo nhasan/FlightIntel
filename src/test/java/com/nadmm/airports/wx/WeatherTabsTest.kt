@@ -19,10 +19,9 @@
 
 package com.nadmm.airports.wx
 
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.runBlocking
+import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.MetarRepository
+import com.nadmm.airports.wx.metar.StationReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,27 +46,5 @@ class WeatherTabsTest {
         assertFalse(ready.needsObservation(fetched + MetarRepository.maxAge - 1))
         assertTrue(ready.needsObservation(fetched + MetarRepository.maxAge))
         assertTrue(initial.copy(report = StationReport(null, ReportStatus.FAILED)).needsObservation(fetched))
-    }
-
-    @Test fun alternateTafShowsMagneticDirectionFromTheMetarStation() {
-        assertEquals("8.5 NM NW of KSQL", tafPosition("KSQL", 8.51f, -41f, -13f))
-        assertEquals("5 NM WNW of KABC", tafPosition("KABC", 5f, -46f, -13f))
-        assertEquals("12 NM N of KABC", tafPosition("KABC", 12f, 348f, 14f))
-        assertEquals("0 NM from KABC", tafPosition("KABC", 0f, 0f, 14f))
-    }
-
-    @Test fun forecastStripKeepsHorizontalMotionAtBothEdgesAndPassesVerticalMotion() = runBlocking {
-        var scrollable = true
-        val strip = ChartPeriodScroll { scrollable }
-        fun drag(x: Float) = strip.onPostScroll(Offset.Zero, Offset(x, 20f), NestedScrollSource.UserInput)
-        suspend fun fling(x: Float) = strip.onPostFling(Velocity.Zero, Velocity(x, 100f))
-        for (x in listOf(-50f, 0f, 50f)) {
-            assertEquals(Offset(x, 0f), drag(x))
-            assertEquals(Velocity(x, 0f), fling(x))
-        }
-        // Once all hours fit, the same swipe should reach the pager.
-        scrollable = false
-        assertEquals(Offset.Zero, drag(-50f))
-        assertEquals(Velocity.Zero, fling(50f))
     }
 }

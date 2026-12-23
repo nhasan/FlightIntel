@@ -51,7 +51,12 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.utils.GeoUtils
-import com.nadmm.airports.utils.WxUtils
+import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.utils.WxUtils
+import com.nadmm.airports.wx.utils.conditionSummary
+import com.nadmm.airports.wx.utils.isStaleObservation
+import com.nadmm.airports.wx.utils.measurementsSummary
+import com.nadmm.airports.wx.utils.observationAge
 
 @Composable
 internal fun WeatherStationCard(
