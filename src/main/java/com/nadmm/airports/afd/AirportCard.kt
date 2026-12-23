@@ -78,24 +78,9 @@ internal fun AirportCard(
 private fun AirportHeading(airport: AirportListDataModel, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val codeColor = when (airport.tower) {
-        "Y" -> colorResource(R.color.airport_towered)
-        "N" -> colorResource(R.color.airport_non_towered)
-        else -> colors.onSurface
-    }
     Column(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                airport.code,
-                Modifier.alignByBaseline().semantics {
-                    stateDescription = when (airport.tower) {
-                        "Y" -> "Towered"
-                        "N" -> "Non-towered"
-                        else -> "Tower status unknown"
-                    }
-                },
-                color = codeColor, style = type.titleMedium, fontWeight = FontWeight.Bold,
-            )
+            AirportIdentifier(airport, Modifier.alignByBaseline())
             Text(airport.name, Modifier.alignByBaseline(), style = type.titleMedium)
         }
         Text(
@@ -104,6 +89,26 @@ private fun AirportHeading(airport: AirportListDataModel, modifier: Modifier) {
             style = type.bodyMedium.copy(lineBreak = LineBreak.Heading),
         )
     }
+}
+
+@Composable
+internal fun AirportIdentifier(airport: AirportListDataModel, modifier: Modifier = Modifier) {
+    val color = when (airport.tower) {
+        "Y" -> colorResource(R.color.airport_towered)
+        "N" -> colorResource(R.color.airport_non_towered)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Text(
+        airport.code,
+        modifier.semantics {
+            stateDescription = when (airport.tower) {
+                "Y" -> "Towered"
+                "N" -> "Non-towered"
+                else -> "Tower status unknown"
+            }
+        },
+        color = color, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+    )
 }
 
 @Composable

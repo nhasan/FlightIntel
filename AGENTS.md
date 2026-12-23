@@ -97,7 +97,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   pad IDs. Compare positive length × width and use the first ID in
   alphabetical order on ties. Keep the runway when no pad has complete
   dimensions. Exclude pads from **Longest runway** sorting.
-- Default to nearest first on both nearby lists and airport name elsewhere.
+- Default to nearest first on both nearby lists, airport name on Favorites
+  and relevance on search results.
   Offer **Airport name**, **Identifier** and **Longest runway** on all
   airport lists. Sort **Longest runway** by descending length in feet,
   then airport name and identifier, with missing runway data last.
@@ -105,9 +106,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   nearby lists and Favorites, using the frequency line's neutral text style.
   Always use the compact **8.2 NM ESE · 103° M** format. In landscape
   and on sw600dp or larger screens, use `R.bool.facility_wide_layout`
-  to place the airport heading and facts side by side and keep filters
-  and sort order on one row. When enlarged text leaves too little room
-  for the controls, put sorting and the count below the filters.
+  to place the airport heading and facts side by side. On full search
+  results put the sort order and count beside the filters on wide screens
+  and below them on narrow screens or when text is enlarged.
   Nearby and Favorites share the device fix. Keep all saved airports
   regardless of radius. Use existing location access on Favorites and
   omit position when unavailable, without prompting or blocking the list.
@@ -117,13 +118,41 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Show counts for each Use, Tower and Fuel choice with the other filters
   applied. Clearing filters keeps the sort order. Keep search suggestions
   and recents working offline and clear old results on a new query.
-- Hide the filters, sort order and count together on an upward swipe in
-  every airport list. Use the shared NOTAM and TFR scroll thresholds. Keep
-  Nearby and Favorites pinned and bring the controls back on a downward
-  swipe anywhere. A short swipe should never leave half a bar showing.
+- Keep the Airports toolbar and Nearby and Favorites tabs pinned. Show
+  the active list's count in the subtitle, including the total when
+  filtered. Offer Search and Sort in the toolbar. Nearby Airports from
+  Airport Details also shows the reference airport and radius. Use the
+  same Compose toolbar for Airport Details and its child screens, keeping
+  the title, Back, Search and D-ATIS refresh action.
+- Hide the filters on an upward swipe, including the sort and count row
+  in full search results. Use the shared NOTAM and TFR scroll thresholds.
+  Bring the controls back on a downward swipe anywhere. A short swipe
+  should never leave half a bar showing.
 - Keep heart buttons in sync across lists and Airport Details. Keep the
   48 dp tap target without adding space between the city and distance lines.
   Offer **Undo** when removing a favorite from a list.
+
+## Airport and Weather search
+
+- Share the Material 3 field and recent search list in `ui/FacilitySearch.kt`.
+  Both searches require three characters after trimming. Show recent
+  searches when empty and a hint at one or two characters. Skip lookups
+  and history writes below the minimum. Keep the field editable and
+  restore the query, list position and keyboard dismissal across rotation
+  and return from details.
+- Keep the five most recent submitted queries and selected facilities
+  in each history, newest first. Preserve existing airport entries under
+  `recent_searches` and use `recent_weather_searches` for stations.
+  Repeating a query or selecting the same facility moves it to the top.
+  Recent text reruns the search and a facility opens its details.
+  Support individual removal and clearing just the current history.
+  Typing and favorite changes leave history alone.
+- On Airports, show up to 50 compact suggestions with favorite buttons
+  and the usual tower colors. Search and **View full results** show
+  all matching airport cards with filters and sorting. Rank exact FAA
+  and ICAO codes first, then code prefixes, then name and city matches.
+  Fetch radio and runway details only for full results. Weather keeps
+  its live station results with favorite and map actions.
 
 ## Weather lists and maps
 

@@ -25,7 +25,7 @@ import com.nadmm.airports.R
 class NearbyWxActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_weather_stations)
+        setContentView(R.layout.activity_facility_lists)
         addFragment(NearbyWxFragment::class.java, intent.extras)
     }
 }

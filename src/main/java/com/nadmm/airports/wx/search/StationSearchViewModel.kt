@@ -23,11 +23,15 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.RecentSearches
+import com.nadmm.airports.data.searchTerm
 import com.nadmm.airports.wx.StationActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -40,8 +44,9 @@ internal sealed interface StationSearchState {
 internal class StationSearchViewModel(application: Application) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     private val repository = StationSearchRepository(db)
+    val history = RecentSearches(application, RecentSearches.Source.WEATHER)
     val actions = StationActions(db, viewModelScope)
-    private val query = MutableStateFlow("")
+    private val query = MutableStateFlow<String?>(null)
     private val results = MutableStateFlow<StationSearchState>(StationSearchState.Loading)
     val state = results.asStateFlow()
 
@@ -49,8 +54,8 @@ internal class StationSearchViewModel(application: Application) : AndroidViewMod
         load()
     }
 
-    fun search(text: String) {
-        query.value = text
+    fun search(text: String?) {
+        query.value = text?.searchTerm()
     }
 
     fun retry() {
@@ -60,12 +65,15 @@ internal class StationSearchViewModel(application: Application) : AndroidViewMod
     private fun load() {
         results.value = StationSearchState.Loading
         viewModelScope.launch {
+            // Defer the catalog read until the first eligible query and reuse it across edits.
+            query.filterNotNull().first()
             val catalog = repository.load()
             if (catalog == null) {
                 results.value = StationSearchState.Unavailable
                 return@launch
             }
             query.collectLatest { text ->
+                if (text == null) return@collectLatest
                 results.value = withContext(Dispatchers.Default) {
                     StationSearchState.Results(text, catalog.find(text))
                 }

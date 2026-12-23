@@ -20,15 +20,16 @@
 package com.nadmm.airports
 
 import android.os.Bundle
+import androidx.annotation.LayoutRes
 
-abstract class FragmentActivityBase : ActivityBase() {
+abstract class FragmentActivityBase(@param:LayoutRes private val layout: Int = R.layout.activity_main) : ActivityBase() {
 
     private var mCurFragment: FragmentBase? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setContentView(R.layout.activity_main)
+        setContentView(layout)
     }
 
     override fun onFragmentStarted(fragment: FragmentBase) {

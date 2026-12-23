@@ -246,29 +246,12 @@
                 android:value=".afd.AfdMainActivity" />
         </activity>
 
-    	<activity
-            android:label="@string/search"
-            android:launchMode="singleTop"
+        <activity
+            android:name=".afd.SearchActivity"
+            android:label="@string/search_hint"
+            android:parentActivityName=".afd.AfdMainActivity"
             android:exported="false"
-            android:name=".afd.SearchActivity">
-        	<intent-filter>
-            	<action android:name="android.intent.action.SEARCH" />
-	        </intent-filter>
-	        <meta-data
-                android:name="android.app.searchable"
-                android:resource="@xml/searchable" />
-    	</activity>
-
-        <!-- declare the default searchable Activity for the whole app -->
-	    <meta-data
-            android:name="android.app.default_searchable"
-    	    android:value=".afd.SearchActivity" />
-
-		<provider
-            android:name=".providers.AirportsProvider"
-            android:exported="false"
-            android:authorities="com.nadmm.airports.providers.AirportsProvider"
-	        android:syncable="false" />
+            android:windowSoftInputMode="adjustResize" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -300,6 +283,9 @@
 
     </application>
     <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/pdf" />

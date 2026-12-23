@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.search
 
+import com.nadmm.airports.data.MIN_SEARCH_LENGTH
 import java.text.Normalizer
 
 internal class SearchStation(
@@ -45,7 +46,7 @@ internal class StationSearch(stations: List<SearchStation>) {
 
     fun find(query: String): List<SearchStation> {
         val key = query.searchKey()
-        if (key.isEmpty()) return emptyList()
+        if (key.length < MIN_SEARCH_LENGTH) return emptyList()
         val words = key.split(' ')
         val matches = Array(4) { mutableListOf<SearchStation>() }
         for (entry in entries) {

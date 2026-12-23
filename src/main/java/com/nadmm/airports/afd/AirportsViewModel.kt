@@ -26,7 +26,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.providers.AirportsProvider
+import com.nadmm.airports.data.RecentSearches
+import com.nadmm.airports.data.searchTerm
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,40 +45,51 @@ import kotlinx.coroutines.withContext
 internal data class AirportPageState(
     val results: AirportResults? = null,
     val message: String? = null,
-    val query: String? = null,
+    val request: AirportSearch? = null,
 )
 
 /** Each tab owns its controls. A new location or favorite set only replaces the rows. */
-internal class AirportPage(private val scope: CoroutineScope, val nearest: Boolean = false) {
-    private val initial = AirportOptions(if (nearest) AirportOrder.DISTANCE else AirportOrder.NAME)
-    private val options = MutableStateFlow(initial)
-    private val rows = MutableStateFlow<List<AirportListDataModel>?>(null)
-    private val message = MutableStateFlow<String?>(null)
-    private var job: Job? = null
-    private val query = MutableStateFlow<String?>(null)
+internal class AirportPage(
+    private val scope: CoroutineScope,
+    defaultOrder: AirportOrder = AirportOrder.NAME,
+) {
+    private data class Data(
+        val request: AirportSearch? = null,
+        val rows: List<AirportListDataModel>? = null,
+        val message: String? = null,
+    )
 
-    val state = combine(rows, options, message, query) { airports, selection, status, term ->
-        AirportPageState(airports?.let { AirportResults(it, selection) }, status, term)
+    val nearest = defaultOrder == AirportOrder.DISTANCE
+    val orders = AirportOrder.entries.filter {
+        when (it) {
+            AirportOrder.DISTANCE, AirportOrder.RELEVANCE -> it == defaultOrder
+            else -> true
+        }
+    }
+    private val initial = AirportOptions(defaultOrder)
+    private val options = MutableStateFlow(initial)
+    private val data = MutableStateFlow(Data())
+    private var job: Job? = null
+
+    val state = combine(data, options) { loaded, selection ->
+        AirportPageState(loaded.rows?.let { AirportResults(it, selection) }, loaded.message, loaded.request)
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), AirportPageState())
 
     fun select(value: AirportOptions) {
         options.value = value
     }
 
-    fun showMessage(text: String) {
+    fun reset(message: String? = null) {
         job?.cancel()
-        rows.value = null
-        message.value = text
+        data.value = Data(message = message)
     }
 
-    fun load(term: String? = null, read: () -> List<AirportListDataModel>?) {
+    fun load(request: AirportSearch? = null, read: () -> List<AirportListDataModel>?) {
+        // Keep filters, scroll position and any in-flight lookup on rotation.
+        if (request != null && request == data.value.request && data.value.message == null) return
         job?.cancel()
-        if (term != query.value) {
-            rows.value = null
-            options.value = initial
-            query.value = term
-        }
-        message.value = null
+        if (request != data.value.request) options.value = initial
+        if (request != null || data.value.message != null) data.value = Data(request)
         job = scope.launch {
             val airports = withContext(Dispatchers.IO) {
                 try {
@@ -86,8 +98,8 @@ internal class AirportPage(private val scope: CoroutineScope, val nearest: Boole
                     null
                 }
             }
-            rows.value = airports
-            if (airports == null) message.value = "Airport data is unavailable."
+            data.value = if (airports == null) Data(request, message = "Airport data is unavailable.")
+                else Data(request, airports)
         }
     }
 }
@@ -96,12 +108,13 @@ internal data class FavoriteNotice(val text: String, val removed: AirportListDat
 
 internal class AirportsViewModel(application: Application) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
-    val favoriteIds = db.favoriteAirportIds.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val history by lazy { RecentSearches(application, RecentSearches.Source.AIRPORTS) }
+    val favoriteIds by lazy { db.favoriteAirportIds.stateIn(viewModelScope, SharingStarted.Eagerly, null) }
     private val notices = Channel<FavoriteNotice>(Channel.CONFLATED)
     val favoriteNotices = notices.receiveAsFlow()
 
-    val nearby = AirportPage(viewModelScope, nearest = true)
-    val search = AirportPage(viewModelScope)
+    val nearby = AirportPage(viewModelScope, AirportOrder.DISTANCE)
+    val search = AirportPage(viewModelScope, AirportOrder.RELEVANCE)
     private val favoriteLocation = MutableStateFlow<Location?>(null)
     val favorites by lazy {
         val page = AirportPage(viewModelScope)
@@ -136,13 +149,14 @@ internal class AirportsViewModel(application: Application) : AndroidViewModel(ap
         }
     }
 
-    fun searchFor(term: String) {
-        search.load(term) {
-            val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
-            getApplication<Application>().contentResolver.query(
-                AirportsProvider.CONTENT_URI, null, null, arrayOf(term), null,
-            )?.airportRows()?.withCardDetails(database)
+    fun searchFor(text: String?, submitted: Boolean) {
+        val term = text?.searchTerm()
+        if (term == null) {
+            search.reset()
+            return
         }
+        val request = AirportSearch(term, submitted)
+        search.load(request) { db.getDatabase(DatabaseManager.DB_FADDS)?.let(request::find) }
     }
 
     fun setFavorite(airport: AirportListDataModel, favorite: Boolean) {

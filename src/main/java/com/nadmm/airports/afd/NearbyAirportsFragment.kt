@@ -24,6 +24,9 @@ import android.location.Location
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.fragment.app.viewModels
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.LocationFragmentBase
@@ -33,7 +36,7 @@ import com.nadmm.airports.ui.composeView
 /** Hosts both home tabs, or a single nearby list when opened from Airport Details. */
 class NearbyAirportsFragment : LocationFragmentBase() {
     private val model: AirportsViewModel by viewModels()
-    private var lastRadius: Int? = null
+    private var lastRadius by mutableIntStateOf(0)
     private var waitingForFix = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,9 +48,15 @@ class NearbyAirportsFragment : LocationFragmentBase() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ) = composeView {
+        val code = arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
+            ?: arguments?.getString(Airports.FAA_CODE)
         AirportLists(
             model, ::openAirport,
-            singlePage = if (isLocationUpdateEnabled) null else model.nearby,
+            fixedOrigin = if (isLocationUpdateEnabled) null else
+                listOfNotNull(code, "${lastRadius.takeIf { it > 0 } ?: nearbyRadius} NM").joinToString(" · "),
+            navigate = if (isLocationUpdateEnabled) activityBase::openNavDrawer
+                else activityBase.onBackPressedDispatcher::onBackPressed,
+            search = { startActivity(Intent(requireContext(), SearchActivity::class.java)) },
             alwaysNearby = activityBase.prefAlwaysShowNearby,
             onTabChanged = { nearby, hasFavorites ->
                 locationUse = when {
@@ -57,16 +66,6 @@ class NearbyAirportsFragment : LocationFragmentBase() {
                 }
             },
         )
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (!isLocationUpdateEnabled) {
-            val code = arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
-                ?: arguments?.getString(Airports.FAA_CODE)
-            val origin = code?.let { " of $it" }.orEmpty()
-            setActionBarTitle("Nearby Airports", "Within $nearbyRadius NM$origin")
-        }
     }
 
     override fun onLocationUpdate(location: Location) {
@@ -90,7 +89,7 @@ class NearbyAirportsFragment : LocationFragmentBase() {
     override fun showLocationMessage(message: String) {
         waitingForFix = true
         model.setFavoriteLocation(null)
-        model.nearby.showMessage(message)
+        model.nearby.reset(message)
     }
 }
 

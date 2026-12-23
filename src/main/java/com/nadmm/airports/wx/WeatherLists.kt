@@ -191,7 +191,7 @@ internal fun WeatherLists(
         ) { index ->
             when {
                 results == null -> WeatherEmptyState(state, page, search.takeUnless { fixed })
-                index == 0 -> WeatherList(results, scroll, pager.settledPage == 0, state.refreshing, refresh) {
+                index == 0 -> WeatherList(results, scroll, state.refreshing, refresh) {
                     StationCard(it, popup = false)
                 }
                 else -> key(page) {
@@ -292,11 +292,11 @@ private fun WeatherWarning(state: WeatherPageState, results: WeatherResults, ref
 
 @Composable
 private fun WeatherList(
-    results: WeatherResults, scroll: LazyListState, selected: Boolean,
+    results: WeatherResults, scroll: LazyListState,
     refreshing: Boolean, refresh: () -> Unit, card: @Composable (WeatherRow) -> Unit,
 ) {
     PullToRefreshBox(refreshing, refresh, Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
-        FacilityList(scroll, selected) {
+        FacilityList(scroll) {
             items(results.rows, key = { it.station.id }) { row ->
                 Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) { card(row) }
             }

@@ -20,13 +20,13 @@
 package com.nadmm.airports.afd
 
 import android.os.Bundle
-import com.nadmm.airports.FragmentActivityBase
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 
-class AfdMainActivity : FragmentActivityBase() {
+class AfdMainActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setActionBarTitle("Airports", null)
+        setContentView(R.layout.activity_facility_lists)
         addFragment(NearbyAirportsFragment::class.java, null)
     }
 
@@ -36,5 +36,4 @@ class AfdMainActivity : FragmentActivityBase() {
     }
 
     override val selfNavDrawerItem = R.id.navdrawer_afd
-    override val showsSearch = true
 }
