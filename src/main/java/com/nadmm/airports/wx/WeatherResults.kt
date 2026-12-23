@@ -19,6 +19,10 @@
 
 package com.nadmm.airports.wx
 
+import com.nadmm.airports.wx.metar.StationReport
+
+internal enum class ReportStatus { AVAILABLE, NOT_FETCHED, UNAVAILABLE, FAILED }
+
 /** Sort reported categories from most restrictive to least, then stations without a category. */
 internal enum class FlightCategory(val label: String) {
     LIFR("LIFR"), IFR("IFR"), MVFR("MVFR"), VFR("VFR"), UNKNOWN("Unknown");

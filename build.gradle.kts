@@ -22,7 +22,6 @@ dependencies {
     implementation (libs.androidx.preference.ktx)
     implementation (libs.androidx.activity.ktx)
     implementation (libs.androidx.fragment.ktx)
-    implementation (libs.androidx.viewpager2)
     implementation (libs.material)
     implementation (libs.androidx.swiperefreshlayout)
     implementation (libs.androidx.coordinatorlayout)

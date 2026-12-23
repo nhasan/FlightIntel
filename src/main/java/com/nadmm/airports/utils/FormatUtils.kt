@@ -18,8 +18,8 @@
  */
 package com.nadmm.airports.utils
 
-import com.nadmm.airports.utils.WxUtils.celsiusToFahrenheit
-import com.nadmm.airports.utils.WxUtils.hgToMillibar
+import com.nadmm.airports.wx.utils.WxUtils.celsiusToFahrenheit
+import com.nadmm.airports.wx.utils.WxUtils.hgToMillibar
 import java.text.DecimalFormat
 import java.util.*
 

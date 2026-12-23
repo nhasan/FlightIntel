@@ -5,7 +5,6 @@ kotlin = "2.5.0"
 preferenceKtx = "1.2.1"
 activityKtx = "1.13.1"
 fragmentKtx = "1.9.2"
-viewpager2 = "1.1.0"
 material = "1.14.0"
 swiperefreshlayout = "1.2.0"
 coordinatorlayout = "1.4.0"
@@ -26,7 +25,6 @@ lifecycleCompose = "2.11.1"
 androidx-preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "preferenceKtx" }
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activityKtx" }
 androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragmentKtx" }
-androidx-viewpager2 = { module = "androidx.viewpager2:viewpager2", version.ref = "viewpager2" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
 androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
 androidx-coordinatorlayout = { module = "androidx.coordinatorlayout:coordinatorlayout", version.ref = "coordinatorlayout" }

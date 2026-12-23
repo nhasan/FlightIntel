@@ -142,7 +142,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   VFR, Unknown order, then by distance and station name. Put missing
   observation times last. Default to nearest first on nearby lists and
   name on Favorites. Disable distance sorting without a fix.
-- Share the METAR cache through `wx/MetarRepository.kt`. Use the 30-minute
+- Share the METAR cache through `wx/metar/MetarRepository.kt`. Use the 30-minute
   download interval and respect the mobile data setting. Pull-to-refresh
   covers the whole selected list. Key updates by station ID.
   Keep the last valid observation and original file age
@@ -154,6 +154,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Weather station details
 
+- Keep tab-specific code in the matching package under `wx/` and mirror
+  this structure in the tests. Use `metar`, `taf`, `pirep`, `windsaloft`,
+  `gfa`, `sigmet`, `progcharts` and `icing`. Put shared weather calculations,
+  formatting, station queries and cache helpers in `wx/utils/`. Keep the
+  shared chart models, controls, viewer and loading code in `wx/chart/`.
+  Keep the pager and shared station and report components in `wx/`.
 - Use a Material 3 toolbar and pinned scrollable tabs in Weather details.
   Keep the Compose pager in order from **METAR**, **TAF**, **PIREP** and
   **Winds Aloft** through **GFA**, **SIGMETs**, **Prog Charts** and **Icing**.
@@ -688,7 +694,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   can't be opened, it redirects the screen and cancels the query with
   `DatabaseUnavailableException` rather than crashing.
 - Write weather caches atomically and treat unreadable copies as missing
-  so they are downloaded again. See `wx/WxCache.kt`.
+  so they are downloaded again. See `wx/utils/WxCache.kt`.
 
 ## Git and review
 
