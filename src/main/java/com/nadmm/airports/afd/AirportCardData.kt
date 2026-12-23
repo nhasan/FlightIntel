@@ -118,14 +118,15 @@ internal fun List<AirportListDataModel>.withCardDetails(
     }
 
     val sites = airports.mapTo(mutableSetOf()) { it.siteNumber }
+    // Full search results also need tower hours to decide whether to show right traffic.
     val hours = mutableMapOf<String, String>()
+    db.readCardRows(
+        Tower2.TABLE_NAME, arrayOf(Tower2.FACILITY_ID, Tower2.CONTROL_TOWER_HOURS),
+        airports.filter { it.tower == "Y" }.mapTo(mutableSetOf()) { it.faa },
+    ) { cursor -> hours[cursor.getString(0)] = cursor.getString(1).orEmpty().trim() }
+
     val weather = mutableMapOf<String, AirportWeatherChannel>()
     if (includeMapData) {
-        db.readCardRows(
-            Tower2.TABLE_NAME, arrayOf(Tower2.FACILITY_ID, Tower2.CONTROL_TOWER_HOURS),
-            airports.filter { it.tower == "Y" }.mapTo(mutableSetOf()) { it.faa },
-        ) { cursor -> hours[cursor.getString(0)] = cursor.getString(1).orEmpty().trim() }
-
         db.readCardRows(
             Awos1.TABLE_NAME,
             arrayOf(Awos1.SITE_NUMBER, Awos1.WX_SENSOR_TYPE, Awos1.COMMISSIONING_STATUS,
@@ -159,7 +160,7 @@ internal fun List<AirportListDataModel>.withCardDetails(
     ) { cursor ->
         val site = cursor.getString(0)
         fun rightEnd(index: Int) =
-            if (includeMapData && cursor.getString(index + 1) == "Y") cursor.getString(index)?.trim() else null
+            if (cursor.getString(index + 1) == "Y") cursor.getString(index)?.trim() else null
         runways.getOrPut(site) { AirportRunways() }.add(
             cursor.getString(1).orEmpty().trim(), cursor.getInt(2), cursor.getInt(3),
             cursor.getInt(4), cursor.getInt(5), cursor.getString(6), rightEnd(7), rightEnd(9),

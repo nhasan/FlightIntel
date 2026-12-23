@@ -124,6 +124,33 @@ class AirportResultsTest {
         assertEquals(field.fuels, airport.fuels)
     }
 
+    @Test fun rightTrafficIncludesBothRunwayEndsAndShorterRunwaysOnce() {
+        val runways = AirportRunways().apply {
+            add("10R/28L", 5694, 150, 0, 0, null, "10R", null)
+            add("10L/28R", 3108, 75, 0, 0, null, null, "28R")
+            add("10L/28R", 3108, 75, 0, 0, null, null, "28R")
+        }
+        val airport = field.copy(
+            longestRunway = runways.runway, rightTraffic = runways.rightTraffic.toList(), towerHours = "0700-2100",
+        )
+        assertEquals("10R/28L", airport.longestRunway?.id)
+        assertEquals("RP 10R,28R", airport.rightTrafficLabel)
+        assertEquals("RP 10R,28R", airport.copy(distance = null, bearing = null).rightTrafficLabel)
+        assertEquals("RP 30", strip.copy(rightTraffic = listOf("30")).rightTrafficLabel)
+    }
+
+    @Test fun rightTrafficFollowsMapVisibilityAndLeavesNoPlaceholder() {
+        val airport = field.copy(rightTraffic = listOf("31"), towerHours = "0700-2100")
+        assertEquals("RP 31", airport.rightTrafficLabel)
+        assertNull(airport.copy(rightTraffic = emptyList()).rightTrafficLabel)
+        assertNull(airport.copy(status = "CI").rightTrafficLabel)
+        assertNull(airport.copy(siteNumber = "123H").rightTrafficLabel)
+        assertNull(airport.copy(use = "PR").rightTrafficLabel)
+        for (hours in listOf("24", "SEE RMRKS", "")) {
+            assertNull(airport.copy(towerHours = hours).rightTrafficLabel)
+        }
+    }
+
     @Test fun mapHeadingAlwaysBelongsToTheRunwayOnTheCard() {
         val first = longestRunway(null, "12/30", 4100, 133, 313)
         assertEquals(AirportRunway("12/30", 4100, 133), first)

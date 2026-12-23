@@ -128,9 +128,14 @@ private fun AirportFacts(airport: AirportListDataModel, modifier: Modifier) {
             }
         }
         val landingArea = airport.landingAreaLabel
-        if (landingArea != null || airport.fuels.isNotEmpty()) {
+        val rightTraffic = airport.rightTrafficLabel
+        if (landingArea != null || rightTraffic != null || airport.fuels.isNotEmpty()) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (landingArea != null) AirportFact(landingArea, Modifier.padding(end = 8.dp))
+                if (rightTraffic != null) {
+                    // Keep RP beside the runway even when fuel wraps to the next line.
+                    AirportFact(rightTraffic.replace(' ', '\u00a0'), Modifier.weight(1f).padding(end = 8.dp))
+                }
                 if (airport.fuels.isNotEmpty()) AirportFact(airport.fuels.joinToString(" · "))
             }
         }

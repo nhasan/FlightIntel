@@ -41,11 +41,9 @@ internal class AirportLabel(airport: AirportListDataModel) {
             val tower = airport.channels?.tower?.takeIf { towered }?.chartFrequency()
             val ctaf = airport.ctaf.chartFrequency()
             val unicom = airport.unicom.chartFrequency()
-            val hours = airport.towerHours
-            val partTime = towered && hours.isNotBlank() && hours != "24" && !hours.startsWith("SEE ")
             val primary = when {
                 tower != null -> {
-                    val star = if (partTime) "★" else ""
+                    val star = if (airport.partTimeTower) "★" else ""
                     val common = if (ctaf != null && ctaf == tower) " Ⓒ" else ""
                     "CT $tower$star$common"
                 }
@@ -71,9 +69,7 @@ internal class AirportLabel(airport: AirportListDataModel) {
                 val data = listOfNotNull(facts, advisory).joinToString("  ")
                 if (data.isNotBlank()) add(data)
                 if (ctaf != null && ctaf != tower && ctaf != unicom) add("$ctaf Ⓒ")
-                if (airport.use == "PU" && (airport.tower == "N" || partTime) && airport.rightTraffic.isNotEmpty()) {
-                    add("RP " + airport.rightTraffic.joinToString(","))
-                }
+                airport.rightTrafficLabel?.let(::add)
             }
         } else {
             radio = compact
