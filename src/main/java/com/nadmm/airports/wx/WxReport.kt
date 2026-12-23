@@ -21,6 +21,7 @@ package com.nadmm.airports.wx
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.widget.Toast
@@ -51,7 +52,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.Fragment
 import com.nadmm.airports.R
 
 @Composable
@@ -143,15 +143,15 @@ internal fun RawReportContent(
 }
 
 @Suppress("UsePropertyAccessSyntax")
-internal fun Fragment.copyReport(type: String, text: String) {
-    requireContext().getSystemService(ClipboardManager::class.java)
+internal fun Context.copyReport(type: String, text: String) {
+    getSystemService(ClipboardManager::class.java)
         .setPrimaryClip(ClipData.newPlainText(type, text))
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(requireContext(), "$type copied", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "$type copied", Toast.LENGTH_SHORT).show()
     }
 }
 
-internal fun Fragment.shareReport(type: String, text: String) {
+internal fun Context.shareReport(type: String, text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     startActivity(Intent.createChooser(send, "Share $type"))
 }

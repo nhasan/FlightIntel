@@ -24,11 +24,22 @@ import android.database.sqlite.SQLiteDatabase
 import android.location.Location
 import com.nadmm.airports.data.DatabaseManager.Wxs
 import com.nadmm.airports.utils.DbUtils
+import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.GeoUtils
 
 internal const val TAF_RADIUS_NM = 25
 
-internal data class TafStation(val id: String, val name: String, val distanceNm: Float, val declination: Float)
+internal data class TafStation(
+    val id: String, val name: String, val declination: Float, val position: String? = null,
+)
+
+/** The bearing is magnetic at the METAR station. The forecast winds use the issuer's declination. */
+internal fun tafPosition(origin: String, distanceNm: Float, trueBearing: Float, originDeclination: Float): String {
+    val distance = FormatUtils.formatNauticalMiles(distanceNm)
+    if (distanceNm < 0.05f) return "$distance from $origin"
+    val direction = GeoUtils.getCardinalDirection((trueBearing + originDeclination + 360f) % 360f)
+    return "$distance $direction of $origin"
+}
 
 private val columns = arrayOf(
     Wxs.STATION_ID, Wxs.STATION_NAME, Wxs.STATION_SITE_TYPES,
@@ -42,9 +53,9 @@ private fun Cursor.location() = Location("").apply {
 
 private fun Cursor.issuesTaf() = getString(getColumnIndexOrThrow(Wxs.STATION_SITE_TYPES)).orEmpty().contains("TAF")
 
-private fun Cursor.station(location: Location, distanceNm: Float) = TafStation(
+private fun Cursor.station(location: Location, position: String? = null) = TafStation(
     getString(getColumnIndexOrThrow(Wxs.STATION_ID)), getString(getColumnIndexOrThrow(Wxs.STATION_NAME)).orEmpty(),
-    distanceNm, GeoUtils.getMagneticDeclination(location),
+    GeoUtils.getMagneticDeclination(location), position,
 )
 
 /** Use the selected station as the origin even when the device is elsewhere. */
@@ -52,21 +63,24 @@ internal fun SQLiteDatabase.tafStation(id: String): TafStation? {
     val origin = query(Wxs.TABLE_NAME, columns, "${Wxs.STATION_ID}=?", arrayOf(id), null, null, null).use {
         if (!it.moveToFirst()) return null
         val location = it.location()
-        if (it.issuesTaf()) return it.station(location, 0f)
+        if (it.issuesTaf()) return it.station(location)
         location
     }
 
+    val declination = GeoUtils.getMagneticDeclination(origin)
     return DbUtils.getBoundingBoxCursor(
         this, Wxs.TABLE_NAME, columns, Wxs.STATION_LATITUDE_DEGREES, Wxs.STATION_LONGITUDE_DEGREES,
         origin, TAF_RADIUS_NM,
     ).use { cursor ->
         var nearest: TafStation? = null
+        var nearestNm = Float.POSITIVE_INFINITY
         while (cursor.moveToNext()) {
             if (!cursor.issuesTaf()) continue
             val location = cursor.location()
             val distance = origin.distanceTo(location) / GeoUtils.METERS_PER_NAUTICAL_MILE
-            if (distance <= TAF_RADIUS_NM && (nearest == null || distance < nearest.distanceNm)) {
-                nearest = cursor.station(location, distance)
+            if (distance <= TAF_RADIUS_NM && distance < nearestNm) {
+                nearestNm = distance
+                nearest = cursor.station(location, tafPosition(id, distance, origin.bearingTo(location), declination))
             }
         }
         nearest

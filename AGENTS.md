@@ -154,13 +154,21 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Weather station details
 
-- Share one Compose station header across the eight Weather tabs.
-  Place **SIGMETs** immediately after **GFA** at every station. Keep
-  the tabs pinned as the header scrolls away. Tapping a tab opens its
-  page directly. Keep swipe navigation. Sync the heart with Weather
-  favorites. Put the METAR flight category chip at the left of the contact
-  row. Group the available frequencies next to the tappable phone number
-  on the right. Keep the phone right-aligned even without a frequency.
+- Use a Material 3 toolbar and pinned scrollable tabs in Weather details.
+  Keep the Compose pager in order from **METAR**, **TAF**, **PIREP** and
+  **Winds Aloft** through **GFA**, **SIGMETs**, **Prog Charts** and **Icing**.
+  Tap directly to a page or swipe between neighbors. Only the settled
+  page starts loads. Preserve each page's scroll position and selections.
+- Put the reporting station's header first in the scrollable content of
+  **METAR** and **TAF** only. Share the observation and favorite when both
+  reports use the same station. Keep the heart in sync with Weather favorites.
+  Put the observed flight category at the left of the contact row. Group
+  the available frequencies next to the tappable phone on the right.
+  Keep the phone right-aligned even without a frequency.
+- Include the selected station ID in the **PIREP** search radius.
+  Above **Winds Aloft**, keep the station name, ID and labeled elevation
+  on one line when they fit. Allow wrapping for long names and large text.
+  Start chart tabs with their controls directly below the tabs.
 - Show **Weather** once in the METAR overview, per TAF forecast group
   and per PIREP. Keep additional conditions and their icons right-aligned
   below the first reading in report order.
@@ -182,10 +190,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Individual stations can fetch on mobile data. Pull to refresh just this
   station. Keep the last valid report on failure with a warning and retry.
   Never pass a saved fallback to Airport Details for runway winds.
-- In **TAF**, keep the header and its observed category tied to the
-  selected station. When it does not issue a TAF, identify the nearest
-  issuer within 25 NM and show its distance from the selected station.
-  Honor the time zone preference for all decoded times.
+- In **TAF**, use the issuing station's details, observed category, contacts
+  and favorite. If the METAR station does not issue a TAF, use the nearest
+  issuer within 25 NM. Only then show its distance in NM and compact
+  magnetic direction from the METAR station beside that station's ID.
+  Use the issuer's declination for forecast winds. Honor the time zone
+  preference for all decoded times.
 - Use the same forecast periods for the proportional flight category
   timeline and cards. Keep TEMPO and PROB windows separate from prevailing
   conditions and each other. Show BECMG completion times. If FM and

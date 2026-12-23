@@ -45,7 +45,7 @@ internal class TafViewModel(application: Application, saved: SavedStateHandle) :
     private val mutableState = MutableStateFlow(TafState())
     val state = mutableState.asStateFlow()
 
-    // ViewPager may create the tab before the pilot opens it. Fetch only when it is shown.
+    // The pager may compose this tab before the pilot opens it. Fetch only when it is shown.
     fun load(force: Boolean = false) {
         val current = state.value
         if (current.refreshing || id.isBlank()) return

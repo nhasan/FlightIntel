@@ -23,6 +23,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -53,7 +54,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -61,35 +61,31 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.google.android.material.appbar.AppBarLayout
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FragmentColumn
 import com.nadmm.airports.ui.liveTimeMillis
-import com.nadmm.airports.utils.FormatUtils
 import kotlinx.coroutines.delay
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
 @Composable
 internal fun TafScreen(
-    id: String, state: TafState, localTime: Boolean, refresh: () -> Unit,
+    state: TafState, localTime: Boolean, refresh: () -> Unit,
+    header: @Composable (TafStation) -> Unit, hideToolbar: () -> Unit,
     copy: (String) -> Unit, share: (String) -> Unit,
 ) {
     val station = state.station
     val report = state.report
     val taf = report?.taf
     val scroll = rememberScrollState()
+    val positions = remember(taf) { ForecastPositions() }
     PullToRefreshBox(
         isRefreshing = state.refreshing && taf != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),
     ) {
         FragmentColumn(scrollState = scroll) {
-            if (station != null && station.id != id) {
-                val distance = FormatUtils.formatNauticalMiles(station.distanceNm)
-                Text(
-                    "TAF from ${station.id} · ${station.name} · $distance away",
-                    Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            // Include the issuer's full header height in jumps from the timeline.
+            if (station != null) {
+                Box(Modifier.onPlaced { positions.origin = it }) { header(station) }
             }
             if (station == null || taf == null) {
                 when {
@@ -107,7 +103,7 @@ internal fun TafScreen(
             }
             val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
             val details = remember(taf, station, zone) { TafDetails(taf, zone, station.declination) }
-            ForecastBody(details, scroll, copy, share)
+            ForecastBody(details, scroll, positions, hideToolbar, copy, share)
             details.remarks?.let { ReportCard { Text(it, style = MaterialTheme.typography.bodyMedium) } }
             details.fetched?.let {
                 Text(
@@ -126,16 +122,16 @@ private class ForecastPositions {
 }
 
 @Composable
-private fun ForecastBody(details: TafDetails, scroll: ScrollState, copy: (String) -> Unit, share: (String) -> Unit) {
+private fun ForecastBody(
+    details: TafDetails, scroll: ScrollState, positions: ForecastPositions, hideToolbar: () -> Unit,
+    copy: (String) -> Unit, share: (String) -> Unit,
+) {
     val taf = details.taf
     val now = liveTimeMillis()
     val wide = booleanResource(R.bool.facility_wide_layout)
-    val view = LocalView.current
-    val bar = remember(view) { view.rootView.findViewById<AppBarLayout>(R.id.appbar) }
     var raw by rememberSaveable(taf.stationId) { mutableStateOf(false) }
     var earlier by rememberSaveable(taf.stationId, taf.issueTime) { mutableStateOf(false) }
     var selected by remember(details) { mutableStateOf<String?>(null) }
-    val positions = remember(details) { ForecastPositions() }
 
     LaunchedEffect(selected) {
         val target = selected ?: return@LaunchedEffect
@@ -154,9 +150,8 @@ private fun ForecastBody(details: TafDetails, scroll: ScrollState, copy: (String
     val timeline: @Composable () -> Unit = {
         if (details.periods.isNotEmpty()) {
             TafTimeline(details, now) { period ->
-                // Programmatic scrolling bypasses the app bar's nested-scroll behavior.
-                // Collapse it so the last card can be seen above the navigation bar.
-                bar?.setExpanded(false, true)
+                // Programmatic scrolling bypasses the toolbar's nested-scroll behavior.
+                hideToolbar()
                 if (period.to <= now) earlier = true
                 selected = period.id
             }
@@ -181,7 +176,7 @@ private fun ForecastBody(details: TafDetails, scroll: ScrollState, copy: (String
     }
 
     val spacing = Arrangement.spacedBy(10.dp)
-    Column(Modifier.fillMaxWidth().onPlaced { positions.origin = it }, verticalArrangement = spacing) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = spacing) {
         if (wide && details.periods.isNotEmpty()) {
             timeline()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

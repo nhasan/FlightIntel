@@ -27,6 +27,10 @@ import java.util.Locale
 private val forecastDate = DateTimeFormatter.ofPattern("MMM d", Locale.US)
 private val forecastTime = DateTimeFormatter.ofPattern("HH:mm z", Locale.US)
 
+internal fun windsForecastTitle(id: String, name: String?): String =
+    if (name.isNullOrBlank() || name.equals(id, ignoreCase = true)) "Forecast for $id"
+    else "$name ($id)"
+
 internal class WindsAloftDetails(winds: WindsAloft, hour: Long, zone: ZoneId) {
     private val byOffset = winds.forecasts.associateBy { it.hoursAhead }
     val fetched = reportTime.format(Instant.ofEpochMilli(winds.fetchTime).atZone(zone))
