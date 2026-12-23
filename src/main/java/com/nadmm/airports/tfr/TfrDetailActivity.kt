@@ -25,9 +25,11 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,6 +52,8 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import kotlinx.coroutines.launch
 
@@ -90,7 +94,8 @@ class TfrDetailActivity : ActivityBase() {
                     },
                 )
                 if (hasMap) {
-                    PrimaryTabRow(selectedTabIndex = pager.currentPage) {
+                    PrimaryTabRow(selectedTabIndex = pager.currentPage,
+                        modifier = Modifier.windowInsetsPadding(fragmentSideInsets)) {
                         listOf("Text", "Map").forEachIndexed { index, title ->
                             Tab(
                                 selected = pager.currentPage == index,
@@ -100,18 +105,21 @@ class TfrDetailActivity : ActivityBase() {
                         }
                     }
                 }
-                previewAt?.let { TfrPreviewBanner(this@TfrDetailActivity, it) }
-                cachedAt?.let { TfrCacheWarning(this@TfrDetailActivity, it) }
+                Column(Modifier.windowInsetsPadding(fragmentSideInsets)) {
+                    previewAt?.let { TfrPreviewBanner(this@TfrDetailActivity, it) }
+                    cachedAt?.let { TfrCacheWarning(this@TfrDetailActivity, it) }
+                }
             }
         }) { padding ->
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
                 // On the map, every horizontal drag belongs to the map.
                 userScrollEnabled = pager.settledPage == 0,
             ) { page ->
-                if (page == 0) TfrDetailScreen(this@TfrDetailActivity, tfr, now, ::copyText, ::shareText)
-                else TfrMapView(this@TfrDetailActivity, Modifier.fillMaxSize(), update = {
+                if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+                    TfrDetailScreen(this@TfrDetailActivity, tfr, now, ::copyText, ::shareText)
+                } else TfrMapView(this@TfrDetailActivity, Modifier.fillMaxSize(), update = {
                     updateDetail(now)
                 }) { drawDetail(TfrRow(tfr)) }
             }

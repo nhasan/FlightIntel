@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.utils.GeoUtils
+import com.nadmm.airports.utils.OsmMaps
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.utils.WxUtils
 import com.nadmm.airports.wx.utils.conditionSummary
@@ -66,12 +67,13 @@ internal fun WeatherStationCard(
     favorite: Boolean,
     open: () -> Unit,
     dial: (String) -> Unit,
+    popup: Boolean = false,
     setFavorite: (Boolean) -> Unit,
 ) {
     val station = row.station
     Card(
         onClick = open, modifier = Modifier.fillMaxWidth(),
-        colors = weatherCardColors(),
+        colors = weatherCardColors(popup),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -99,10 +101,12 @@ internal fun WeatherStationCard(
 }
 
 @Composable
-internal fun weatherCardColors() = CardDefaults.cardColors(
+internal fun weatherCardColors(popup: Boolean = false) = CardDefaults.cardColors(
     containerColor = with(MaterialTheme.colorScheme) {
-        if (isSystemInDarkTheme()) surfaceContainerHigh else surfaceContainer
+        val surface = if (isSystemInDarkTheme()) surfaceContainerHigh else surfaceContainer
+        if (popup) surface.copy(alpha = OsmMaps.POPUP_BACKGROUND_ALPHA) else surface
     },
+    contentColor = MaterialTheme.colorScheme.onSurface,
 )
 
 @Composable

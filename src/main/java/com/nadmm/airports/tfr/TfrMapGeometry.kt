@@ -123,20 +123,3 @@ internal fun List<TfrFootprint>.matchesAt(
         .values.map { group -> TfrHit(group.first().row, group.map { it.shape }) }
         .sortedWith(compareBy<TfrHit> { it.timingAt(now).status }.thenBy { it.timingAt(now).start })
 }
-
-/** Omit the largest empty arc so Alaska and Guam fit on the Pacific side of the US. */
-internal fun longitudeBounds(longitudes: List<Double>): Pair<Double, Double> {
-    val sorted = longitudes.sorted()
-    var west = sorted.first()
-    var east = sorted.last()
-    var gap = 360.0 - (east - west)
-    for (i in 1 until sorted.size) {
-        val size = sorted[i] - sorted[i - 1]
-        if (size > gap) {
-            gap = size
-            west = sorted[i]
-            east = sorted[i - 1]
-        }
-    }
-    return west to east
-}

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.rememberLifecycleOwner
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.utils.OsmMaps
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
@@ -116,7 +118,7 @@ internal fun TfrMap(
         }
     }
     if (mapped.isEmpty()) {
-        Text("No TFRs with mapped areas", Modifier.padding(16.dp))
+        Text("No TFRs with mapped areas", Modifier.windowInsetsPadding(fragmentInsets).padding(16.dp))
         return
     }
     BackHandler(enabled = pick != null) { state.pick = null }
@@ -130,7 +132,7 @@ internal fun TfrMap(
         }
         AnimatedContent(
             targetState = pick,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets),
             transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) },
             label = "TFR selection",
         ) { selected ->

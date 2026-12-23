@@ -82,7 +82,7 @@ import com.google.android.material.appbar.AppBarLayout
 import com.nadmm.airports.R
 import kotlinx.coroutines.launch
 
-/** Keep the same paging, controls and touch targets on the airport and weather lists. */
+/** Start the airport list on the user’s preferred tab. */
 @Composable
 internal fun NearbyAndFavorites(
     alwaysNearby: Boolean,
@@ -128,8 +128,8 @@ internal val facilityListCacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.5
 @Composable
 private fun Modifier.facilityAppBar(scroll: LazyListState, selected: Boolean): Modifier {
     val view = LocalView.current
-    val bar = remember(view) { view.rootView.findViewById<AppBarLayout>(R.id.appbar) }
-    if (bar == null || !bar.isLiftOnScroll || bar.totalScrollRange > 0) {
+    val bar = remember(view) { view.rootView.findViewById<AppBarLayout>(R.id.appbar) } ?: return this
+    if (!bar.isLiftOnScroll || bar.totalScrollRange > 0) {
         return nestedScroll(rememberNestedScrollInteropConnection())
     }
     // The fixed toolbar just needs the active tab's transitions to and from the top.
@@ -158,7 +158,7 @@ internal fun FacilityList(
     scroll: LazyListState,
     selected: Boolean,
     filterScroll: FilterBarScroll? = null,
-    controls: @Composable () -> Unit,
+    controls: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val movement = if (filterScroll == null) Modifier else {
@@ -173,7 +173,7 @@ internal fun FacilityList(
             .then(if (filterScroll == null) Modifier else Modifier.nestedScroll(filterScroll)),
     ) {
         // Measure first so even the initial layout reserves exactly the height of the controls.
-        Surface(
+        if (controls != null) Surface(
             Modifier.fillMaxWidth().zIndex(1f).onSizeChanged { controlsHeight = it.height }
                 .then(movement)
                 // A swipe starting on the controls still scrolls the cards.
@@ -188,7 +188,8 @@ internal fun FacilityList(
         ) {
             // A stable first item keeps the top anchored when a new favorite sorts first.
             item(key = "controls", contentType = "controls") {
-                Spacer(Modifier.height(with(LocalDensity.current) { controlsHeight.toDp() }))
+                val height = if (controls == null) 8.dp else with(LocalDensity.current) { controlsHeight.toDp() }
+                Spacer(Modifier.height(height))
             }
             content()
         }
@@ -295,26 +296,10 @@ internal fun <T> FacilitySort(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        var expanded by remember { mutableStateOf(false) }
-        Box(Modifier.weight(1f, fill = false)) {
-            TextButton(onClick = { expanded = true }) {
+        FacilitySortMenu(options, selected, label, enabled, select, Modifier.weight(1f, fill = false)) { expand ->
+            TextButton(onClick = expand) {
                 Text(label(selected), Modifier.weight(1f, fill = false))
                 Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), "Sort ${noun}s")
-            }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                for (order in options) {
-                    DropdownMenuItem(
-                        text = { Text(label(order)) },
-                        enabled = enabled(order),
-                        trailingIcon = if (order == selected) {
-                            { Icon(painterResource(R.drawable.ic_outline_check_24), "Selected") }
-                        } else null,
-                        onClick = {
-                            expanded = false
-                            select(order)
-                        },
-                    )
-                }
             }
         }
         val number = if (count == total) "$count" else "$count of $total"
@@ -322,5 +307,37 @@ internal fun <T> FacilitySort(
             if (total == 1) "$number $noun" else "$number ${noun}s",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Anchor the same checked sort choices to a text button or a toolbar icon. */
+@Composable
+internal fun <T> FacilitySortMenu(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    enabled: (T) -> Boolean,
+    select: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    button: @Composable (expand: () -> Unit) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        button { expanded = true }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            for (order in options) {
+                DropdownMenuItem(
+                    text = { Text(label(order)) },
+                    enabled = enabled(order),
+                    trailingIcon = if (order == selected) {
+                        { Icon(painterResource(R.drawable.ic_outline_check_24), "Selected") }
+                    } else null,
+                    onClick = {
+                        expanded = false
+                        select(order)
+                    },
+                )
+            }
+        }
     }
 }

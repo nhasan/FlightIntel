@@ -27,13 +27,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,6 +62,8 @@ import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.fragmentSideInsets
 import kotlinx.coroutines.launch
 import org.osmdroid.util.BoundingBox
 
@@ -90,11 +88,11 @@ internal fun ObstaclesScreen(
         nearby.obstacles.isEmpty() -> "No obstacles match the filters"
         else -> null
     }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(
-        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-    )) {
-        FilterBar(filters, nearby?.results?.choices.orEmpty(), onChoose)
-        PrimaryTabRow(selectedTabIndex = pager.currentPage) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.windowInsetsPadding(fragmentSideInsets)) {
+            FilterBar(filters, nearby?.results?.choices.orEmpty(), onChoose)
+        }
+        PrimaryTabRow(selectedTabIndex = pager.currentPage, modifier = Modifier.windowInsetsPadding(fragmentSideInsets)) {
             for ([index, name] in listOf("Map", "List").withIndex()) {
                 Tab(
                     selected = pager.currentPage == index,
@@ -113,11 +111,12 @@ internal fun ObstaclesScreen(
             if (page == 0) {
                 ObstacleMap(nearby, status, position, placeName, map, pager.settledPage == 0, onViewport)
             } else if (nearby == null || status != null) {
-                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(16.dp),
+                    contentAlignment = Alignment.Center) {
                     Text(status.orEmpty())
                 }
             } else {
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
                     SortBar(order, placeName, onSort)
                     // Reset only for a deliberate change of filters or ordering.
                     val scroll = key(nearby.results.selected, nearby.order) { rememberLazyListState() }

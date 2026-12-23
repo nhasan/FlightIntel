@@ -28,13 +28,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -79,6 +75,8 @@ import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.addNoticeMenu
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.ui.filterBarOffset
+import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.revealFraction
 import kotlinx.coroutines.delay
@@ -197,11 +195,10 @@ class TfrListFragment : FragmentBase() {
         // that space so neither a reversal nor a tab change resizes the list.
         fun offset() = scroll.filterBarOffset(height.toFloat(), reveal)
 
-        Box(Modifier.fillMaxSize().windowInsetsPadding(
-            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-        ).clipToBounds()) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
             Column {
-                Column(Modifier.zIndex(1f).graphicsLayer { translationY = height + offset() }) {
+                Column(Modifier.windowInsetsPadding(fragmentSideInsets)
+                    .zIndex(1f).graphicsLayer { translationY = height + offset() }) {
                     PrimaryTabRow(selectedTabIndex = pager.currentPage) {
                         listOf("List", "Map").forEachIndexed { index, title ->
                             Tab(
@@ -221,19 +218,21 @@ class TfrListFragment : FragmentBase() {
                     userScrollEnabled = pager.settledPage == 0,
                 ) { page ->
                     when {
-                        rows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        rows == null -> Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets),
+                            contentAlignment = Alignment.Center) {
                             if (state.loading) CircularProgressIndicator()
                             else Text("Couldn't load TFRs. Tap Refresh to try again.")
                         }
                         page == 1 -> Box(Modifier.fillMaxSize().padding(top = inset),
                             contentAlignment = Alignment.Center) {
-                            if (visible.isEmpty()) Text(emptyMessage, Modifier.padding(16.dp))
+                            if (visible.isEmpty()) Text(emptyMessage, Modifier.windowInsetsPadding(fragmentInsets).padding(16.dp))
                             else TfrMap(activityBase, visible, airport, model.location, model.mapState, now) {
                                 open(it, state)
                             }
                             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                         }
-                        else -> PullToRefreshBox(state.loading, model::refresh, Modifier.fillMaxSize()) {
+                        else -> PullToRefreshBox(state.loading, model::refresh,
+                            Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
                             LazyColumn(
                                 state = scroll,
                                 modifier = Modifier.fillMaxSize().nestedScroll(filterScroll),
@@ -252,7 +251,7 @@ class TfrListFragment : FragmentBase() {
                 }
             }
             if (showControls) {
-                Surface(Modifier.onSizeChanged { filterHeight = it.height }
+                Surface(Modifier.windowInsetsPadding(fragmentSideInsets).onSizeChanged { filterHeight = it.height }
                     .graphicsLayer { translationY = offset() }) {
                     val zone = if (activityBase.prefShowLocalTime) ZoneId.systemDefault() else null
                     FlightTimeChips(preview, zone, layout = { chips ->

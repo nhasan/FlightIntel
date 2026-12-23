@@ -23,6 +23,7 @@ import android.content.Intent
 import android.location.Location
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.net.toUri
 import androidx.fragment.app.viewModels
@@ -33,13 +34,16 @@ import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.NetworkUtils
 
-/** Weather home follows the device. The list from Airport Details keeps the supplied origin. */
+/** Weather home follows the device. Both tabs from Airport Details keep the supplied origin. */
 class NearbyWxFragment : LocationFragmentBase() {
     private val model: WeatherViewModel by viewModels()
     private var lastRadius: Int? = null
     private var waitingForFix = false
     private val radius: Int
         get() = arguments?.getInt(LocationColumns.RADIUS, nearbyRadius) ?: nearbyRadius
+    private val airportCode: String?
+        get() = arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
+            ?: arguments?.getString(Airports.FAA_CODE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,15 +54,17 @@ class NearbyWxFragment : LocationFragmentBase() {
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ) = composeView {
         WeatherLists(
-            model, singlePage = !isLocationUpdateEnabled, alwaysNearby = activityBase.prefAlwaysShowNearby,
-            onTabChanged = { nearby, hasFavorites ->
+            model, airportRadius = radius.takeUnless { isLocationUpdateEnabled }, airportCode = airportCode,
+            alwaysNearby = activityBase.prefAlwaysShowNearby,
+            navigate = if (isLocationUpdateEnabled) activityBase::openNavDrawer else activityBase::finish,
+            onSourceChanged = { nearby, hasFavorites ->
                 locationUse = when {
                     nearby -> LocationUse.REQUIRED
                     hasFavorites -> LocationUse.OPTIONAL
                     else -> LocationUse.INACTIVE
                 }
             },
-            savedOnly = { !NetworkUtils.canDownloadData(activityBase) },
+            savedOnly = ::savedOnly,
             open = { id ->
                 startActivity(Intent(requireContext(), WxDetailActivity::class.java).apply {
                     putExtra(NoaaService.STATION_ID, id)
@@ -75,15 +81,7 @@ class NearbyWxFragment : LocationFragmentBase() {
         )
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (!isLocationUpdateEnabled) {
-            val code = arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
-                ?: arguments?.getString(Airports.FAA_CODE)
-            val origin = code?.let { " of $it" }.orEmpty()
-            setActionBarTitle("Nearby Weather", "Within $radius NM$origin")
-        }
-    }
+    private fun savedOnly() = !NetworkUtils.canDownloadData(activityBase)
 
     override fun onLocationUpdate(location: Location) {
         if (lastLocation != null && (waitingForFix || lastRadius != radius)) load(location)

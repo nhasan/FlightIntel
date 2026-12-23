@@ -48,6 +48,20 @@ class WeatherResultsTest {
     private fun sortedBy(order: WeatherOrder) =
         WeatherResults(stations, reports, order).rows.map { it.station }
 
+    @Test fun toolbarCountDistinguishesLoadingFromAnEmptySourceAndIncludesMissingReports() {
+        assertEquals("", weatherSubtitle(null, null, null))
+        assertEquals("0 stations", weatherSubtitle(0, null, null))
+        assertEquals("1 station", weatherSubtitle(1, null, null))
+        val results = WeatherResults(stations, reports, WeatherOrder.NAME)
+        assertEquals("4 stations", weatherSubtitle(results.rows.size, null, null))
+    }
+
+    @Test fun airportSubtitleKeepsTheOriginAndRadiusWhileStationsLoad() {
+        assertEquals("N87 · 50 NM", weatherSubtitle(null, "N87", 50))
+        assertEquals("25 stations · N87 · 50 NM", weatherSubtitle(25, "N87", 50))
+        assertEquals("1 station · 30 NM", weatherSubtitle(1, "", 30))
+    }
+
     @Test fun sortByDistanceOrNameUsesStableTieBreaks() {
         assertEquals(listOf(third, first, second, fourth), sortedBy(WeatherOrder.DISTANCE))
         assertEquals(listOf(second, third, fourth, first), sortedBy(WeatherOrder.NAME))

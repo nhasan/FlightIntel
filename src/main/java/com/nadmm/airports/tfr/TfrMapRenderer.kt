@@ -42,6 +42,7 @@ import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import com.nadmm.airports.utils.OsmMaps
 import com.nadmm.airports.utils.TimeUtils
+import com.nadmm.airports.utils.longitudeBounds
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.TileSystem
@@ -191,23 +192,24 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
 
         override fun draw(canvas: Canvas, projection: Projection) {
             occupied.clear()
-            val width = projection.width.toFloat()
-            val height = projection.height.toFloat()
-            val wide = width > height
+            val safe = OsmMaps.safeArea(map)
+            val wide = safe.width > safe.height
             val margin = TITLE_MARGIN_DP * density
             title?.let {
-                val x = if (wide && it.width + 2 * margin <= width / 2) margin else (width - it.width) / 2
+                val x = safe.left + if (wide && it.width + 2 * margin <= safe.width / 2) margin
+                    else (safe.width - it.width) / 2
                 it.bounds = Rect(x, margin, x + it.width, margin + it.height)
                 occupied.add(it.bounds)
             }
             for (label in labels) label.project(projection)
+            val halo = LABEL_HALO_DP * density
+            val available = Rect(safe.left + margin, margin, safe.right - margin,
+                safe.bottom - SCALE_MARGIN_DP * density - halo)
             val columns = if (wide && labels.size > 1) {
-                val halo = LABEL_HALO_DP * density
-                val available = Rect(margin, margin, width - margin, height - SCALE_MARGIN_DP * density - halo)
                 TfrMapLabels.sideLabels(labels.map { it.bounds }, title?.bounds?.inflate(halo), available, margin)
             } else null
             labels.forEachIndexed { index, label ->
-                if (columns != null) label.bounds = columns[index] else label.place(projection, occupied)
+                if (columns != null) label.bounds = columns[index] else label.place(available, occupied)
                 label.drawLeader(canvas)
             }
             title?.draw(canvas)
@@ -389,10 +391,10 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             bounds = Rect(x, y, x + width, y + height)
         }
 
-        fun place(projection: Projection, occupied: MutableList<Rect>) {
+        fun place(available: Rect, occupied: MutableList<Rect>) {
             val gap = LABEL_HALO_DP * metrics.density
             val desired = bounds
-            bounds = TfrMapLabels.placeLabel(desired, occupied, projection.width, projection.height, gap)
+            bounds = TfrMapLabels.placeLabel(desired, occupied, available, gap)
             occupied.add(bounds)
             if (desired.center !in bounds) {
                 occupied.add(TfrMapLabels.leaderBounds(desired.center, bounds, gap))

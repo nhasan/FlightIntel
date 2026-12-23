@@ -25,6 +25,7 @@ import android.location.Location
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.wx.map.WeatherMapState
 import com.nadmm.airports.wx.metar.MetarRepository
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.NearbyWxCursor
@@ -45,8 +46,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal data class WeatherOrigin(val latitude: Double, val longitude: Double, val radiusNm: Int)
+
 internal data class WeatherPageState(
     val results: WeatherResults? = null,
+    val origin: WeatherOrigin? = null,
     val message: String? = null,
     val retry: Boolean = false,
     val refreshing: Boolean = false,
@@ -55,11 +59,12 @@ internal data class WeatherPageState(
 
 private data class StationQuery(
     val stations: List<WeatherStation>? = null,
+    val origin: WeatherOrigin? = null,
     val message: String? = null,
     val retry: Boolean = false,
 )
 
-/** Each page keeps its own selection and progress. Observations are shared by station ID. */
+/** Nearby and Favorites each own the state shared by their List and Map tabs. */
 internal class WeatherPage(
     private val scope: CoroutineScope,
     private val application: Application,
@@ -73,11 +78,13 @@ internal class WeatherPage(
     private var stationsJob: Job? = null
     private var reportJob: Job? = null
     private var requested: List<String> = emptyList()
-    private var readStations: (() -> List<WeatherStation>?)? = null
+    private var readStations: (() -> StationQuery)? = null
+    val map = WeatherMapState()
 
     val state = combine(query, order, reports, refreshing, cacheOnly) { data, selection, weather, busy, savedOnly ->
         WeatherPageState(
-            data.stations?.let { WeatherResults(it, weather, selection) }, data.message, data.retry, busy, savedOnly,
+            results = data.stations?.let { WeatherResults(it, weather, selection) },
+            origin = data.origin, message = data.message, retry = data.retry, refreshing = busy, cacheOnly = savedOnly,
         )
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), WeatherPageState())
 
@@ -91,8 +98,9 @@ internal class WeatherPage(
         query.value = StationQuery(message = text)
     }
 
-    fun load(read: () -> List<WeatherStation>?) {
-        readStations = read
+    fun load(origin: WeatherOrigin? = null, read: () -> List<WeatherStation>?) {
+        // Publish the radius and center with the corresponding stations, even during a location change.
+        readStations = { StationQuery(read(), origin) }
         retry()
     }
 
@@ -101,17 +109,23 @@ internal class WeatherPage(
         stationsJob?.cancel()
         if (query.value.retry) query.value = StationQuery()
         stationsJob = scope.launch {
-            val stations = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 try {
                     read()
                 } catch (_: SQLiteException) {
                     null
                 }
             }
-            query.value = if (stations == null) {
+            query.value = if (result?.stations == null) {
                 StationQuery(message = "Weather station data is unavailable.", retry = true)
-            } else StationQuery(stations)
+            } else result
         }
+    }
+
+    fun refresh(savedOnly: Boolean) {
+        val current = state.value
+        if (current.retry) retry()
+        else current.results?.let { loadReports(it.ids, force = true, savedOnly) }
     }
 
     fun loadReports(ids: List<String>, force: Boolean, savedOnly: Boolean) {
@@ -165,7 +179,7 @@ internal class WeatherViewModel(application: Application) : AndroidViewModel(app
     fun locate(location: Location, radius: Int, device: Boolean) {
         val origin = Location(location)
         if (device) favoriteLocation.value = origin
-        nearby.load {
+        nearby.load(WeatherOrigin(origin.latitude, origin.longitude, radius)) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
             NearbyWxCursor(database, origin, radius).weatherStations()
         }
