@@ -309,9 +309,28 @@ class AirportResultsTest {
         )
     }
 
+    @Test fun relevancePreservesRankThroughFilteringAndSortChanges() {
+        val ranked = listOf(privateField, strip, field)
+        val options = AirportOptions(AirportOrder.RELEVANCE)
+        val matches = AirportResults(ranked, options)
+        assertEquals(ranked, matches.visible)
+        assertEquals("3 airports", matches.countLabel)
+        val filtered = options.choose(USE, PUBLIC)
+        val results = AirportResults(ranked, filtered)
+        assertEquals(listOf(strip, field), results.visible)
+        assertEquals("2 of 3 airports", results.countLabel)
+        assertEquals(listOf(field, strip), AirportResults(ranked, filtered.copy(order = AirportOrder.NAME)).visible)
+        assertEquals("1 airport", AirportResults(listOf(field), options).countLabel)
+    }
+
+    @Test fun airportSuggestionsAreBoundedAndFullResultsAreNot() {
+        assertEquals("50", AirportSearch("KSJ", false).limit)
+        assertNull(AirportSearch("KSJ", true).limit)
+    }
+
     @Test fun airportSortMenuOffersRunwayLengthAlongsideTheExistingNameCodeAndDistanceOrders() {
         assertEquals(
-            listOf("Nearest first", "Airport name", "Identifier", "Longest runway"),
+            listOf("Relevance", "Nearest first", "Airport name", "Identifier", "Longest runway"),
             AirportOrder.entries.map { it.label },
         )
     }

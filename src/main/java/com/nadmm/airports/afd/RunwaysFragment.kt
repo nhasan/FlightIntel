@@ -59,6 +59,7 @@ class RunwaysFragment : FragmentBase() {
         args?.let {
             val siteNumber = args.getString(Airports.SITE_NUMBER)
             val runwayId = args.getString(Runways.RUNWAY_ID)
+            setActionBarTitle(if (runwayId?.startsWith("H") == true) "Helipad $runwayId" else "Runway $runwayId", "")
             viewLifecycleOwner.lifecycleScope.launch {
                 val result = withContext(Dispatchers.IO) {
                     doQuery(siteNumber!!, runwayId!!)

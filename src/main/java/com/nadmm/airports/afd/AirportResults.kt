@@ -42,12 +42,13 @@ internal enum class AirportFilter(val field: AirportField, val label: String) {
 }
 
 internal enum class AirportOrder(val label: String) {
-    DISTANCE("Nearest first"), NAME("Airport name"), CODE("Identifier"), LONGEST_RUNWAY("Longest runway");
+    RELEVANCE("Relevance"), DISTANCE("Nearest first"), NAME("Airport name"), CODE("Identifier"), LONGEST_RUNWAY("Longest runway");
 
     fun arrange(rows: List<AirportListDataModel>): List<AirportListDataModel> {
         val name = compareBy<AirportListDataModel, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
             .thenBy { it.code }
         val comparator = when (this) {
+            RELEVANCE -> return rows // Filtering preserves the database's match order.
             DISTANCE -> compareBy<AirportListDataModel> { it.distance ?: Float.MAX_VALUE }.then(name)
             NAME -> name
             CODE -> compareBy<AirportListDataModel> { it.code }.then(name)
@@ -73,6 +74,11 @@ internal class AirportResults(airports: List<AirportListDataModel>, val options:
     val visible = options.order.arrange(airports.filter { row ->
         options.filters.values.all { it.matches(row) }
     })
+    val countLabel: String
+        get() {
+            val count = if (visible.size == total) "$total" else "${visible.size} of $total"
+            return if (total == 1) "$count airport" else "$count airports"
+        }
     val choices = AirportField.entries.associateWith { field ->
         val others = (options.filters - field).values
         val candidates = if (others.isEmpty()) airports else airports.filter { row ->

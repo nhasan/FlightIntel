@@ -75,6 +75,14 @@ class StationSearchTest {
         assertSame(trenton, search.find("TTN").single())
     }
 
+    @Test fun oneAndTwoCharacterStationAndAirportPrefixesNeverShowMatches() {
+        for (query in listOf("K", "KT", " tT ", "6B", "PA", "cy", "ch", "O’", "sa ")) {
+            assertEquals(query, emptyList<String>(), ids(query))
+        }
+        assertEquals(listOf("KTTN"), ids("KTT"))
+        assertEquals(listOf("KTTN"), ids("ttn"))
+    }
+
     @Test fun blankNoMatchAndSqlWildcardsDoNotReturnTheEntireCatalog() {
         for (query in listOf("", " \t ", "%", "_", "----", "unknown station")) {
             assertEquals(query, emptyList<SearchStation>(), stations.find(query))

@@ -20,7 +20,6 @@
 package com.nadmm.airports
 
 import android.annotation.SuppressLint
-import android.app.SearchManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.database.Cursor
@@ -31,8 +30,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
@@ -49,12 +46,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.net.toUri
 import androidx.core.view.GravityCompat
-import androidx.core.view.MenuProvider
 import androidx.core.view.get
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -68,7 +63,6 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.navigation.NavigationView
 import com.nadmm.airports.aeronav.ChartsDownloadActivity
 import com.nadmm.airports.afd.AfdMainActivity
-import com.nadmm.airports.afd.SearchSuggestionsAdapter
 import com.nadmm.airports.clocks.ClocksActivity
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
@@ -151,11 +145,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
 
     protected open val selfNavDrawerItem: Int = NAVDRAWER_ITEM_INVALID
 
-    /**
-     * Whether this toolbar offers airport search. Weather has its own station search.
-     */
-    protected open val showsSearch: Boolean = false
-
     var isRefreshing: Boolean
         get() = mSwipeRefreshLayout?.isRefreshing ?: false
         set(refreshing) {
@@ -227,35 +216,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
             val msg = intent.getStringExtra(EXTRA_MSG)
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }
-
-        addMenuProvider(object : MenuProvider {
-            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-                if (!showsSearch) return
-                menuInflater.inflate(R.menu.mainmenu, menu)
-
-                val searchManager = getSystemService(SEARCH_SERVICE) as SearchManager
-                (menu.findItem(R.id.menu_search).actionView as SearchView).apply {
-                    setSearchableInfo(searchManager.getSearchableInfo(componentName))
-                    setIconifiedByDefault(false)
-                    // Recent searches, and airports as they're typed, across the screen
-                    SearchSuggestionsAdapter.attach(this)
-                }
-            }
-
-            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                return mDrawerToggle?.onOptionsItemSelected(menuItem) == true || when (menuItem.itemId) {
-                    android.R.id.home -> {
-                        onBackPressedDispatcher.onBackPressed()
-                        true
-                    }
-
-                    R.id.menu_search -> true
-                    // Not ours: leave it to the menu providers that screens
-                    // and fragments add, which never see it if this claims it
-                    else -> false
-                }
-            }
-        })
     }
 
     override fun onPause() {
@@ -308,7 +268,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            R.id.menu_search -> true
             else -> super.onOptionsItemSelected(item)
         }
     }
@@ -933,14 +892,14 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         }
     }
 
-    fun setActionBarTitle(title: String, subtitle: String?) {
+    open fun setActionBarTitle(title: String, subtitle: String?) {
         supportActionBar?.apply {
             this.title = title
             this.subtitle = subtitle
         }
     }
 
-    fun setActionBarSubtitle(subtitle: String) {
+    open fun setActionBarSubtitle(subtitle: String) {
         supportActionBar?.subtitle = subtitle
     }
 

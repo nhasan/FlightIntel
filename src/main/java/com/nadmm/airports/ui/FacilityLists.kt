@@ -40,8 +40,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,22 +47,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -72,44 +64,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.google.android.material.appbar.AppBarLayout
 import com.nadmm.airports.R
-import kotlinx.coroutines.launch
-
-/** Start the airport list on the user’s preferred tab. */
-@Composable
-internal fun NearbyAndFavorites(
-    alwaysNearby: Boolean,
-    hasFavorites: Boolean,
-    onTabChanged: (nearby: Boolean, hasFavorites: Boolean) -> Unit,
-    content: @Composable (nearby: Boolean, selected: Boolean) -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        val pager = rememberPagerState(initialPage = if (alwaysNearby || !hasFavorites) 0 else 1) { 2 }
-        val scope = rememberCoroutineScope()
-        LaunchedEffect(pager.settledPage, hasFavorites) {
-            onTabChanged(pager.settledPage == 0, hasFavorites)
-        }
-        PrimaryTabRow(selectedTabIndex = pager.currentPage) {
-            for ([index, title] in listOf("Nearby", "Favorites").withIndex()) {
-                Tab(
-                    selected = pager.currentPage == index,
-                    onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                    text = { Text(title) },
-                )
-            }
-        }
-        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
-            content(index == 0, index == pager.settledPage)
-        }
-    }
-}
 
 @Composable
 internal fun FavoriteButton(code: String, favorite: Boolean, onChange: (Boolean) -> Unit) {
@@ -125,30 +84,6 @@ internal fun FavoriteButton(code: String, favorite: Boolean, onChange: (Boolean)
 // Keep recent cards through reversals. Bound the extra work by the viewport, even on large searches.
 internal val facilityListCacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0.5f)
 
-@Composable
-private fun Modifier.facilityAppBar(scroll: LazyListState, selected: Boolean): Modifier {
-    val view = LocalView.current
-    val bar = remember(view) { view.rootView.findViewById<AppBarLayout>(R.id.appbar) } ?: return this
-    if (!bar.isLiftOnScroll || bar.totalScrollRange > 0) {
-        return nestedScroll(rememberNestedScrollInteropConnection())
-    }
-    // The fixed toolbar just needs the active tab's transitions to and from the top.
-    // Forwarding every drag makes AppBarLayout walk the Compose semantics tree on each frame.
-    if (selected) {
-        DisposableEffect(bar) {
-            bar.setLiftable(true)
-            onDispose {
-                bar.setLiftableOverrideEnabled(false)
-                bar.setLifted(false)
-            }
-        }
-        LaunchedEffect(bar, scroll) {
-            snapshotFlow { scroll.canScrollBackward }.collect { bar.setLifted(it) }
-        }
-    }
-    return this
-}
-
 /**
  * A sticky header stays at index zero in visibleItemsInfo, so Compose never prefetches
  * earlier cards. Overlay the controls and let the list see the actual first visible row.
@@ -156,7 +91,6 @@ private fun Modifier.facilityAppBar(scroll: LazyListState, selected: Boolean): M
 @Composable
 internal fun FacilityList(
     scroll: LazyListState,
-    selected: Boolean,
     filterScroll: FilterBarScroll? = null,
     controls: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
@@ -169,7 +103,6 @@ internal fun FacilityList(
     var controlsHeight by remember { mutableIntStateOf(0) }
     Box(
         Modifier.fillMaxSize().clipToBounds()
-            .facilityAppBar(scroll, selected)
             .then(if (filterScroll == null) Modifier else Modifier.nestedScroll(filterScroll)),
     ) {
         // Measure first so even the initial layout reserves exactly the height of the controls.
@@ -219,7 +152,7 @@ private fun facilityListBottomPadding(scroll: LazyListState): Dp {
 internal fun FacilityListControls(
     wide: Boolean,
     filters: @Composable RowScope.() -> Unit,
-    sort: @Composable (Modifier) -> Unit,
+    sort: (@Composable (Modifier) -> Unit)? = null,
 ) {
     @Composable
     fun Chips(modifier: Modifier) {
@@ -228,6 +161,10 @@ internal fun FacilityListControls(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             content = filters,
         )
+    }
+    if (sort == null) {
+        Chips(Modifier.fillMaxWidth())
+        return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Leave enough room for both groups when the user increases the text size.

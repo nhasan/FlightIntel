@@ -43,7 +43,7 @@ internal data class WeatherNotice(val message: String, val removedId: String? = 
 internal class StationActions(private val db: DatabaseManager, private val scope: CoroutineScope) {
     private val notices = Channel<WeatherNotice>(Channel.CONFLATED)
     val messages = notices.receiveAsFlow()
-    val favoriteIds = db.favoriteWxIds.stateIn(scope, SharingStarted.Eagerly, null)
+    val favoriteIds by lazy { db.favoriteWxIds.stateIn(scope, SharingStarted.Eagerly, null) }
 
     fun dialUnavailable() {
         notices.trySend(WeatherNotice("No phone app available."))

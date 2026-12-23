@@ -47,6 +47,7 @@ internal data class AirportListDataModel(
     val largestHelipad: AirportHelipad? = null,
 ) {
     val code = icao?.takeIf { it.isNotBlank() } ?: faa
+    val location = listOf(city, state).filter(String::isNotBlank).joinToString(", ")
     val operational = status == "O"
     val landingAreaLabel: String?
         get() = when {
@@ -80,7 +81,6 @@ internal data class AirportListDataModel(
 
     val subtitle: String
         get() = buildList {
-            val location = listOf(city, state).filter(String::isNotBlank).joinToString(", ")
             val facility = DataUtils.decodeLandingFacilityType(siteNumber)
             if (location.isNotEmpty()) add(location)
             if (facility.isNotBlank() && facility != "Airport") add(facility)
