@@ -28,6 +28,7 @@ import com.nadmm.airports.utils.remainingTime
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -65,11 +66,23 @@ internal fun TfrTiming.countdown(now: Long): String? = when (status) {
 
 internal class TfrDetailText(tfr: Tfr) {
     val original = tfr.text.noticeText()
-    private val instructions = tfr.instructions.mapNotNull { it.noticeText() }
-    val restrictions = listOfNotNull(tfr.restriction.noticeText()) + instructions
+    val restrictions = listOfNotNull(tfr.restriction.noticeText()) + tfr.additionalInstructions
+    val decoded = tfr.decodedText?.operatingRestrictions(tfr)?.withoutEffectiveRange(tfr)
+}
 
-    // A general restriction can be present even when the instructions exist only in the NOTAM.
-    val decoded = tfr.decodedText.takeIf { instructions.isEmpty() }
+private val faaMinute = DateTimeFormatter.ofPattern("yyMMddHHmm", Locale.US).withZone(ZoneOffset.UTC)
+private val validityFooter = Regex("""(?<!\S)(\d{10})-(\d{10}|PERMANENT)\s*$""")
+
+// The FAA footer is always UTC, even when the Effective field uses local time.
+private fun String.withoutEffectiveRange(tfr: Tfr): String? {
+    if (tfr.activeTime == Long.MAX_VALUE || tfr.invalidTimes) return this
+    val footer = validityFooter.find(this) ?: return this
+    val [start, end] = footer.destructured
+    if (start != faaMinute.format(Instant.ofEpochMilli(tfr.activeTime))) return this
+    val expiry = if (tfr.expireTime == Long.MAX_VALUE) "PERMANENT"
+        else faaMinute.format(Instant.ofEpochMilli(tfr.expireTime))
+    if (end != expiry) return this
+    return take(footer.range.first).trimEnd().ifEmpty { null }
 }
 
 internal val TfrAreaPart.circle: TfrVertex?

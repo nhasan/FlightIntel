@@ -230,6 +230,7 @@ class NotamDisplayTest {
         // FAA Order JO 7930.2: NOT MNT is not monitored, as COND NOT MNT; MNT alone, as MNT CTAF, monitor
         assertEquals("NAVIGATION VOR/DME UNMONITORED", NotamPlainLanguage.decode("NAV VOR/DME NOT MNT"))
         assertEquals("CONDITION UNMONITORED", NotamPlainLanguage.decode("COND NOT MNT"))
+        assertEquals("CDN IS THE COORDINATION FACILITY.", NotamPlainLanguage.decode("CDN IS THE CDN FAC."))
         assertEquals("SERVICE TOWER CLOSED MONITOR CTAF 122.8", NotamPlainLanguage.decode("SVC TWR CLSD MNT CTAF 122.8"))
         assertEquals("NAVIGATION VOR/DME RUNWAY 06 OTS/TEST", NotamPlainLanguage.decode("NAV VOR/DME RWY 06 OTS/TEST"))
         assertEquals("SURFACE-400FT ABOVE GROUND LEVEL MONDAY-FRIDAY 1300-2100",

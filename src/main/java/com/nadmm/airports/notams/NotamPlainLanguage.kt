@@ -54,6 +54,7 @@ object NotamPlainLanguage {
         "ARPT" to "AIRPORT",
         "ARR" to "ARRIVAL",
         "ASPH" to "ASPHALT",
+        "AUTH" to "AUTHORIZED",
         "AVBL" to "AVAILABLE",
         "BCN" to "BEACON",
         "BCST" to "BROADCAST",
@@ -77,6 +78,7 @@ object NotamPlainLanguage {
         "EB" to "EASTBOUND",
         "EFF" to "EFFECTIVE",
         "ELEV" to "ELEVATION",
+        "EMERG" to "EMERGENCY",
         "EQUIP" to "EQUIPMENT",
         "EST" to "ESTIMATED",
         "EXC" to "EXCEPT",
@@ -152,6 +154,7 @@ object NotamPlainLanguage {
         "TAX" to "TAXIING",
         "TDZ" to "TOUCHDOWN ZONE",
         "TDZL" to "TOUCHDOWN ZONE LIGHTS",
+        "TEL" to "TELEPHONE",
         "TFC" to "TRAFFIC",
         "THR" to "THRESHOLD",
         "THRU" to "THROUGH",
@@ -179,6 +182,7 @@ object NotamPlainLanguage {
 
     /** Contractions that read differently together than apart */
     private val PHRASES = mapOf(
+        Regex("""(?<![A-Z0-9/])CDN\s+FAC(?![A-Z0-9/])""") to "COORDINATION FACILITY",
         Regex("(?<![A-Z0-9/])NOT MNT(?![A-Z0-9/])") to "UNMONITORED",
     )
 
