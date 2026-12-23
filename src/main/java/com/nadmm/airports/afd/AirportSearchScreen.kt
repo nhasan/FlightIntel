@@ -83,7 +83,7 @@ internal fun AirportSearchScreen(model: AirportsViewModel, back: () -> Unit, ope
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             results.total == 0 -> SearchMessage("No airports found for “$term”.")
             submitted -> key(term) {
-                AirportList(model.search, current, rememberLazyListState(), ids, ::select, model::setFavorite)
+                AirportList(results, rememberLazyListState(), ids, ::select, model::setFavorite, model.search)
             }
             else -> key(term) {
                 AirportSuggestions(results.visible, ids, submit, ::select, model::setFavorite)

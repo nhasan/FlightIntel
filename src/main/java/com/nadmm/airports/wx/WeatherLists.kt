@@ -21,12 +21,8 @@ package com.nadmm.airports.wx
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,25 +31,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -61,13 +47,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -80,12 +63,12 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FacilityList
+import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.wx.map.WeatherMap
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,13 +107,9 @@ internal fun WeatherLists(
             onPauseOrDispose { /* The ViewModel owns in-flight refreshes across rotation. */ }
         }
     }
-    val pager = rememberPagerState(initialPage = if (startOnMap) 1 else 0) { 2 }
-    val scope = rememberCoroutineScope()
     val nearbyScroll = rememberLazyListState()
     val favoritesScroll = rememberLazyListState()
     val scroll = if (nearby) nearbyScroll else favoritesScroll
-    val toolbar = TopAppBarDefaults.pinnedScrollBehavior(scroll, canScroll = { pager.settledPage == 0 })
-    val list = pager.currentPage == 0
     val now = liveTimeMillis()
     val wide = booleanResource(R.bool.facility_wide_layout)
     val refresh = { page.refresh(savedOnly()) }
@@ -149,54 +128,29 @@ internal fun WeatherLists(
         }
     }
 
-    Scaffold(
-        // Keep the scroll connection attached while a swipe crosses the page midpoint.
-        modifier = Modifier.nestedScroll(toolbar.nestedScrollConnection),
-        // Each page handles its own bottom and side insets so the map can extend under the system bars.
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            Column {
-                WeatherToolbar(
-                    nearby, choose, weatherSubtitle(state.results?.rows?.size, originId, fixedRadius),
-                    navigate, search, refresh, state.refreshing, toolbar.takeIf { list }, results.takeIf { list },
-                    sort = { order ->
-                        if (order != results?.order) {
-                            page.select(order)
-                            scroll.requestScrollToItem(0)
-                        }
-                    },
-                )
-                PrimaryTabRow(
-                    selectedTabIndex = pager.currentPage,
-                    modifier = Modifier.windowInsetsPadding(fragmentSideInsets),
-                ) {
-                    for ([index, title] in listOf("List", "Map").withIndex()) {
-                        Tab(
-                            selected = pager.currentPage == index,
-                            onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            text = { Text(title) },
-                        )
-                    }
-                }
-                if (results != null && (state.cacheOnly || results.failed)) {
-                    WeatherWarning(state, results, refresh)
+    FacilityPager(
+        nearby, choose, scroll, snackbar, startOnMap,
+        toolbar = { list, behavior ->
+            WeatherToolbar(
+                fixed, weatherSubtitle(state.results?.rows?.size, originId, fixedRadius),
+                navigate, search, refresh, state.refreshing, behavior, results.takeIf { list },
+            ) { order ->
+                if (order != results?.order) {
+                    page.select(order)
+                    scroll.requestScrollToItem(0)
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar, Modifier.windowInsetsPadding(fragmentInsets)) },
-    ) { padding ->
-        HorizontalPager(
-            pager, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
-            userScrollEnabled = pager.settledPage == 0,
-        ) { index ->
-            when {
-                results == null -> WeatherEmptyState(state, page, search.takeUnless { fixed })
-                index == 0 -> WeatherList(results, scroll, state.refreshing, refresh) {
-                    StationCard(it, popup = false)
-                }
-                else -> key(page) {
-                    WeatherMap(page.map, state.origin, originId, results.rows, now, state.refreshing,
-                        active = pager.settledPage == 1) { StationCard(it, popup = true) }
+        status = {
+            if (results != null && (state.cacheOnly || results.failed)) WeatherWarning(state, results, refresh)
+        },
+    ) { list, active ->
+        when {
+            results == null -> WeatherEmptyState(state, page, search.takeUnless { fixed })
+            list -> WeatherList(results, scroll, state.refreshing, refresh) { StationCard(it, popup = false) }
+            else -> key(page) {
+                WeatherMap(page.map, state.origin, originId, results.rows, now, state.refreshing, active) {
+                    StationCard(it, popup = true)
                 }
             }
         }
@@ -206,69 +160,50 @@ internal fun WeatherLists(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WeatherToolbar(
-    nearby: Boolean, choose: ((Boolean) -> Unit)?, subtitle: String, navigate: () -> Unit,
+    fixed: Boolean, subtitle: String, navigate: () -> Unit,
     search: () -> Unit, refresh: () -> Unit, refreshing: Boolean, behavior: TopAppBarScrollBehavior?,
     sortable: WeatherResults?, sort: (WeatherOrder) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Reserve room for all three action slots even when Sort is hidden on Map.
-        val inline = choose != null && maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        Column {
-            Box {
-                TopAppBar(
-                    title = {
-                        Text(
-                            stringResource(if (choose == null) R.string.nearby_wx else R.string.weather),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    subtitle = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = {
-                        IconButton(onClick = navigate) {
-                            if (choose == null) Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
-                            else Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
-                        }
-                    },
-                    actions = {
-                        if (choose != null) {
-                            IconButton(onClick = search) {
-                                Icon(painterResource(R.drawable.ic_outline_search_24),
-                                    stringResource(R.string.search_weather_stations))
-                            }
-                        }
-                        if (sortable != null) {
-                            FacilitySortMenu(
-                                WeatherOrder.entries, sortable.order, WeatherOrder::label,
-                                enabled = { it != WeatherOrder.DISTANCE || sortable.hasDistance }, select = sort,
-                            ) { expand ->
-                                IconButton(
-                                    onClick = expand,
-                                    modifier = Modifier.semantics { stateDescription = sortable.order.label },
-                                ) {
-                                    Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort stations")
-                                }
-                            }
-                        }
-                        IconButton(onClick = refresh, enabled = !refreshing) {
-                            Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
-                        }
-                    },
-                    scrollBehavior = behavior,
-                )
-                if (inline) {
-                    Box(Modifier.matchParentSize().windowInsetsPadding(TopAppBarDefaults.windowInsets),
-                        contentAlignment = Alignment.Center) {
-                        WeatherSources(nearby, choose)
+    TopAppBar(
+        title = {
+            Text(
+                stringResource(if (fixed) R.string.nearby_wx else R.string.weather),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        },
+        subtitle = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        navigationIcon = {
+            IconButton(onClick = navigate) {
+                if (fixed) Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
+                else Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
+            }
+        },
+        actions = {
+            if (!fixed) {
+                IconButton(onClick = search) {
+                    Icon(painterResource(R.drawable.ic_outline_search_24),
+                        stringResource(R.string.search_weather_stations))
+                }
+            }
+            if (sortable != null) {
+                FacilitySortMenu(
+                    WeatherOrder.entries, sortable.order, WeatherOrder::label,
+                    enabled = { it != WeatherOrder.DISTANCE || sortable.hasDistance }, select = sort,
+                ) { expand ->
+                    IconButton(
+                        onClick = expand,
+                        modifier = Modifier.semantics { stateDescription = sortable.order.label },
+                    ) {
+                        Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort stations")
                     }
                 }
             }
-            if (!inline && choose != null) {
-                Box(Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets), contentAlignment = Alignment.Center) {
-                    WeatherSources(nearby, choose)
-                }
+            IconButton(onClick = refresh, enabled = !refreshing) {
+                Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
             }
-        }
-    }
+        },
+        scrollBehavior = behavior,
+    )
 }
 
 @Composable
@@ -300,19 +235,6 @@ private fun WeatherList(
             items(results.rows, key = { it.station.id }) { row ->
                 Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) { card(row) }
             }
-        }
-    }
-}
-
-@Composable
-private fun WeatherSources(nearby: Boolean, choose: (Boolean) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-        for ([index, title] in listOf("Nearby", "Favorites").withIndex()) {
-            SegmentedButton(
-                selected = nearby == (index == 0), onClick = { choose(index == 0) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2), icon = {},
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-            ) { Text(title) }
         }
     }
 }

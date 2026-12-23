@@ -41,21 +41,22 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Reuse `FragmentColumn` or `MenuList` where they fit. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
   Use the shared theme for light and dark colors and tablet typography.
-- Use `FacilityList` in `ui/FacilityLists.kt` for Airports and Weather. Keep
-  list controls above the cards with a matching spacer as the first item.
-  Weather keeps its controls above the pager and uses only a small top gap. A sticky
-  header at index zero prevents Compose from preparing earlier cards on the
-  way back up. Drive the fixed toolbar's lift from the selected list's
-  `canScrollBackward` and keep nested scrolling for collapsible app bars.
+- Share `ui/FacilityPager.kt` and `ui/map/` between Airports and Weather.
+  Pin shared controls above the pager. Use `FacilityList` in
+  `ui/FacilityLists.kt` with a small top gap on List and a matching spacer
+  for controls over full search results. A sticky header at index zero
+  prevents Compose from preparing earlier cards on the way back up.
+  Drive toolbar lift from the selected list's `canScrollBackward` and
+  keep nested scrolling for collapsible app bars.
 - Always use `R.color.dashed_line` for dashed lines and outlines, including
   NOTAM reference lines and TFR radius circles.
-- Run every map edge to edge below its toolbar and tabs, including both
-  Weather views, Obstacles, NOTAMs, the TFR lists and TFR Details. Let the
+- Run every map edge to edge below its toolbar and tabs, including
+  Airports, Weather, Obstacles, NOTAMs, the TFR lists and TFR Details. Let the
   tiles extend behind the navigation bar and side cutouts. Apply insets to
   list content, tabs, filters and popups separately. Use
   `OsmMaps.addScaleAndAttribution` after attaching the map to keep its
   scale, attribution and zoom buttons clear of system bars.
-- Keep the Obstacles, Weather and TFR map popup backgrounds at 15% transparency
+- Keep Airports, Obstacles, Weather and TFR map popup backgrounds at 15% transparency
   using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Use the same value for the
   Obstacles hint. Keep text and controls opaque.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
@@ -66,8 +67,47 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   one-time permission prompt on Android 13 and later. Skipping or denying it
   leaves subscriptions unchanged. Keep the app messages switch out of Settings.
 
-## Airports list behavior to preserve
+## Airport lists and maps
 
+- Open Airports on **List**. Share one **Nearby** / **Favorites** segmented
+  button across **List** and **Map**. Center it below the toolbar or inside
+  it when space allows. Honor the startup preference, using Nearby when
+  there are no favorites. Keep each source's filters, sort order, list
+  position and map camera independent.
+- Pin the **Public**, **Towered** and **Fuel** filter chips between the
+  source selector and tabs. Keep them visible while scrolling or panning. Use
+  the same filtered airports, toolbar count and **Search** on both tabs.
+  Include the total when filtered. Offer **Sort** on List only.
+- Open **Nearby Airports** from Airport Details with the same filters
+  and tabs, without a source selector. Include the reference airport
+  and radius beside the count. Measure from that airport and exclude
+  it from results. Keep the shared Compose toolbar for Airport Details
+  and child screens with title, Back, Search and D-ATIS refresh action.
+- Keep airport symbols in `afd/map/`. Match the card's tower colors.
+  Show the longest runway's published true orientation as a white bar
+  when available, **H** for heliports and **×** for closed facilities.
+  Key by site number.
+  Fit Nearby to the origin and dashed radius ring and Favorites to all
+  matching locations, even when a filter changes the set but keeps the
+  count. Preserve a manual pan or zoom until the user recenters. Use
+  the same legend and recenter controls as Weather.
+- Use sectional-style airport labels from the offline catalog. Reserve
+  space for symbols, identifiers and the open airport card. Then add
+  field elevation in feet MSL, lighting and the longest runway in hundreds
+  of feet. Round up at 70 ft. Keep exact lengths on the cards. Use **L** for confirmed
+  sunset-to-sunrise lighting and **\*L** for other listed edge lights
+  that need verification. Use a dash for missing data and private-field
+  lighting. Omit runway figures for heliports and closed facilities.
+- As zoom and spacing allow, add name, tower, CTAF, UNICOM, ATIS or
+  on-field weather frequency and published right-traffic ends. Mark
+  part-time towers with **★** and CTAF with **Ⓒ**. Show a frequency
+  shared with CTAF just once. Keep the legend in sync. Read additional
+  data with the airport results, never while drawing or moving the map.
+- Swipe from List to Map and reserve map gestures for panning and zooming.
+  Tapping a symbol or any line of its label opens the airport card.
+  Tapping the card opens Airport Details. Preserve selection on return.
+  Clear it on an empty tap, Back, pan, zoom, recenter, source change or
+  loss of the selected airport from the filtered results.
 - Share the Material 3 airport card and controls across Nearby, Favorites,
   search results and Nearby Airports opened from Airport Details. Show ICAO
   with FAA fallback. Use the same blue `R.color.airport_towered` and magenta
@@ -112,25 +152,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Nearby and Favorites share the device fix. Keep all saved airports
   regardless of radius. Use existing location access on Favorites and
   omit position when unavailable, without prompting or blocking the list.
-  From Airport Details, measure from the selected airport and exclude it
-  from results. Keep positions out of search results. Honor the startup
-  tab preference and keep each tab's filters, order and scroll position.
-- Show counts for each Use, Tower and Fuel choice with the other filters
-  applied. Clearing filters keeps the sort order. Keep search suggestions
-  and recents working offline and clear old results on a new query.
-- Keep the Airports toolbar and Nearby and Favorites tabs pinned. Show
-  the active list's count in the subtitle, including the total when
-  filtered. Offer Search and Sort in the toolbar. Nearby Airports from
-  Airport Details also shows the reference airport and radius. Use the
-  same Compose toolbar for Airport Details and its child screens, keeping
-  the title, Back, Search and D-ATIS refresh action.
-- Hide the filters on an upward swipe, including the sort and count row
-  in full search results. Use the shared NOTAM and TFR scroll thresholds.
+  Keep positions out of search results.
+- Use the same independent toggle chips in full search results. Start
+  with all three off. A tap toggles one chip and shows a check when on.
+  Apply all selected filters together. **Public** means public use,
+  **Towered** requires a tower on site and **Fuel** accepts any fuel
+  listed on the card. Clearing filters keeps the sort order. Keep search
+  suggestions and recents working offline and clear old results on a new query.
+- In full search results only, hide the filters, sort and count on an
+  upward swipe. Use the shared NOTAM and TFR scroll thresholds.
   Bring the controls back on a downward swipe anywhere. A short swipe
   should never leave half a bar showing.
-- Keep heart buttons in sync across lists and Airport Details. Keep the
+- Keep heart buttons in sync across lists, map cards and Airport Details. Keep the
   48 dp tap target without adding space between the city and distance lines.
-  Offer **Undo** when removing a favorite from a list.
+  Offer **Undo** when removing a favorite from a list or map.
 
 ## Airport and Weather search
 

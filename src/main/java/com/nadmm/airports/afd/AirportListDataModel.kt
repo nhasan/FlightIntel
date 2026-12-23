@@ -21,7 +21,6 @@ package com.nadmm.airports.afd
 
 import android.database.Cursor
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
 
@@ -45,6 +44,13 @@ internal data class AirportListDataModel(
     val channels: AirportChannels? = null,
     val longestRunway: AirportRunway? = null,
     val largestHelipad: AirportHelipad? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val lightingSchedule: String = "",
+    val hasRunwayLights: Boolean = false,
+    val rightTraffic: List<String> = emptyList(),
+    val towerHours: String = "",
+    val weatherChannel: AirportWeatherChannel? = null,
 ) {
     val code = icao?.takeIf { it.isNotBlank() } ?: faa
     val location = listOf(city, state).filter(String::isNotBlank).joinToString(", ")
@@ -109,29 +115,33 @@ internal fun Cursor.airportRows(origin: AirportOrigin? = null): List<AirportList
     val state = getColumnIndexOrThrow(Airports.ASSOC_STATE)
     val use = getColumnIndexOrThrow(Airports.FACILITY_USE)
     val tower = getColumnIndexOrThrow(Airports.TOWER_ON_SITE)
+    val lighting = getColumnIndexOrThrow(Airports.LIGHTING_SCHEDULE)
     val status = getColumnIndexOrThrow(Airports.STATUS_CODE)
     val elevation = getColumnIndexOrThrow(Airports.ELEVATION_MSL)
     val ctaf = getColumnIndexOrThrow(Airports.CTAF_FREQ)
     val unicom = getColumnIndexOrThrow(Airports.UNICOM_FREQS)
     val fuel = getColumnIndexOrThrow(Airports.FUEL_TYPES)
-    val distance = getColumnIndex(LocationColumns.DISTANCE)
-    val bearing = getColumnIndex(LocationColumns.BEARING)
-    val latitude = getColumnIndex(Airports.REF_LATTITUDE_DEGREES)
-    val longitude = getColumnIndex(Airports.REF_LONGITUDE_DEGREES)
+    val latitude = getColumnIndexOrThrow(Airports.REF_LATTITUDE_DEGREES)
+    val longitude = getColumnIndexOrThrow(Airports.REF_LONGITUDE_DEGREES)
     fun text(index: Int) = cursor.getString(index).orEmpty().trim()
+    fun coordinate(index: Int) = when (cursor.getType(index)) {
+        Cursor.FIELD_TYPE_FLOAT, Cursor.FIELD_TYPE_INTEGER -> cursor.getDouble(index)
+        Cursor.FIELD_TYPE_STRING -> text(index).toDoubleOrNull()
+        else -> null
+    }
     buildList(count) {
         while (cursor.moveToNext()) {
-            val position = if (origin != null && latitude >= 0 && longitude >= 0 &&
-                !cursor.isNull(latitude) && !cursor.isNull(longitude)
-            ) origin.measure(cursor.getDouble(latitude), cursor.getDouble(longitude)) else null
+            val lat = coordinate(latitude)?.takeIf { it in -90.0..90.0 }
+            val lon = coordinate(longitude)?.takeIf { it in -180.0..180.0 }
+            val position = if (lat != null && lon != null) origin?.measure(lat, lon) else null
             add(AirportListDataModel(
                 siteNumber = text(site), icao = text(icao).ifEmpty { null }, faa = text(faa),
                 name = text(name), city = text(city), state = text(state),
                 use = text(use), tower = text(tower), status = text(status),
                 elevation = text(elevation).toFloatOrNull(),
                 ctaf = text(ctaf), unicom = text(unicom), fuel = cursor.getString(fuel).orEmpty(),
-                distance = if (distance >= 0) cursor.getFloat(distance) else position?.distance,
-                bearing = if (bearing >= 0) cursor.getFloat(bearing) else position?.bearing,
+                distance = position?.distance, bearing = position?.bearing,
+                latitude = lat, longitude = lon, lightingSchedule = text(lighting),
             ))
         }
     }

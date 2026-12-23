@@ -33,7 +33,7 @@ import com.nadmm.airports.LocationFragmentBase
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.ui.composeView
 
-/** Hosts both home tabs, or a single nearby list when opened from Airport Details. */
+/** Both views use the device location on home and a fixed origin inside Airport Details. */
 class NearbyAirportsFragment : LocationFragmentBase() {
     private val model: AirportsViewModel by viewModels()
     private var lastRadius by mutableIntStateOf(0)
@@ -41,7 +41,7 @@ class NearbyAirportsFragment : LocationFragmentBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // On the home screen wait for the initial tab before requesting location.
+        // On the home screen wait for the initial source before requesting location.
         if (isLocationUpdateEnabled) locationUse = LocationUse.INACTIVE
     }
 
@@ -52,13 +52,13 @@ class NearbyAirportsFragment : LocationFragmentBase() {
             ?: arguments?.getString(Airports.FAA_CODE)
         AirportLists(
             model, ::openAirport,
-            fixedOrigin = if (isLocationUpdateEnabled) null else
-                listOfNotNull(code, "${lastRadius.takeIf { it > 0 } ?: nearbyRadius} NM").joinToString(" · "),
+            originId = code,
+            fixedRadius = if (isLocationUpdateEnabled) null else lastRadius.takeIf { it > 0 } ?: nearbyRadius,
             navigate = if (isLocationUpdateEnabled) activityBase::openNavDrawer
                 else activityBase.onBackPressedDispatcher::onBackPressed,
             search = { startActivity(Intent(requireContext(), SearchActivity::class.java)) },
             alwaysNearby = activityBase.prefAlwaysShowNearby,
-            onTabChanged = { nearby, hasFavorites ->
+            onSourceChanged = { nearby, hasFavorites ->
                 locationUse = when {
                     nearby -> LocationUse.REQUIRED
                     hasFavorites -> LocationUse.OPTIONAL

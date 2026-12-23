@@ -17,7 +17,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.nadmm.airports.wx.map
+package com.nadmm.airports.ui.map
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -44,8 +44,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
 import com.nadmm.airports.utils.longitudeBounds
-import com.nadmm.airports.wx.WeatherOrigin
-import com.nadmm.airports.wx.WeatherRow
+import kotlin.math.log2
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -57,22 +56,11 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
-import kotlin.math.log2
-
-internal class MappedStation(val point: GeoPoint, val marker: PlotMarker)
-
-internal fun stationPlots(rows: List<WeatherRow>, now: Long) = rows.mapNotNull { row ->
-    val latitude = row.station.latitude?.takeIf { it in -85.0511..85.0511 } ?: return@mapNotNull null
-    val longitude = row.station.longitude?.takeIf { it in -180.0..180.0 } ?: return@mapNotNull null
-    MappedStation(GeoPoint(latitude, longitude), PlotMarker(StationPlot(row, now)))
-}.sortedWith(
-    compareByDescending<MappedStation> { it.marker.plot.row.station.isSearchOrigin }
-        .thenBy { it.marker.plot.row.category }.thenBy { it.marker.plot.id }
-)
 
 @Composable
-internal fun WeatherMapTiles(
-    state: WeatherMapState, stations: List<MappedStation>, origin: WeatherOrigin?, selected: String?,
+internal fun <M : FacilityMarker> FacilityMapTiles(
+    state: FacilityMapState, markers: List<MappedFacility<M>>, origin: MapOrigin?, selected: String?,
+    cardBounds: Rect?, painter: (Context) -> FacilityPainter<M>,
     onAnchor: (Offset) -> Unit, onOfflineHeight: (Int) -> Unit,
 ) {
     val owner = rememberLifecycleOwner()
@@ -80,21 +68,21 @@ internal fun WeatherMapTiles(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
             OsmMaps.configure(context)
-            WeatherMapView(context, owner, state, onAnchor, onOfflineHeight)
+            FacilityMapView(context, owner, state, painter(context), onAnchor, onOfflineHeight)
         },
-        update = { it.show(stations, origin, selected, state.fitRequest) },
+        update = { it.show(markers, origin, selected, state.fitRequest, cardBounds) },
     )
 }
 
-/** The view owns its tiles and drawables. Each source retains only its camera and station ID. */
+/** The view owns its tiles and drawables. Each source retains only its camera and selected ID. */
 @SuppressLint("ViewConstructor") // Created exclusively by AndroidView with the page's lifecycle and camera.
-private class WeatherMapView(
-    context: Context, owner: LifecycleOwner, private val state: WeatherMapState,
-    onAnchor: (Offset) -> Unit, onOfflineHeight: (Int) -> Unit,
+private class FacilityMapView<M : FacilityMarker>(
+    context: Context, owner: LifecycleOwner, private val state: FacilityMapState,
+    painter: FacilityPainter<M>, onAnchor: (Offset) -> Unit, onOfflineHeight: (Int) -> Unit,
 ) : FrameLayout(context), MapListener {
     private val density = resources.displayMetrics.density
     private val map = MapView(context)
-    private val overlay = StationOverlay(map, state) { onAnchor(it.copy(x = it.x - paddingLeft)) }
+    private val overlay = FacilityOverlay(map, state, painter) { onAnchor(it.copy(x = it.x - paddingLeft)) }
     private val ring = Polyline(map).apply {
         outlinePaint.color = ContextCompat.getColor(context, R.color.dashed_line)
         outlinePaint.strokeWidth = 2 * density
@@ -102,7 +90,7 @@ private class WeatherMapView(
         infoWindow = null
     }
     private var radiusPoints = emptyList<GeoPoint>()
-    private var origin: WeatherOrigin? = null
+    private var origin: MapOrigin? = null
     private var request = -1
     private var positioning = false
 
@@ -121,13 +109,15 @@ private class WeatherMapView(
             override fun onResume(owner: LifecycleOwner) = map.onResume()
             override fun onPause(owner: LifecycleOwner) = map.onPause()
             override fun onDestroy(owner: LifecycleOwner) {
-                map.removeMapListener(this@WeatherMapView)
+                map.removeMapListener(this@FacilityMapView)
                 map.onDetach()
             }
         })
     }
 
-    fun show(stations: List<MappedStation>, area: WeatherOrigin?, selected: String?, fitRequest: Int) {
+    fun show(
+        markers: List<MappedFacility<M>>, area: MapOrigin?, selected: String?, fitRequest: Int, cardBounds: Rect?,
+    ) {
         val first = request == -1
         val changed = origin != area
         if (changed) {
@@ -141,15 +131,17 @@ private class WeatherMapView(
             ring.setPoints(radiusPoints)
         }
         if (selected != overlay.selected) {
-            // Keep the temporary zoom buttons out from under a translucent station card.
+            // Keep the temporary zoom buttons out from under a translucent popup card.
             val visibility = if (selected == null) {
                 CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT
             } else CustomZoomButtonsController.Visibility.NEVER
             map.zoomController.setVisibility(visibility)
         }
-        overlay.stations = stations
+        val refit = state.camera == null && (changed || (area == null && !markers.sameLocationsAs(overlay.markers)))
+        overlay.markers = markers
         overlay.selected = selected
-        if (request != fitRequest || (changed && state.camera == null)) {
+        overlay.cardBounds = cardBounds
+        if (request != fitRequest || refit) {
             request = fitRequest
             map.doOnLayout {
                 position()
@@ -166,7 +158,7 @@ private class WeatherMapView(
             map.minZoomLevel = log2(maxOf(map.width, map.height).toDouble() / TileSystem.getTileSize())
             val camera = state.camera
             if (camera == null) {
-                val points = radiusPoints.ifEmpty { overlay.stations.map { it.point } }
+                val points = radiusPoints.ifEmpty { overlay.markers.map { it.point } }
                 val [west, east] = longitudeBounds(points.map { it.longitude })
                 val box = BoundingBox(points.maxOf { it.latitude }, east, points.minOf { it.latitude }, west)
                 val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
@@ -175,8 +167,8 @@ private class WeatherMapView(
                 map.controller.setZoom(camera.zoom)
                 map.controller.setCenter(camera.center)
             }
-            // Rotation can leave a selected plot off the short side of the map.
-            val point = overlay.stations.firstOrNull { it.marker.plot.id == overlay.selected }?.point
+            // Rotation can leave a selected marker off the short side of the map.
+            val point = overlay.markers.firstOrNull { it.marker.id == overlay.selected }?.point
             if (point != null && !map.boundingBox.contains(point)) map.controller.setCenter(point)
         } finally {
             positioning = false
@@ -189,59 +181,64 @@ private class WeatherMapView(
     private fun moved(): Boolean {
         if (!positioning && map.width > 0 && map.height > 0) {
             state.selectedId = null
-            state.camera = WeatherCamera(GeoPoint(map.mapCenter), map.zoomLevelDouble)
+            state.camera = MapCamera(GeoPoint(map.mapCenter), map.zoomLevelDouble)
         }
         return false
     }
 }
 
-private class StationOverlay(
-    private val map: MapView, private val state: WeatherMapState, private val onAnchor: (Offset) -> Unit,
+private class FacilityOverlay<M : FacilityMarker>(
+    private val map: MapView,
+    private val state: FacilityMapState,
+    private val painter: FacilityPainter<M>,
+    private val onAnchor: (Offset) -> Unit,
 ) : Overlay() {
     var origin: GeoPoint? = null
-    var stations = emptyList<MappedStation>()
+    var markers = emptyList<MappedFacility<M>>()
     var selected: String? = null
+    var cardBounds: Rect? = null
     private val density = map.resources.displayMetrics.density
-    private val painter = StationPlotPainter(map.context)
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val visible = mutableListOf<PlotMarker>()
+    private val visible = mutableListOf<M>()
     private val pixel = Point()
 
     override fun draw(canvas: Canvas, projection: Projection) {
         val safe = OsmMaps.safeArea(map)
         val viewport = Rect(safe.left / density, 0f, safe.right / density, safe.bottom / density)
         visible.clear()
-        for (station in stations) {
-            projection.toPixels(station.point, pixel)
-            val marker = station.marker
-            marker.center = Offset(pixel.x / density, pixel.y / density)
+        for (facility in markers) {
+            projection.toPixels(facility.point, pixel)
             if (pixel.x !in 0 until map.width || pixel.y !in 0 until map.height) continue
-            if (marker.plot.id == selected) {
+            val marker = facility.marker
+            marker.center = Offset(pixel.x / density, pixel.y / density)
+            if (marker.id == selected) {
                 visible.add(0, marker)
                 onAnchor(Offset(pixel.x.toFloat(), pixel.y.toFloat()))
             } else visible.add(marker)
         }
-        layoutPlots(visible, viewport, projection.zoomLevel)
+        val center = origin?.let {
+            projection.toPixels(it, pixel)
+            Offset(pixel.x / density, pixel.y / density)
+        }
+        val card = cardBounds?.translate(viewport.topLeft)
+        painter.layout(visible, viewport, projection.zoomLevel, center, selected, card)
         canvas.withScale(density, density) {
-            origin?.let {
-                projection.toPixels(it, pixel)
-                val x = pixel.x / this@StationOverlay.density
-                val y = pixel.y / this@StationOverlay.density
+            if (center != null) {
                 dot.color = Color.WHITE
-                drawCircle(x, y, 7f, dot)
+                drawCircle(center.x, center.y, 7f, dot)
                 dot.color = 0xff2c4054.toInt()
-                drawCircle(x, y, 5f, dot)
+                drawCircle(center.x, center.y, 5f, dot)
             }
             for (i in visible.indices.reversed()) {
                 val marker = visible[i]
-                painter.draw(this, marker, marker.plot.id == selected)
+                painter.draw(this, marker, marker.id == selected)
             }
         }
     }
 
     override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
-        val id = pickStation(visible, Offset(e.x / density, e.y / density), selected)
-        visible.firstOrNull { it.plot.id == id }?.let { onAnchor(it.center * density) }
+        val id = pickFacility(visible, Offset(e.x / density, e.y / density), selected)
+        visible.firstOrNull { it.id == id }?.let { onAnchor(it.center * density) }
         state.selectedId = id
         return true
     }
