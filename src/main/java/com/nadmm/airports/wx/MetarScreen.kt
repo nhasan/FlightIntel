@@ -53,7 +53,7 @@ import java.time.ZoneId
 @Composable
 internal fun MetarScreen(
     id: String, state: StationDetailState, localTime: Boolean, refresh: () -> Unit,
-    copy: (String) -> Unit, share: (String) -> Unit,
+    header: @Composable () -> Unit, copy: (String) -> Unit, share: (String) -> Unit,
 ) {
     val report = state.report
     val metar = report?.metar
@@ -64,6 +64,7 @@ internal fun MetarScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         FragmentColumn {
+            header()
             if (metar == null) {
                 if (state.refreshing) {
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))

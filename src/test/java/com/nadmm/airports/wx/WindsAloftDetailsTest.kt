@@ -38,6 +38,13 @@ class WindsAloftDetailsTest {
             WindsAloftForecast(base + offset * forecastHourMillis, offset, rows)
         })
 
+    @Test fun forecastTitleIdentifiesTheStationEvenWhenItsNameIsUnavailable() {
+        assertEquals("Denver Intl (KDEN)", windsForecastTitle("KDEN", "Denver Intl"))
+        for (name in listOf(null, "  ", "KDEN", "kden")) {
+            assertEquals("Forecast for KDEN", windsForecastTitle("KDEN", name))
+        }
+    }
+
     @Test fun alignedAltitudesRetainTheRightWindsWhenChangingPeriods() {
         val details = WindsAloftDetails(forecast(offsets = listOf(12, 6, 0, 24)), hour, utc)
         assertEquals(listOf("Now", "+6h", "+12h", "+24h"), details.periods.map { it.label })

@@ -18,8 +18,6 @@
 package com.nadmm.airports
 
 import android.os.Bundle
-import android.view.View
-import android.widget.FrameLayout
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
@@ -46,7 +44,7 @@ abstract class TabPagerActivityBase : ActivityBase() {
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
 
-        // A long animated jump (e.g. METAR to GFA) can leave another page under the
+        // A long animated jump can leave another page under the
         // selected tab. Tap straight through to the destination. Swipes still animate.
         TabLayoutMediator(tabs, fragmentPager, /* autoRefresh = */ true, /* smoothScroll = */ false) { tab, position ->
             tab.text = pagerAdapter.getPageTitle(position)
@@ -89,15 +87,6 @@ abstract class TabPagerActivityBase : ActivityBase() {
         // return, reloading and fading in again. Pages not yet visited are
         // still created only when shown.
         (fragmentPager.getChildAt(0) as? RecyclerView)?.setItemViewCacheSize(pagerAdapter.itemCount)
-    }
-
-    /** Shows [header] above the tabs, outside the pages, so it stays put. */
-    protected fun setPagerHeader(header: View) {
-        findViewById<FrameLayout>(R.id.tab_pager_header).apply {
-            removeAllViews()
-            addView(header)
-            visibility = View.VISIBLE
-        }
     }
 
     private val currentFragment: FragmentBase?

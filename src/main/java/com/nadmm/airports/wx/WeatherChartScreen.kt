@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
@@ -51,23 +50,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -77,12 +70,31 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.isInvisible
-import com.google.android.material.appbar.AppBarLayout
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.FragmentColumn
 import com.nadmm.airports.views.ImageZoomView
 import java.time.Instant
 import java.time.ZoneId
+
+@Composable
+internal fun ProgChartScreen(
+    state: ProgChartState, localTime: Boolean, select: (ProgChart) -> Unit, refresh: () -> Unit,
+) {
+    val chart = state.chart
+    if (chart != null) {
+        WeatherChartScreen(chart, localTime, select = { select(it as ProgChart) }, refresh = refresh)
+    } else {
+        PullToRefreshBox(isRefreshing = false, onRefresh = refresh, modifier = Modifier.fillMaxSize()) {
+            FragmentColumn {
+                if (state.loading) {
+                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
+                } else {
+                    RetryMessage("Couldn’t fetch forecast times.", refresh)
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,8 +110,7 @@ internal fun WeatherChartScreen(
     ) {
         ChartLayout(
             state, zone, fetched, select, refresh, fullScreen = false, toggle = { fullScreen = true },
-            modifier = Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection())
-                .windowInsetsPadding(fragmentInsets),
+            modifier = Modifier.fillMaxSize(),
         )
     }
     if (fullScreen) {
@@ -166,10 +177,10 @@ private fun ChartLayout(
                 if (fullScreen) {
                     ZoomableChart(state, Modifier.weight(1f).fillMaxHeight())
                 } else {
-                    // The scroll connection lets the station header move out of the way.
+                    // Keep the toolbar scrollable even if the fitted image fills the viewport.
                     Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         ChartPreview(
-                            state, toggle, Modifier.fillMaxWidth().height(height).fitBelowHeader()
+                            state, toggle, Modifier.fillMaxWidth().height(height)
                                 .padding(end = padding, top = 4.dp, bottom = 4.dp),
                         )
                     }
@@ -211,27 +222,6 @@ private fun ChartLayout(
                 }
             }
         }
-    }
-}
-
-// The pager measures each page for a collapsed app bar. Fit the entire landscape
-// chart and legend into what is actually visible, even before the first scroll.
-@Composable
-private fun Modifier.fitBelowHeader(): Modifier {
-    val view = LocalView.current
-    val bar = remember(view) { view.rootView.findViewById<AppBarLayout>(R.id.appbar) } ?: return this
-    var covered by remember(bar) { mutableIntStateOf(bar.totalScrollRange + bar.top) }
-    DisposableEffect(bar) {
-        val listener = AppBarLayout.OnOffsetChangedListener { layout, offset ->
-            covered = layout.totalScrollRange + offset
-        }
-        bar.addOnOffsetChangedListener(listener)
-        onDispose { bar.removeOnOffsetChangedListener(listener) }
-    }
-    return layout { measurable, constraints ->
-        val height = (constraints.maxHeight - covered).coerceIn(0, constraints.maxHeight)
-        val chart = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
-        layout(chart.width, constraints.maxHeight) { chart.placeRelative(0, 0) }
     }
 }
 

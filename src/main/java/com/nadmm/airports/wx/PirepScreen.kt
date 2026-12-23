@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -45,8 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.heading
@@ -54,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import java.time.Instant
 import java.time.ZoneId
@@ -75,7 +71,7 @@ internal fun PirepScreen(
         isRefreshing = state.refreshing && reports != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()).windowInsetsPadding(fragmentInsets),
+            Modifier.fillMaxSize(),
             contentPadding = PaddingValues(padding), verticalArrangement = Arrangement.spacedBy(padding),
         ) {
             if (reports == null) {
@@ -101,7 +97,7 @@ internal fun PirepScreen(
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
-                            "Within $PIREP_RADIUS_SM SM", Modifier.alignByBaseline(),
+                            "Within $PIREP_RADIUS_SM SM of $id", Modifier.alignByBaseline(),
                             style = MaterialTheme.typography.bodyMedium, color = muted,
                         )
                     }

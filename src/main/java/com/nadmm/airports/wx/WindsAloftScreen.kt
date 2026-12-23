@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -54,9 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -71,12 +68,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FragmentColumn
-import com.nadmm.airports.ui.fragmentInsets
 import java.time.ZoneId
 
 @Composable
 internal fun WindsAloftScreen(
-    id: String, state: WindsAloftState, hour: Long, localTime: Boolean, refresh: () -> Unit,
+    id: String, station: WeatherStation?, state: WindsAloftState, hour: Long, localTime: Boolean, refresh: () -> Unit,
 ) {
     val winds = state.report?.winds
     val warning = when {
@@ -93,6 +89,7 @@ internal fun WindsAloftScreen(
     ) {
         if (winds == null) {
             FragmentColumn {
+                WindsStation(id, station)
                 if (warning != null) RetryMessage(warning, refresh)
                 else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
             }
@@ -101,19 +98,36 @@ internal fun WindsAloftScreen(
         val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
         val details = remember(winds, hour, zone) { WindsAloftDetails(winds, hour, zone) }
         val padding = dimensionResource(R.dimen.item_padding)
-        BoxWithConstraints(
-            Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection())
-                .windowInsetsPadding(fragmentInsets).padding(horizontal = padding),
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = padding)) {
             val size = MaterialTheme.typography.bodyMedium.fontSize
             val em = with(LocalDensity.current) { size.toDp() }
             // Allow for four wind readings, their symbols and the altitude at the user's text size.
             val wide = booleanResource(R.bool.facility_wide_layout) && maxWidth >= em * 25 + 116.dp
             val compact = maxWidth < em * 17 + 44.dp
-            Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                WindsStation(id, station)
                 if (warning != null) RetryMessage("$warning Showing saved data from ${details.fetched}.", refresh)
                 ForecastTable(id, details, wide, compact)
             }
+        }
+    }
+}
+
+@Composable
+private fun WindsStation(id: String, station: WeatherStation?) {
+    FlowRow(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            windsForecastTitle(id, station?.name), Modifier.alignByBaseline().padding(end = 12.dp),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        station?.elevation?.let { elevation ->
+            Text(
+                "Elevation $elevation", Modifier.alignByBaseline(),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

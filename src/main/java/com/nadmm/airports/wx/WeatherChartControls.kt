@@ -19,8 +19,6 @@
 
 package com.nadmm.airports.wx
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,13 +39,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 
@@ -70,22 +70,17 @@ internal fun ChartPeriods(
 @Composable
 private fun Modifier.scrollPeriods(): Modifier {
     val scroll = rememberScrollState()
-    val view = LocalView.current
-    // Reserve drags that start on a scrollable strip before ViewPager2 claims the gesture.
-    return pointerInput(view, scroll) {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (scroll.maxValue > 0) {
-                val parent = view.parent
-                parent?.requestDisallowInterceptTouchEvent(true)
-                try {
-                    while (currentEvent.changes.any { it.pressed }) awaitPointerEvent()
-                } finally {
-                    parent?.requestDisallowInterceptTouchEvent(false)
-                }
-            }
-        }
-    }.horizontalScroll(scroll)
+    val boundary = remember(scroll) { ChartPeriodScroll { scroll.maxValue > 0 } }
+    return nestedScroll(boundary).horizontalScroll(scroll)
+}
+
+/** Keep horizontal drags on a scrollable strip, including at its ends. Vertical motion belongs to the page. */
+internal class ChartPeriodScroll(private val scrollable: () -> Boolean) : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+        if (scrollable()) Offset(available.x, 0f) else Offset.Zero
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
+        if (scrollable()) Velocity(available.x, 0f) else Velocity.Zero
 }
 
 @Composable

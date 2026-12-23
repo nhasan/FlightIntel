@@ -22,13 +22,8 @@ package com.nadmm.airports.wx
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,24 +38,28 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.liveTimeMillis
 
-/** A single, collapsible station heading for all the report and chart tabs. */
+/** The reporting station, including its own observed category and contacts. */
 @Composable
 internal fun WxStationHeader(
     id: String, state: StationDetailState, favorite: Boolean?, setFavorite: (Boolean) -> Unit, dial: (String) -> Unit,
+    issuer: TafStation? = null,
 ) {
     val station = state.details?.station
     val wide = booleanResource(R.bool.facility_wide_layout)
-    Column(
-        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (station == null) {
-                Text(id, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            } else {
-                val subtitle = listOfNotNull(station.sensor, station.location, station.elevation)
-                    .filter(String::isNotBlank).joinToString("\u00a0· ")
-                StationHeading(station, Modifier.weight(1f), subtitle)
+            Column(Modifier.weight(1f)) {
+                if (station == null) {
+                    val title = listOfNotNull(id, issuer?.name).joinToString("  ")
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                } else {
+                    val subtitle = listOfNotNull(station.sensor, station.location, station.elevation)
+                        .filter(String::isNotBlank).joinToString("\u00a0· ")
+                    StationHeading(station, subtitle = subtitle)
+                }
+                issuer?.position?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (wide) {
                 StationReportRow(station, state.report, dial, Modifier.weight(1f).padding(horizontal = 12.dp))
@@ -68,7 +67,7 @@ internal fun WxStationHeader(
             if (favorite != null) FavoriteButton(id, favorite, setFavorite)
         }
         if (!wide) {
-            StationReportRow(station, state.report, dial, Modifier.fillMaxWidth().padding(top = 4.dp, end = 8.dp))
+            StationReportRow(station, state.report, dial, Modifier.fillMaxWidth().padding(top = 4.dp))
         }
     }
 }

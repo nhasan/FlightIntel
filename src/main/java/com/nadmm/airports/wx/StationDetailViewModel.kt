@@ -22,13 +22,13 @@ package com.nadmm.airports.wx
 import android.app.Application
 import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -40,11 +40,16 @@ internal data class StationDetailState(
     val stationUnavailable: Boolean = false,
     val report: StationReport? = null,
     val refreshing: Boolean = false,
-)
+) {
+    fun needsObservation(now: Long): Boolean {
+        if (refreshing) return false
+        val fetched = report?.metar?.fetchTime ?: return true
+        return now - fetched >= MetarRepository.maxAge
+    }
+}
 
-/** The station header stays live even when the METAR page isn't the selected tab. */
-internal class StationDetailViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
-    val id = saved.get<String>(NoaaService.STATION_ID).orEmpty()
+/** One observation, contact record and favorite per reporting station. */
+internal class StationDetailViewModel(application: Application, val id: String) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val favorite = db.favoriteWxIds.map { id in it }
     private val notices = Channel<String>(Channel.CONFLATED)
@@ -53,10 +58,12 @@ internal class StationDetailViewModel(application: Application, saved: SavedStat
     val state = mutableState.asStateFlow()
 
     init {
-        if (id.isNotBlank()) {
-            loadStation()
-            loadReport(force = false)
-        }
+        if (id.isNotBlank()) loadStation()
+    }
+
+    suspend fun awaitStation(retry: Boolean = false): WeatherStation? {
+        if (retry && state.value.stationUnavailable) loadStation()
+        return state.first { it.details != null || it.stationUnavailable }.details?.station
     }
 
     private fun loadStation() {
@@ -85,9 +92,7 @@ internal class StationDetailViewModel(application: Application, saved: SavedStat
     }
 
     fun checkForUpdates() {
-        val report = state.value.report ?: return
-        val fetched = report.metar?.fetchTime ?: 0L
-        if (System.currentTimeMillis() - fetched >= MetarRepository.maxAge) loadReport(force = false)
+        if (state.value.needsObservation(System.currentTimeMillis())) loadReport(force = false)
     }
 
     private fun loadReport(force: Boolean) {

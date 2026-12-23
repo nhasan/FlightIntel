@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,63 +21,13 @@ package com.nadmm.airports.wx
 
 import android.app.Application
 import android.graphics.Bitmap
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.nadmm.airports.FragmentBase
-import com.nadmm.airports.ui.FragmentColumn
-import com.nadmm.airports.ui.composeView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-internal class ProgChartFragment : FragmentBase() {
-    private val model: ProgChartViewModel by viewModels()
-    private var localTime by mutableStateOf(false)
-
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
-    ) = composeView {
-        val state by model.state.collectAsStateWithLifecycle()
-        val chart = state.chart
-        val refresh = { model.load(force = true) }
-        if (chart != null) {
-            WeatherChartScreen(chart, localTime, select = { model.load(it as ProgChart) }, refresh = refresh)
-        } else {
-            PullToRefreshBox(isRefreshing = false, onRefresh = refresh, modifier = Modifier.fillMaxSize()) {
-                FragmentColumn {
-                    if (state.loading) {
-                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
-                    } else {
-                        RetryMessage("Couldn’t fetch forecast times.", refresh)
-                    }
-                }
-            }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        localTime = activityBase.prefShowLocalTime
-        model.load()
-    }
-}
 
 internal data class ProgChartState(val chart: ChartState<Bitmap>? = null, val loading: Boolean = true)
 
