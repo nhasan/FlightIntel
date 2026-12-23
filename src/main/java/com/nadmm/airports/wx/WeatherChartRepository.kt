@@ -36,7 +36,6 @@ import java.io.IOException
 
 internal object WeatherChartRepository {
     fun charts(context: Context, request: ChartState<Bitmap>, force: Boolean): Flow<ChartState<Bitmap>> = flow {
-        // WxCache removes expired files on construction. Keep this chart until a replacement decodes.
         val product = request.chart.product
         val directory = SystemUtils.getCacheDir(context, product.cacheDirectory)
         val latest = load(directory, request, force, decode = { decode(it, product) }, onCached = { emit(it) }) { file ->

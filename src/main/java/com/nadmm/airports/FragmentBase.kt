@@ -315,17 +315,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         return row
     }
 
-    protected fun addProgressRow(layout: LinearLayout, label: String): View {
-        if (layout.isNotEmpty()) {
-            addSeparator(layout)
-        }
-        val row = inflate<LinearLayout>(R.layout.list_item_text1)
-        val tv = row.findViewById<TextView>(R.id.text)
-        tv.text = label
-        layout.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return row
-    }
-
     protected fun addSimpleRow(layout: LinearLayout, value: String): View {
         val tv = inflate<TextView>(R.layout.detail_row_simple)
         tv.text = value

@@ -19,32 +19,12 @@
 package com.nadmm.airports.wx
 
 import com.nadmm.airports.utils.CoroutineIntentService
-import com.nadmm.airports.utils.NetworkUtils.doHttpsGet
-import java.io.File
-import java.util.zip.GZIPInputStream
 
-abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : CoroutineIntentService(name) {
-
-    // METAR has a dedicated cache that keeps expired observations for offline display.
-    protected val wxCache by lazy { WxCache(this, serviceName, maxAgeMillis) }
-
-    protected fun fetchFromNoaa(path: String, query: String?, file: File, compressed: Boolean=false): Boolean {
-        return fetch(AWC_HOST, path, query, file, compressed)
-    }
-
-    protected fun fetch(host: String, path: String, query: String?, file: File, compressed: Boolean=false): Boolean {
-        return doHttpsGet(
-            this, host, path, query, file, null, null,
-            if (compressed) GZIPInputStream::class.java else null
-        )
-    }
-
+abstract class NoaaService(name: String) : CoroutineIntentService(name) {
     data class Result(
         val action: String,
         val type: String,
         val result: Any? = null,
-        val imageCode: String? = null,
-        val imageType: String? = null,
     )
 
     companion object {
@@ -54,15 +34,11 @@ abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : Cor
         const val STATION_IDS: String = "STATION_IDS"
         const val CACHE_ONLY: String = "CACHE_ONLY"
         const val FORCE_REFRESH: String = "FORCE_REFRESH"
-        const val IMAGE_TYPE: String = "IMAGE_TYPE"
-        const val IMAGE_CODE: String = "IMAGE_CODE"
 
         const val TYPE: String = "TYPE"
         const val TYPE_TEXT: String = "TYPE_TEXT"
-        const val TYPE_GRAPHIC: String = "TYPE_GRAPHIC"
         const val ACTION: String = "ACTION"
         const val ACTION_GET_METAR: String = "flightintel.intent.wx.action.GET_METAR"
         const val ACTION_CACHE_METAR: String = "flightintel.intent.wx.action.CACHE_METAR"
-        const val ACTION_GET_ICING: String = "flightintel.intent.action.wx.GET_ICING"
     }
 }

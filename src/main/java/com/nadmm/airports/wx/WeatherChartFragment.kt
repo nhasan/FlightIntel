@@ -35,6 +35,7 @@ import com.nadmm.airports.ui.composeView
 
 internal class GfaFragment : WeatherChartFragment(GfaForecast())
 internal class SigmetFragment : WeatherChartFragment(SigmetCategory.ALL)
+internal class IcingFragment : WeatherChartFragment(IcingForecast())
 
 internal abstract class WeatherChartFragment(private val initial: WeatherChart) : FragmentBase() {
     private val model: WeatherChartViewModel by viewModels {

@@ -204,10 +204,6 @@
 
         <activity
             android:label=""
-            android:name=".ImageViewActivity" />
-
-        <activity
-            android:label=""
             android:name=".library.LibraryActivity"
             android:parentActivityName=".afd.AfdMainActivity">
             <meta-data
@@ -289,7 +285,6 @@
         </provider>
 
 		<service android:name=".wx.MetarService" />
-        <service android:name=".wx.IcingService" />
         <service android:name=".library.LibraryService" />
         <service android:name=".aeronav.DtppService" />
         <service android:name=".aeronav.DafdService" />

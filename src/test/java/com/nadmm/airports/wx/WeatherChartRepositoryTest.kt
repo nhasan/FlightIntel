@@ -136,6 +136,27 @@ class WeatherChartRepositoryTest {
         assertEquals(listOf(gif), folder.root.listFiles()?.toList())
     }
 
+    @Test fun icingReusesOnlyTheSelectedPeriodAndAltitudeEvenWhenOffline() = runBlocking {
+        val forecast = IcingForecast(6, IcingAltitude.MSL_6000)
+        val gif = folder.newFile("F06_fip_060_sev.gif")
+        gif.writeText("chart 6h at 6000")
+        assertTrue(gif.setLastModified(expired + 1000))
+        val shown = load(ChartState(forecast)) { error("Unexpected download") }
+        assertEquals(ChartState(forecast, "chart 6h at 6000", expired + 1000, ReportStatus.AVAILABLE), shown)
+
+        val failed = load(shown.beginLoad(forecast), force = true) { false }
+        assertEquals(shown.copy(status = ReportStatus.FAILED), failed)
+        for (choice in listOf(
+            forecast.copy(hour = 0), forecast.copy(hour = 9),
+            forecast.copy(altitude = IcingAltitude.MAX), forecast.copy(altitude = IcingAltitude.MSL_9000),
+        )) {
+            val next = failed.beginLoad(choice)
+            assertEquals(ChartState<String>(choice, status = ReportStatus.FAILED), load(next) { false })
+        }
+        assertEquals(listOf(gif), folder.root.listFiles()?.toList())
+        assertEquals(expired + 1000, gif.lastModified())
+    }
+
     @Test fun missingSigmetAndValidChartHaveDistinctStates() = runBlocking {
         val start = ChartState<String>(SigmetCategory.IFR)
         val missing = load(start) { throw NetworkUtils.NoContentException() }

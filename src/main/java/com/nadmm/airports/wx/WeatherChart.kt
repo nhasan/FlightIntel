@@ -29,6 +29,7 @@ internal enum class ChartProduct(
 ) {
     GFA("gfa", "wx/gfa", "image/png", 1500f / 1050f),
     SIGMET("sigmet", "wx/airsigmet", "image/gif", 1000f / 720f),
+    ICING("icing", "wx/icing", "image/gif", 1000f / 720f),
     PROG("progs", "wx/progchart", "image/gif", 1000f / 720f, 3.hours, "NOAA Weather Prediction Center");
 
     fun accepts(mime: String, width: Int, height: Int) =
