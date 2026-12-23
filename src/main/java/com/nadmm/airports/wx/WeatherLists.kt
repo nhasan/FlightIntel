@@ -48,10 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,7 +61,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -89,42 +85,32 @@ import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.wx.map.WeatherMap
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WeatherLists(
     model: WeatherViewModel,
-    airportRadius: Int?,
-    airportCode: String?,
+    fixedRadius: Int?,
+    originId: String?,
+    startOnMap: Boolean,
     alwaysNearby: Boolean,
     navigate: () -> Unit,
+    search: () -> Unit,
     onSourceChanged: (nearby: Boolean, hasFavorites: Boolean) -> Unit,
     savedOnly: () -> Boolean,
     open: (String) -> Unit,
     dial: (String) -> Unit,
 ) {
-    val favoriteIds by model.favoriteIds.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(model) {
-        model.messages.collectLatest { notice ->
-            val result = snackbar.showSnackbar(
-                notice.message, actionLabel = notice.removedId?.let { "Undo" },
-                duration = if (notice.removedId != null) SnackbarDuration.Long else SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                notice.removedId?.let { model.setFavorite(it, true) }
-            }
-        }
-    }
+    val favoriteIds by model.actions.favoriteIds.collectAsStateWithLifecycle()
+    val snackbar = rememberStationSnackbar(model.actions)
     val ids = favoriteIds
     if (ids == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val airportOnly = airportRadius != null
-    var nearby by rememberSaveable { mutableStateOf(airportOnly || alwaysNearby || ids.isEmpty()) }
+    val fixed = fixedRadius != null
+    var nearby by rememberSaveable { mutableStateOf(fixed || alwaysNearby || ids.isEmpty()) }
     LaunchedEffect(nearby, ids.isNotEmpty()) {
         onSourceChanged(nearby, ids.isNotEmpty())
     }
@@ -138,7 +124,7 @@ internal fun WeatherLists(
             onPauseOrDispose { /* The ViewModel owns in-flight refreshes across rotation. */ }
         }
     }
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState(initialPage = if (startOnMap) 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
     val nearbyScroll = rememberLazyListState()
     val favoritesScroll = rememberLazyListState()
@@ -148,7 +134,7 @@ internal fun WeatherLists(
     val now = liveTimeMillis()
     val wide = booleanResource(R.bool.facility_wide_layout)
     val refresh = { page.refresh(savedOnly()) }
-    val choose: ((Boolean) -> Unit)? = if (airportOnly) null else { source ->
+    val choose: ((Boolean) -> Unit)? = if (fixed) null else { source ->
         if (source != nearby) {
             page.map.selectedId = null
             nearby = source
@@ -159,7 +145,7 @@ internal fun WeatherLists(
     fun StationCard(row: WeatherRow, popup: Boolean) {
         val id = row.station.id
         WeatherStationCard(row, wide && !popup, now, id in ids, { open(id) }, dial, popup) {
-            model.setFavorite(id, it)
+            model.actions.setFavorite(id, it)
         }
     }
 
@@ -171,8 +157,8 @@ internal fun WeatherLists(
         topBar = {
             Column {
                 WeatherToolbar(
-                    nearby, choose, weatherSubtitle(state.results?.rows?.size, airportCode, airportRadius),
-                    navigate, refresh, state.refreshing, toolbar.takeIf { list }, results.takeIf { list },
+                    nearby, choose, weatherSubtitle(state.results?.rows?.size, originId, fixedRadius),
+                    navigate, search, refresh, state.refreshing, toolbar.takeIf { list }, results.takeIf { list },
                     sort = { order ->
                         if (order != results?.order) {
                             page.select(order)
@@ -204,12 +190,12 @@ internal fun WeatherLists(
             userScrollEnabled = pager.settledPage == 0,
         ) { index ->
             when {
-                results == null -> WeatherEmptyState(state, page)
+                results == null -> WeatherEmptyState(state, page, search.takeUnless { fixed })
                 index == 0 -> WeatherList(results, scroll, pager.settledPage == 0, state.refreshing, refresh) {
                     StationCard(it, popup = false)
                 }
                 else -> key(page) {
-                    WeatherMap(page.map, state.origin, airportCode, results.rows, now, state.refreshing,
+                    WeatherMap(page.map, state.origin, originId, results.rows, now, state.refreshing,
                         active = pager.settledPage == 1) { StationCard(it, popup = true) }
                 }
             }
@@ -221,11 +207,11 @@ internal fun WeatherLists(
 @Composable
 private fun WeatherToolbar(
     nearby: Boolean, choose: ((Boolean) -> Unit)?, subtitle: String, navigate: () -> Unit,
-    refresh: () -> Unit, refreshing: Boolean, behavior: TopAppBarScrollBehavior?,
+    search: () -> Unit, refresh: () -> Unit, refreshing: Boolean, behavior: TopAppBarScrollBehavior?,
     sortable: WeatherResults?, sort: (WeatherOrder) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Center the selector in the bar on wide displays. Reserve both action slots even on Map.
+        // Reserve room for all three action slots even when Sort is hidden on Map.
         val inline = choose != null && maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         Column {
             Box {
@@ -244,6 +230,12 @@ private fun WeatherToolbar(
                         }
                     },
                     actions = {
+                        if (choose != null) {
+                            IconButton(onClick = search) {
+                                Icon(painterResource(R.drawable.ic_outline_search_24),
+                                    stringResource(R.string.search_weather_stations))
+                            }
+                        }
                         if (sortable != null) {
                             FacilitySortMenu(
                                 WeatherOrder.entries, sortable.order, WeatherOrder::label,
@@ -326,7 +318,7 @@ private fun WeatherSources(nearby: Boolean, choose: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun WeatherEmptyState(state: WeatherPageState, page: WeatherPage) {
+private fun WeatherEmptyState(state: WeatherPageState, page: WeatherPage, search: (() -> Unit)?) {
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -345,6 +337,9 @@ private fun WeatherEmptyState(state: WeatherPageState, page: WeatherPage) {
                 Text("No favorite stations yet", style = MaterialTheme.typography.titleMedium)
                 Text("Tap the heart on a station to add it here.", textAlign = TextAlign.Center)
             }
+        }
+        if (search != null && state.results != null) {
+            TextButton(onClick = search) { Text(stringResource(R.string.search_weather_stations)) }
         }
     }
 }

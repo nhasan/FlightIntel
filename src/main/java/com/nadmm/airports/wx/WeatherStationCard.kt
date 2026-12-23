@@ -119,7 +119,7 @@ internal fun StationHeading(station: WeatherStation, modifier: Modifier = Modifi
             )
             Text(station.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
         }
-        StationText(subtitle)
+        if (subtitle.isNotBlank()) StationText(subtitle)
     }
 }
 

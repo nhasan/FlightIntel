@@ -133,6 +133,22 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   sort order and map camera independent for each source. In Airport Details,
   **More** under Weather Stations opens the same tabs for the selected
   airport with its radius and subtitle and no source selector.
+- Open **Search** from either Weather home tab and offer a shortcut when
+  Nearby or Favorites is empty. Search the installed
+  station catalog in `wx/search/` without GPS or report downloads. Match
+  station and FAA IDs first, then identifier prefixes, station names,
+  airport names and cities. Use the full ICAO link for each station
+  (PAFA is FAI). For a US K-prefixed sensor with no ICAO airport link,
+  accept a matching FAA code and state. Skip retired sensors and show
+  each station once, including stations without a US sensor record.
+- In search, tap a row for station details, the heart for weather favorites
+  with **Undo** on removal, or the map icon for **Nearby Weather**. Open
+  that map at the station, use the configured radius and keep both tabs
+  relative to the station. Show **On-site** at zero distance and omit
+  the course there. When stations share a location, show the searched
+  station first by distance and on the first tap of its map symbol.
+  Preserve the query and result position on return. Keep Weather home's
+  source, tab, scroll position and map intact.
 - Share `wx/WeatherStationCard.kt` between lists and map popups. Use the
   same wide list layouts as Airports and share the sort menu and favorite
   button through `ui/FacilityLists.kt`. Weather favorites are station IDs,

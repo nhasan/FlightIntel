@@ -152,8 +152,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
     protected open val selfNavDrawerItem: Int = NAVDRAWER_ITEM_INVALID
 
     /**
-     * Whether the toolbar offers search. Search finds airports, so only the
-     * airport (A/FD) screens offer it.
+     * Whether this toolbar offers airport search. Weather has its own station search.
      */
     protected open val showsSearch: Boolean = false
 

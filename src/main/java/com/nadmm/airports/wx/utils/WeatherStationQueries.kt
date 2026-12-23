@@ -33,11 +33,10 @@ import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.wx.StationDetails
 import com.nadmm.airports.wx.WeatherStation
 
-/** As in Airport Details, use the full ICAO code. The FAA ID needn't be the last three letters. */
 internal fun SQLiteDatabase.stationDetails(id: String): StationDetails? {
     val station = WxCursorHelper.query(
-        this, "x.${Wxs.STATION_ID}=?", arrayOf(id), null, null,
-        "w.${Awos1.COMMISSIONING_STATUS} DESC", "1", matchIcao = true,
+        this, "x.${Wxs.STATION_ID}=?", arrayOf(id),
+        sortOrder = "w.${Awos1.COMMISSIONING_STATUS} DESC", limit = "1",
     ).weatherStations(includeAlternate = true).firstOrNull() ?: return null
     val remarks = station.commissionedSensor?.let { sensor ->
         query(
@@ -58,12 +57,14 @@ internal fun SQLiteDatabase.favoriteWeatherStations(
 ): List<WeatherStation> = ids.chunked(900).flatMap { batch ->
     val selection = "x.${Wxs.STATION_ID} IN (${batch.joinToString { "?" }})"
     // A sensor can have both a retired and an active record under the same station ID.
-    WxCursorHelper.query(this, selection, batch.toTypedArray(), null, null, "w.${Awos1.COMMISSIONING_STATUS} DESC", null)
+    WxCursorHelper.query(this, selection, batch.toTypedArray(), sortOrder = "w.${Awos1.COMMISSIONING_STATUS} DESC")
         .weatherStations(origin)
 }
 
 /** NearbyWxCursor already includes the distance and course. Favorites can be anywhere. */
-internal fun Cursor.weatherStations(origin: Location? = null, includeAlternate: Boolean = false): List<WeatherStation> = use { c ->
+internal fun Cursor.weatherStations(
+    origin: Location? = null, includeAlternate: Boolean = false, searchOriginId: String? = null,
+): List<WeatherStation> = use { c ->
     val id = getColumnIndexOrThrow(Wxs.STATION_ID)
     val name = getColumnIndexOrThrow(Wxs.STATION_NAME)
     val type = getColumnIndexOrThrow(Awos1.WX_SENSOR_TYPE)
@@ -113,13 +114,14 @@ internal fun Cursor.weatherStations(origin: Location? = null, includeAlternate: 
             add(WeatherStation(
                 id = stationId, name = text(name),
                 location = listOf(text(city), text(state)).filter(String::isNotBlank).joinToString(", "),
-                sensor = text(type).ifBlank { "ASOS/AWOS" },
+                sensor = text(type),
                 elevationFeet = text(elevation).toIntOrNull()?.let(DataUtils::metersToFeet),
                 frequency = freq,
                 phone = text(phone), declination = coordinates?.let(GeoUtils::getMagneticDeclination) ?: 0f,
                 distance = nm, bearing = course,
                 commissionedSensor = if (status >= 0 && text(status) == "Y") text(sensor) else null,
                 latitude = coordinates?.latitude, longitude = coordinates?.longitude,
+                isSearchOrigin = stationId == searchOriginId,
             ))
         }
     }

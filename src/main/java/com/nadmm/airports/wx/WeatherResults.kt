@@ -24,11 +24,11 @@ import com.nadmm.airports.wx.metar.StationReport
 internal enum class ReportStatus { AVAILABLE, NOT_FETCHED, UNAVAILABLE, FAILED }
 
 /** The count is for the selected source, including stations with no report or outside the map view. */
-internal fun weatherSubtitle(count: Int?, airportCode: String?, airportRadius: Int?): String {
+internal fun weatherSubtitle(count: Int?, originId: String?, fixedRadius: Int?): String {
     val stations = count?.let { if (it == 1) "1 station" else "$it stations" }
-    if (airportRadius == null) return stations.orEmpty()
-    val code = airportCode?.takeIf { it.isNotBlank() }
-    return listOfNotNull(stations, code, "$airportRadius NM").joinToString(" · ")
+    if (fixedRadius == null) return stations.orEmpty()
+    val code = originId?.takeIf { it.isNotBlank() }
+    return listOfNotNull(stations, code, "$fixedRadius NM").joinToString(" · ")
 }
 
 /** Sort reported categories from most restrictive to least, then stations without a category. */
@@ -46,7 +46,8 @@ internal enum class WeatherOrder(val label: String) {
     fun arrange(rows: List<WeatherRow>): List<WeatherRow> {
         val name = compareBy<WeatherRow, String>(String.CASE_INSENSITIVE_ORDER) { it.station.name }
             .thenBy { it.station.id }
-        val nearest = compareBy<WeatherRow> { it.station.distance ?: Float.MAX_VALUE }.then(name)
+        val nearest = compareBy<WeatherRow> { it.station.distance ?: Float.MAX_VALUE }
+            .thenByDescending { it.station.isSearchOrigin }.then(name)
         val comparator = when (this) {
             DISTANCE -> nearest
             NAME -> name

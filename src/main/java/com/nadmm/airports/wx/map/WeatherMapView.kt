@@ -65,7 +65,10 @@ internal fun stationPlots(rows: List<WeatherRow>, now: Long) = rows.mapNotNull {
     val latitude = row.station.latitude?.takeIf { it in -85.0511..85.0511 } ?: return@mapNotNull null
     val longitude = row.station.longitude?.takeIf { it in -180.0..180.0 } ?: return@mapNotNull null
     MappedStation(GeoPoint(latitude, longitude), PlotMarker(StationPlot(row, now)))
-}.sortedWith(compareBy<MappedStation> { it.marker.plot.row.category }.thenBy { it.marker.plot.id })
+}.sortedWith(
+    compareByDescending<MappedStation> { it.marker.plot.row.station.isSearchOrigin }
+        .thenBy { it.marker.plot.row.category }.thenBy { it.marker.plot.id }
+)
 
 @Composable
 internal fun WeatherMapTiles(

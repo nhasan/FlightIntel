@@ -104,6 +104,12 @@
         </activity>
 
         <activity
+            android:label="@string/search_weather_stations"
+            android:name=".wx.search.StationSearchActivity"
+            android:parentActivityName=".wx.WxMainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:label="@string/nearby_wx"
             android:name=".wx.NearbyWxActivity"
             android:parentActivityName=".FlightIntel">

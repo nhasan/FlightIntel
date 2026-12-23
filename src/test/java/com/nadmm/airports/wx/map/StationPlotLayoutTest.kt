@@ -122,6 +122,19 @@ class StationPlotLayoutTest {
         assertNull(pickStation(emptyList(), a.center, null))
     }
 
+    @Test fun searchedStationIsOnTopAndPickedFirstAtSharedCoordinates() {
+        val stations = listOf(
+            WeatherRow(station.copy(id = "CWTQ"), report),
+            WeatherRow(station.copy(id = "CYUL", isSearchOrigin = true), null),
+        )
+        val markers = stationPlots(stations, 0).map { it.marker.apply { center = Offset(150f, 200f) } }
+        val center = markers.first().center
+        assertEquals("CYUL", markers.first().plot.id)
+        assertEquals("CYUL", pickStation(markers.reversed(), center, null))
+        assertEquals("CWTQ", pickStation(markers, center, "CYUL"))
+        assertEquals("CYUL", pickStation(markers.reversed(), center, "CWTQ"))
+    }
+
     @Test fun onlyMappableCoordinatesArePlottedAndMissingReportsRemainSelectable() {
         val rows = listOf(
             WeatherRow(station, null),

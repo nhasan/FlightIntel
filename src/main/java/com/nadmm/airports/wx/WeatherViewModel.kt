@@ -34,13 +34,11 @@ import com.nadmm.airports.wx.utils.weatherStations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -153,20 +151,16 @@ internal class WeatherPage(
 internal fun Map<String, StationReport>.withReports(latest: Map<String, StationReport>) = this +
     latest.mapValues { [id, incoming] -> incoming.keepingNewer(get(id)?.metar) }
 
-internal data class WeatherNotice(val message: String, val removedId: String? = null)
-
 internal class WeatherViewModel(application: Application) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     private val reports = MutableStateFlow<Map<String, StationReport>>(emptyMap())
-    private val notices = Channel<WeatherNotice>(Channel.CONFLATED)
-    val messages = notices.receiveAsFlow()
-    val favoriteIds = db.favoriteWxIds.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val actions = StationActions(db, viewModelScope)
     private val favoriteLocation = MutableStateFlow<Location?>(null)
     val nearby = WeatherPage(viewModelScope, application, reports, nearby = true)
     val favorites by lazy {
         val page = WeatherPage(viewModelScope, application, reports, nearby = false)
         viewModelScope.launch {
-            combine(favoriteIds.filterNotNull(), favoriteLocation, ::Pair).collect { [ids, origin] ->
+            combine(actions.favoriteIds.filterNotNull(), favoriteLocation, ::Pair).collect { [ids, origin] ->
                 page.load {
                     if (ids.isEmpty()) emptyList()
                     else db.getDatabase(DatabaseManager.DB_FADDS)?.favoriteWeatherStations(ids, origin)
@@ -176,37 +170,18 @@ internal class WeatherViewModel(application: Application) : AndroidViewModel(app
         page
     }
 
-    fun locate(location: Location, radius: Int, device: Boolean) {
+    fun locate(location: Location, radius: Int, device: Boolean, searchOriginId: String?) {
         val origin = Location(location)
         if (device) favoriteLocation.value = origin
         nearby.load(WeatherOrigin(origin.latitude, origin.longitude, radius)) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
-            NearbyWxCursor(database, origin, radius).weatherStations()
+            NearbyWxCursor(database, origin, radius, includeUnlistedSensors = searchOriginId != null)
+                .weatherStations(searchOriginId = searchOriginId)
         }
     }
 
     fun locationUnavailable(message: String) {
         favoriteLocation.value = null
         nearby.message(message)
-    }
-
-    fun dialUnavailable() {
-        notices.trySend(WeatherNotice("No phone app available."))
-    }
-
-    fun setFavorite(id: String, favorite: Boolean) {
-        viewModelScope.launch {
-            val success = db.setStationFavorite(id, favorite)
-            if (!success) notices.send(WeatherNotice("Couldn’t update favorites."))
-            else if (!favorite) notices.send(WeatherNotice("$id removed from favorites", id))
-        }
-    }
-}
-
-internal suspend fun DatabaseManager.setStationFavorite(id: String, favorite: Boolean) = withContext(Dispatchers.IO) {
-    try {
-        if (favorite) addToFavoriteWx(id) else removeFromFavoriteWx(id)
-    } catch (_: SQLiteException) {
-        false
     }
 }
