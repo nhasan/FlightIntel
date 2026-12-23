@@ -19,15 +19,16 @@
 
 package com.nadmm.airports.afd
 
-import com.nadmm.airports.afd.AirportField.FUEL
-import com.nadmm.airports.afd.AirportField.TOWER
-import com.nadmm.airports.afd.AirportField.USE
-import com.nadmm.airports.afd.AirportFilter.AVGAS
-import com.nadmm.airports.afd.AirportFilter.JET_A
-import com.nadmm.airports.afd.AirportFilter.NON_TOWERED
-import com.nadmm.airports.afd.AirportFilter.PRIVATE
+import com.nadmm.airports.afd.AirportFilter.FUEL
 import com.nadmm.airports.afd.AirportFilter.PUBLIC
 import com.nadmm.airports.afd.AirportFilter.TOWERED
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -121,6 +122,17 @@ class AirportResultsTest {
         assertEquals(AirportRunway("07L/25R", 12923), airport.longestRunway)
         assertEquals("Rwy\u00a007L/25R · 12,923\u00a0ft", airport.longestRunway?.label)
         assertEquals(field.fuels, airport.fuels)
+    }
+
+    @Test fun mapHeadingAlwaysBelongsToTheRunwayOnTheCard() {
+        val first = longestRunway(null, "12/30", 4100, 133, 313)
+        assertEquals(AirportRunway("12/30", 4100, 133), first)
+        assertEquals(first, longestRunway(first, "05/23", 3900, 57, 237))
+        val tied = longestRunway(first, "05/23", 4100, 0, 237)
+        assertEquals(AirportRunway("05/23", 4100, 237), tied)
+        assertEquals(tied, longestRunway(tied, "H1", 4300, 79, 259))
+        assertEquals(AirportRunway("18/36", 4400), longestRunway(tied, "18/36", 4400, 361, 0))
+        assertEquals(360, longestRunway(null, "18/36", 4400, null, 360)?.trueHeading)
     }
 
     @Test fun tiedRunwayLengthsUseTheSameIdInEitherOrder() {
@@ -258,30 +270,71 @@ class AirportResultsTest {
         assertFalse(closed.operational)
         assertTrue(closed.frequencies.isEmpty())
         assertTrue(closed.fuels.isEmpty())
-        assertFalse(AVGAS.matches(closed))
-        assertFalse(JET_A.matches(closed))
+        assertFalse(FUEL.matches(closed))
     }
 
-    @Test fun matchesCompleteFuelCodesAndTreatsUnknownValuesSeparately() {
+    @Test fun fuelMatchesAnyPublishedFuelOnAnOperationalAirport() {
         assertEquals(listOf("100LL", "JET-A"), field.fuels)
-        assertTrue(JET_A.matches(privateField))
-        assertFalse(JET_A.matches(field.copy(fuel = "A1")))
-        assertFalse(AVGAS.matches(field.copy(fuel = "100")))
+        for (fuel in listOf("100LL", "A+", "A1", "100", "MOGAS", "UL94")) {
+            assertTrue(fuel, FUEL.matches(field.copy(fuel = fuel)))
+        }
+        assertFalse(FUEL.matches(field.copy(fuel = "     ")))
         val unknown = field.copy(use = "", tower = "", fuel = "")
         assertTrue(AirportFilter.entries.none { it.matches(unknown) })
+        assertEquals(listOf(unknown), AirportResults(listOf(unknown), AirportOptions(AirportOrder.NAME)).visible)
     }
 
-    @Test fun menuCountsRespectAllOtherSelections() {
-        val options = AirportOptions(AirportOrder.NAME, mapOf(USE to PUBLIC, TOWER to TOWERED, FUEL to JET_A))
-        val results = AirportResults(rows, options)
-        assertEquals(listOf(field), results.visible)
-        fun counts(field: AirportField) = results.choices.getValue(field).associate { it.value to it.count }
-        assertEquals(mapOf(null to 2, PUBLIC to 1, PRIVATE to 1), counts(USE))
-        assertEquals(mapOf(null to 1, TOWERED to 1, NON_TOWERED to 0), counts(TOWER))
-        assertEquals(mapOf(null to 1, AVGAS to 1, JET_A to 1), counts(FUEL))
-        val none = options.choose(TOWER, NON_TOWERED)
-        assertTrue(AirportResults(rows, none).visible.isEmpty())
-        assertEquals(listOf(field), AirportResults(rows, none.choose(TOWER, null)).visible)
+    @Test fun chipsCombineAndToggleOffIndependentlyWithoutChangingOrder() {
+        assertEquals(listOf("Public", "Towered", "Fuel"), AirportFilter.entries.map { it.label })
+        val noFuel = field.copy(siteNumber = "567A", name = "Delta", fuel = "")
+        val airports = rows + noFuel
+        val all = AirportOptions(AirportOrder.NAME)
+        fun matches(options: AirportOptions) = AirportResults(airports, options).visible
+        assertEquals(airports, matches(all))
+        val public = all.toggle(PUBLIC)
+        assertEquals(listOf(field, strip, noFuel), matches(public))
+        val towered = public.toggle(TOWERED)
+        assertEquals(listOf(field, noFuel), matches(towered))
+        val fueled = towered.toggle(FUEL)
+        assertEquals(listOf(field), matches(fueled))
+        assertEquals("1 of 4 airports", AirportResults(airports, fueled).countLabel)
+        assertEquals(listOf(field, privateField), matches(fueled.toggle(PUBLIC)))
+        assertEquals(listOf(field, strip), matches(fueled.toggle(TOWERED)))
+        assertEquals(towered, fueled.toggle(FUEL))
+        assertEquals(all, fueled.toggle(PUBLIC).toggle(TOWERED).toggle(FUEL))
+    }
+
+    @Test fun emptyIntersectionCanBeClearedWithoutChangingSort() {
+        val all = AirportOptions(AirportOrder.DISTANCE)
+        val airports = listOf(privateField, strip)
+        val filtered = all.toggle(PUBLIC).toggle(TOWERED)
+        val results = AirportResults(airports, filtered)
+        assertTrue(results.visible.isEmpty())
+        assertEquals("0 of 2 airports", results.countLabel)
+        assertEquals(listOf(strip), AirportResults(airports, filtered.toggle(TOWERED)).visible)
+        assertEquals(listOf(strip, privateField), AirportResults(airports, filtered.copy(filters = emptySet())).visible)
+    }
+
+    @Test fun consecutiveTapsBeforeResultsArriveKeepEverySelectionAndClearPreservesSort() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Default)
+        try {
+            val page = AirportPage(scope, AirportOrder.DISTANCE)
+            page.toggle(PUBLIC)
+            page.toggle(FUEL)
+            assertTrue(page.sort(AirportOrder.CODE))
+            page.toggle(TOWERED)
+            page.load { rows }
+            suspend fun resultsWith(filters: Set<AirportFilter>) = withTimeout(5_000) {
+                page.state.mapNotNull { it.results }.first { it.options.filters == filters }
+            }
+            assertEquals(listOf(field), resultsWith(setOf(PUBLIC, TOWERED, FUEL)).visible)
+            page.clearFilters()
+            val all = resultsWith(emptySet())
+            assertEquals(AirportOrder.CODE, all.options.order)
+            assertEquals(listOf(strip, privateField, field), all.visible)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test fun orderingUsesRawDistanceAndStableTieBreakers() {
@@ -305,7 +358,7 @@ class AirportResultsTest {
         )
         assertEquals(
             listOf(sameLength, shorter, sameLengthLaterName, privateField),
-            AirportResults(airports, options.choose(TOWER, TOWERED)).visible,
+            AirportResults(airports, options.toggle(TOWERED)).visible,
         )
     }
 
@@ -315,7 +368,7 @@ class AirportResultsTest {
         val matches = AirportResults(ranked, options)
         assertEquals(ranked, matches.visible)
         assertEquals("3 airports", matches.countLabel)
-        val filtered = options.choose(USE, PUBLIC)
+        val filtered = options.toggle(PUBLIC)
         val results = AirportResults(ranked, filtered)
         assertEquals(listOf(strip, field), results.visible)
         assertEquals("2 of 3 airports", results.countLabel)

@@ -28,6 +28,9 @@ import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.data.searchTerm
+import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.MapOrigin
+import com.nadmm.airports.utils.DbUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,9 +50,10 @@ internal data class AirportPageState(
     val results: AirportResults? = null,
     val message: String? = null,
     val request: AirportSearch? = null,
+    val origin: MapOrigin? = null,
 )
 
-/** Each tab owns its controls. A new location or favorite set only replaces the rows. */
+/** Each source owns its controls, map selection and camera across List and Map. */
 internal class AirportPage(
     private val scope: CoroutineScope,
     defaultOrder: AirportOrder = AirportOrder.NAME,
@@ -57,9 +62,10 @@ internal class AirportPage(
         val request: AirportSearch? = null,
         val rows: List<AirportListDataModel>? = null,
         val message: String? = null,
+        val origin: MapOrigin? = null,
     )
 
-    val nearest = defaultOrder == AirportOrder.DISTANCE
+    val map = FacilityMapState()
     val orders = AirportOrder.entries.filter {
         when (it) {
             AirportOrder.DISTANCE, AirportOrder.RELEVANCE -> it == defaultOrder
@@ -72,11 +78,20 @@ internal class AirportPage(
     private var job: Job? = null
 
     val state = combine(data, options) { loaded, selection ->
-        AirportPageState(loaded.rows?.let { AirportResults(it, selection) }, loaded.message, loaded.request)
+        AirportPageState(
+            loaded.rows?.let { AirportResults(it, selection) }, loaded.message, loaded.request, loaded.origin,
+        )
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), AirportPageState())
 
-    fun select(value: AirportOptions) {
-        options.value = value
+    // List results are calculated in the background. Consecutive taps must use the latest selection.
+    fun toggle(filter: AirportFilter) = options.update { it.toggle(filter) }
+
+    fun clearFilters() = options.update { it.copy(filters = emptySet()) }
+
+    fun sort(order: AirportOrder): Boolean {
+        if (order == options.value.order) return false
+        options.update { it.copy(order = order) }
+        return true
     }
 
     fun reset(message: String? = null) {
@@ -84,7 +99,9 @@ internal class AirportPage(
         data.value = Data(message = message)
     }
 
-    fun load(request: AirportSearch? = null, read: () -> List<AirportListDataModel>?) {
+    fun load(
+        request: AirportSearch? = null, origin: MapOrigin? = null, read: () -> List<AirportListDataModel>?,
+    ) {
         // Keep filters, scroll position and any in-flight lookup on rotation.
         if (request != null && request == data.value.request && data.value.message == null) return
         job?.cancel()
@@ -99,7 +116,7 @@ internal class AirportPage(
                 }
             }
             data.value = if (airports == null) Data(request, message = "Airport data is unavailable.")
-                else Data(request, airports)
+                else Data(request, airports, origin = origin)
         }
     }
 }
@@ -136,16 +153,19 @@ internal class AirportsViewModel(application: Application) : AndroidViewModel(ap
         return sites.chunked(900).flatMap { ids ->
             val selection = "a.${Airports.SITE_NUMBER} IN (${ids.joinToString { "?" }})"
             AirportsCursorHelper.query(database, selection, ids.toTypedArray()).airportRows(origin)
-        }.withCardDetails(database)
+        }.withCardDetails(database, includeMapData = true)
     }
 
     fun loadNearby(reference: Location, radius: Int, excludeSite: String?) {
         val location = Location(reference)
-        nearby.load {
+        nearby.load(origin = MapOrigin(location.latitude, location.longitude, radius)) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
-            NearbyAirportsCursor(database, location, radius, null).airportRows()
+            val box = DbUtils.getBoundingBoxSelection(
+                Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES, location, radius,
+            )
+            AirportsCursorHelper.query(database, box.first, box.second).airportRows(AirportOrigin(location))
                 .filter { it.siteNumber != excludeSite && it.distance != null && it.distance <= radius }
-                .withCardDetails(database)
+                .withCardDetails(database, includeMapData = true)
         }
     }
 

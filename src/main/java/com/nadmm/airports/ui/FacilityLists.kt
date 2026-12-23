@@ -19,10 +19,10 @@
 
 package com.nadmm.airports.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,15 +35,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +68,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nadmm.airports.R
+import com.nadmm.airports.utils.OsmMaps
+
+@Composable
+internal fun facilityCardColors(popup: Boolean = false) = CardDefaults.cardColors(
+    containerColor = with(MaterialTheme.colorScheme) {
+        val surface = if (isSystemInDarkTheme()) surfaceContainerHigh else surfaceContainer
+        if (popup) surface.copy(alpha = OsmMaps.POPUP_BACKGROUND_ALPHA) else surface
+    },
+    contentColor = MaterialTheme.colorScheme.onSurface,
+)
 
 @Composable
 internal fun FavoriteButton(code: String, favorite: Boolean, onChange: (Boolean) -> Unit) {
@@ -163,7 +172,7 @@ internal fun FacilityListControls(
         )
     }
     if (sort == null) {
-        Chips(Modifier.fillMaxWidth())
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Chips(Modifier) }
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -178,39 +187,6 @@ internal fun FacilityListControls(
             Column {
                 Chips(Modifier)
                 sort(Modifier)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun <T : Any> FacilityFilter(
-    title: String, selected: T?, choices: List<Pair<T?, Int>>, label: (T) -> String, select: (T?) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(
-            selected = selected != null,
-            onClick = { expanded = true },
-            label = { Text(selected?.let(label) ?: title) },
-            trailingIcon = {
-                if (selected == null) {
-                    Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), null, Modifier.size(18.dp))
-                } else {
-                    Icon(painterResource(R.drawable.ic_cancel_24), "Clear ${title.lowercase()} filter",
-                        Modifier.size(18.dp).clickable { select(null) })
-                }
-            },
-        )
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            for ([choice, count] in choices) {
-                DropdownMenuItem(
-                    text = { Text("${choice?.let(label) ?: "All"} ($count)") },
-                    onClick = {
-                        expanded = false
-                        select(choice)
-                    },
-                )
             }
         }
     }

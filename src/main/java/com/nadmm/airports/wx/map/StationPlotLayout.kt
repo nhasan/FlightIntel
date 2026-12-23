@@ -21,6 +21,8 @@ package com.nadmm.airports.wx.map
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.nadmm.airports.ui.map.FacilityMarker
+import com.nadmm.airports.ui.map.mapActionBounds
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -29,7 +31,10 @@ internal enum class PlotDetail { SYMBOL, WIND, IDENTIFIED, FULL }
 private val expandedLevels = listOf(PlotDetail.FULL, PlotDetail.IDENTIFIED, PlotDetail.WIND)
 
 /** Measured in dp relative to the sky symbol. Reserve the actual side occupied by the wind staff. */
-internal class PlotMarker(val plot: StationPlot) {
+internal class PlotMarker(val plot: StationPlot) : FacilityMarker {
+    override val id get() = plot.id
+    override val isSearchOrigin get() = plot.row.station.isSearchOrigin
+
     private val angle = Math.toRadians((plot.barb?.degrees ?: 0).toDouble())
     private val east = sin(angle).toFloat()
     private val south = -cos(angle).toFloat()
@@ -62,9 +67,9 @@ internal class PlotMarker(val plot: StationPlot) {
         maxOf(fullWind.bottom, if (plot.variable || plot.gust != null) 43f else 28f),
     )
 
-    var center = Offset.Zero
+    override var center = Offset.Zero
     var detail = PlotDetail.SYMBOL
-    var bounds = Rect.Zero
+    override var bounds = Rect.Zero
 
     fun footprint(detail: PlotDetail) = when (detail) {
         PlotDetail.SYMBOL -> Rect(center, SKY_OUTER_RADIUS)
@@ -101,18 +106,4 @@ internal fun layoutPlots(visible: List<PlotMarker>, viewport: Rect, zoom: Double
             break
         }
     }
-}
-
-/** A direct hit on a symbol takes precedence over a nearby label. Repeated taps cycle coincident stations. */
-internal fun pickStation(markers: List<PlotMarker>, point: Offset, selected: String?): String? {
-    val nearest = markers.minByOrNull { (it.center - point).getDistanceSquared() } ?: return null
-    val distance = (nearest.center - point).getDistance()
-    if (distance > 12f) {
-        markers.firstOrNull { point in it.bounds }?.let { return it.plot.id }
-        if (distance > 24f) return null
-    }
-    val group = markers.filter { (it.center - nearest.center).getDistanceSquared() <= 6f * 6f }
-        .sortedWith(compareByDescending<PlotMarker> { it.plot.row.station.isSearchOrigin }.thenBy { it.plot.id })
-        .map { it.plot.id }
-    return group[(group.indexOf(selected) + 1) % group.size]
 }

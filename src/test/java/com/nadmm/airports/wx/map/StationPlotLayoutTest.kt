@@ -21,6 +21,10 @@ package com.nadmm.airports.wx.map
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.MapCamera
+import com.nadmm.airports.ui.map.mapActionBounds
+import com.nadmm.airports.ui.map.pickFacility
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.WeatherRow
 import com.nadmm.airports.wx.WeatherStation
@@ -56,8 +60,8 @@ class StationPlotLayoutTest {
         assertEquals(PlotDetail.FULL, plot.detail)
         assertEquals(symbol, plot.footprint(PlotDetail.SYMBOL))
         assertEquals(Offset(200f, 200f), plot.center)
-        assertEquals("KAAA", pickStation(markers, Offset(260f, 218f), null))
-        assertNull(pickStation(markers, Offset(20f, 20f), null))
+        assertEquals("KAAA", pickFacility(markers, Offset(260f, 218f), null))
+        assertNull(pickFacility(markers, Offset(20f, 20f), null))
     }
 
     @Test fun hideLabelsThenWindWhenTheyWouldCoverAnotherSkySymbol() {
@@ -90,8 +94,8 @@ class StationPlotLayoutTest {
         assertEquals(PlotDetail.SYMBOL, first.detail)
         assertEquals(PlotDetail.SYMBOL, edge.detail)
         assertFalse(first.bounds.overlaps(second.bounds))
-        assertEquals("KAAA", pickStation(markers, Offset(209f, 200f), null))
-        assertEquals("KBBB", pickStation(markers, Offset(234f, 200f), "KAAA"))
+        assertEquals("KAAA", pickFacility(markers, Offset(209f, 200f), null))
+        assertEquals("KBBB", pickFacility(markers, Offset(234f, 200f), "KAAA"))
     }
 
     @Test fun mapButtonsLeaveRoomForTheScaleAndPreventLabelsFromExpandingUnderThem() {
@@ -116,10 +120,10 @@ class StationPlotLayoutTest {
     @Test fun coincidentStationsCanAllBeReachedEvenWhenSelectionChangesTheirDrawOrder() {
         val a = marker("KAAA", 200f, 300f)
         val b = marker("KBBB", 200f, 300f)
-        assertEquals("KAAA", pickStation(listOf(b, a), a.center, null))
-        assertEquals("KBBB", pickStation(listOf(a, b), a.center, "KAAA"))
-        assertEquals("KAAA", pickStation(listOf(b, a), a.center, "KBBB"))
-        assertNull(pickStation(emptyList(), a.center, null))
+        assertEquals("KAAA", pickFacility(listOf(b, a), a.center, null))
+        assertEquals("KBBB", pickFacility(listOf(a, b), a.center, "KAAA"))
+        assertEquals("KAAA", pickFacility(listOf(b, a), a.center, "KBBB"))
+        assertNull(pickFacility(emptyList(), a.center, null))
     }
 
     @Test fun searchedStationIsOnTopAndPickedFirstAtSharedCoordinates() {
@@ -130,9 +134,9 @@ class StationPlotLayoutTest {
         val markers = stationPlots(stations, 0).map { it.marker.apply { center = Offset(150f, 200f) } }
         val center = markers.first().center
         assertEquals("CYUL", markers.first().plot.id)
-        assertEquals("CYUL", pickStation(markers.reversed(), center, null))
-        assertEquals("CWTQ", pickStation(markers, center, "CYUL"))
-        assertEquals("CYUL", pickStation(markers.reversed(), center, "CWTQ"))
+        assertEquals("CYUL", pickFacility(markers.reversed(), center, null))
+        assertEquals("CWTQ", pickFacility(markers, center, "CYUL"))
+        assertEquals("CYUL", pickFacility(markers.reversed(), center, "CWTQ"))
     }
 
     @Test fun onlyMappableCoordinatesArePlottedAndMissingReportsRemainSelectable() {
@@ -149,11 +153,11 @@ class StationPlotLayoutTest {
     }
 
     @Test fun recenterClearsSelectionAndCameraOnlyForThatSource() {
-        val nearby = WeatherMapState()
-        val favorites = WeatherMapState()
+        val nearby = FacilityMapState()
+        val favorites = FacilityMapState()
         for (state in listOf(nearby, favorites)) {
             state.selectedId = "KABC"
-            state.camera = WeatherCamera(GeoPoint(37.0, -122.0), 8.0)
+            state.camera = MapCamera(GeoPoint(37.0, -122.0), 8.0)
         }
         nearby.recenter()
         assertNull(nearby.selectedId)

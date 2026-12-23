@@ -1,0 +1,137 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.R
+import kotlinx.coroutines.launch
+
+/** The source and controls apply to both pages. Only List allows horizontal paging gestures. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FacilityPager(
+    nearby: Boolean,
+    choose: ((Boolean) -> Unit)?,
+    scroll: LazyListState,
+    snackbar: SnackbarHostState,
+    startOnMap: Boolean = false,
+    toolbar: @Composable (list: Boolean, behavior: TopAppBarScrollBehavior?) -> Unit,
+    filters: @Composable () -> Unit = {},
+    status: @Composable () -> Unit = {},
+    content: @Composable (list: Boolean, active: Boolean) -> Unit,
+) {
+    val pager = rememberPagerState(initialPage = if (startOnMap) 1 else 0) { 2 }
+    val scope = rememberCoroutineScope()
+    val behavior = TopAppBarDefaults.pinnedScrollBehavior(scroll, canScroll = { pager.settledPage == 0 })
+    val list = pager.currentPage == 0
+    Scaffold(
+        // Keep the connection attached while a swipe crosses the page midpoint.
+        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
+        // Pages handle their own insets so map tiles reach behind the system bars.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            Column {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    // Use the same threshold on both tabs, even when Sort disappears.
+                    val inline = maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    Column {
+                        Box {
+                            toolbar(list, behavior.takeIf { list })
+                            if (choose != null && inline) {
+                                Box(
+                                    Modifier.matchParentSize().windowInsetsPadding(TopAppBarDefaults.windowInsets),
+                                    contentAlignment = Alignment.Center,
+                                ) { FacilitySources(nearby, choose) }
+                            }
+                        }
+                        if (choose != null && !inline) {
+                            Box(Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets),
+                                contentAlignment = Alignment.Center) { FacilitySources(nearby, choose) }
+                        }
+                    }
+                }
+                filters()
+                PrimaryTabRow(pager.currentPage, Modifier.windowInsetsPadding(fragmentSideInsets)) {
+                    for ([index, title] in listOf("List", "Map").withIndex()) {
+                        Tab(
+                            selected = pager.currentPage == index,
+                            onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                            text = { Text(title) },
+                        )
+                    }
+                }
+                status()
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar, Modifier.windowInsetsPadding(fragmentInsets)) },
+    ) { padding ->
+        HorizontalPager(
+            pager, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            userScrollEnabled = pager.settledPage == 0,
+        ) { index ->
+            content(index == 0, pager.settledPage == index)
+        }
+    }
+}
+
+@Composable
+private fun FacilitySources(nearby: Boolean, choose: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+        for ([index, title] in listOf(R.string.nearby, R.string.favorites).withIndex()) {
+            SegmentedButton(
+                selected = nearby == (index == 0), onClick = { choose(index == 0) },
+                shape = SegmentedButtonDefaults.itemShape(index, 2), icon = {},
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            ) { Text(stringResource(title)) }
+        }
+    }
+}

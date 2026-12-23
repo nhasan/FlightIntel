@@ -27,14 +27,17 @@ import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.map.FacilityPainter
 import com.nadmm.airports.wx.utils.WindBarb
 
 /** Draw in dp, with a light halo so roads and terrain don't obscure the station model. */
-internal class StationPlotPainter(private val context: Context) {
+internal class StationPlotPainter(private val context: Context) : FacilityPainter<PlotMarker> {
     private val icons = mutableMapOf<Long, Drawable>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
@@ -45,7 +48,11 @@ internal class StationPlotPainter(private val context: Context) {
     private val staff = Path()
     private val flags = Path()
 
-    fun draw(canvas: Canvas, marker: PlotMarker, selected: Boolean) = canvas.withTranslation(
+    override fun layout(
+        visible: List<PlotMarker>, viewport: Rect, zoom: Double, origin: Offset?, selected: String?, card: Rect?,
+    ) = layoutPlots(visible, viewport, zoom)
+
+    override fun draw(canvas: Canvas, marker: PlotMarker, selected: Boolean) = canvas.withTranslation(
         marker.center.x, marker.center.y,
     ) {
         val plot = marker.plot

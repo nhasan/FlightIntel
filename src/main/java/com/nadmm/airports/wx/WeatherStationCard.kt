@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +49,8 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
+import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.utils.GeoUtils
-import com.nadmm.airports.utils.OsmMaps
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.utils.WxUtils
 import com.nadmm.airports.wx.utils.conditionSummary
@@ -101,13 +100,7 @@ internal fun WeatherStationCard(
 }
 
 @Composable
-internal fun weatherCardColors(popup: Boolean = false) = CardDefaults.cardColors(
-    containerColor = with(MaterialTheme.colorScheme) {
-        val surface = if (isSystemInDarkTheme()) surfaceContainerHigh else surfaceContainer
-        if (popup) surface.copy(alpha = OsmMaps.POPUP_BACKGROUND_ALPHA) else surface
-    },
-    contentColor = MaterialTheme.colorScheme.onSurface,
-)
+internal fun weatherCardColors(popup: Boolean = false) = facilityCardColors(popup)
 
 @Composable
 internal fun StationHeading(station: WeatherStation, modifier: Modifier = Modifier, subtitle: String = station.subtitle) {

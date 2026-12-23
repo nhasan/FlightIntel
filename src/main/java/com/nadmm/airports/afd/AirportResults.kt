@@ -19,25 +19,13 @@
 
 package com.nadmm.airports.afd
 
-internal enum class AirportField(val label: String) {
-    USE("Use"), TOWER("Tower"), FUEL("Fuel")
-}
-
-internal enum class AirportFilter(val field: AirportField, val label: String) {
-    PUBLIC(AirportField.USE, "Public"),
-    PRIVATE(AirportField.USE, "Private"),
-    TOWERED(AirportField.TOWER, "Towered"),
-    NON_TOWERED(AirportField.TOWER, "Non-towered"),
-    AVGAS(AirportField.FUEL, "100LL"),
-    JET_A(AirportField.FUEL, "Jet A");
+internal enum class AirportFilter(val label: String) {
+    PUBLIC("Public"), TOWERED("Towered"), FUEL("Fuel");
 
     fun matches(airport: AirportListDataModel) = when (this) {
         PUBLIC -> airport.use == "PU"
-        PRIVATE -> airport.use == "PR"
         TOWERED -> airport.tower == "Y"
-        NON_TOWERED -> airport.tower == "N"
-        AVGAS -> "100LL" in airport.fuels
-        JET_A -> airport.fuels.any { it == "JET-A" || it == "JET-A+" }
+        FUEL -> airport.fuels.isNotEmpty()
     }
 }
 
@@ -60,35 +48,20 @@ internal enum class AirportOrder(val label: String) {
 
 internal data class AirportOptions(
     val order: AirportOrder,
-    val filters: Map<AirportField, AirportFilter> = emptyMap(),
+    val filters: Set<AirportFilter> = emptySet(),
 ) {
-    fun choose(field: AirportField, value: AirportFilter?) =
-        copy(filters = if (value == null) filters - field else filters + (field to value))
+    fun toggle(filter: AirportFilter) =
+        copy(filters = if (filter in filters) filters - filter else filters + filter)
 }
 
-internal data class AirportChoice(val value: AirportFilter?, val count: Int)
-
-/** Each menu shows how many airports a choice would leave with the other filters applied. */
 internal class AirportResults(airports: List<AirportListDataModel>, val options: AirportOptions) {
     val total = airports.size
     val visible = options.order.arrange(airports.filter { row ->
-        options.filters.values.all { it.matches(row) }
+        options.filters.all { it.matches(row) }
     })
     val countLabel: String
         get() {
             val count = if (visible.size == total) "$total" else "${visible.size} of $total"
             return if (total == 1) "$count airport" else "$count airports"
         }
-    val choices = AirportField.entries.associateWith { field ->
-        val others = (options.filters - field).values
-        val candidates = if (others.isEmpty()) airports else airports.filter { row ->
-            others.all { it.matches(row) }
-        }
-        buildList {
-            add(AirportChoice(null, candidates.size))
-            for (filter in AirportFilter.entries) {
-                if (filter.field == field) add(AirportChoice(filter, candidates.count(filter::matches)))
-            }
-        }
-    }
 }

@@ -21,11 +21,13 @@ package com.nadmm.airports.afd
 
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import com.nadmm.airports.data.DatabaseManager.Awos1
 import com.nadmm.airports.data.DatabaseManager.Runways
+import com.nadmm.airports.data.DatabaseManager.Tower2
 import com.nadmm.airports.data.DatabaseManager.Tower3
 import com.nadmm.airports.utils.FormatUtils
 
-internal data class AirportRunway(val id: String, val lengthFeet: Int) {
+internal data class AirportRunway(val id: String, val lengthFeet: Int, val trueHeading: Int? = null) {
     val label: String
         get() = "Rwy\u00a0$id · " + FormatUtils.formatFeet(lengthFeet.toFloat()).replace(' ', '\u00a0')
 }
@@ -52,17 +54,55 @@ internal fun largestHelipad(
 }
 
 /** Match Airport Details' helipad rule and break ties by published ID, independent of row order. */
-internal fun longestRunway(current: AirportRunway?, publishedId: String, lengthFeet: Int): AirportRunway? {
+internal fun longestRunway(
+    current: AirportRunway?, publishedId: String, lengthFeet: Int, heading: Int? = null, reciprocal: Int? = null,
+): AirportRunway? {
     val id = publishedId.trim()
     if (id.isEmpty() || id.startsWith('H', ignoreCase = true) || lengthFeet <= 0) return current
     if (current == null || lengthFeet > current.lengthFeet ||
         (lengthFeet == current.lengthFeet && id < current.id)
-    ) return AirportRunway(id, lengthFeet)
+    ) {
+        // Use the published true axis on a north-up map. Either end gives the same orientation.
+        val axis = heading?.takeIf { it in 1..360 } ?: reciprocal?.takeIf { it in 1..360 }
+        return AirportRunway(id, lengthFeet, axis)
+    }
     return current
 }
 
-/** Read both sets of one-to-many records off the UI thread without duplicating cards. */
-internal fun List<AirportListDataModel>.withCardDetails(db: SQLiteDatabase): List<AirportListDataModel> {
+internal data class AirportWeatherChannel(val sensor: String, val frequency: String)
+
+/** The field's lights and right patterns can belong to a shorter runway. */
+internal class AirportRunways {
+    var runway: AirportRunway? = null
+        private set
+    var helipad: AirportHelipad? = null
+        private set
+    var hasEdgeLights = false
+        private set
+    val rightTraffic = sortedSetOf<String>()
+
+    fun add(
+        id: String, length: Int, width: Int, heading: Int, reciprocal: Int, edgeLights: String?,
+        baseRight: String?, reciprocalRight: String?,
+    ) {
+        if (id.startsWith('H', ignoreCase = true)) {
+            helipad = largestHelipad(helipad, id, length, width)
+            return
+        }
+        if (id.isBlank() || length <= 0) return
+        runway = longestRunway(runway, id, length, heading, reciprocal)
+        when (edgeLights) {
+            "LOW", "MED", "HIGH", "NSTD" -> hasEdgeLights = true
+        }
+        if (!baseRight.isNullOrBlank()) rightTraffic.add(baseRight)
+        if (!reciprocalRight.isNullOrBlank()) rightTraffic.add(reciprocalRight)
+    }
+}
+
+/** Read the one-to-many records off the UI thread without duplicating cards or querying on a map gesture. */
+internal fun List<AirportListDataModel>.withCardDetails(
+    db: SQLiteDatabase, includeMapData: Boolean = false,
+): List<AirportListDataModel> {
     val airports = filter { it.operational }
     if (airports.isEmpty()) return this
 
@@ -77,29 +117,66 @@ internal fun List<AirportListDataModel>.withCardDetails(db: SQLiteDatabase): Lis
         radio.add(cursor.getString(1).orEmpty(), cursor.getString(2).orEmpty())
     }
 
-    val runways = mutableMapOf<String, AirportRunway?>()
-    val helipads = mutableMapOf<String, AirportHelipad?>()
+    val sites = airports.mapTo(mutableSetOf()) { it.siteNumber }
+    val hours = mutableMapOf<String, String>()
+    val weather = mutableMapOf<String, AirportWeatherChannel>()
+    if (includeMapData) {
+        db.readCardRows(
+            Tower2.TABLE_NAME, arrayOf(Tower2.FACILITY_ID, Tower2.CONTROL_TOWER_HOURS),
+            airports.filter { it.tower == "Y" }.mapTo(mutableSetOf()) { it.faa },
+        ) { cursor -> hours[cursor.getString(0)] = cursor.getString(1).orEmpty().trim() }
+
+        db.readCardRows(
+            Awos1.TABLE_NAME,
+            arrayOf(Awos1.SITE_NUMBER, Awos1.WX_SENSOR_TYPE, Awos1.COMMISSIONING_STATUS,
+                Awos1.STATION_FREQUENCY, Awos1.SECOND_STATION_FREQUENCY),
+            sites,
+        ) { cursor ->
+            if (cursor.getString(2) != "Y") return@readCardRows
+            val site = cursor.getString(0)
+            val sensor = cursor.getString(1).orEmpty().trim()
+            val frequency = cursor.getString(3).orEmpty().trim().ifEmpty { cursor.getString(4).orEmpty().trim() }
+            if (sensor.isNotBlank() && frequency.isNotBlank()) {
+                val channel = AirportWeatherChannel(sensor, frequency)
+                val previous = weather[site]
+                weather[site] = if (previous == null || previous == channel) {
+                    channel
+                } else AirportWeatherChannel("WX", "Multiple")
+            }
+        }
+    }
+
+    val runways = mutableMapOf<String, AirportRunways>()
     db.readCardRows(
         Runways.TABLE_NAME,
-        arrayOf(Runways.SITE_NUMBER, Runways.RUNWAY_ID, Runways.RUNWAY_LENGTH, Runways.RUNWAY_WIDTH),
-        airports.mapTo(mutableSetOf()) { it.siteNumber },
+        arrayOf(
+            Runways.SITE_NUMBER, Runways.RUNWAY_ID, Runways.RUNWAY_LENGTH, Runways.RUNWAY_WIDTH,
+            Runways.BASE_END_HEADING, Runways.RECIPROCAL_END_HEADING, Runways.EDGE_LIGHTS_INTENSITY,
+            Runways.BASE_END_ID, Runways.BASE_END_RIGHT_TRAFFIC,
+            Runways.RECIPROCAL_END_ID, Runways.RECIPROCAL_END_RIGHT_TRAFFIC,
+        ),
+        sites,
     ) { cursor ->
         val site = cursor.getString(0)
-        val id = cursor.getString(1).orEmpty()
-        val length = cursor.getInt(2)
-        runways[site] = longestRunway(runways[site], id, length)
-        if (site.endsWith('H')) {
-            helipads[site] = largestHelipad(helipads[site], id, length, cursor.getInt(3))
-        }
+        fun rightEnd(index: Int) =
+            if (includeMapData && cursor.getString(index + 1) == "Y") cursor.getString(index)?.trim() else null
+        runways.getOrPut(site) { AirportRunways() }.add(
+            cursor.getString(1).orEmpty().trim(), cursor.getInt(2), cursor.getInt(3),
+            cursor.getInt(4), cursor.getInt(5), cursor.getString(6), rightEnd(7), rightEnd(9),
+        )
     }
 
     return map { airport ->
         if (!airport.operational) return@map airport
         val channels = frequencies[airport.faa]?.channels()
-        val runway = runways[airport.siteNumber]
-        val helipad = helipads[airport.siteNumber]
-        if (channels == null && runway == null && helipad == null) airport
-        else airport.copy(channels = channels, longestRunway = runway, largestHelipad = helipad)
+        val field = runways[airport.siteNumber]
+        airport.copy(
+            channels = channels, longestRunway = field?.runway,
+            largestHelipad = field?.helipad?.takeIf { airport.siteNumber.endsWith('H') },
+            hasRunwayLights = field?.hasEdgeLights == true,
+            rightTraffic = field?.rightTraffic?.toList().orEmpty(),
+            towerHours = hours[airport.faa].orEmpty(), weatherChannel = weather[airport.siteNumber],
+        )
     }
 }
 

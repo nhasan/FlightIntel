@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +39,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
+import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.utils.DataUtils
 
 @Composable
@@ -49,14 +48,12 @@ internal fun AirportCard(
     wide: Boolean,
     favorite: Boolean,
     open: () -> Unit,
+    popup: Boolean = false,
     setFavorite: (Boolean) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     Card(
         onClick = open, modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSystemInDarkTheme()) colors.surfaceContainerHigh else colors.surfaceContainer,
-        ),
+        colors = facilityCardColors(popup),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

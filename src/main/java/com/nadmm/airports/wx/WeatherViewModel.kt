@@ -25,7 +25,8 @@ import android.location.Location
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.wx.map.WeatherMapState
+import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.MapOrigin
 import com.nadmm.airports.wx.metar.MetarRepository
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.NearbyWxCursor
@@ -44,11 +45,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal data class WeatherOrigin(val latitude: Double, val longitude: Double, val radiusNm: Int)
-
 internal data class WeatherPageState(
     val results: WeatherResults? = null,
-    val origin: WeatherOrigin? = null,
+    val origin: MapOrigin? = null,
     val message: String? = null,
     val retry: Boolean = false,
     val refreshing: Boolean = false,
@@ -57,7 +56,7 @@ internal data class WeatherPageState(
 
 private data class StationQuery(
     val stations: List<WeatherStation>? = null,
-    val origin: WeatherOrigin? = null,
+    val origin: MapOrigin? = null,
     val message: String? = null,
     val retry: Boolean = false,
 )
@@ -77,7 +76,7 @@ internal class WeatherPage(
     private var reportJob: Job? = null
     private var requested: List<String> = emptyList()
     private var readStations: (() -> StationQuery)? = null
-    val map = WeatherMapState()
+    val map = FacilityMapState()
 
     val state = combine(query, order, reports, refreshing, cacheOnly) { data, selection, weather, busy, savedOnly ->
         WeatherPageState(
@@ -96,7 +95,7 @@ internal class WeatherPage(
         query.value = StationQuery(message = text)
     }
 
-    fun load(origin: WeatherOrigin? = null, read: () -> List<WeatherStation>?) {
+    fun load(origin: MapOrigin? = null, read: () -> List<WeatherStation>?) {
         // Publish the radius and center with the corresponding stations, even during a location change.
         readStations = { StationQuery(read(), origin) }
         retry()
@@ -173,7 +172,7 @@ internal class WeatherViewModel(application: Application) : AndroidViewModel(app
     fun locate(location: Location, radius: Int, device: Boolean, searchOriginId: String?) {
         val origin = Location(location)
         if (device) favoriteLocation.value = origin
-        nearby.load(WeatherOrigin(origin.latitude, origin.longitude, radius)) {
+        nearby.load(MapOrigin(origin.latitude, origin.longitude, radius)) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
             NearbyWxCursor(database, origin, radius, includeUnlistedSensors = searchOriginId != null)
                 .weatherStations(searchOriginId = searchOriginId)
