@@ -55,6 +55,15 @@ internal data class AirportListDataModel(
     val code = icao?.takeIf { it.isNotBlank() } ?: faa
     val location = listOf(city, state).filter(String::isNotBlank).joinToString(", ")
     val operational = status == "O"
+    val partTimeTower = tower == "Y" && towerHours.isNotBlank() &&
+        towerHours != "24" && !towerHours.startsWith("SEE ")
+
+    // The sectional and card list all published right-traffic ends, including those on shorter runways.
+    val rightTrafficLabel = if (
+        operational && use == "PU" && !siteNumber.endsWith('H') &&
+        (tower == "N" || partTimeTower) && rightTraffic.isNotEmpty()
+    ) rightTraffic.joinToString(",", prefix = "RP ") else null
+
     val landingAreaLabel: String?
         get() = when {
             !operational -> null

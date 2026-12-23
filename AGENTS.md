@@ -132,6 +132,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Match runways by site number, skip helipads and missing or nonpositive
   lengths, and use the first ID in alphabetical order for equal lengths.
   Show either runway or fuel on its own when the other is missing.
+- Keep **RP** beside the runway length on all airport cards, including full
+  search results and map popups. Use the same right-traffic ends as the map
+  label. List each published end once, including those on shorter runways.
+  Show RP only for operational public airports with no tower or a part-time
+  tower. Omit it at heliports and when no right-traffic ends are listed.
 - At heliports, replace the runway text with the largest helipad's
   published ID and length × width in feet. Match Airport Details' H-prefixed
   pad IDs. Compare positive length × width and use the first ID in
