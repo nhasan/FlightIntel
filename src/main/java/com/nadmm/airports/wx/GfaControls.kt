@@ -20,34 +20,19 @@
 package com.nadmm.airports.wx
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,13 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 
 @Composable
 internal fun GfaControls(
@@ -72,15 +53,7 @@ internal fun GfaControls(
     val region = @Composable { modifier: Modifier ->
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             if (close != null) ExitFullScreenButton(close)
-            OutlinedButton(
-                onClick = { choosing = true },
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Text(forecast.region.label, textAlign = TextAlign.Center)
-                Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), null)
-            }
+            ChartPickerButton(forecast.region.label, Modifier.weight(1f)) { choosing = true }
         }
     }
     val layers = @Composable { modifier: Modifier ->
@@ -123,9 +96,14 @@ internal fun GfaControls(
             }
         }
     }
-    if (choosing) RegionPicker(forecast.region, dismiss = { choosing = false }) {
-        choosing = false
-        select(forecast.copy(region = it))
+    if (choosing) {
+        ChartPicker(
+            "Forecast region", GfaRegion.entries, forecast.region, GfaRegion::label,
+            dismiss = { choosing = false },
+        ) {
+            choosing = false
+            select(forecast.copy(region = it))
+        }
     }
 }
 
@@ -145,56 +123,6 @@ private fun ForecastHours(
                     )
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RegionPicker(current: GfaRegion, dismiss: () -> Unit, select: (GfaRegion) -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = dismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        ),
-    ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            val em = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.fontSize.toDp() }
-            val columns = if (maxWidth >= em * 16 + 48.dp) 3 else 1
-            val gap = Arrangement.spacedBy(8.dp)
-            Column(
-                Modifier.fillMaxWidth().selectableGroup().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-                verticalArrangement = gap,
-            ) {
-                Text(
-                    "Forecast region", Modifier.padding(bottom = 8.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                RegionOption(GfaRegion.US, current, select, Modifier.fillMaxWidth())
-                for (regions in GfaRegion.entries.drop(1).chunked(columns)) {
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = gap) {
-                        for (region in regions) {
-                            RegionOption(region, current, select, Modifier.weight(1f).fillMaxHeight())
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RegionOption(region: GfaRegion, current: GfaRegion, select: (GfaRegion) -> Unit, modifier: Modifier) {
-    val selected = region == current
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        selected = selected, onClick = { select(region) }, modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) colors.secondaryContainer else colors.surfaceContainerHighest,
-        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
-    ) {
-        Box(Modifier.heightIn(min = 56.dp).padding(6.dp), contentAlignment = Alignment.Center) {
-            Text(region.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
     }
 }

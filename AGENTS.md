@@ -254,14 +254,24 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Forecast filenames change meaning with each cycle. Cache by chart type
   and valid instant for three hours. Keep a selected forecast by instant
   across cycle changes and return to Analysis when it leaves the schedule.
-- Share the chart viewer across GFA, SIGMETs and Prog Charts. Tap the chart or its
-  Material Symbols Outlined full-screen icon to enlarge it. Keep the
+- In **Icing**, open the **Analysis** severity chart at **Max in Column**.
+  Keep the 1h, 2h, 3h, 6h, 9h, 12h, 15h and 18h forecasts in order. Use
+  the published CIP and FIP severity GIFs and the existing `wx/icing` cache.
+  Keep the altitude fixed when switching periods and the period fixed when
+  stepping through altitudes. Start with Max, then 1,000 and 3,000 ft MSL,
+  then every 3,000 ft through FL270. Use flight levels starting at FL180.
+  Let the user jump directly to any level from the altitude bottom sheet.
+- Share the period strip and arrow controls between Icing and Prog Charts.
+  Swiping a scrollable strip moves its chips. Swiping the inline chart
+  changes tabs. Share the bottom sheet between Icing and GFA.
+- Share the chart viewer across GFA, SIGMETs, Prog Charts and Icing. Tap the
+  chart or its Material Symbols Outlined full-screen icon to enlarge it. Keep the
   controls available in full screen and preserve each tab's selection on
   rotation and tab switches. Keep zoom and pan when comparing charts of
   the same region and dimensions. Fit the chart when changing regions.
 - Fetch only the selected chart when opening the tab. Pull down to
   refresh it right away. Share the cache across stations. Keep the
-  30-minute cache and Aviation Weather Center filenames for GFA and SIGMETs.
+  30-minute cache and Aviation Weather Center filenames for GFA, SIGMETs and Icing.
   Validate and decode each PNG or GIF before replacing the saved chart. On failure
   show only a matching saved chart with a warning, its original fetch time
   and **Retry**. Use the local or UTC preference for fetch times and keep

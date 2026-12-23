@@ -241,6 +241,7 @@ private fun ChartControls(chart: WeatherChart, zone: ZoneId, select: (WeatherCha
         is GfaForecast -> GfaControls(chart, select, close)
         is SigmetCategory -> SigmetControls(chart, select, close)
         is ProgChart -> ProgChartControls(chart, zone, select, close)
+        is IcingForecast -> IcingControls(chart, select, close)
     }
 }
 

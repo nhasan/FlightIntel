@@ -21,7 +21,7 @@ package com.nadmm.airports.wx
 import android.content.Intent
 import com.nadmm.airports.utils.UiUtils.showToast
 
-class MetarService : NoaaService("metar", MetarRepository.maxAge) {
+class MetarService : NoaaService("metar") {
 
     override suspend fun onHandleIntent(intent: Intent?) {
         val action = intent?.action ?: return
