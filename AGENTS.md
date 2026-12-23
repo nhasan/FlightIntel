@@ -551,6 +551,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Keep its title and show each affected area's card label above its altitude
   and schedule, with no popup. Keep separate labels for areas that share
   an outline. Connect displaced labels to their area with a leader line.
+  Prefer on-screen positions with a clear line to the area and keep
+  later labels clear of earlier leader lines.
   Use schedule links before filtering geometry. Without links,
   use feed order only for matching area and outline counts. Leave area
   names off the nationwide and nearby overview maps.

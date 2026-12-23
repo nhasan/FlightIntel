@@ -1,5 +1,6 @@
 package com.nadmm.airports.tfr
 
+import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType.AGL
 import com.nadmm.airports.tfr.TfrList.AltitudeType.MSL
@@ -17,6 +18,48 @@ import kotlin.math.sin
 class TfrMapLabelsTest {
     private val lat0 = 38.85
     private val lon0 = -77.04
+
+    @Test
+    fun mayportAtDefaultZoomKeepsAreaDLeaderClearOfAreaC() {
+        // Pixel 10, measured relative to the top of the map. A and C crowd D from both sides.
+        val a = Rect(327f, 884f, 625f, 986f)
+        val b = Rect(485f, 760f, 823f, 862f)
+        val c = Rect(200f, 1044f, 516f, 1146f)
+        val d = Rect(236f, 949f, 552f, 1051f)
+        val occupied = listOf(b, a, c)
+        val placed = TfrMapLabels.placeLabel(d, occupied, 1080, 1860, 8f)
+        val leader = TfrMapLabels.leaderBounds(d.center, placed, 8f)
+        assertTrue(placed.left >= 0 && placed.right <= 1080 && placed.top >= 0 && placed.bottom <= 1860)
+        assertTrue(occupied.none { it.overlaps(placed) || it.overlaps(leader) })
+        assertTrue(placed.right < a.left)
+    }
+
+    @Test
+    fun narrowMarginsAllowMovingToTheOppositeSide() {
+        val above = Rect(240f, 120f, 520f, 220f)
+        val below = Rect(160f, 270f, 450f, 370f)
+        val desired = Rect(200f, 195f, 480f, 295f)
+        val occupied = listOf(above, below)
+        val placed = TfrMapLabels.placeLabel(desired, occupied, 900, 600, 8f)
+        val line = TfrMapLabels.leaderBounds(desired.center, placed, 8f)
+        assertTrue(placed.left > desired.center.x && placed.right <= 900)
+        assertTrue(occupied.none { it.overlaps(placed) || it.overlaps(line) })
+    }
+
+    @Test
+    fun laterLabelsStayClearOfExistingLeaderLines() {
+        val line = Rect(340f, 237f, 470f, 253f)
+        val later = Rect(360f, 220f, 430f, 300f)
+        val shifted = TfrMapLabels.placeLabel(later, listOf(line), 900, 600, 8f)
+        assertFalse(shifted.overlaps(line))
+    }
+
+    @Test
+    fun unobstructedLabelStaysOnItsArea() {
+        val desired = Rect(70f, 60f, 190f, 100f)
+        val title = Rect(0f, 0f, 260f, 40f)
+        assertEquals(desired, TfrMapLabels.placeLabel(desired, listOf(title), 260, 400, 4f))
+    }
 
     /** A circle in degrees of latitude, like the FAA's 72-point circles. */
     private fun circle(

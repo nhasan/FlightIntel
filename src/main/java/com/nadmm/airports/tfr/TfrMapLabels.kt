@@ -18,6 +18,8 @@
  */
 package com.nadmm.airports.tfr
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType
 import com.nadmm.airports.tfr.TfrList.TfrShape
@@ -57,6 +59,57 @@ object TfrMapLabels {
     }
 
     internal data class Section(val name: String?, val lines: List<String>)
+
+    /** Reserve the route to the closest edge of the label, including the line's halo. */
+    internal fun leaderBounds(anchor: Offset, label: Rect, gap: Float): Rect {
+        val x = anchor.x.coerceIn(label.left, label.right)
+        val y = anchor.y.coerceIn(label.top, label.bottom)
+        return Rect(min(x, anchor.x), min(y, anchor.y), max(x, anchor.x), max(y, anchor.y)).inflate(gap)
+    }
+
+    /** In screen pixels, try the gaps between earlier labels before moving past a whole stack. */
+    internal fun placeLabel(
+        desired: Rect, occupied: List<Rect>, width: Int, height: Int, gap: Float,
+    ): Rect {
+        if (occupied.none { it.overlaps(desired) }) return desired
+        val anchor = desired.center
+        var best = desired
+        var bestRank = Int.MAX_VALUE
+        var bestDistance = Float.POSITIVE_INFINITY
+
+        fun consider(x: Float, y: Float) {
+            val box = Rect(x, y, x + desired.width, y + desired.height)
+            if (occupied.any { it.overlaps(box) }) return
+            val route = leaderBounds(anchor, box, gap)
+            val rank = when {
+                x < 0 || y < 0 || box.right > width || box.bottom > height -> 2
+                occupied.any { it.overlaps(route) } -> 1
+                else -> 0
+            }
+            val distance = (box.center - anchor).getDistanceSquared()
+            if (rank < bestRank || rank == bestRank && distance < bestDistance) {
+                best = box
+                bestRank = rank
+                bestDistance = distance
+            }
+        }
+
+        // A label can sit beside one neighbor and just above or below another.
+        fun considerColumn(x: Float) {
+            consider(x, desired.top)
+            for (box in occupied) {
+                if (x >= box.right || x + desired.width <= box.left) continue
+                consider(x, box.top - gap - desired.height)
+                consider(x, box.bottom + gap)
+            }
+        }
+        considerColumn(desired.left)
+        for (box in occupied) {
+            considerColumn(box.left - gap - desired.width)
+            considerColumn(box.right + gap)
+        }
+        return best
+    }
 
     private const val GRID_SIZE = 24
     private const val REFINE_STEPS = 3
