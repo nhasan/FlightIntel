@@ -118,6 +118,10 @@ internal object TfrParser {
         // The references are indexes in the original arrays, before malformed geometry is skipped.
         val areaTimes = arrayOfNulls<List<TfrWindow>>(areas.size)
         val shapeTimes = arrayOfNulls<List<TfrWindow>>(shapes.size)
+        // Legacy notices without schedule links can pair one outline per area in feed order.
+        val shapeAreas = Array<Int?>(shapes.size) { i ->
+            i.takeIf { schedules.isEmpty() && shapes.size == areas.size }
+        }
         val allWindows = schedules.flatMap { schedule ->
             val windows = schedule.times()
             schedule.areaIndex?.let {
@@ -127,11 +131,18 @@ internal object TfrParser {
             for (index in schedule.shapeIndices) {
                 require(index in shapes.indices && shapeTimes[index] == null)
                 shapeTimes[index] = windows
+                shapeAreas[index] = schedule.areaIndex
             }
             windows
         }
-        shapes.mapIndexedNotNullTo(tfr.shapes) { i, a -> a.shape(shapeTimes[i].orEmpty()) }
-        areas.mapIndexedNotNullTo(tfr.areas) { i, a -> a.area(areaTimes[i].orEmpty()) }
+        val parsedAreas = areas.mapIndexed { i, a ->
+            a.area(areaTimes[i].orEmpty(), i.takeIf { areas.size > 1 })
+        }
+        parsedAreas.filterNotNullTo(tfr.areas)
+        shapes.mapIndexedNotNullTo(tfr.shapes) { i, shape ->
+            val label = shapeAreas[i]?.let { parsedAreas[it]?.label }
+            shape.shape(shapeTimes[i].orEmpty(), label)
+        }
         // A missing or unusable outline must not lose the timing of the notice.
         if (allWindows.isNotEmpty()) {
             val mapped = (tfr.areas + tfr.shapes).flatMapTo(mutableSetOf()) { it.windows }
@@ -208,18 +219,18 @@ internal object TfrParser {
         val parts: List<Part> = emptyList(),
         val points: List<List<Double>> = emptyList(),
     ) {
-        fun shape(windows: List<TfrWindow>): TfrShape? {
+        fun shape(windows: List<TfrWindow>, areaLabel: String?): TfrShape? {
             val valid = points.filter { it.size == 2 && validCoordinates(it[0], it[1]) }
             if (valid.size < 3) return null
             val times = Times(active, expires, dailyStart, dailyEnd)
             return TfrShape(
                 DoubleArray(valid.size) { valid[it][0] }, DoubleArray(valid.size) { valid[it][1] },
                 minAltitude?.altitude(), maxAltitude?.altitude(),
-                times.start, times.end, times.from, times.to, times.invalid, windows,
+                times.start, times.end, times.from, times.to, times.invalid, windows, areaLabel,
             )
         }
 
-        fun area(windows: List<TfrWindow>): TfrArea? {
+        fun area(windows: List<TfrWindow>, noticeIndex: Int?): TfrArea? {
             val valid = parts.mapNotNullTo(arrayListOf()) { part ->
                 val vertices = part.vertices.mapNotNullTo(arrayListOf()) { it.vertex() }
                 if (vertices.isEmpty()) null else TfrAreaPart(part.op == "SUBTR", vertices)
@@ -228,7 +239,7 @@ internal object TfrParser {
             val times = Times(active, expires, dailyStart, dailyEnd)
             return TfrArea(
                 name?.trim()?.ifBlank { null }, minAltitude?.altitude(), maxAltitude?.altitude(),
-                times.start, times.end, times.from, times.to, valid, times.invalid, windows,
+                times.start, times.end, times.from, times.to, valid, times.invalid, windows, noticeIndex,
             )
         }
     }

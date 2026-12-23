@@ -548,7 +548,12 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   an empty tap, Back or a filter change. Preserve the view and selection
   when returning from details.
 - Reuse `TfrMapView` and `TfrMapRenderer` for the individual detail map.
-  Keep its title and altitude and schedule labels, with no popup.
+  Keep its title and show each affected area's card label above its altitude
+  and schedule, with no popup. Keep separate labels for areas that share
+  an outline. Connect displaced labels to their area with a leader line.
+  Use schedule links before filtering geometry. Without links,
+  use feed order only for matching area and outline counts. Leave area
+  names off the nationwide and nearby overview maps.
 - In `TfrDetailActivity`, use Material 3 `enterAlwaysScrollBehavior` on
   Text. Keep the tabs pinned as the title bar hides and returns. On Map,
   keep the title bar visible and let the map handle horizontal drags.
@@ -598,6 +603,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   validity times agree. Remove a repeated subject only when it is recognized
   and identical across all parts, including line-wrapped headings.
   Keep uncertain wording intact.
+- Match the FAA formatted notice on multi-area TFRs. Label cards **Area A**,
+  **Area B** and so on in feed order before skipping invalid geometry.
+  Keep the published names for change history and single-area cards.
 - Give each affected area its own card with its altitude, effective dates
   and all applicable windows. Show **Starts in** or **Ends in** beside
   each area's status using its own schedule and the same countdown rules

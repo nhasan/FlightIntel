@@ -72,6 +72,7 @@ class TfrList : Serializable {
         override val dailyEnd: Long? = null,
         override val invalidTimes: Boolean = false,
         override val windows: List<TfrWindow> = emptyList(),
+        internal val areaLabel: String? = null,
     ) : TimedArea
 
     /** A position given as [bearing] degrees from a navaid, at [distance] NM. */
@@ -113,7 +114,15 @@ class TfrList : Serializable {
         val parts: ArrayList<TfrAreaPart>,
         override val invalidTimes: Boolean = false,
         override val windows: List<TfrWindow> = emptyList(),
-    ) : TimedArea
+        private val noticeIndex: Int? = null,
+    ) : TimedArea {
+        // The formatted FAA notice letters multiple areas in order. Keep the raw name for history.
+        internal val label: String get() = when {
+            noticeIndex == null -> name ?: "Area 1"
+            noticeIndex < 26 -> "Area ${'A' + noticeIndex}"
+            else -> "Area ${noticeIndex + 1}"
+        }
+    }
 
     class Tfr : Serializable, Comparable<Tfr> {
         var notamId: String? = null

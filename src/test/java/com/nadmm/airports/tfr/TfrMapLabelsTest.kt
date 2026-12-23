@@ -61,6 +61,35 @@ class TfrMapLabelsTest {
     }
 
     @Test
+    fun sharedOutlineKeepsEachAreaWithItsOwnTimesEvenAtTheSameAltitude() {
+        val outline = circle(0.1)
+        fun area(name: String, start: Long) = TfrShape(
+            outline.latitudes, outline.longitudes, Altitude(0, AGL), Altitude(4999, AGL),
+            activeTime = start, areaLabel = name,
+        )
+        val first = area("Area A", 1000)
+        val last = area("Area C", 3000)
+        val label = TfrMapLabels.place(listOf(last, first)).single()
+        val sections = label.sections(label.shapes.associateWith { TfrStatus.UPCOMING }) {
+            listOf(if (it === first) "First window" else "Last window")
+        }
+        assertEquals(listOf(
+            TfrMapLabels.Section("Area A", listOf("SFC–4,999 ft AGL", "First window")),
+            TfrMapLabels.Section("Area C", listOf("SFC–4,999 ft AGL", "Last window")),
+        ), sections)
+    }
+
+    @Test
+    fun sharedOutlineKeepsMixedStatusesAndHighestLimitsFirst() {
+        val low = circle(0.3, Altitude(0, AGL), Altitude(2400, MSL))
+        val high = circle(0.3, Altitude(2400, MSL), Altitude(18000, MSL))
+        val label = TfrMapLabels.place(listOf(low, high)).single()
+        val sections = label.sections(mapOf(low to TfrStatus.ACTIVE, high to TfrStatus.EXPIRED)) { emptyList() }
+        assertEquals(listOf("Expired · 2,400 ft MSL–FL180", "Active · SFC–2,400 ft MSL"),
+            sections.map { it.lines.single() })
+    }
+
+    @Test
     fun separateAreasGetSeparateLabels() {
         val labels = TfrMapLabels.place(
             listOf(circle(0.1), circle(0.2, lon = lon0 + 2))

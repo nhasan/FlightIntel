@@ -99,9 +99,9 @@ internal fun TfrDetailScreen(
                 Text("Affected areas", Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium)
             }
-            itemsIndexed(tfr.areas, key = { index, _ -> "area-$index" }) { index, area ->
+            itemsIndexed(tfr.areas, key = { index, _ -> "area-$index" }) { _, area ->
                 val areaSchedules = remember(tfr, area) { tfr.schedules(area) }
-                AreaCard(activity, area, index, areaSchedules, now)
+                AreaCard(activity, area, areaSchedules, now)
             }
         }
         if (metadata.isNotEmpty()) item("information") {
@@ -249,10 +249,9 @@ private fun ScheduleFields(activity: ActivityBase, schedules: List<TfrSchedule>,
 
 @Composable
 private fun AreaCard(
-    activity: ActivityBase, area: TfrArea, index: Int, schedules: List<TfrSchedule>, now: Long,
+    activity: ActivityBase, area: TfrArea, schedules: List<TfrSchedule>, now: Long,
 ) {
     val timing = schedules.timingAt(now)
-    val name = area.name?.takeIf { it.isNotBlank() } ?: "Area ${index + 1}"
     val singleCircle = area.parts.singleOrNull { !it.excluded }?.circle
     val hasDetails = area.parts.any { it.circle == null || it.circle?.fix != null }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -261,7 +260,7 @@ private fun AreaCard(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                Text(area.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 StatusBadge(timing.status, compact = true)
                 CountdownBadge(timing, now, compact = true)
                 singleCircle?.radius?.let {

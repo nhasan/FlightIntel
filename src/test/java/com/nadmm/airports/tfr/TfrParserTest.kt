@@ -75,6 +75,7 @@ class TfrParserTest {
         """).entries.single()
         val expected = tfr.schedules(tfr.areas.single())
         assertEquals(2, tfr.shapes.size)
+        assertEquals(listOf("Area B", "Area B"), tfr.shapes.map { it.areaLabel })
         assertTrue(tfr.shapes.all { tfr.schedules(it) == expected })
         assertEquals(expected, tfr.schedules())
         assertEquals(TfrStatus.UPCOMING, tfr.statusAt(utc("2026-12-20T12:00:00Z")))
@@ -89,6 +90,53 @@ class TfrParserTest {
             """).entries.single()
             assertEquals(TfrStatus.CHECK, tfr.statusAt(utc("2026-12-20T12:00:00Z")))
         }
+    }
+
+    @Test fun mayportUsesFormattedNoticeLabelsWithoutChangingPublishedNamesOrLimits() {
+        val notice = parse("""
+            "shapes":[{$points},{$points},{$points},{$points}],
+            "areas":[{"name":"Area A",$circle},{"name":"Area B",$circle},
+                {"name":"Area D","maxAltitude":{"feet":8500,"reference":"MSL"},$circle},
+                {"name":"Area E","maxAltitude":{"feet":3000,"reference":"MSL"},$circle}]
+        """).entries.single()
+        assertEquals(listOf("Area A", "Area B", "Area C", "Area D"), notice.areas.map { it.label })
+        assertEquals(notice.areas.map { it.label }, notice.shapes.map { it.areaLabel })
+        assertEquals(listOf("Area A", "Area B", "Area D", "Area E"), notice.areas.map { it.name })
+        assertEquals(8500, notice.areas[2].maxAltitude?.feet)
+        assertEquals(3000, notice.areas[3].maxAltitude?.feet)
+    }
+
+    @Test fun mapLabelsFollowScheduleLinksEvenWhenOrderDiffersOrAnAreaIsMissing() {
+        val notice = parse("""
+            "areas":[{$circle},{},{$circle}],
+            "shapes":[{$points},{$points},{$points}],
+            "schedules":[{"areaIndex":2,"shapeIndices":[0]},
+                {"areaIndex":1,"shapeIndices":[1]},{"areaIndex":0,"shapeIndices":[2]}]
+        """).entries.single()
+        assertEquals(listOf("Area C", null, "Area A"), notice.shapes.map { it.areaLabel })
+    }
+
+    @Test fun mapOmitsAmbiguousLabelsButKeepsTheOutlines() {
+        val notice = parse("""
+            "areas":[{$circle},{$circle}],"shapes":[{$points}]
+        """).entries.single()
+        assertNull(notice.shapes.single().areaLabel)
+    }
+
+    @Test fun areaLabelsUseOriginalPositionsEvenWithMissingNamesAndInvalidGeometry() {
+        val notice = parse("""
+            "areas":[{$circle},{},{"name":"C5",$circle}],
+            "schedules":[{"areaIndex":2,"windows":[{"active":"2026-12-22T13:00:00Z"}]}]
+        """).entries.single()
+        assertEquals(listOf("Area A", "Area C"), notice.areas.map { it.label })
+        assertEquals(utc("2026-12-22T13:00:00Z"), notice.areas.last().windows.single().activeTime)
+    }
+
+    @Test fun singleAreaKeepsItsNameOrNumericFallback() {
+        val named = parse(""""areas":[{"name":"Hazard Area1",$circle}]""").entries.single()
+        assertEquals("Hazard Area1", named.areas.single().label)
+        val unnamed = parse(""""areas":[{$circle}]""").entries.single()
+        assertEquals("Area 1", unnamed.areas.single().label)
     }
 
     @Test fun affectedAreasCountDownTheirOwnWindowsEvenWhenSchedulesAreShared() {
