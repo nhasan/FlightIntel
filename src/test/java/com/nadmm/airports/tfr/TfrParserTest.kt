@@ -91,6 +91,25 @@ class TfrParserTest {
         }
     }
 
+    @Test fun affectedAreasCountDownTheirOwnWindowsEvenWhenSchedulesAreShared() {
+        val first = """"active":"2026-12-23T16:00:00Z","expires":"2026-12-23T19:00:00Z""""
+        val later = """"active":"2026-12-23T18:00:00Z","expires":"2026-12-23T20:00:00Z""""
+        val now = utc("2026-12-23T17:00:00Z")
+        val shared = parse(""""areas":[{$first,$circle},{$first,$circle}]""").entries.single()
+        assertEquals(1, shared.schedules().size)
+        for (area in shared.areas) {
+            val schedules = shared.schedules(area)
+            val before = utc("2026-12-23T15:00:00Z")
+            assertEquals("Starts in 1 h", schedules.timingAt(before).countdown(before))
+            assertEquals("Ends in 2 h", schedules.timingAt(now).countdown(now))
+        }
+
+        val mixed = parse(""""areas":[{$first,$circle},{$later,$circle}]""").entries.single()
+        assertEquals("Ends in 3 h", mixed.countdown(now))
+        assertEquals(listOf("Ends in 2 h", "Starts in 1 h"),
+            mixed.areas.map { mixed.schedules(it).timingAt(now).countdown(now) })
+    }
+
     @Test fun aLaterOvernightWindowSurvivesTheFirstExpirationEverywhere() {
         val first = """"active":"2026-12-20T10:00:00Z","expires":"2026-12-20T12:00:00Z""""
         val tfr = parse("""
