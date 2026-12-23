@@ -112,6 +112,7 @@ internal fun pickStation(markers: List<PlotMarker>, point: Offset, selected: Str
         if (distance > 24f) return null
     }
     val group = markers.filter { (it.center - nearest.center).getDistanceSquared() <= 6f * 6f }
-        .map { it.plot.id }.sorted()
+        .sortedWith(compareByDescending<PlotMarker> { it.plot.row.station.isSearchOrigin }.thenBy { it.plot.id })
+        .map { it.plot.id }
     return group[(group.indexOf(selected) + 1) % group.size]
 }

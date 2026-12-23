@@ -117,7 +117,7 @@ private fun WeatherMapActions(state: WeatherMapState, label: String, bounds: Rec
 
 @Composable
 internal fun WeatherMap(
-    state: WeatherMapState, origin: WeatherOrigin?, airportCode: String?, rows: List<WeatherRow>, now: Long,
+    state: WeatherMapState, origin: WeatherOrigin?, originId: String?, rows: List<WeatherRow>, now: Long,
     refreshing: Boolean, active: Boolean, popup: @Composable (WeatherRow) -> Unit,
 ) {
     val stations = remember(rows, now) { stationPlots(rows, now) }
@@ -140,7 +140,7 @@ internal fun WeatherMap(
             val buttons = mapActionBounds(Rect(0f, 0f, maxWidth.value, maxHeight.value))
             val label = when {
                 origin == null -> "Fit all favorite stations"
-                airportCode != null -> "Recenter on $airportCode"
+                originId != null -> "Recenter on $originId"
                 else -> "Recenter on my location"
             }
             WeatherMapActions(state, label, buttons, Modifier.align(AbsoluteAlignment.TopRight))

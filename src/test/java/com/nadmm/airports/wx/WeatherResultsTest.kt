@@ -56,6 +56,12 @@ class WeatherResultsTest {
         assertEquals("4 stations", weatherSubtitle(results.rows.size, null, null))
     }
 
+    @Test fun stationAtSearchOriginHasNoCourseToItself() {
+        assertEquals("On-site", first.copy(distance = 0f, bearing = 12f).position)
+        assertEquals("On-site", first.copy(distance = 0f, bearing = null).position)
+        assertEquals("1 station · KTTN · 30 NM", weatherSubtitle(1, "KTTN", 30))
+    }
+
     @Test fun airportSubtitleKeepsTheOriginAndRadiusWhileStationsLoad() {
         assertEquals("N87 · 50 NM", weatherSubtitle(null, "N87", 50))
         assertEquals("25 stations · N87 · 50 NM", weatherSubtitle(25, "N87", 50))
@@ -68,6 +74,15 @@ class WeatherResultsTest {
         val same = stations.reversed().map { it.copy(distance = 12f, name = "Same") }
         val results = WeatherResults(same, reports, WeatherOrder.DISTANCE)
         assertEquals(stations.map { it.id }, results.rows.map { it.station.id })
+    }
+
+    @Test fun searchedStationBreaksDistanceTiesWithoutChangingOtherSorts() {
+        val site = first.copy(id = "CYUL", distance = 0f, isSearchOrigin = true)
+        val other = second.copy(id = "CWTQ", distance = 0f)
+        val nearby = listOf(other, site)
+        fun sorted(order: WeatherOrder) = WeatherResults(nearby, emptyMap(), order).rows.map { it.station }
+        assertEquals(listOf(site, other), sorted(WeatherOrder.DISTANCE))
+        assertEquals(listOf(other, site), sorted(WeatherOrder.NAME))
     }
 
     @Test fun latestObservationKeepsMissingTimesLast() {

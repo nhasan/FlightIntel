@@ -26,8 +26,8 @@ import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Awos1
 import com.nadmm.airports.data.DatabaseManager.Wxs
 
-object WxCursorHelper {
-    private val sQueryColumns: Array<String> = arrayOf(
+internal object WxCursorHelper {
+    private val stationColumns = arrayOf(
         "x." + BaseColumns._ID,
         Wxs.STATION_ID,
         Wxs.STATION_NAME,
@@ -41,19 +41,21 @@ object WxCursorHelper {
         Awos1.STATION_PHONE_NUMBER,
         Awos1.COMMISSIONING_STATUS,
         Airports.ASSOC_CITY,
-        Airports.ASSOC_STATE,
+        "coalesce(nullif(a.${Airports.ASSOC_STATE}, ''), x.${Wxs.STATION_STATE}) AS ${Airports.ASSOC_STATE}",
     )
 
     fun query(
-        db: SQLiteDatabase, selection: String, selectionArgs: Array<String>?,
-        groupBy: String?, having: String?, sortOrder: String?, limit: String?,
-        matchIcao: Boolean = false,
+        db: SQLiteDatabase, selection: String, selectionArgs: Array<String>? = null,
+        sortOrder: String? = null, limit: String? = null, columns: Array<String> = stationColumns,
     ): Cursor {
-        val airport = if (matchIcao) {
-            "x.${Wxs.STATION_ID} = a.${Airports.ICAO_CODE}"
-        } else {
-            "substr(x.${Wxs.STATION_ID}, 2) = a.${Airports.FAA_CODE}"
-        }
+        // PAFA maps to FAI and PABR maps to BRW. Some US sensors (K6B9) have only an FAA code.
+        val airport = """
+            a.${Airports.ICAO_CODE} = x.${Wxs.STATION_ID}
+            OR (x.${Wxs.STATION_ID} LIKE 'K___'
+                AND a.${Airports.FAA_CODE} = substr(x.${Wxs.STATION_ID}, 2)
+                AND ifnull(a.${Airports.ICAO_CODE}, '') = ''
+                AND a.${Airports.ASSOC_STATE} = x.${Wxs.STATION_STATE})
+        """.trimIndent()
         val builder = SQLiteQueryBuilder()
         builder.setTables(
             (Wxs.TABLE_NAME + " x"
@@ -63,9 +65,6 @@ object WxCursorHelper {
                     + " ON w." + Awos1.WX_SENSOR_IDENT + " = a." + Airports.FAA_CODE)
         )
 
-        return builder.query(
-            db, sQueryColumns, selection, selectionArgs,
-            groupBy, having, sortOrder, limit
-        )
+        return builder.query(db, columns, selection, selectionArgs, null, null, sortOrder, limit)
     }
 }

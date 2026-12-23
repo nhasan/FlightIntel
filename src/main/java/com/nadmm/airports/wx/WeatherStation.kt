@@ -21,7 +21,7 @@ package com.nadmm.airports.wx
 
 import com.nadmm.airports.utils.FormatUtils
 
-/** Position is relative to the device or selected airport. Wind uses the station's declination. */
+/** Position is relative to the device, airport or searched station. Wind uses the station's declination. */
 internal data class WeatherStation(
     val id: String,
     val name: String,
@@ -36,11 +36,14 @@ internal data class WeatherStation(
     val commissionedSensor: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val isSearchOrigin: Boolean = false,
 ) {
     val subtitle = listOf(location, sensor).filter(String::isNotBlank).joinToString("\u00a0· ")
-    val position = if (distance != null && bearing != null) {
-        FormatUtils.formatDistanceAndCourse(distance, bearing)
-    } else null
+    val position = when {
+        distance == 0f -> "On-site"
+        distance != null && bearing != null -> FormatUtils.formatDistanceAndCourse(distance, bearing)
+        else -> null
+    }
     val elevation: String?
         get() = elevationFeet?.let { FormatUtils.formatFeetMsl(it.toFloat()).replace(' ', '\u00a0') }
 }

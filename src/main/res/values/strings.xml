@@ -27,6 +27,7 @@
     <string name="nearby">Nearby</string>
     <string name="search">Search</string>
     <string name="nearby_wx">Nearby Weather</string>
+    <string name="search_weather_stations">Search weather stations</string>
     <string name="search_hint">Search airports</string>
     <string name="clear_text">Clear text</string>
     <string name="refresh">Refresh</string>

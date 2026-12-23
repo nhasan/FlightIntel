@@ -23,7 +23,6 @@ import android.content.Intent
 import android.location.Location
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import androidx.core.net.toUri
 import androidx.fragment.app.viewModels
@@ -33,16 +32,19 @@ import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.wx.search.StationSearchActivity
 
-/** Weather home follows the device. Both tabs from Airport Details keep the supplied origin. */
+/** Weather home follows the device. Airport Details and station search supply a fixed origin. */
 class NearbyWxFragment : LocationFragmentBase() {
     private val model: WeatherViewModel by viewModels()
     private var lastRadius: Int? = null
     private var waitingForFix = false
     private val radius: Int
         get() = arguments?.getInt(LocationColumns.RADIUS, nearbyRadius) ?: nearbyRadius
-    private val airportCode: String?
-        get() = arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
+    private val stationId: String?
+        get() = arguments?.getString(NoaaService.STATION_ID)
+    private val originId: String?
+        get() = stationId ?: arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
             ?: arguments?.getString(Airports.FAA_CODE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,9 +56,11 @@ class NearbyWxFragment : LocationFragmentBase() {
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ) = composeView {
         WeatherLists(
-            model, airportRadius = radius.takeUnless { isLocationUpdateEnabled }, airportCode = airportCode,
+            model, fixedRadius = radius.takeUnless { isLocationUpdateEnabled }, originId = originId,
+            startOnMap = stationId != null,
             alwaysNearby = activityBase.prefAlwaysShowNearby,
             navigate = if (isLocationUpdateEnabled) activityBase::openNavDrawer else activityBase::finish,
+            search = { startActivity(Intent(requireContext(), StationSearchActivity::class.java)) },
             onSourceChanged = { nearby, hasFavorites ->
                 locationUse = when {
                     nearby -> LocationUse.REQUIRED
@@ -75,7 +79,7 @@ class NearbyWxFragment : LocationFragmentBase() {
                 try {
                     startActivity(Intent(Intent.ACTION_DIAL, uri))
                 } catch (_: ActivityNotFoundException) {
-                    model.dialUnavailable()
+                    model.actions.dialUnavailable()
                 }
             },
         )
@@ -94,7 +98,7 @@ class NearbyWxFragment : LocationFragmentBase() {
     private fun load(location: Location) {
         waitingForFix = false
         lastRadius = radius
-        model.locate(location, radius, isLocationUpdateEnabled)
+        model.locate(location, radius, device = isLocationUpdateEnabled, searchOriginId = stationId)
     }
 
     override fun showLocationMessage(message: String) {

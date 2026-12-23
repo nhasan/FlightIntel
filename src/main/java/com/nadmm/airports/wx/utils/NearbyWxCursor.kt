@@ -32,7 +32,9 @@ import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.GeoUtils.applyDeclination
 import com.nadmm.airports.utils.GeoUtils.getMagneticDeclination
 
-class NearbyWxCursor(db: SQLiteDatabase, location: Location, radius: Int) : MatrixCursor(sColumns) {
+class NearbyWxCursor(
+    db: SQLiteDatabase, location: Location, radius: Int, includeUnlistedSensors: Boolean = false,
+) : MatrixCursor(sColumns) {
     init {
         val declination = getMagneticDeclination(location).toDouble()
 
@@ -40,7 +42,7 @@ class NearbyWxCursor(db: SQLiteDatabase, location: Location, radius: Int) : Matr
             "x." + Wxs.STATION_LATITUDE_DEGREES, "x." + Wxs.STATION_LONGITUDE_DEGREES, location, radius
         )
 
-        val c = WxCursorHelper.query(db, selection.first, selection.second, null, null, null, null)
+        val c = WxCursorHelper.query(db, selection.first, selection.second)
 
         if (c.moveToFirst()) {
             val awosList = listOf<AwosData>().toMutableList()
@@ -53,7 +55,8 @@ class NearbyWxCursor(db: SQLiteDatabase, location: Location, radius: Int) : Matr
             awosList.sort()
 
             for (awos in awosList) {
-                if (awos.stationStatus == "N" || awos.DISTANCE > radius) {
+                if (awos.stationStatus == "N" || awos.DISTANCE > radius ||
+                    (!includeUnlistedSensors && awos.stationStatus == null)) {
                     continue
                 }
                 val row = newRow()
@@ -81,7 +84,7 @@ class NearbyWxCursor(db: SQLiteDatabase, location: Location, radius: Int) : Matr
         var id: Long = -1
         var icaoCode: String
         var stationName: String
-        var stationStatus: String
+        val stationStatus: String?
         var sensorIdent: String
         var sensorType: String
         var stationFrequency: String
@@ -99,7 +102,7 @@ class NearbyWxCursor(db: SQLiteDatabase, location: Location, radius: Int) : Matr
             id = c.getLong(c.getColumnIndexOrThrow(BaseColumns._ID))
             icaoCode = c.getString(c.getColumnIndexOrThrow(Wxs.STATION_ID)) ?: ""
             stationName = c.getString(c.getColumnIndexOrThrow(Wxs.STATION_NAME)) ?: ""
-            stationStatus = c.getString(c.getColumnIndexOrThrow(Awos1.COMMISSIONING_STATUS)) ?: "N"
+            stationStatus = c.getString(c.getColumnIndexOrThrow(Awos1.COMMISSIONING_STATUS))
             sensorIdent = c.getString(c.getColumnIndexOrThrow(Awos1.WX_SENSOR_IDENT)) ?: ""
             sensorType = c.getString(c.getColumnIndexOrThrow(Awos1.WX_SENSOR_TYPE)) ?: ""
             stationFrequency = c.getString(c.getColumnIndexOrThrow(Awos1.STATION_FREQUENCY)) ?: ""
@@ -115,7 +118,7 @@ class NearbyWxCursor(db: SQLiteDatabase, location: Location, radius: Int) : Matr
                 icaoCode = "K$sensorIdent"
             }
 
-            if (sensorType.isEmpty()) {
+            if (sensorType.isEmpty() && sensorIdent.isNotBlank()) {
                 sensorType = "ASOS/AWOS"
             }
 
