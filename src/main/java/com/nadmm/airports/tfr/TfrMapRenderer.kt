@@ -23,7 +23,6 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Point
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.SpannableStringBuilder
@@ -34,6 +33,7 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.util.DisplayMetrics
 import android.util.TypedValue
+import androidx.compose.ui.geometry.Rect
 import androidx.core.graphics.withTranslation
 import androidx.core.content.ContextCompat
 import com.nadmm.airports.ActivityBase
@@ -168,7 +168,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
     ) : Overlay() {
         private val schedules = polygons.keys.flatten().associateWith { tfr.schedules(it) }
         private val positions = TfrMapLabels.place(schedules.keys.toList())
-        private val occupied = mutableListOf<RectF>()
+        private val occupied = mutableListOf<Rect>()
         private var labels = emptyList<MapLabel>()
 
         fun update(now: Long) {
@@ -191,9 +191,9 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
 
         override fun draw(canvas: Canvas, projection: Projection) {
             occupied.clear()
-            title?.let { occupied.add(it.place(projection, emptyList())) }
+            title?.place(projection, occupied)
             for (label in labels) {
-                occupied.add(label.place(projection, occupied))
+                label.place(projection, occupied)
                 label.drawLeader(canvas)
             }
             title?.draw(canvas)
@@ -329,7 +329,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         textColor: Int,
         private val position: GeoPoint? = null
     ) {
-        private val bounds = RectF()
+        private var bounds = Rect.Zero
         private val fillLayout: StaticLayout
         private val haloLayout: StaticLayout
         private val point = Point()
@@ -366,7 +366,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
                 .build()
 
-        fun place(projection: Projection, occupied: List<RectF>): RectF {
+        fun place(projection: Projection, occupied: MutableList<Rect>) {
             val x: Float
             val y: Float
             if (position != null) {
@@ -377,45 +377,20 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
                 x = (projection.width - fillLayout.width) / 2f
                 y = TITLE_MARGIN_DP * metrics.density
             }
-            // Keep the label at its anchor unless it covers another label.
             val gap = LABEL_HALO_DP * metrics.density
-            bounds.set(x, y, x + fillLayout.width, y + height)
-            if (occupied.any { RectF.intersects(it, bounds) }) {
-                var above = y
-                var below = y
-                var left = x
-                var right = x
-                val width = bounds.width()
-                // Each pass clears at least one more obstruction in each direction.
-                repeat(occupied.size) {
-                    for (box in occupied) {
-                        if (box.right > bounds.left && box.left < bounds.right) {
-                            if (above < box.bottom && above + height > box.top) above = box.top - height - gap
-                            if (below < box.bottom && below + height > box.top) below = box.bottom + gap
-                        }
-                        if (box.bottom > bounds.top && box.top < bounds.bottom) {
-                            if (left < box.right && left + width > box.left) left = box.left - width - gap
-                            if (right < box.right && right + width > box.left) right = box.right + gap
-                        }
-                    }
-                }
-                val top = if (above >= 0 && (y - above <= below - y || below + height > projection.height)) above else below
-                val side = if (left >= 0 && (x - left <= right - x || right + width > projection.width)) left else right
-                if (side >= 0 && side + width <= projection.width &&
-                    kotlin.math.abs(x - side) - width / 2 < kotlin.math.abs(y - top) - height / 2f) {
-                    bounds.offsetTo(side, y)
-                } else {
-                    bounds.offsetTo(x, top)
-                }
+            val desired = Rect(x, y, x + fillLayout.width, y + height)
+            bounds = TfrMapLabels.placeLabel(desired, occupied, projection.width, projection.height, gap)
+            occupied.add(bounds)
+            if (desired.center !in bounds) {
+                occupied.add(TfrMapLabels.leaderBounds(desired.center, bounds, gap))
             }
-            return bounds
         }
 
         // A displaced label can land over a different area. Point back to its own outline.
         fun drawLeader(canvas: Canvas) {
             val x = point.x.toFloat()
             val y = point.y.toFloat()
-            if (bounds.contains(x, y)) return
+            if (x in bounds.left..bounds.right && y in bounds.top..bounds.bottom) return
             val endX = x.coerceIn(bounds.left, bounds.right)
             val endY = y.coerceIn(bounds.top, bounds.bottom)
             val color = leader.color
