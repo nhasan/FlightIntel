@@ -79,7 +79,7 @@ class TfrMapLabelsTest {
         val c = Rect(200f, 1044f, 516f, 1146f)
         val d = Rect(236f, 949f, 552f, 1051f)
         val occupied = listOf(b, a, c)
-        val placed = TfrMapLabels.placeLabel(d, occupied, 1080, 1860, 8f)
+        val placed = TfrMapLabels.placeLabel(d, occupied, Rect(0f, 0f, 1080f, 1860f), 8f)
         val leader = TfrMapLabels.leaderBounds(d.center, placed, 8f)
         assertTrue(placed.left >= 0 && placed.right <= 1080 && placed.top >= 0 && placed.bottom <= 1860)
         assertTrue(occupied.none { it.overlaps(placed) || it.overlaps(leader) })
@@ -92,7 +92,7 @@ class TfrMapLabelsTest {
         val below = Rect(160f, 270f, 450f, 370f)
         val desired = Rect(200f, 195f, 480f, 295f)
         val occupied = listOf(above, below)
-        val placed = TfrMapLabels.placeLabel(desired, occupied, 900, 600, 8f)
+        val placed = TfrMapLabels.placeLabel(desired, occupied, Rect(0f, 0f, 900f, 600f), 8f)
         val line = TfrMapLabels.leaderBounds(desired.center, placed, 8f)
         assertTrue(placed.left > desired.center.x && placed.right <= 900)
         assertTrue(occupied.none { it.overlaps(placed) || it.overlaps(line) })
@@ -102,7 +102,7 @@ class TfrMapLabelsTest {
     fun laterLabelsStayClearOfExistingLeaderLines() {
         val line = Rect(340f, 237f, 470f, 253f)
         val later = Rect(360f, 220f, 430f, 300f)
-        val shifted = TfrMapLabels.placeLabel(later, listOf(line), 900, 600, 8f)
+        val shifted = TfrMapLabels.placeLabel(later, listOf(line), Rect(0f, 0f, 900f, 600f), 8f)
         assertFalse(shifted.overlaps(line))
     }
 
@@ -110,7 +110,17 @@ class TfrMapLabelsTest {
     fun unobstructedLabelStaysOnItsArea() {
         val desired = Rect(70f, 60f, 190f, 100f)
         val title = Rect(0f, 0f, 260f, 40f)
-        assertEquals(desired, TfrMapLabels.placeLabel(desired, listOf(title), 260, 400, 4f))
+        assertEquals(desired, TfrMapLabels.placeLabel(desired, listOf(title), Rect(0f, 0f, 260f, 400f), 4f))
+    }
+
+    @Test
+    fun labelsAvoidSideCutoutsAndTheBottomBarWithoutDraggingRemoteLabelsIntoView() {
+        val safe = Rect(100f, 8f, 850f, 525f)
+        val nearEdge = Rect(60f, 455f, 220f, 555f)
+        val placed = TfrMapLabels.placeLabel(nearEdge, emptyList(), safe, 8f)
+        assertEquals(Rect(100f, 425f, 260f, 525f), placed)
+        val away = Rect(-200f, 10f, -40f, 110f)
+        assertEquals(away, TfrMapLabels.placeLabel(away, emptyList(), safe, 8f))
     }
 
     /** A circle in degrees of latitude, like the FAA's 72-point circles. */

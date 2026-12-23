@@ -23,6 +23,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.MotionEvent
+import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -122,7 +123,10 @@ internal class TfrOverviewOverlay(
         val projection = mapView.projection
         for (area in areas) project(area, projection)
         val matches = areas.matchesAt(e.x, e.y, 12 * density, now, dotRadius)
-        state.pick = if (matches.isEmpty()) null else TfrPick(matches, e.x / mapView.width, e.y / mapView.height)
+        val safe = OsmMaps.safeArea(mapView)
+        state.pick = if (matches.isEmpty() || safe.isEmpty) null else {
+            TfrPick(matches, (e.x - safe.left) / safe.width, (e.y - safe.top) / safe.height)
+        }
         return true
     }
 

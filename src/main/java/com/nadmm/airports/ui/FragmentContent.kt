@@ -66,6 +66,10 @@ fun Fragment.composeView(content: @Composable () -> Unit) = ComposeView(requireC
 internal val fragmentInsets
     @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
 
+/** Controls above a map avoid side bars and cutouts without reserving space for the navigation bar. */
+internal val fragmentSideInsets
+    @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+
 /**
  * A fragment's content as a column that scrolls, padded like the views'
  * screens. Its scrolling lifts and hides the activity's app bar as a view

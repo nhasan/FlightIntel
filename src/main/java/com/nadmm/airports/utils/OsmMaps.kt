@@ -28,8 +28,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.compose.ui.geometry.Rect
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnAttach
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.marginTop
@@ -98,7 +101,8 @@ object OsmMaps {
 
     /**
      * Adds the scale bar in nautical miles at the bottom right, and the tile
-     * attribution at the bottom left. Add them after the map's own overlays.
+     * attribution at the bottom left. Add them after the map's own overlays
+     * and after attaching the map to its container.
      */
     fun addScaleAndAttribution(map: MapView) {
         val density = map.resources.displayMetrics.density
@@ -110,23 +114,37 @@ object OsmMaps {
             setScaleBarOffset(offset, offset)
         })
         map.overlays.add(CopyrightOverlay(map.context))
+        runUnderSystemBars(map)
+    }
+
+    /** Safe part of the full map, in projected pixels. The offline strip sits above the map. */
+    internal fun safeArea(map: MapView): Rect {
+        val container = map.parent as? ViewGroup ?: return Rect(0f, 0f, map.width.toFloat(), map.height.toFloat())
+        return Rect(
+            container.paddingLeft.toFloat(), 0f,
+            (map.width - container.paddingRight).toFloat(), (map.height - container.paddingBottom).toFloat(),
+        )
     }
 
     /**
      * Runs [map] on under the navigation bar and any side bars, while its
      * parent's other views, and the map's scale bar, attribution and zoom
      * buttons, stay clear of them. The parent keeps the padding the system
-     * bars need; the map reaches out past it. Call after
-     * [addScaleAndAttribution], from onViewCreated after super's.
+     * bars need while the map reaches out past it.
      */
-    fun runUnderSystemBars(map: MapView) {
+    private fun runUnderSystemBars(map: MapView) {
         val container = map.parent as? ViewGroup ?: return
         val offset = (SCALE_BAR_OFFSET_DP * map.resources.displayMetrics.density).toInt()
         container.clipToPadding = false
-        ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
+        var applied: Insets? = null
+        // Compose can consume the window insets before they reach an embedded AndroidView.
+        // All maps reach the window's sides and bottom, so read those edges at the root.
+        fun applyBars(insets: WindowInsetsCompat) {
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left, 0, bars.right, bars.bottom)
+            if (bars == applied) return
+            applied = bars
+            container.setPadding(bars.left, 0, bars.right, bars.bottom)
             // The top margin belongs to the offline notice, when it shows
             map.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 leftMargin = -bars.left
@@ -144,9 +162,15 @@ object OsmMaps {
             map.zoomController.display.setAdditionalPixelMargins(
                 bars.left.toFloat(), 0f, bars.right.toFloat(), bars.bottom.toFloat())
             map.invalidate()
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
+            applyBars(ViewCompat.getRootWindowInsets(v) ?: insets)
             insets
         }
-        ViewCompat.requestApplyInsets(container)
+        container.doOnAttach {
+            ViewCompat.getRootWindowInsets(it)?.let(::applyBars)
+            ViewCompat.requestApplyInsets(it)
+        }
     }
 
     /**

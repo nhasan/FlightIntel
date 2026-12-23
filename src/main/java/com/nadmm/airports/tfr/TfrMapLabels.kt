@@ -113,11 +113,17 @@ object TfrMapLabels {
 
     /** In screen pixels, try the gaps between earlier labels before moving past a whole stack. */
     internal fun placeLabel(
-        desired: Rect, occupied: List<Rect>, width: Int, height: Int, gap: Float,
+        desired: Rect, occupied: List<Rect>, available: Rect, gap: Float,
     ): Rect {
-        if (occupied.none { it.overlaps(desired) }) return desired
         val anchor = desired.center
-        var best = desired
+        // A label on a visible area can straddle the cutout or navigation bar. Keep panned-away areas offscreen.
+        val home = if (anchor in available && available.width >= desired.width && available.height >= desired.height) {
+            val x = desired.left.coerceIn(available.left, available.right - desired.width)
+            val y = desired.top.coerceIn(available.top, available.bottom - desired.height)
+            Rect(x, y, x + desired.width, y + desired.height)
+        } else desired
+        if (occupied.none { it.overlaps(home) }) return home
+        var best = home
         var bestRank = Int.MAX_VALUE
         var bestDistance = Float.POSITIVE_INFINITY
 
@@ -126,7 +132,7 @@ object TfrMapLabels {
             if (occupied.any { it.overlaps(box) }) return
             val route = leaderBounds(anchor, box, gap)
             val rank = when {
-                x < 0 || y < 0 || box.right > width || box.bottom > height -> 2
+                x < available.left || y < available.top || box.right > available.right || box.bottom > available.bottom -> 2
                 occupied.any { it.overlaps(route) } -> 1
                 else -> 0
             }
@@ -140,14 +146,14 @@ object TfrMapLabels {
 
         // A label can sit beside one neighbor and just above or below another.
         fun considerColumn(x: Float) {
-            consider(x, desired.top)
+            consider(x, home.top)
             for (box in occupied) {
                 if (x >= box.right || x + desired.width <= box.left) continue
                 consider(x, box.top - gap - desired.height)
                 consider(x, box.bottom + gap)
             }
         }
-        considerColumn(desired.left)
+        considerColumn(home.left)
         for (box in occupied) {
             considerColumn(box.left - gap - desired.width)
             considerColumn(box.right + gap)

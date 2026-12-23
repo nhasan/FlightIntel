@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.windsaloft
 
+import com.nadmm.airports.wx.utils.WindBarb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

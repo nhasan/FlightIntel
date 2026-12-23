@@ -1,0 +1,153 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.wx.map
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import com.nadmm.airports.wx.ReportStatus
+import com.nadmm.airports.wx.WeatherRow
+import com.nadmm.airports.wx.WeatherStation
+import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.StationReport
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.osmdroid.util.GeoPoint
+
+class StationPlotLayoutTest {
+    private val viewport = Rect(0f, 0f, 400f, 600f)
+    private val station = WeatherStation("KABC", "", "", "ASOS", 500, "", "", 15f,
+        latitude = 37.0, longitude = -122.0)
+    private val report = StationReport(Metar(windDirDegrees = 90, windSpeedKnots = 10), ReportStatus.AVAILABLE)
+
+    private fun marker(id: String, x: Float, y: Float) =
+        PlotMarker(StationPlot(WeatherRow(station.copy(id = id), report), 0)).apply { center = Offset(x, y) }
+
+    @Test fun zoomAddsDetailWithoutResizingOrMovingTheSkySymbol() {
+        val plot = marker("KAAA", 200f, 200f)
+        val markers = listOf(plot)
+        layoutPlots(markers, viewport, 5.0)
+        assertEquals(PlotDetail.SYMBOL, plot.detail)
+        // 18 dp sky cover plus a 1.5 dp halo on each side.
+        val symbol = Rect(189.5f, 189.5f, 210.5f, 210.5f)
+        assertEquals(symbol, plot.bounds)
+        layoutPlots(markers, viewport, 8.5)
+        assertEquals(PlotDetail.IDENTIFIED, plot.detail)
+        layoutPlots(markers, viewport, 11.0)
+        assertEquals(PlotDetail.FULL, plot.detail)
+        assertEquals(symbol, plot.footprint(PlotDetail.SYMBOL))
+        assertEquals(Offset(200f, 200f), plot.center)
+        assertEquals("KAAA", pickStation(markers, Offset(260f, 218f), null))
+        assertNull(pickStation(markers, Offset(20f, 20f), null))
+    }
+
+    @Test fun hideLabelsThenWindWhenTheyWouldCoverAnotherSkySymbol() {
+        val station = marker("KAAA", 200f, 200f)
+        val other = marker("KBBB", 200f, 239f)
+        val markers = listOf(station, other)
+        // The identifier below the station would overlap the other disc, but the east wind fits.
+        layoutPlots(markers, viewport, 8.5)
+        assertEquals(PlotDetail.WIND, station.detail)
+        assertFalse(station.bounds.overlaps(other.bounds))
+
+        // Even the short barb would touch the other disc's halo here.
+        other.center = Offset(240f, 200f)
+        layoutPlots(markers, viewport, 11.0)
+        assertEquals(PlotDetail.SYMBOL, station.detail)
+        assertEquals(Rect(189.5f, 189.5f, 210.5f, 210.5f), station.bounds)
+        assertFalse(station.bounds.overlaps(other.bounds))
+
+        other.center = Offset(310f, 200f)
+        layoutPlots(markers, viewport, 11.0)
+        assertEquals(PlotDetail.FULL, station.detail)
+    }
+
+    @Test fun nearbySkySymbolsAndScreenEdgesTakePriorityOverLabels() {
+        val first = marker("KAAA", 200f, 200f)
+        val second = marker("KBBB", 235f, 200f)
+        val edge = marker("KCCC", 385f, 500f)
+        val markers = listOf(first, second, edge)
+        layoutPlots(markers, viewport, 11.0)
+        assertEquals(PlotDetail.SYMBOL, first.detail)
+        assertEquals(PlotDetail.SYMBOL, edge.detail)
+        assertFalse(first.bounds.overlaps(second.bounds))
+        assertEquals("KAAA", pickStation(markers, Offset(209f, 200f), null))
+        assertEquals("KBBB", pickStation(markers, Offset(234f, 200f), "KAAA"))
+    }
+
+    @Test fun mapButtonsLeaveRoomForTheScaleAndPreventLabelsFromExpandingUnderThem() {
+        val station = marker("KAAA", 300f, 510f)
+        val actions = mapActionBounds(viewport)
+        assertEquals(Rect(340f, 466f, 388f, 562f), actions)
+        layoutPlots(listOf(station), viewport, 11.0)
+        assertEquals(PlotDetail.IDENTIFIED, station.detail)
+        assertFalse(station.bounds.overlaps(actions))
+        station.center = Offset(300f, 400f)
+        layoutPlots(listOf(station), viewport, 11.0)
+        assertEquals(PlotDetail.FULL, station.detail)
+    }
+
+    @Test fun shortLandscapeMapsKeepBothButtonsAtFullSizeInsideTheSafeArea() {
+        val short = Rect(36f, 0f, 700f, 80f)
+        assertEquals(Rect(592f, 0f, 688f, 48f), mapActionBounds(short))
+        assertEquals(Rect(592f, 34f, 688f, 82f), mapActionBounds(short.copy(bottom = 120f)))
+        assertEquals(Rect(640f, 0f, 688f, 96f), mapActionBounds(short.copy(bottom = 134f)))
+    }
+
+    @Test fun coincidentStationsCanAllBeReachedEvenWhenSelectionChangesTheirDrawOrder() {
+        val a = marker("KAAA", 200f, 300f)
+        val b = marker("KBBB", 200f, 300f)
+        assertEquals("KAAA", pickStation(listOf(b, a), a.center, null))
+        assertEquals("KBBB", pickStation(listOf(a, b), a.center, "KAAA"))
+        assertEquals("KAAA", pickStation(listOf(b, a), a.center, "KBBB"))
+        assertNull(pickStation(emptyList(), a.center, null))
+    }
+
+    @Test fun onlyMappableCoordinatesArePlottedAndMissingReportsRemainSelectable() {
+        val rows = listOf(
+            WeatherRow(station, null),
+            WeatherRow(station.copy(id = "BAD", longitude = Double.NaN), report),
+            WeatherRow(station.copy(id = "NONE", latitude = null), report),
+            WeatherRow(station.copy(id = "EAST", longitude = 178.0), report),
+        )
+        val plots = stationPlots(rows, 0)
+        assertEquals(setOf("KABC", "EAST"), plots.map { it.marker.plot.id }.toSet())
+        assertEquals(plots.map { it.point }, stationPlots(rows.reversed(), 0).map { it.point })
+        assertNull(plots.first { it.marker.plot.id == "KABC" }.marker.plot.sky)
+    }
+
+    @Test fun recenterClearsSelectionAndCameraOnlyForThatSource() {
+        val nearby = WeatherMapState()
+        val favorites = WeatherMapState()
+        for (state in listOf(nearby, favorites)) {
+            state.selectedId = "KABC"
+            state.camera = WeatherCamera(GeoPoint(37.0, -122.0), 8.0)
+        }
+        nearby.recenter()
+        assertNull(nearby.selectedId)
+        assertNull(nearby.camera)
+        assertEquals(1, nearby.fitRequest)
+        assertEquals("KABC", favorites.selectedId)
+        assertNotNull(favorites.camera)
+        assertEquals(0, favorites.fitRequest)
+    }
+}

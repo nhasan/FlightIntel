@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.windsaloft
 
+import com.nadmm.airports.wx.utils.WindBarb
 import com.nadmm.airports.wx.utils.reportTime
 import java.time.Instant
 import java.time.ZoneId
@@ -90,12 +91,4 @@ internal class WindsReading(row: WindsAloftRow?) {
         0 -> "0°C"
         else -> if (value > 0) "+$value°C" else "−${-value}°C"
     }
-}
-
-/** The label keeps the exact speed. Only the symbol is rounded to the nearest 5 kt. */
-internal class WindBarb(val degrees: Int, val knots: Int) {
-    private val units = ((knots + 2L) / 5).toInt()
-    val pennants = units / 10
-    val fullBarbs = units % 10 / 2
-    val halfBarb = units % 2 == 1
 }

@@ -32,17 +32,30 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - In activities, use `setContent { FlightIntelTheme { … } }`. In fragments,
   use `composeView` from `ui/FragmentContent.kt`. It applies the theme and ties
   composition disposal to the fragment view lifecycle.
+- When adding or migrating UI, check for icon library imports and dependencies.
+  Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
+  Reuse an existing drawable first. For a missing icon, download the Android
+  XML for Material Symbols Outlined from [Google Fonts](https://fonts.google.com/icons).
+  In Compose, use Material 3 `Icon` with `painterResource`. Remove unused icon
+  dependencies and avoid adding `material-icons-core` or `material-icons-extended`.
 - Reuse `FragmentColumn` or `MenuList` where they fit. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
   Use the shared theme for light and dark colors and tablet typography.
 - Use `FacilityList` in `ui/FacilityLists.kt` for Airports and Weather. Keep
-  controls above the list with a matching spacer as the first item. A sticky
+  list controls above the cards with a matching spacer as the first item.
+  Weather keeps its controls above the pager and uses only a small top gap. A sticky
   header at index zero prevents Compose from preparing earlier cards on the
   way back up. Drive the fixed toolbar's lift from the selected list's
   `canScrollBackward` and keep nested scrolling for collapsible app bars.
 - Always use `R.color.dashed_line` for dashed lines and outlines, including
   NOTAM reference lines and TFR radius circles.
-- Keep the Obstacles and TFR map popup backgrounds at 15% transparency
+- Run every map edge to edge below its toolbar and tabs, including both
+  Weather views, Obstacles, NOTAMs, the TFR lists and TFR Details. Let the
+  tiles extend behind the navigation bar and side cutouts. Apply insets to
+  list content, tabs, filters and popups separately. Use
+  `OsmMaps.addScaleAndAttribution` after attaching the map to keep its
+  scale, attribution and zoom buttons clear of system bars.
+- Keep the Obstacles, Weather and TFR map popup backgrounds at 15% transparency
   using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Use the same value for the
   Obstacles hint. Keep text and controls opaque.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
@@ -112,15 +125,19 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   48 dp tap target without adding space between the city and distance lines.
   Offer **Undo** when removing a favorite from a list.
 
-## Weather lists
+## Weather lists and maps
 
-- Share `wx/WeatherStationCard.kt` between Nearby, Favorites and **More**
-  under Weather Stations in Airport Details. Use the same wide layouts as
-  Airports and share the tabs, sort menu and favorite button through
-  `ui/FacilityLists.kt`. Keep each tab's sort order and scroll position
-  independent. Use the existing startup preference. Weather favorites are
-  station IDs, separate from airport favorites. Sync with station details
-  and offer **Undo** for removal on a list.
+- Open Weather on **List**. Share a single-choice **Nearby** / **Favorites**
+  segmented button across **List** and **Map**. Use the existing startup preference
+  and start on Nearby if there are no favorites. Keep the scroll position,
+  sort order and map camera independent for each source. In Airport Details,
+  **More** under Weather Stations opens the same tabs for the selected
+  airport with its radius and subtitle and no source selector.
+- Share `wx/WeatherStationCard.kt` between lists and map popups. Use the
+  same wide list layouts as Airports and share the sort menu and favorite
+  button through `ui/FacilityLists.kt`. Weather favorites are station IDs,
+  separate from airport favorites. Sync with station details and offer
+  **Undo** for removal from either view.
 - Respect the nearby radius and exclude uncommissioned stations. Airport
   results use the airport as the origin. Use the device fix for both home
   tabs and keep every favorite even outside the radius. Never require a
@@ -135,22 +152,49 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   significant weather, reported wind and gusts, temperature and dew point
   in °F, and altimeter in inches of mercury. Use the same neutral text
   style for the visibility and wind lines. Omit missing values.
-- Keep a single row with the sort menu and station count pinned above
-  the cards while scrolling. Omit filter chips on all Weather lists.
+- Keep a single Material 3 toolbar and source selector above the **List**
+  and **Map** tabs, outside the pager. Center the selector on its own row
+  below the toolbar, or in the toolbar when the width and font size allow.
+  Show the selected source's full count in the toolbar subtitle on both
+  tabs, including stations without reports and those outside the map view.
+  Keep the airport ID and radius beside the count in Nearby Weather.
+- Keep **Sort** beside **Refresh** in the toolbar on **List** when there
+  are results. Mark the current order. Keep **Refresh** on both tabs.
   Offer **Nearest first**, **Station name**, **Flight category** and
   **Latest observation**. Sort flight categories in LIFR, IFR, MVFR,
   VFR, Unknown order, then by distance and station name. Put missing
   observation times last. Default to nearest first on nearby lists and
   name on Favorites. Disable distance sorting without a fix.
-- Share the METAR cache through `wx/metar/MetarRepository.kt`. Use the 30-minute
-  download interval and respect the mobile data setting. Pull-to-refresh
-  covers the whole selected list. Key updates by station ID.
+- Show the same stations and observations on both tabs. Share the METAR
+  cache through `wx/metar/MetarRepository.kt`. Use the 30-minute download
+  interval and respect the mobile data setting. Refresh the selected source
+  from the toolbar or pull down on **List**. Switching tabs, sorting and
+  moving the map must not request reports. Key updates by station ID.
   Keep the last valid observation and original file age
-  on failures, missing or older reports. Label saved fallbacks on the lists
+  on failures, missing or older reports. Label saved fallbacks on both tabs
   and keep them out of Airport Details runway wind calculations. Use the
   observation time for the card's age and sort order. Update ages every
   minute without a network request and mark observations older than three
   hours **Stale** in amber.
+- Keep station plots in `wx/map/`. Fit Nearby to the device or airport
+  and its dashed radius ring. Fit Favorites to all station locations.
+  Stack the legend and recenter buttons inside the lower-right corner
+  of both Weather maps, above the scale and clear of the station card.
+  Place them side by side when the map is too short for two 48 dp targets.
+  Use 80% opacity for the button container background and keep both
+  icons fully opaque.
+  Let the user swipe from List to Map and reserve map gestures for panning
+  and zooming. Tapping a station opens a card clear of the symbol. Tapping
+  the card opens station details. Preserve selection on return. Clear it
+  on an empty tap, Back, pan, zoom, recenter or source change.
+- Keep the sky cover symbol at 18 dp at every map zoom. Reserve its full
+  size and halo before adding details. Hide labels and wind barbs as
+  needed to fit the available space. Use one flight category color for
+  sky and wind. Draw map barbs from true directions using the shared
+  5, 10 and 50 kt calculations in `wx/utils/WindBarb.kt`. Add the full
+  aviation station model as zoom and spacing allow. Distinguish saved,
+  stale and missing reports. Keep the legend consistent with the plotted
+  fields.
 
 ## Weather station details
 

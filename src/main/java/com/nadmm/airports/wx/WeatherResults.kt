@@ -23,6 +23,14 @@ import com.nadmm.airports.wx.metar.StationReport
 
 internal enum class ReportStatus { AVAILABLE, NOT_FETCHED, UNAVAILABLE, FAILED }
 
+/** The count is for the selected source, including stations with no report or outside the map view. */
+internal fun weatherSubtitle(count: Int?, airportCode: String?, airportRadius: Int?): String {
+    val stations = count?.let { if (it == 1) "1 station" else "$it stations" }
+    if (airportRadius == null) return stations.orEmpty()
+    val code = airportCode?.takeIf { it.isNotBlank() }
+    return listOfNotNull(stations, code, "$airportRadius NM").joinToString(" · ")
+}
+
 /** Sort reported categories from most restrictive to least, then stations without a category. */
 internal enum class FlightCategory(val label: String) {
     LIFR("LIFR"), IFR("IFR"), MVFR("MVFR"), VFR("VFR"), UNKNOWN("Unknown");

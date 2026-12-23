@@ -140,7 +140,6 @@ class NotamMapFragment : FragmentBase() {
         val referencesAt = map.overlays.size
         // The title bar names the NOTAM and its location
         OsmMaps.addScaleAndAttribution(map)
-        OsmMaps.runUnderSystemBars(map)
         OsmMaps.showWhenOffline(map, viewLifecycleOwner)
 
         setFragmentContentShown(true)

@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,12 +19,13 @@
 package com.nadmm.airports.wx
 
 import android.os.Bundle
-import com.nadmm.airports.FragmentActivityBase
+import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.R
 
-class NearbyWxActivity : FragmentActivityBase() {
-    override fun onPostCreate(savedInstanceState: Bundle?) {
-        super.onPostCreate(savedInstanceState)
-        val args = intent.extras
-        addFragment(NearbyWxFragment::class.java, args)
+class NearbyWxActivity : ActivityBase() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_weather_stations)
+        addFragment(NearbyWxFragment::class.java, intent.extras)
     }
 }

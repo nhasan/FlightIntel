@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +58,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.utils.OsmMaps
 import kotlinx.coroutines.delay
 import org.osmdroid.events.MapListener
@@ -124,7 +126,8 @@ internal fun ObstacleMap(
             },
             update = { it.show(nearby, position, selected, state.recenterRequest) },
         )
-        Box(Modifier.fillMaxSize().padding(top = with(LocalDensity.current) { offlineHeight.toDp() })) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)
+            .padding(top = with(LocalDensity.current) { offlineHeight.toDp() })) {
             when {
                 status != null -> Surface(
                     modifier = Modifier.align(if (nearby == null) Alignment.Center else Alignment.TopCenter)
@@ -255,7 +258,7 @@ private class ObstacleMapView(
         val row = state.selected ?: return
         if (map.width > 0 && map.height > 0) {
             val point = map.projection.toPixels(GeoPoint(row.latitude, row.longitude), null)
-            onAnchor(Offset(point.x.toFloat(), point.y.toFloat()))
+            onAnchor(Offset((point.x - paddingLeft).toFloat(), point.y.toFloat()))
         }
     }
 
