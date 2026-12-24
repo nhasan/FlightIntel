@@ -161,9 +161,12 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
 internal fun staleColor() = if (isSystemInDarkTheme()) Color(0xFFFFCA76) else Color(0xFF865000)
 
 @Composable
-internal fun flightCategoryTint(category: String): Color {
+internal fun flightCategoryTint(category: String): Color = flightCategoryTint(category, isSystemInDarkTheme())
+
+internal fun flightCategoryTint(category: String, dark: Boolean): Color {
+    if (dark && category == FlightCategory.IFR.name) return Color(0xFFFF6666)
     val base = Color(WxUtils.getFlightCategoryColor(category))
-    return if (isSystemInDarkTheme()) lerp(base, Color.White, 0.34f) else lerp(base, Color.Black, 0.23f)
+    return if (dark) lerp(base, Color.White, 0.34f) else lerp(base, Color.Black, 0.23f)
 }
 
 @Composable

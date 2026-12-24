@@ -426,6 +426,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   BECMG begin together, show both groups on the same card. Update the
   current period and countdown every minute. A timeline tap jumps to
   its card, opening **Earlier periods** for a past forecast.
+- Keep the TAF timeline's lightly tinted blocks and colored bottom bars.
+  Use a neutral red for **IFR** in dark mode and keep **LIFR** magenta.
 - Use **From** and **30% probability** (with the published percentage)
   on decoded TAF cards. Keep FM and PROB codes in the raw report.
   Show **In** and the [time remaining](#time-remaining) until each upcoming
