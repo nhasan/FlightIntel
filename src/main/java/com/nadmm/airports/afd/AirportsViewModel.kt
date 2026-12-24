@@ -181,16 +181,17 @@ internal class AirportsViewModel(application: Application) : AndroidViewModel(ap
 
     fun setFavorite(airport: AirportListDataModel, favorite: Boolean) {
         viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) {
-                try {
-                    if (favorite) db.addToFavoriteAirports(airport.siteNumber)
-                    else db.removeFromFavoriteAirports(airport.siteNumber)
-                } catch (_: SQLiteException) {
-                    false
-                }
-            }
+            val success = db.setAirportFavorite(airport.siteNumber, favorite)
             if (!success) notices.send(FavoriteNotice("Couldn’t update favorites."))
             else if (!favorite) notices.send(FavoriteNotice("${airport.code} removed from favorites", airport))
         }
+    }
+}
+
+internal suspend fun DatabaseManager.setAirportFavorite(site: String, favorite: Boolean) = withContext(Dispatchers.IO) {
+    try {
+        if (favorite) addToFavoriteAirports(site) else removeFromFavoriteAirports(site)
+    } catch (_: SQLiteException) {
+        false
     }
 }

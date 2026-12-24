@@ -202,39 +202,31 @@ object DataUtils {
         return services
     }
 
-    fun decodeSurfaceType(surfaceType: String): String {
-        val decodedSurfaceType = StringBuilder()
-        var start = 0
-        while (start < surfaceType.length) {
-            var end = surfaceType.indexOf("-", start)
-            if (end == -1) {
-                end = surfaceType.length
-            }
-            val type = surfaceType.substring(start, end).trim()
-            if (decodedSurfaceType.isNotEmpty()) {
-                decodedSurfaceType.append(", ")
-            }
+    fun decodeSurfaceType(surfaceType: String, separator: String = ", "): String =
+        surfaceType.split('-', '/').map(String::trim).filter(String::isNotEmpty).joinToString(separator) { type ->
             when (type) {
-                "CONC" -> decodedSurfaceType.append("Concrete")
-                "ASPH" -> decodedSurfaceType.append("Asphalt")
-                "SNOW" -> decodedSurfaceType.append("Snow")
-                "ICE" -> decodedSurfaceType.append("Ice")
-                "MATS" -> decodedSurfaceType.append("Landing mats")
-                "TREATED" -> decodedSurfaceType.append("Treated")
-                "GRAVEL" -> decodedSurfaceType.append("Gravel")
-                "TURF" -> decodedSurfaceType.append("Grass")
-                "DIRT" -> decodedSurfaceType.append("Soil")
-                "WATER" -> decodedSurfaceType.append("Water")
-                "E" -> decodedSurfaceType.append("Excellent")
-                "G" -> decodedSurfaceType.append("Good")
-                "F" -> decodedSurfaceType.append("Fair")
-                "P" -> decodedSurfaceType.append("Poor")
-                "L" -> decodedSurfaceType.append("Failed")
+                "CONC" -> "Concrete"
+                "ASPH" -> "Asphalt"
+                "SNOW" -> "Snow"
+                "ICE" -> "Ice"
+                "MATS" -> "Landing mats"
+                "TRTD", "TREATED" -> "Treated"
+                "GRVL", "GRAVEL" -> "Gravel"
+                "TURF", "GRASS" -> "Grass"
+                "DIRT" -> "Soil"
+                "WATER" -> "Water"
+                "SAND" -> "Sand"
+                "DECK" -> "Deck"
+                "METAL" -> "Metal"
+                "WOOD" -> "Wood"
+                "E" -> "Excellent"
+                "G" -> "Good"
+                "F" -> "Fair"
+                "P" -> "Poor"
+                "L" -> "Failed"
+                else -> type
             }
-            start = end + 1
         }
-        return decodedSurfaceType.toString()
-    }
 
     fun decodeSurfaceTreatment(treatment: String): String {
         return when (treatment) {

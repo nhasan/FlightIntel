@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
@@ -89,7 +90,11 @@ private fun AirportHeading(airport: AirportListDataModel, modifier: Modifier) {
 }
 
 @Composable
-internal fun AirportIdentifier(airport: AirportListDataModel, modifier: Modifier = Modifier) {
+internal fun AirportIdentifier(
+    airport: AirportListDataModel,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+) {
     val color = when (airport.tower) {
         "Y" -> colorResource(R.color.airport_towered)
         "N" -> colorResource(R.color.airport_non_towered)
@@ -104,7 +109,7 @@ internal fun AirportIdentifier(airport: AirportListDataModel, modifier: Modifier
                 else -> "Tower status unknown"
             }
         },
-        color = color, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+        color = color, style = style, fontWeight = FontWeight.Bold,
     )
 }
 

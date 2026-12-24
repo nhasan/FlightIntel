@@ -31,6 +31,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.collection.LruCache
 import androidx.core.graphics.BlendModeColorFilterCompat
@@ -209,36 +210,27 @@ object UiUtils {
         setTextViewDrawable(tv, d)
     }
 
+    @DrawableRes
+    fun runwayDrawable(runwayId: String, length: Int) = when {
+        runwayId.startsWith('H', ignoreCase = true) -> R.drawable.helipad_24
+        length > 10000 -> R.drawable.runway9_24
+        length > 9000 -> R.drawable.runway8_24
+        length > 8000 -> R.drawable.runway7_24
+        length > 7000 -> R.drawable.runway6_24
+        length > 6000 -> R.drawable.runway5_24
+        length > 5000 -> R.drawable.runway4_24
+        length > 4000 -> R.drawable.runway3_24
+        length > 3000 -> R.drawable.runway2_24
+        length > 2000 -> R.drawable.runway1_24
+        else -> R.drawable.runway0_24
+    }
+
     @JvmStatic
     fun setRunwayDrawable(
         context: Context, tv: TextView, runwayId: String,
         length: Int, heading: Int
     ) {
-        val resid: Int = if (runwayId.startsWith("H")) {
-            R.drawable.helipad_24
-        } else {
-            if (length > 10000) {
-                R.drawable.runway9_24
-            } else if (length > 9000) {
-                R.drawable.runway8_24
-            } else if (length > 8000) {
-                R.drawable.runway7_24
-            } else if (length > 7000) {
-                R.drawable.runway6_24
-            } else if (length > 6000) {
-                R.drawable.runway5_24
-            } else if (length > 5000) {
-                R.drawable.runway4_24
-            } else if (length > 4000) {
-                R.drawable.runway3_24
-            } else if (length > 3000) {
-                R.drawable.runway2_24
-            } else if (length > 2000) {
-                R.drawable.runway1_24
-            } else {
-                R.drawable.runway0_24
-            }
-        }
+        val resid = runwayDrawable(runwayId, length)
         val d = rotateDrawable(getDefaultTintedDrawable(context, resid), heading.toFloat())
         tv.setCompoundDrawablesWithIntrinsicBounds(d, null, null, null)
         tv.compoundDrawablePadding = convertDpToPx(context, 5f)
