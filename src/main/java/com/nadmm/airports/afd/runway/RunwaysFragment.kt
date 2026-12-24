@@ -45,16 +45,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.afd.AirportDetailsData
 import com.nadmm.airports.afd.AirportDetailsViewModel
-import com.nadmm.airports.afd.IlsFragment
 import com.nadmm.airports.afd.airportField
-import com.nadmm.airports.afd.openAirportMap
+import com.nadmm.airports.afd.ils.IlsFragment
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import com.nadmm.airports.data.DatabaseManager.Ils1
 import com.nadmm.airports.data.DatabaseManager.Runways
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.utils.UiUtils
 import kotlinx.coroutines.launch
 
 class RunwaysFragment : FragmentBase() {
@@ -89,11 +87,9 @@ class RunwaysFragment : FragmentBase() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 localTime = activityBase.prefShowLocalTime
-                launch { airport.messages.collect { UiUtils.showToast(requireContext(), it) } }
                 model.state.collect { page ->
                     if (page is RunwayDetails) {
                         val overview = page.field.overview
-                        setActionBarTitle(title, overview.toolbarSubtitle)
                         if (!page.area.helipad && overview.airport.operational) {
                             airport.restoreRunwayWeather(overview.stationId)
                         }
@@ -121,14 +117,11 @@ class RunwaysFragment : FragmentBase() {
 
     @Composable
     private fun Content(data: RunwayDetails) {
-        val favorites by airport.favoriteIds.collectAsStateWithLifecycle(emptySet())
         val weather by airport.weather.collectAsStateWithLifecycle()
         val overview = data.field.overview
         val field = overview.airport
         RunwayDetailsScreen(
-            data, field.siteNumber in favorites, weather.reports[overview.stationId], localTime,
-            setFavorite = { airport.setFavorite(field.siteNumber, it) },
-            map = ::openAirportMap,
+            data, weather.reports[overview.stationId], localTime,
             openIls = { end ->
                 val args = Bundle().apply {
                     putString(Ils1.SITE_NUMBER, field.siteNumber)

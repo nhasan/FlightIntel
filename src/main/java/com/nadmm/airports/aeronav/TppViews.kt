@@ -43,7 +43,10 @@ import java.util.TimeZone
  * in when given; once the cycle has ended, a way to Downloads for the new one.
  */
 @Composable
-fun TppCycleCard(cycle: String?, starts: Date?, expires: Date?, onDownloads: () -> Unit, volume: String? = null) {
+fun TppCycleCard(
+    cycle: String?, starts: Date?, expires: Date?, onDownloads: () -> Unit, volume: String? = null,
+    heading: @Composable () -> Unit = {},
+) {
     val now = System.currentTimeMillis()
     val expired = expires != null && expires.time < now
     val upcoming = starts != null && starts.time > now
@@ -54,6 +57,7 @@ fun TppCycleCard(cycle: String?, starts: Date?, expires: Date?, onDownloads: () 
             else MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
+        heading()
         Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

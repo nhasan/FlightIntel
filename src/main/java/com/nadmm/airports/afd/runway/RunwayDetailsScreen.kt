@@ -62,9 +62,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDataFooter
+import com.nadmm.airports.afd.AirportSummaryCard
 import com.nadmm.airports.afd.SectionHeading
 import com.nadmm.airports.afd.SectionPair
-import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
@@ -76,8 +76,7 @@ import com.nadmm.airports.wx.utils.observationAge
 
 @Composable
 internal fun RunwayDetailsScreen(
-    data: RunwayDetails, favorite: Boolean, report: StationReport?, localTime: Boolean,
-    setFavorite: (Boolean) -> Unit, map: (String) -> Unit, openIls: (RunwayEnd) -> Unit,
+    data: RunwayDetails, report: StationReport?, localTime: Boolean, openIls: (RunwayEnd) -> Unit,
 ) {
     val now = liveTimeMillis()
     val wind = data.wind(report, now)
@@ -103,7 +102,7 @@ internal fun RunwayDetailsScreen(
                 val paired = wide && wind != null
                 SectionPair(paired, first = {
                     if (paired) SectionHeading("Surface and dimensions")
-                    Overview(data, favorite, expired, setFavorite, map)
+                    Overview(data, expired)
                 }) {
                     if (wind != null) {
                         SectionHeading("Wind components") {
@@ -161,48 +160,32 @@ internal fun RunwayDetailsScreen(
 }
 
 @Composable
-private fun Overview(
-    data: RunwayDetails, favorite: Boolean, expired: Boolean, setFavorite: (Boolean) -> Unit, map: (String) -> Unit,
-) {
-    val overview = data.field.overview
-    val airport = overview.airport
+private fun Overview(data: RunwayDetails, expired: Boolean) {
+    val airport = data.field.overview.airport
     val area = data.area
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically,
+    AirportSummaryCard(airport) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            painterResource(UiUtils.runwayDrawable(area.id, area.length)), null,
-                            Modifier.size(26.dp).rotate(area.magneticHeading?.toFloat() ?: 0f), tint = colors.onSurfaceVariant,
-                        )
-                        Text(area.id, style = type.titleMedium, fontWeight = FontWeight.Bold)
-                    }
-                    Text(area.dimensions, style = type.titleMedium)
+                    Icon(
+                        painterResource(UiUtils.runwayDrawable(area.id, area.length)), null,
+                        Modifier.size(26.dp).rotate(area.magneticHeading?.toFloat() ?: 0f), tint = colors.onSurfaceVariant,
+                    )
+                    Text(area.id, style = type.titleMedium, fontWeight = FontWeight.Bold)
                 }
-                if (area.surface.isNotEmpty()) {
-                    Text(area.surface, Modifier.padding(top = 3.dp), style = type.bodyMedium, color = colors.onSurfaceVariant)
-                }
+                Text(area.dimensions, style = type.titleMedium)
             }
-            FavoriteButton(airport.code, favorite, setFavorite)
-            overview.mapUri?.let { uri ->
-                IconButton(onClick = { map(uri) }) {
-                    Icon(painterResource(R.drawable.ic_outline_map_24), "Show ${airport.code} on map", tint = colors.onSurfaceVariant)
-                }
+            if (area.surface.isNotEmpty()) {
+                Text(area.surface, Modifier.padding(top = 3.dp), style = type.bodyMedium, color = colors.onSurfaceVariant)
             }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             if (!airport.operational) {
                 Text(DataUtils.decodeStatus(airport.status), style = type.labelLarge, color = colors.error)
             }

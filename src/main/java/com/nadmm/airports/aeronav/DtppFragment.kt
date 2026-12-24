@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
+import com.nadmm.airports.afd.AirportSummaryHeading
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
@@ -87,9 +88,6 @@ class DtppFragment : FragmentBase() {
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View = composeView {
-        LaunchedEffect(model.faaCode) {
-            model.faaCode?.let { setActionBarTitle("$it Procedures", model.airportName.orEmpty()) }
-        }
         DtppScreen(
             model,
             onRead = { SystemUtils.startPDFViewer(requireContext(), it) },
@@ -130,7 +128,9 @@ private fun DtppScreen(model: DtppViewModel, onRead: (String) -> Unit, onDownloa
                 .asPaddingValues(),
         ) {
             item(key = "cycle") {
-                TppCycleCard(model.cycle, model.starts, model.expires, onDownloads, volume = model.volume)
+                TppCycleCard(model.cycle, model.starts, model.expires, onDownloads, volume = model.volume) {
+                    model.airport?.let { AirportSummaryHeading(it) }
+                }
             }
             if (model.network == DownloadNetwork.OFFLINE) {
                 item(key = "network") {
