@@ -71,11 +71,6 @@
     <string name="airport_notams">Airport NOTAMs</string>
     <string name="vor">Directional Navaids</string>
     <string name="ndb">Non-directional Navaids</string>
-    <string name="localizer">Localizer</string>
-    <string name="glideslope">Glideslope</string>
-    <string name="innermarker">Inner Marker</string>
-    <string name="middlemarker">Middle Marker</string>
-    <string name="outermarker">Outer Marker</string>
     <string name="faa_services">FAA Services</string>
     <string name="fss_services">FSS Services</string>
     <string name="airport_information">Airport information</string>

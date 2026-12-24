@@ -54,10 +54,12 @@ import androidx.fragment.app.Fragment
 import com.nadmm.airports.R
 
 /**
- * A view for a fragment's onCreateView that shows [content] in the app's
- * theme. The composition lasts as long as the fragment's view.
+ * Create a view for a fragment's onCreateView or fill an existing [host] in
+ * its layout. The composition lasts as long as the fragment's view.
  */
-fun Fragment.composeView(content: @Composable () -> Unit) = ComposeView(requireContext()).apply {
+fun Fragment.composeView(
+    host: ComposeView = ComposeView(requireContext()), content: @Composable () -> Unit,
+) = host.apply {
     setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
     setContent { FlightIntelTheme(content) }
 }

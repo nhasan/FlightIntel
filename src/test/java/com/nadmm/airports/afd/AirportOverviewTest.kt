@@ -65,6 +65,23 @@ class AirportOverviewTest {
         assertEquals("KPAO", overview(field.copy(name = "")).toolbarSubtitle)
     }
 
+    @Test fun airportChildSummaryKeepsTheLocationAndAltitudesBelowTheHeading() {
+        assertEquals(
+            listOf("Palo Alto, CA", "Operational · 2 NM NE of city center", "Elevation 6 ft MSL · TPA 1,006 ft MSL (est.)"),
+            overview().summaryLines(2f, "NE"),
+        )
+        val pad = overview(field.copy(siteNumber = "02053.*H", elevation = 0f), pattern = 500)
+        assertEquals(
+            listOf("Palo Alto, CA · Heliport", "Operational · 1 NM from city center", "Elevation 0 ft MSL · TPA 500 ft MSL"),
+            pad.summaryLines(1f, ""),
+        )
+    }
+
+    @Test fun missingAirportFactsDoNotCreateZeroValuesOnChildScreens() {
+        val closed = overview(field.copy(status = "CP", city = "", state = "", elevation = null))
+        assertEquals(listOf("Closed Permanently"), closed.summaryLines(null, "SW"))
+    }
+
     @Test fun onlyAnOpenSupportedDatisSectionParticipatesInRefresh() {
         val supported = overview(field.copy(icao = null, faa = "SJC"))
         val baseline = listOf(AirportFeed.WEATHER, AirportFeed.NOTAMS, AirportFeed.TFRS)

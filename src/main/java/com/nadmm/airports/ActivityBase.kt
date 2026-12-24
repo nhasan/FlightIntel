@@ -19,7 +19,6 @@
 
 package com.nadmm.airports
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.SharedPreferences
 import android.database.Cursor
@@ -34,9 +33,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnimationUtils
-import android.widget.CheckBox
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -48,7 +45,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.Toolbar
 import androidx.core.app.ActivityOptionsCompat
-import androidx.core.net.toUri
 import androidx.core.view.GravityCompat
 import androidx.core.view.get
 import androidx.core.view.isGone
@@ -72,7 +68,6 @@ import com.nadmm.airports.data.DatabaseManager.States
 import com.nadmm.airports.data.DatabaseManager.Companion.instance
 import com.nadmm.airports.data.DatabaseUnavailableException
 import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.databinding.AirportTitleLayoutBinding
 import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.checklists.ChecklistsActivity
 import com.nadmm.airports.e6b.E6bActivity
@@ -87,7 +82,6 @@ import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.views.MultiSwipeRefreshLayout
 import com.nadmm.airports.wx.WxMainActivity
 import java.util.Calendar
-import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.TimeZone
 
@@ -658,167 +652,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         }
         startActivity(intent)
         finish()
-    }
-
-    private fun airportTitleColor(c: Cursor): Int {
-        val tower = c.getString(c.getColumnIndexOrThrow(Airports.TOWER_ON_SITE))
-        return getColor(if (tower == "Y") R.color.airport_towered else R.color.airport_non_towered)
-    }
-
-    @SuppressLint("SetTextI18n")
-    fun showAirportTitle(c: Cursor, binding: AirportTitleLayoutBinding) {
-        with (binding) {
-            val color = airportTitleColor(c)
-            facilityName.setTextColor(color)
-            val name = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME))
-            val siteNumber = c.getString(c.getColumnIndexOrThrow(Airports.SITE_NUMBER))
-            val type = DataUtils.decodeLandingFacilityType(siteNumber)
-            facilityName.text = "$name $type"
-            facilityId.setTextColor(color)
-            var code: String? = c.getString(c.getColumnIndexOrThrow(Airports.ICAO_CODE))
-            if (code.isNullOrBlank()) {
-                code = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))
-            }
-            facilityId.text = code
-            val city = c.getString(c.getColumnIndexOrThrow(Airports.ASSOC_CITY))
-            var state: String? = c.getString(c.getColumnIndexOrThrow(States.STATE_NAME))
-            if (state.isNullOrBlank()) {
-                state = c.getString(c.getColumnIndexOrThrow(Airports.ASSOC_COUNTY))
-            }
-            facilityInfo.text = "$city, $state"
-            val distance = c.getInt(c.getColumnIndexOrThrow(Airports.DISTANCE_FROM_CITY_NM))
-            val dir = c.getString(c.getColumnIndexOrThrow(Airports.DIRECTION_FROM_CITY))
-            val status = c.getString(c.getColumnIndexOrThrow(Airports.STATUS_CODE))
-            facilityInfo2.text = "${DataUtils.decodeStatus(status)}, $distance miles $dir of city center"
-            val elevMsl = c.getFloat(c.getColumnIndexOrThrow(Airports.ELEVATION_MSL))
-            var tpaAgl = c.getInt(c.getColumnIndexOrThrow(Airports.PATTERN_ALTITUDE_AGL))
-            var est = ""
-            if (tpaAgl == 0) {
-                tpaAgl = 1000
-                est = " (est.)"
-            }
-            facilityInfo3.text = "${FormatUtils.formatFeet(elevMsl)} MSL elev. - " +
-                    "${FormatUtils.formatFeet(elevMsl + tpaAgl)} MSL TPA $est"
-
-            val s = c.getString(c.getColumnIndexOrThrow(Airports.EFFECTIVE_DATE))
-            val endDate = GregorianCalendar(TimeZone.getTimeZone("UTC"))
-            val year = s.substring(6).toInt()
-            val month = s.substring(0, 2).toInt() - 1
-            val day = s.substring(3, 5).toInt()
-            endDate.set(year, month, day, 9, 1, 0)
-            // Calculate end date of the 28-day cycle
-            endDate.add(GregorianCalendar.DAY_OF_MONTH, 28)
-            val now = Calendar.getInstance()
-            if (!now.before(endDate)) {
-                // Show the expired warning
-                expiredLabel.visibility = View.VISIBLE
-            }
-
-            airportStar.isChecked = dbManager.isFavoriteAirport(siteNumber)
-            airportStar.setOnClickListener { _ ->
-                if (airportStar.isChecked) {
-                    dbManager.addToFavoriteAirports(siteNumber)
-                } else {
-                    dbManager.removeFromFavoriteAirports(siteNumber)
-                }
-            }
-
-            val lat = c.getString(c.getColumnIndexOrThrow(Airports.REF_LATTITUDE_DEGREES))
-            val lon = c.getString(c.getColumnIndexOrThrow(Airports.REF_LONGITUDE_DEGREES))
-            if (lat.isNotBlank() && lon.isNotBlank()) {
-                airportMap.tag = "geo:$lat,$lon?z=16"
-                airportMap.setOnClickListener { v ->
-                    val tag = v.tag as String
-                    val intent = Intent(Intent.ACTION_VIEW, tag.toUri())
-                    startActivity(intent)
-                }
-            } else {
-                airportMap.visibility = View.GONE
-            }
-        }
-    }
-
-    @SuppressLint("SetTextI18n")
-    fun showAirportTitle(c: Cursor) {
-        val root = findViewById<View>(R.id.airport_title_layout)
-        var tv = root.findViewById<TextView>(R.id.facility_name)
-        var code: String? = c.getString(c.getColumnIndexOrThrow(Airports.ICAO_CODE))
-        if (code.isNullOrBlank()) {
-            code = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))
-        }
-        val color = airportTitleColor(c)
-        tv.setTextColor(color)
-        val name = c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME))
-        val siteNumber = c.getString(c.getColumnIndexOrThrow(Airports.SITE_NUMBER))
-        val type = DataUtils.decodeLandingFacilityType(siteNumber)
-        tv.text = "$name $type"
-        tv = root.findViewById(R.id.facility_id)
-        tv.setTextColor(color)
-        tv.text = code
-        tv = root.findViewById(R.id.facility_info)
-        val city = c.getString(c.getColumnIndexOrThrow(Airports.ASSOC_CITY))
-        var state: String? = c.getString(c.getColumnIndexOrThrow(States.STATE_NAME))
-        if (state.isNullOrBlank()) {
-            state = c.getString(c.getColumnIndexOrThrow(Airports.ASSOC_COUNTY))
-        }
-        tv.text = "$city, $state"
-        tv = root.findViewById(R.id.facility_info2)
-        val distance = c.getInt(c.getColumnIndexOrThrow(Airports.DISTANCE_FROM_CITY_NM))
-        val dir = c.getString(c.getColumnIndexOrThrow(Airports.DIRECTION_FROM_CITY))
-        val status = c.getString(c.getColumnIndexOrThrow(Airports.STATUS_CODE))
-        tv.text = "${DataUtils.decodeStatus(status)}, $distance miles $dir of city center"
-        tv = root.findViewById(R.id.facility_info3)
-        val elevMsl = c.getFloat(c.getColumnIndexOrThrow(Airports.ELEVATION_MSL))
-        var tpaAgl = c.getInt(c.getColumnIndexOrThrow(Airports.PATTERN_ALTITUDE_AGL))
-        var est = ""
-        if (tpaAgl == 0) {
-            tpaAgl = 1000
-            est = " (est.)"
-        }
-        tv.text = "${FormatUtils.formatFeet(elevMsl)} MSL elev. - " +
-                "${FormatUtils.formatFeet(elevMsl + tpaAgl)} MSL TPA $est"
-
-        val s = c.getString(c.getColumnIndexOrThrow(Airports.EFFECTIVE_DATE))
-        val endDate = GregorianCalendar(TimeZone.getTimeZone("UTC"))
-        val year = s.substring(6).toInt()
-        val month = s.substring(0, 2).toInt() - 1
-        val day = s.substring(3, 5).toInt()
-        endDate.set(year, month, day, 9, 1, 0)
-        // Calculate end date of the 28-day cycle
-        endDate.add(GregorianCalendar.DAY_OF_MONTH, 28)
-        val now = Calendar.getInstance()
-        if (!now.before(endDate)) {
-            // Show the expired warning
-            tv = root.findViewById(R.id.expired_label)
-            tv.visibility = View.VISIBLE
-        }
-
-        val cb = root.findViewById<CheckBox>(R.id.airport_star)
-        cb.isChecked = dbManager.isFavoriteAirport(siteNumber)
-        cb.tag = siteNumber
-        cb.setOnClickListener { v ->
-            val cb1 = v as CheckBox
-            val siteNumber1 = cb1.tag as String
-            if (cb1.isChecked) {
-                dbManager.addToFavoriteAirports(siteNumber1)
-            } else {
-                dbManager.removeFromFavoriteAirports(siteNumber1)
-            }
-        }
-
-        val iv = root.findViewById<ImageView>(R.id.airport_map)
-        val lat = c.getString(c.getColumnIndexOrThrow(Airports.REF_LATTITUDE_DEGREES))
-        val lon = c.getString(c.getColumnIndexOrThrow(Airports.REF_LONGITUDE_DEGREES))
-        if (lat.isNotBlank() && lon.isNotBlank()) {
-            iv.tag = "geo:$lat,$lon?z=16"
-            iv.setOnClickListener { v ->
-                val tag = v.tag as String
-                val intent = Intent(Intent.ACTION_VIEW, tag.toUri())
-                startActivity(intent)
-            }
-        } else {
-            iv.visibility = View.GONE
-        }
     }
 
     fun showNavaidTitle(c: Cursor) {

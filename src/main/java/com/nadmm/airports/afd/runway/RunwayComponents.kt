@@ -58,12 +58,17 @@ internal fun comparisonWidth() = with(LocalDensity.current) { MaterialTheme.typo
 @Composable
 internal fun RunwayFact(label: String, value: String?) {
     if (value == null) return
+    RunwayFact(label) { Text(value, style = MaterialTheme.typography.bodyLarge) }
+}
+
+@Composable
+internal fun RunwayFact(label: String, content: @Composable () -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth().padding(vertical = 3.dp).semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Label(label, Modifier.padding(end = 12.dp))
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+        content()
     }
 }
 

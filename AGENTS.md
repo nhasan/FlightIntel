@@ -31,7 +31,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   unless they start at the repository root.
 - In activities, use `setContent { FlightIntelTheme { … } }`. In fragments,
   use `composeView` from `ui/FragmentContent.kt`. It applies the theme and ties
-  composition disposal to the fragment view lifecycle.
+  composition disposal to the fragment view lifecycle. Pass the existing
+  `ComposeView` as the host for a Compose section inside an XML layout.
 - When adding or migrating UI, check for icon library imports and dependencies.
   Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
   Reuse an existing drawable first. For a missing icon, download the Android
@@ -198,6 +199,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep **Airport Details** as the toolbar title. When the header scrolls
   away, show the identifier and airport name in the subtitle. Clear it
   when the header returns.
+- On child screens with an airport summary, keep the screen title in the app bar.
+  Use `AirportSummaryCard` in `afd/AirportSummary.kt` for the first card.
+  Put the tower-colored ID and full airport name inside the card as its
+  heading, with a horizontal divider immediately below. Let the name
+  wrap. Keep the airport ID and name out of the app bar subtitle.
+  In Instrument Procedures use the same `AirportSummaryHeading` inside
+  the cycle card and continue to look up procedures by FAA code.
+  Leave the airport favorite and map actions on the main Airport Details
+  screen only. Keep list and map card controls unchanged.
 - Show elevation and TPA in feet MSL. Add the published pattern height
   to elevation, or use 1,000 ft AGL and label the TPA estimated. Show
   closed status and expired airport data prominently. Keep the database
@@ -264,8 +274,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 ## Runway and helipad details
 
 - Keep the Material 3 detail screens in `afd/runway/`. Use the selected
-  runway or helipad ID in the title and the airport ID and name in the
-  subtitle. Share the airport's favorite, map, status and data dates.
+  runway or helipad ID in the toolbar title. Show the landing area
+  below the airport heading. Keep the airport status and data dates.
   Keep the scroll position on rotation and return from ILS details.
 - Compare both runway ends in published order. Stack them when text or
   screen width requires it. Omit empty rows and use a dash for a missing
@@ -282,6 +292,32 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   notes. Omit an obstruction remark only when the same end's **Obstructions**
   section covers it in full. Retain other objects, different measurements,
   qualifications and remarks with no matching structured obstruction.
+
+## ILS details
+
+- Keep the Material 3 landing system screen in `afd/ils/`. Match the
+  airport site, selected runway end and published system type across all
+  six ILS tables. Show the type and end in the toolbar. Put the ILS
+  summary below the airport heading. Show the airport status, database
+  dates and a link to the airport's full NOTAM list.
+- Lead with the identifier, category, localizer frequency, magnetic course,
+  glide slope angle and DME channel where available. Preserve fractional
+  courses and mark localizer course width as estimated. Keep back course
+  restrictions separate from localizer status.
+- Move an unambiguous standalone ILS classification remark into the
+  summary as **Class**. Omit a redundant category, but keep both when
+  they differ, including **CAT IIIB** with **Class IIIE**. Keep the
+  published category as the fallback. Leave conflicting codes, conditions
+  and other operational remarks intact.
+- Keep equipment and remarks expanded. Pair localizer with glide slope
+  and DME with marker beacons when space allows. Omit decommissioned
+  components, missing fields and the `01/01/1901` placeholder date.
+  Never turn missing marker distances into zero. Keep locator beacon
+  frequencies in kHz and preserve the published order of remarks.
+- Show each component's database status and effective date. Flag
+  restricted and VFR-only components in amber and shutdowns in red,
+  naming the affected equipment in the summary. Never infer live
+  availability from the database or the system name.
 
 ## Airport and Weather search
 

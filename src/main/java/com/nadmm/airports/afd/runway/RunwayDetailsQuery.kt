@@ -23,6 +23,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import com.nadmm.airports.afd.AirportField
 import com.nadmm.airports.afd.LandingArea
+import com.nadmm.airports.afd.ils.ILS_MATCH
 import com.nadmm.airports.afd.runwayHeading
 import com.nadmm.airports.data.DatabaseManager.Ars
 import com.nadmm.airports.data.DatabaseManager.Ils1
@@ -47,7 +48,7 @@ internal fun SQLiteDatabase.runwayDetails(field: AirportField, id: String): Runw
         val ends = runwayEnds(area, field.declination, devices, row::text) { end, type ->
             query(
                 Ils1.TABLE_NAME, arrayOf(Ils1.RUNWAY_ID),
-                "${Ils1.SITE_NUMBER} = ? AND ${Ils1.RUNWAY_ID} = ? AND ${Ils1.ILS_TYPE} = ?",
+                ILS_MATCH,
                 arrayOf(site, end, type), null, null, null,
             ).use { it.moveToFirst() }
         }

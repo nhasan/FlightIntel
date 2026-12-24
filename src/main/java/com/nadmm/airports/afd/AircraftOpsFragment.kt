@@ -62,7 +62,7 @@ class AircraftOpsFragment : FragmentBase() {
 
     private fun showDetails(result: Array<Cursor?>) {
         val apt = result[0]?: return
-        showAirportTitle(apt, binding.airportTitle)
+        showAirportTitle(apt, binding.airportTitle.root)
         showBasedAircraft(apt)
         showAnnualOps(apt)
         setFragmentContentShown(true)

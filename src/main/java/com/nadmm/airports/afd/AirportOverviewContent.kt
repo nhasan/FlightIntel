@@ -21,7 +21,6 @@ package com.nadmm.airports.afd
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -191,14 +190,7 @@ private fun AirportIdentity(
     Column(modifier) {
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f).padding(top = 5.dp)) {
-                val title = type.titleMedium.copy(fontSize = type.titleMedium.fontSize * 1.125f)
-                Row(
-                    Modifier.semantics(mergeDescendants = true) { heading() },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    AirportIdentifier(overview.airport, Modifier.alignByBaseline(), style = title)
-                    Text(overview.airport.name, Modifier.alignByBaseline(), style = title)
-                }
+                AirportName(overview.airport)
                 if (overview.location.isNotEmpty()) {
                     Text(overview.location, Modifier.padding(top = 3.dp), style = type.bodyMedium, color = secondary)
                 }
