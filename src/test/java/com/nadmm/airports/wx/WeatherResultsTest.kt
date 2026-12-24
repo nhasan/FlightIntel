@@ -19,6 +19,8 @@
 
 package com.nadmm.airports.wx
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.StationReport
 import org.junit.Assert.assertEquals
@@ -87,6 +89,15 @@ class WeatherResultsTest {
 
     @Test fun latestObservationKeepsMissingTimesLast() {
         assertEquals(listOf(second, first, third, fourth), sortedBy(WeatherOrder.LATEST))
+    }
+
+    @Test fun onlyDarkModeIfrUsesNeutralRed() {
+        val red = flightCategoryTint("IFR", dark = true)
+        assertTrue(red.red > red.green)
+        assertEquals(red.green, red.blue, 0f)
+        assertEquals(lerp(Color(0xFFC02000), Color.Black, 0.23f), flightCategoryTint("IFR", dark = false))
+        val magenta = flightCategoryTint("LIFR", dark = true)
+        assertTrue(magenta.blue > magenta.green)
     }
 
     @Test fun flightCategoryPutsMostRestrictiveFirstAndUnknownLast() {
