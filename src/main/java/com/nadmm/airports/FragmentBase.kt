@@ -46,7 +46,6 @@ import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.databinding.AirportTitleLayoutBinding
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.UiUtils
-import com.nadmm.airports.utils.addRow
 
 @SuppressLint("Range")
 abstract class FragmentBase : Fragment(), IRefreshable {
@@ -412,21 +411,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         }
 
         layout.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return row
-    }
-
-    protected fun addTwoLineRow(layout: LinearLayout, line1: String, line2: String): View {
-        return inflate<LinearLayout>(R.layout.detail_row_twoline).also {
-            it.findViewById<TextView>(R.id.item_value)?.let { tv -> tv.text = line1 }
-            it.findViewById<TextView>(R.id.item_extra_value)?.let { tv -> tv.text = line2 }
-            layout.addRow(requireContext(), it)
-        }
-    }
-
-    /** A two-line row, [line2] smaller below [line1], that opens [tag] as other rows do */
-    protected fun addClickableTwoLineRow(layout: LinearLayout, line1: String, line2: String, tag: Any): View {
-        val row = addTwoLineRow(layout, line1, line2)
-        makeRowClickable(row, tag)
         return row
     }
 

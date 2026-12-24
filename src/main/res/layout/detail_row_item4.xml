@@ -71,14 +71,4 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content" />
     </LinearLayout>
-    <TextView android:id="@+id/item_extra_label2"
-        style="@style/TextSmaller.Light"
-        android:gravity="start"
-        android:ellipsize="end"
-        android:singleLine="true"
-        android:paddingTop="2dp"
-        android:paddingEnd="@dimen/label_padding"
-        android:visibility="gone"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
 </LinearLayout>

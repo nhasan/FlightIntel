@@ -38,7 +38,6 @@ import androidx.core.graphics.BlendModeColorFilterCompat
 import androidx.core.graphics.BlendModeCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.DrawableCompat
-import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.nadmm.airports.R
@@ -83,28 +82,6 @@ object UiUtils {
         msg?.let {
             sHandler?.post { Toast.makeText(context.applicationContext, it, duration).show() }
         }
-    }
-
-    @JvmStatic
-    fun combineDrawables(
-        context: Context, d1: Drawable, d2: Drawable?,
-        paddingDp: Int
-    ): Drawable {
-        // Assumes both d1 & d2 are same size and square shaped
-        val w = d1.intrinsicWidth
-        val h = d1.intrinsicHeight
-        val paddingPx = convertDpToPx(context, paddingDp.toFloat())
-        val result = createBitmap(w + if (d2 != null) w + paddingPx else 0, h)
-        val canvas = Canvas(result)
-        canvas.density = Bitmap.DENSITY_NONE
-        d1.setBounds(0, 0, w - 1, h - 1)
-        d1.draw(canvas)
-        if (d2 != null) {
-            canvas.translate((w + paddingPx).toFloat(), 0f)
-            d2.setBounds(0, 0, w - 1, h - 1)
-            d2.draw(canvas)
-        }
-        return result.toDrawable(context.resources)
     }
 
     internal fun rotateDrawable(source: Drawable?, rotation: Float) = RotateDrawable().apply {

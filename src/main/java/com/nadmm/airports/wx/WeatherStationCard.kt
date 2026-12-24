@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
-import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.utils.WxUtils
 import com.nadmm.airports.wx.utils.conditionSummary
@@ -145,19 +144,7 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
                             row.category.label, Modifier.padding(end = 8.dp), color = tint,
                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                         )
-                        row.observedAt?.let { time ->
-                            val stale = isStaleObservation(time, now)
-                            val prefix = when {
-                                stale && weather.saved -> "Saved · Stale · "
-                                stale -> "Stale · "
-                                weather.saved -> "Saved · "
-                                else -> ""
-                            }
-                            Text(
-                                prefix + observationAge(time, now), style = MaterialTheme.typography.bodyMedium,
-                                color = if (stale) staleColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        ObservationAge(row, now)
                     }
                     val conditions = remember(metar) { metar.conditionSummary() }
                     val measurements = remember(metar) { metar.measurementsSummary() }
@@ -180,21 +167,37 @@ internal fun flightCategoryTint(category: String): Color {
 }
 
 @Composable
-private fun WeatherSymbols(metar: Metar, variation: Float, tint: Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // A cached resource ID may be from an earlier APK. Resolve it from the published sky code.
+internal fun ObservationAge(row: WeatherRow, now: Long) {
+    val time = row.observedAt ?: return
+    val stale = isStaleObservation(time, now)
+    val saved = row.report?.saved == true
+    val prefix = when {
+        stale && saved -> "Saved · Stale · "
+        stale -> "Stale · "
+        saved -> "Saved · "
+        else -> ""
+    }
+    Text(
+        prefix + observationAge(time, now), style = MaterialTheme.typography.bodyMedium,
+        color = if (stale) staleColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Both halves always use this station's tint, even when adjacent stations share a wind drawable. */
+@Composable
+internal fun WeatherSymbols(metar: Metar, variation: Float, tint: Color, inline: Boolean = false) {
+    val symbol = remember(metar, variation) { WxUtils.stationSymbol(metar, variation) }
+    val size = if (inline) 20.dp else 24.dp
+    val icons: @Composable () -> Unit = {
         metar.skyConditions.lastOrNull()?.let { layer ->
-            val sky = remember(layer.skyCover) { SkyCondition.of(layer.skyCover) }
-            Icon(painterResource(sky.drawable), sky.description, Modifier.size(24.dp), tint)
+            Icon(painterResource(symbol.sky), layer.description, Modifier.size(size), tint)
         }
-        if (WxUtils.isWindAvailable(metar)) {
-            val rotation = GeoUtils.applyDeclination(metar.windDirDegrees, variation).toFloat()
-            Icon(
-                painterResource(WxUtils.windBarbResource(metar.windSpeedKnots)), null,
-                Modifier.size(24.dp).rotate(rotation), tint,
-            )
+        symbol.barb?.let {
+            Icon(painterResource(it), null, Modifier.size(size).rotate(symbol.rotation), tint)
         }
     }
+    if (inline) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { icons() }
+    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { icons() }
 }
 
 @Composable
@@ -202,8 +205,6 @@ internal fun StationContact(
     station: WeatherStation, dial: (String) -> Unit, modifier: Modifier = Modifier, grouped: Boolean = false,
 ) {
     if (station.phone.isBlank() && station.frequency.isBlank()) return
-    val context = LocalContext.current
-    val canDial = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) }
     FlowRow(
         modifier.fillMaxWidth(),
         horizontalArrangement = if (grouped) Arrangement.spacedBy(16.dp, Alignment.End) else Arrangement.End,
@@ -216,21 +217,27 @@ internal fun StationContact(
                 StationText(station.frequency, Modifier.padding(start = 4.dp))
             }
         }
-        if (station.phone.isNotBlank()) {
-            val action = if (!canDial) Modifier else Modifier.clickable(
-                role = Role.Button, onClickLabel = "Dial ${station.id}",
-            ) { dial(station.phone) }
-            Row(action, verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_outline_phone_16), "Phone", Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                StationText(station.phone, Modifier.padding(start = 4.dp))
-            }
-        }
+        StationPhone(station, dial)
     }
 }
 
 @Composable
-private fun StationText(text: String, modifier: Modifier = Modifier) {
+internal fun StationPhone(station: WeatherStation, dial: (String) -> Unit) {
+    if (station.phone.isBlank()) return
+    val context = LocalContext.current
+    val canDial = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) }
+    val action = if (!canDial) Modifier else Modifier.clickable(
+        role = Role.Button, onClickLabel = "Dial ${station.id}",
+    ) { dial(station.phone) }
+    Row(action, verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_outline_phone_16), "Phone", Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        StationText(station.phone, Modifier.padding(start = 4.dp))
+    }
+}
+
+@Composable
+internal fun StationText(text: String, modifier: Modifier = Modifier) {
     Text(
         text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),

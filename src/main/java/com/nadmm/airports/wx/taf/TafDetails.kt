@@ -41,7 +41,7 @@ private val hourMinute = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 private val zoneName = DateTimeFormatter.ofPattern("z", Locale.US)
 
 internal fun TafPeriod.timing(now: Long): String? = when {
-    now < from -> "In ${remainingTime(Duration.ofMillis(from - now))}"
+    now < from -> remainingTime(Duration.ofMillis(from - now))?.let { "In $it" }
     now >= to -> null
     conditional -> "In window"
     else -> "Now"
@@ -91,11 +91,13 @@ internal class TafDetails(val taf: Taf, private val zone: ZoneId, declination: F
         if (taf.cancelled || now >= taf.validTimeTo) return null
         val next = boundaries.firstOrNull { it > now } ?: taf.validTimeTo
         val [label, target] = when {
-            now < taf.validTimeFrom -> "In" to taf.validTimeFrom
-            next == taf.validTimeTo -> "Ends in" to taf.validTimeTo
-            else -> "Next change in" to next
+            now < taf.validTimeFrom -> "Starts" to taf.validTimeFrom
+            next == taf.validTimeTo -> "Ends" to taf.validTimeTo
+            else -> "Next change" to next
         }
-        return ReportField(label, remainingTime(Duration.ofMillis(target - now)))
+        val remaining = remainingTime(Duration.ofMillis(target - now))
+            ?: return ReportField(label, reportTime.format(local(target)))
+        return ReportField(if (now < taf.validTimeFrom) "In" else "$label in", remaining)
     }
 }
 

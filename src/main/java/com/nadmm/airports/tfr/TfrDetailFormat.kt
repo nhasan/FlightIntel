@@ -56,7 +56,7 @@ internal val TfrRow.distance: String?
 internal fun Tfr.countdown(now: Long): String? = timingAt(now).countdown(now)
 
 internal fun TfrTiming.countdown(now: Long): String? = when (status) {
-    TfrStatus.UPCOMING -> "Starts in ${remainingTime(Duration.ofMillis(start - now))}"
+    TfrStatus.UPCOMING -> remainingTime(Duration.ofMillis(start - now))?.let { "Starts in $it" }
     TfrStatus.ACTIVE -> expirationLabel(
         end.takeUnless { it == Long.MAX_VALUE }?.let(Instant::ofEpochMilli),
         Instant.ofEpochMilli(now),

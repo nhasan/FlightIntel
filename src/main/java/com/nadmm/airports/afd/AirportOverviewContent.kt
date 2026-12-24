@@ -69,7 +69,10 @@ internal class AirportOverviewActions(
     val map: (String) -> Unit,
     val notams: () -> Unit,
     val tfrs: () -> Unit,
-    val retryTfrs: () -> Unit,
+    val retry: (AirportFeed) -> Unit,
+    val station: (String) -> Unit,
+    val nearbyWeather: () -> Unit,
+    val dial: (String) -> Unit,
     val charts: () -> Unit,
     val communications: () -> Unit,
     val datis: (String) -> Unit,
@@ -79,23 +82,28 @@ internal class AirportOverviewActions(
 /** Non-scrolling content so the overview and the reference sections scroll as one page. */
 @Composable
 internal fun AirportOverviewContent(
-    overview: AirportOverview,
+    data: AirportDetailsData,
     favorite: Boolean,
     tfrs: NearbyTfrSummary?,
     tfrWarning: String?,
-    wind: RunwayWind?,
+    notams: KeyNotams?,
+    weather: AirportObservations,
+    refreshing: Boolean,
     actions: AirportOverviewActions,
     onHeaderHeight: (Int) -> Unit,
 ) {
+    val overview = data.overview
     val now = liveTimeMillis()
     Column(Modifier.fillMaxWidth()) {
         AirportHeader(
             overview, favorite, overview.cycleEnd?.let { now >= it } == true,
-            tfrs, tfrWarning, actions, Modifier.onSizeChanged { onHeaderHeight(it.height) },
+            tfrs, tfrWarning, refreshing, actions, Modifier.onSizeChanged { onHeaderHeight(it.height) },
         )
         Communications(overview, actions)
         if (overview.runways.isNotEmpty()) {
-            val current = wind?.takeIf { overview.airport.operational && it.current(now) }
+            val current = if (overview.airport.operational) {
+                weather.reports[overview.stationId]?.runwayWind(overview.stationId, data.declination, now)
+            } else null
             SectionHeading(stringResource(R.string.runways)) {
                 if (current != null) {
                     Text(
@@ -110,6 +118,14 @@ internal fun AirportOverviewContent(
             SectionHeading(stringResource(R.string.helipads))
             LandingAreas(overview.helipads, null, actions.runway)
         }
+        if (notams != null && (notams.failed || notams.rows.isNotEmpty())) {
+            SectionHeading(stringResource(R.string.key_notams))
+            KeyNotamCard(notams, refreshing, actions)
+        }
+        SectionHeading(stringResource(R.string.weather_stations)) {
+            if (data.weather.hasMore) Action("Nearby weather", actions.nearbyWeather, compact = true)
+        }
+        AirportWeatherCard(data.weather, overview.stationId, weather, now, refreshing, actions)
     }
 }
 
@@ -120,6 +136,7 @@ private fun AirportHeader(
     expired: Boolean,
     tfrs: NearbyTfrSummary?,
     tfrWarning: String?,
+    refreshing: Boolean,
     actions: AirportOverviewActions,
     modifier: Modifier,
 ) {
@@ -147,13 +164,9 @@ private fun AirportHeader(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         QuickActions(tfrs?.count, actions)
         if (tfrs != null && (tfrs.count == null || tfrWarning != null)) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Warning(tfrWarning?.let { "Nearby TFRs · $it" } ?: "Nearby TFRs unavailable", Modifier.weight(1f))
-                TextButton(onClick = actions.retryTfrs) { Text("Retry") }
-            }
+            AirportFeedWarning(
+                tfrWarning?.let { "Nearby TFRs · $it" } ?: "Nearby TFRs unavailable", refreshing,
+            ) { actions.retry(AirportFeed.TFRS) }
         }
     }
 }
@@ -239,7 +252,7 @@ private fun Reading(label: String, value: String) {
 }
 
 @Composable
-private fun Chevron() {
+internal fun Chevron() {
     Icon(painterResource(R.drawable.ic_outline_expand_more_24), null, Modifier.size(20.dp).rotate(-90f))
 }
 

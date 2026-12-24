@@ -23,17 +23,38 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.notams.NotamRepository
 import com.nadmm.airports.tfr.NearbyTfrSummary
+import com.nadmm.airports.tfr.TfrFeed
 import com.nadmm.airports.tfr.TfrRepository
 import com.nadmm.airports.tfr.TfrSearch
-import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.ui.flightTimeTicks
+import com.nadmm.airports.wx.metar.MetarRepository
+import com.nadmm.airports.wx.metar.StationReport
+import com.nadmm.airports.wx.withReports
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal enum class AirportFeed { WEATHER, NOTAMS, TFRS }
+
+internal data class AirportObservations(
+    val reports: Map<String, StationReport> = emptyMap(),
+    val cacheOnly: Boolean = false,
+)
+
+private class TfrCheck(val search: TfrSearch, val feed: TfrFeed?)
 
 /** Live parts of the overview survive a visit to a runway or communications and a rotation. */
 internal class AirportDetailsViewModel(application: Application) : AndroidViewModel(application) {
@@ -42,11 +63,25 @@ internal class AirportDetailsViewModel(application: Application) : AndroidViewMo
     private val errors = Channel<String>(Channel.CONFLATED)
     val messages = errors.receiveAsFlow()
 
-    private val tfrRefresh = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
-    private val nearby = MutableStateFlow<NearbyTfrSummary?>(null)
-    val tfrs = nearby.asStateFlow()
-    private val observed = MutableStateFlow<RunwayWind?>(null)
-    val wind = observed.asStateFlow()
+    private val repository = NotamRepository(application)
+    private val observations = MutableStateFlow(AirportObservations())
+    val weather = observations.asStateFlow()
+    private val notices = MutableStateFlow<AirportNotams?>(null)
+    private val zone = MutableStateFlow<ZoneId?>(null)
+    private val restrictions = MutableStateFlow<TfrCheck?>(null)
+    private val loading = mutableSetOf<AirportFeed>()
+    private val manual = MutableStateFlow(false)
+    val refreshing = manual.asStateFlow()
+    private var airport: AirportDetailsData? = null
+
+    // Re-evaluate schedules while visible. Neither the clock nor the preview touches visit history.
+    val notams = combine(notices, zone, flightTimeTicks) { feed, zone, now ->
+        feed?.preview(Instant.ofEpochMilli(now), zone)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    val tfrs = combine(restrictions, flightTimeTicks) { check, now ->
+        check?.let { it.feed?.nearby(it.search, now) ?: NearbyTfrSummary(count = null) }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     fun setFavorite(site: String, favorite: Boolean) {
         viewModelScope.launch {
@@ -54,19 +89,55 @@ internal class AirportDetailsViewModel(application: Application) : AndroidViewMo
         }
     }
 
-    /** Recheck the shared feed on return from the TFR list without changing its seen history. */
-    suspend fun watchTfrs(search: TfrSearch) {
-        tfrRefresh.onStart { emit(false) }.collect { force ->
-            nearby.value = TfrRepository.nearby(getApplication(), search, force)
+    /** Re-read the shared caches on return, including refreshes made in a detail screen. */
+    fun start(data: AirportDetailsData, showLocalTime: Boolean, cacheOnly: Boolean) {
+        airport = data
+        zone.value = if (showLocalTime) data.zone ?: ZoneId.systemDefault() else null
+        load(data, cacheOnly, force = false)
+    }
+
+    fun refresh(cacheOnly: Boolean, only: AirportFeed? = null) {
+        airport?.let { load(it, cacheOnly, force = true, only) }
+    }
+
+    private fun load(data: AirportDetailsData, cacheOnly: Boolean, force: Boolean, only: AirportFeed? = null) {
+        val requested = if (only == null) AirportFeed.entries else listOf(only)
+        // Track the entire batch before launching. A field with no stations can finish synchronously.
+        val pending = requested.filterNot(loading::contains)
+        loading.addAll(pending)
+        if (force) manual.value = true
+        for (feed in pending) {
+            viewModelScope.launch {
+                try {
+                    when (feed) {
+                        AirportFeed.WEATHER -> loadWeather(data.weather, force, cacheOnly)
+                        AirportFeed.NOTAMS -> loadNotams(data.overview.airport.faa, force)
+                        AirportFeed.TFRS -> {
+                            val latest = TfrRepository.load(getApplication(), force)
+                                ?: restrictions.value?.feed?.copy(refreshFailed = true)
+                            restrictions.value = TfrCheck(TfrSearch(data.location), latest)
+                        }
+                    }
+                } finally {
+                    loading.remove(feed)
+                    if (loading.isEmpty()) manual.value = false
+                }
+            }
         }
     }
 
-    fun refreshTfrs() {
-        tfrRefresh.tryEmit(true)
+    private suspend fun loadNotams(faa: String, force: Boolean) {
+        if (faa.isBlank()) return
+        val result = repository.load(faa, force)
+        notices.value = withContext(Dispatchers.Default) { AirportNotams.from(result, faa, notices.value) }
     }
 
-    fun updateWind(metar: Metar, airportStation: String, declination: Float) {
-        // Ignore nearby stations. An invalid or variable observation for this field clears the previous wind.
-        if (metar.stationId == airportStation) observed.value = metar.runwayWind(airportStation, declination)
+    private suspend fun loadWeather(weather: AirportWeather, force: Boolean, cacheOnly: Boolean) {
+        if (weather.preview.isEmpty()) return
+        val ids = weather.preview.map { it.id }
+        val latest = MetarRepository.load(getApplication(), ids, force, cacheOnly) { cached ->
+            observations.update { AirportObservations(cached + it.reports, cacheOnly) }
+        }
+        observations.update { AirportObservations(it.reports.withReports(latest), cacheOnly) }
     }
 }

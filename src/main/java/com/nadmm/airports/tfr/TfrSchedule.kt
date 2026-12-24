@@ -21,6 +21,7 @@ package com.nadmm.airports.tfr
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrWindow
 import com.nadmm.airports.tfr.TfrList.TimedArea
+import com.nadmm.airports.utils.countdownLimit
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -152,7 +153,7 @@ internal fun List<TfrSchedule>.timingAt(now: Long): TfrTiming {
     // Follow adjoining intervals only while a countdown could be displayed.
     var end = active.maxOf { it.end }
     if (uncertain in windows) end = Long.MAX_VALUE
-    while (end < now + 30.days.inWholeMilliseconds) {
+    while (end < now + countdownLimit.toMillis()) {
         end = map { it.at(end) }.filter { it.status == TfrStatus.ACTIVE }
             .maxOfOrNull { it.end } ?: break
     }

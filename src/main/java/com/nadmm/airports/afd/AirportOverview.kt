@@ -22,7 +22,10 @@ package com.nadmm.airports.afd
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.GeoUtils
+import com.nadmm.airports.wx.ReportStatus
+import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.WxUtils
 import com.nadmm.airports.wx.utils.isStaleObservation
 import java.time.LocalDate
@@ -62,6 +65,7 @@ internal data class AirportOverview(
     val runways: List<LandingArea>,
     val helipads: List<LandingArea>,
 ) {
+    val toolbarSubtitle = listOf(airport.code, airport.name).filter(String::isNotBlank).joinToString(" · ")
     val location = listOf(airport.location, DataUtils.decodeLandingFacilityType(airport.siteNumber))
         .filter { it.isNotBlank() && it != "Airport" }.joinToString(" · ")
     val description = buildList {
@@ -149,11 +153,26 @@ internal data class RunwayWind(
     }
 }
 
-/** MetarService sends an invalid station report when a refresh has only a saved fallback. */
+/** Only a current observation from the field itself can supply runway winds. */
+internal fun StationReport.runwayWind(airportStation: String, declination: Float, now: Long): RunwayWind? =
+    if (status == ReportStatus.AVAILABLE) metar?.runwayWind(airportStation, declination)?.takeIf { it.current(now) }
+    else null
+
 internal fun Metar.runwayWind(airportStation: String, declination: Float): RunwayWind? {
     if (stationId != airportStation || !isValid || !WxUtils.isWindAvailable(this)) return null
     return RunwayWind(
         airportStation, observationTime, GeoUtils.applyDeclination(windDirDegrees, declination),
         windSpeedKnots, windGustKnots.takeIf { it < Int.MAX_VALUE },
     )
+}
+
+/** Keep the airport-relative position, sensor type and radio together in the compact preview. */
+internal fun WeatherStation.airportSubtitle(airportStation: String): String {
+    val position = when {
+        id == airportStation || distance == 0f -> "On-site"
+        distance != null && bearing != null ->
+            "${FormatUtils.formatNauticalMiles(distance)} ${GeoUtils.getCardinalDirection(bearing)}".replace(' ', '\u00a0')
+        else -> ""
+    }
+    return listOf(sensor, position, frequency).filter(String::isNotBlank).joinToString("\u00a0· ")
 }

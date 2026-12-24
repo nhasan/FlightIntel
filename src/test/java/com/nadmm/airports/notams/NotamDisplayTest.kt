@@ -101,9 +101,28 @@ class NotamDisplayTest {
         assertEquals("Est. end in 1 d 1 h", NotamDisplay.expirationLabel(estimated, now))
         val night = scheduled("DLY 0000-0600")
         assertNull(NotamDisplay.expirationLabel(night, now))
-        val cutoff = requireNotNull(night.end).minus(Duration.ofDays(30))
+        val cutoff = requireNotNull(night.end).minus(Duration.ofDays(10))
         assertNull(NotamDisplay.expirationLabel(night, cutoff))
-        assertEquals("Ends in 29 d 23 h", NotamDisplay.expirationLabel(night, cutoff.plusSeconds(1)))
+        assertEquals("Ends in 9 d", NotamDisplay.expirationLabel(night, cutoff.plusNanos(1)))
+    }
+
+    @Test
+    fun distantStartsAndWindowsKeepStatusAndPublishedTimesWithoutCountdowns() {
+        val start = now.plus(Duration.ofDays(10))
+        val upcoming = items[2].copy(start = start)
+        assertEquals("Upcoming", NotamDisplay.status(upcoming, now))
+        assertEquals("22 Dec 04:30Z – permanent", NotamDisplay.period(upcoming, null, now))
+        assertEquals("Starts in 9 d", NotamDisplay.status(upcoming, now.plusSeconds(1)))
+        assertEquals("Starts in 2 d 23 h", NotamDisplay.status(upcoming, now.plusSeconds(7 * 86400 + 1)))
+
+        val window = scheduled("2612220430 TO 2701010430")
+        assertEquals("Upcoming", NotamDisplay.status(window, now))
+        assertEquals("Next in 9 d", NotamDisplay.status(window, now.plusSeconds(1)))
+        assertEquals("Active", NotamDisplay.status(window, start))
+        assertEquals("Active until 31 Dec 23:30 EST",
+            NotamDisplay.keyStatus(window, ZoneId.of("America/New_York"), start))
+        assertEquals("Active for 9 d", NotamDisplay.status(window, start.plusSeconds(1)))
+        assertNull(NotamDisplay.expirationLabel(window, start))
     }
 
     @Test
@@ -406,7 +425,7 @@ class NotamDisplayTest {
     fun scheduledNotams() {
         // now is 12 Dec 04:30Z
         val day = scheduled("DLY 0900-1800")
-        assertEquals("Next in 4 h", NotamDisplay.status(day, now))
+        assertEquals("Next in 4 h 30 min", NotamDisplay.status(day, now))
         assertEquals(false, NotamDisplay.activeNow(day, now))
         assertEquals(true, NotamDisplay.upcoming(day, now))
         val preview = now.plusSeconds(6 * 3600L)
@@ -461,7 +480,7 @@ class NotamDisplayTest {
         // Applying now first: closures, then outages, then field conditions, by subject; then the soonest
         assertEquals(listOf("rwy", "nightly", "papi", "ils", "ficon", "daily", "soon"), key.map { it.key })
 
-        assertEquals("Until 20 Dec 00:00Z", NotamDisplay.keyStatus(rwy, null, now))
+        assertEquals("Ends in 7 d", NotamDisplay.keyStatus(rwy, null, now))
         // A field condition report: its summary, and how old it is
         val report = ficon.copy(fieldCondition = NotamFieldCondition.parse(ficon.text))
         assertEquals("RWY 27: 5/5/5, 100% wet", NotamDisplay.keyText(report))
@@ -471,7 +490,7 @@ class NotamDisplayTest {
         assertEquals(null, NotamDisplay.fieldConditionObserved(rwy, null, now))
         assertEquals(null, NotamDisplay.keyText(rwy))
         assertEquals("Permanent", NotamDisplay.keyStatus(ils, null, now))
-        assertEquals("Active for 1 h", NotamDisplay.keyStatus(nightly, null, now))
+        assertEquals("Active for 1 h 30 min", NotamDisplay.keyStatus(nightly, null, now))
         assertEquals("From 12 Dec 09:00Z", NotamDisplay.keyStatus(daily, null, now))
         assertEquals("From 12 Dec 15:00 EST", NotamDisplay.keyStatus(soon, ZoneId.of("America/New_York"), now))
         // Not the lights of signs or taxiways, but a closure that names a taxiway

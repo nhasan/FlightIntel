@@ -46,14 +46,6 @@
         <item name="android:textColor">?android:attr/textColorHint</item>
     </style>
 
-    <style name="TextSmaller" parent="TextSmall">
-        <item name="android:textSize">@dimen/smaller_text_size</item>
-    </style>
-
-    <style name="TextSmaller.Light">
-        <item name="android:textColor">?android:attr/textColorHint</item>
-    </style>
-
     <style name="TextMedium" parent="TextAppearance.Material3.BodyMedium">
         <item name="android:textSize">@dimen/medium_text_size</item>
     </style>
