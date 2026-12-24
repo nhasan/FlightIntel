@@ -21,8 +21,11 @@ package com.nadmm.airports.afd
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.datis.DatisRepository
+import com.nadmm.airports.datis.DatisState
 import com.nadmm.airports.notams.NotamRepository
 import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.tfr.TfrFeed
@@ -47,7 +50,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal enum class AirportFeed { WEATHER, NOTAMS, TFRS }
+private const val DATIS_EXPANDED = "datis_expanded"
+
+internal enum class AirportFeed { WEATHER, NOTAMS, TFRS, DATIS }
+
+/** Opening an airport and refreshing the whole page must leave closed D-ATIS reports alone. */
+internal fun AirportOverview.requestedFeeds(datisExpanded: Boolean, only: AirportFeed? = null): List<AirportFeed> {
+    val feeds = if (only == null) AirportFeed.entries else listOf(only)
+    return if (datisExpanded && datis != null) feeds else feeds - AirportFeed.DATIS
+}
 
 internal data class AirportObservations(
     val reports: Map<String, StationReport> = emptyMap(),
@@ -57,7 +68,9 @@ internal data class AirportObservations(
 private class TfrCheck(val search: TfrSearch, val feed: TfrFeed?)
 
 /** Live parts of the overview survive a visit to a runway or communications and a rotation. */
-internal class AirportDetailsViewModel(application: Application) : AndroidViewModel(application) {
+internal class AirportDetailsViewModel(
+    application: Application, private val saved: SavedStateHandle,
+) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val favoriteIds = db.favoriteAirportIds
     private val errors = Channel<String>(Channel.CONFLATED)
@@ -66,13 +79,16 @@ internal class AirportDetailsViewModel(application: Application) : AndroidViewMo
     private val repository = NotamRepository(application)
     private val observations = MutableStateFlow(AirportObservations())
     val weather = observations.asStateFlow()
+    private val datisState = MutableStateFlow(DatisState(expanded = saved[DATIS_EXPANDED] ?: false))
+    val datis = datisState.asStateFlow()
     private val notices = MutableStateFlow<AirportNotams?>(null)
     private val zone = MutableStateFlow<ZoneId?>(null)
     private val restrictions = MutableStateFlow<TfrCheck?>(null)
     private val loading = mutableSetOf<AirportFeed>()
     private val manual = MutableStateFlow(false)
     val refreshing = manual.asStateFlow()
-    private var airport: AirportDetailsData? = null
+    private val page = MutableStateFlow<AirportDetailsState>(AirportDetailsState.Loading)
+    val details = page.asStateFlow()
 
     // Re-evaluate schedules while visible. Neither the clock nor the preview touches visit history.
     val notams = combine(notices, zone, flightTimeTicks) { feed, zone, now ->
@@ -90,28 +106,46 @@ internal class AirportDetailsViewModel(application: Application) : AndroidViewMo
     }
 
     /** Re-read the shared caches on return, including refreshes made in a detail screen. */
-    fun start(data: AirportDetailsData, showLocalTime: Boolean, cacheOnly: Boolean) {
-        airport = data
+    fun start(data: AirportDetailsData?, showLocalTime: Boolean, cacheOnly: Boolean) {
+        page.value = data ?: AirportDetailsState.Unavailable
+        if (data == null) return
         zone.value = if (showLocalTime) data.zone ?: ZoneId.systemDefault() else null
         load(data, cacheOnly, force = false)
     }
 
+    fun toggleDatis() {
+        val data = details.value as? AirportDetailsData ?: return
+        if (data.overview.datis == null) return
+        val expanded = !datis.value.expanded
+        saved[DATIS_EXPANDED] = expanded
+        datisState.update { it.copy(expanded = expanded) }
+        if (expanded) load(data, cacheOnly = false, force = false, only = AirportFeed.DATIS)
+    }
+
     fun refresh(cacheOnly: Boolean, only: AirportFeed? = null) {
-        airport?.let { load(it, cacheOnly, force = true, only) }
+        (details.value as? AirportDetailsData)?.let { load(it, cacheOnly, force = true, only) }
     }
 
     private fun load(data: AirportDetailsData, cacheOnly: Boolean, force: Boolean, only: AirportFeed? = null) {
-        val requested = if (only == null) AirportFeed.entries else listOf(only)
+        val requested = data.overview.requestedFeeds(datis.value.expanded, only)
         // Track the entire batch before launching. A field with no stations can finish synchronously.
         val pending = requested.filterNot(loading::contains)
+        if (pending.isEmpty()) return
         loading.addAll(pending)
-        if (force) manual.value = true
+        if (force && only != AirportFeed.DATIS) manual.value = true
         for (feed in pending) {
             viewModelScope.launch {
                 try {
                     when (feed) {
                         AirportFeed.WEATHER -> loadWeather(data.weather, force, cacheOnly)
                         AirportFeed.NOTAMS -> loadNotams(data.overview.airport.faa, force)
+                        AirportFeed.DATIS -> {
+                            val code = data.overview.datis ?: return@launch
+                            if (!datis.value.needsLoad(force)) return@launch
+                            datisState.update { it.copy(loading = true) }
+                            val result = DatisRepository.load(getApplication(), code, force)
+                            datisState.update { it.completed(result) }
+                        }
                         AirportFeed.TFRS -> {
                             val latest = TfrRepository.load(getApplication(), force)
                                 ?: restrictions.value?.feed?.copy(refreshFailed = true)

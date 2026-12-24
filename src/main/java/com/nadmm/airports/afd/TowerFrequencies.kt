@@ -19,39 +19,75 @@
 
 package com.nadmm.airports.afd
 
-internal data class AirportChannels(val tower: String?, val ground: String?, val atis: String?)
+internal data class RadioAssignment(val frequency: String, val purpose: String)
 
-/** Count distinct primary VHF channels for each service, even when several runways share one. */
-internal class TowerFrequencies {
-    private val tower = mutableSetOf<String>()
-    private val ground = mutableSetOf<String>()
-    private val atis = mutableSetOf<String>()
+internal data class AirportChannels(
+    val tower: String?,
+    val ground: String?,
+    val atis: String?,
+    val assignments: Map<String, List<RadioAssignment>> = emptyMap(),
+)
+
+/** Airport lists need only a summary. Details also retains the published uses of each distinct channel. */
+internal class TowerFrequencies(private val includeAssignments: Boolean = false) {
+    private val services = mutableMapOf<String, MutableMap<String, Set<String>>>()
 
     fun add(use: String, published: String) {
-        when (use.trim().substringBefore(' ')) {
-            "LCL/P", "LC/P" -> tower.addChannel(published)
-            "GND/P" -> ground.addChannel(published)
-            "ATIS", "D-ATIS" -> atis.addChannel(published, allowNav = true)
+        val usage = use.trim()
+        val service = when (usage.substringBefore(' ')) {
+            "LCL/P", "LC/P" -> "TWR"
+            "GND/P" -> "GND"
+            "ATIS", "D-ATIS" -> "ATIS"
+            else -> return
+        }
+        val frequency = published.channel(allowNav = service == "ATIS") ?: return
+        val channels = services.getOrPut(service) { mutableMapOf() }
+        val labels = channels[frequency].orEmpty()
+        if (includeAssignments) {
+            val qualifier = usage.substringAfter(' ', "").trim()
+            val note = published.substringAfter(';', "").trim()
+            val purpose = listOf(qualifier, note).filter(String::isNotBlank).distinct().joinToString(" ")
+            channels[frequency] = if (purpose.isBlank()) labels else labels + purposeLabel(purpose)
+        } else {
+            channels[frequency] = labels
         }
     }
 
-    fun channels() = AirportChannels(tower.value(), ground.value(), atis.value())
-
-    private fun MutableSet<String>.addChannel(published: String, allowNav: Boolean = false) {
-        // Some ATIS broadcasts are published on a navigation frequency, e.g. 115.2T.
-        val frequency = published.substringBefore(';').trim()
-        val number = if (allowNav) frequency.removeSuffix("T") else frequency
-        if (!channel.matches(number)) return
-        val mhz = number.substringBefore('.')
-        val band = if (allowNav) 108..136 else 118..136
-        if (mhz.toInt() !in band) return
-        add(mhz + "." + number.substringAfter('.', "").padEnd(3, '0'))
+    fun channels(): AirportChannels {
+        fun summary(service: String): String? {
+            val frequencies = services[service]?.keys ?: return null
+            return frequencies.singleOrNull() ?: "Multiple"
+        }
+        val assignments = if (includeAssignments) {
+            services.filterValues { it.size > 1 }.mapValues { [_, frequencies] ->
+                frequencies.toSortedMap().map { [frequency, purposes] ->
+                    RadioAssignment(frequency, purposes.joinToString("\n"))
+                }
+            }
+        } else emptyMap()
+        return AirportChannels(summary("TWR"), summary("GND"), summary("ATIS"), assignments)
     }
 
-    private fun Set<String>.value() = when (size) {
-        0 -> null
-        1 -> single()
-        else -> "Multiple"
+    private fun String.channel(allowNav: Boolean): String? {
+        // Some ATIS broadcasts are published on a navigation frequency, e.g. 115.2T.
+        val frequency = substringBefore(';').trim()
+        val number = if (allowNav) frequency.removeSuffix("T") else frequency
+        if (!channel.matches(number)) return null
+        val mhz = number.substringBefore('.')
+        val band = if (allowNav) 108..136 else 118..136
+        if (mhz.toInt() !in band) return null
+        return mhz + "." + number.substringAfter('.', "").padEnd(3, '0')
+    }
+
+    private fun purposeLabel(purpose: String) = when (purpose) {
+        "ARR", "ARRIVAL" -> "Arrival"
+        "DEP", "DEPART", "DEPARTURE" -> "Departure"
+        "ARR/DEP" -> "Arrival and departure"
+        "ARR-NE" -> "Arrival · Northeast"
+        "ARR-SW" -> "Arrival · Southwest"
+        "EAST", "WEST", "NORTH", "SOUTH", "NORTHEAST", "NORTHWEST", "SOUTHEAST", "SOUTHWEST",
+        "INNER", "OUTER", "INBOUND", "OUTBOUND", "HELICOPTERS" -> purpose.lowercase().replaceFirstChar(Char::uppercase)
+        else -> purpose
     }
 
     private companion object {

@@ -44,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
@@ -59,7 +58,6 @@ import com.nadmm.airports.R
 import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
-import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.wx.utils.observationAge
@@ -73,64 +71,55 @@ internal class AirportOverviewActions(
     val station: (String) -> Unit,
     val nearbyWeather: () -> Unit,
     val dial: (String) -> Unit,
-    val charts: () -> Unit,
+    val refresh: () -> Unit,
+    val open: (AirportDestination) -> Unit,
     val communications: () -> Unit,
-    val datis: (String) -> Unit,
+    val toggleDatis: () -> Unit,
     val runway: (String) -> Unit,
 )
 
-/** Non-scrolling content so the overview and the reference sections scroll as one page. */
 @Composable
-internal fun AirportOverviewContent(
-    data: AirportDetailsData,
-    favorite: Boolean,
-    tfrs: NearbyTfrSummary?,
-    tfrWarning: String?,
-    notams: KeyNotams?,
-    weather: AirportObservations,
-    refreshing: Boolean,
-    actions: AirportOverviewActions,
-    onHeaderHeight: (Int) -> Unit,
+internal fun AirportFlightDetails(
+    data: AirportDetailsData, now: Long, notams: KeyNotams?, weather: AirportObservations,
+    refreshing: Boolean, actions: AirportOverviewActions,
 ) {
     val overview = data.overview
-    val now = liveTimeMillis()
-    Column(Modifier.fillMaxWidth()) {
-        AirportHeader(
-            overview, favorite, overview.cycleEnd?.let { now >= it } == true,
-            tfrs, tfrWarning, refreshing, actions, Modifier.onSizeChanged { onHeaderHeight(it.height) },
-        )
-        Communications(overview, actions)
-        if (overview.runways.isNotEmpty()) {
-            val current = if (overview.airport.operational) {
-                weather.reports[overview.stationId]?.runwayWind(overview.stationId, data.declination, now)
-            } else null
-            SectionHeading(stringResource(R.string.runways)) {
-                if (current != null) {
-                    Text(
-                        "${current.station} · ${observationAge(current.observedAt, now)}",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    if (overview.runways.isNotEmpty()) {
+        val current = if (overview.airport.operational) {
+            weather.reports[overview.stationId]?.runwayWind(overview.stationId, data.declination, now)
+        } else null
+        SectionHeading(stringResource(R.string.runways)) {
+            if (current != null) {
+                Text(
+                    "${current.station} · ${observationAge(current.observedAt, now)}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            LandingAreas(overview.runways, current, actions.runway)
         }
-        if (overview.helipads.isNotEmpty()) {
-            SectionHeading(stringResource(R.string.helipads))
-            LandingAreas(overview.helipads, null, actions.runway)
-        }
-        if (notams != null && (notams.failed || notams.rows.isNotEmpty())) {
-            SectionHeading(stringResource(R.string.key_notams))
-            KeyNotamCard(notams, refreshing, actions)
-        }
-        SectionHeading(stringResource(R.string.weather_stations)) {
-            if (data.weather.hasMore) Action("Nearby weather", actions.nearbyWeather, compact = true)
-        }
-        AirportWeatherCard(data.weather, overview.stationId, weather, now, refreshing, actions)
+        LandingAreas(overview.runways, current, actions.runway)
+    }
+    if (overview.helipads.isNotEmpty()) {
+        SectionHeading(stringResource(R.string.helipads))
+        LandingAreas(overview.helipads, null, actions.runway)
+    }
+    if (notams != null && (notams.failed || notams.rows.isNotEmpty())) {
+        SectionHeading(stringResource(R.string.key_notams))
+        KeyNotamCard(notams, refreshing, actions)
     }
 }
 
 @Composable
-private fun AirportHeader(
+internal fun AirportWeatherSection(
+    data: AirportDetailsData, now: Long, weather: AirportObservations, refreshing: Boolean, actions: AirportOverviewActions,
+) {
+    SectionHeading(stringResource(R.string.weather_stations)) {
+        if (data.weather.hasMore) Action("Nearby weather", actions.nearbyWeather, compact = true)
+    }
+    AirportWeatherCard(data.weather, data.overview.stationId, weather, now, refreshing, actions)
+}
+
+@Composable
+internal fun AirportHeader(
     overview: AirportOverview,
     favorite: Boolean,
     expired: Boolean,
@@ -138,9 +127,9 @@ private fun AirportHeader(
     tfrWarning: String?,
     refreshing: Boolean,
     actions: AirportOverviewActions,
-    modifier: Modifier,
+    onCharts: () -> Unit,
 ) {
-    Card(modifier.fillMaxWidth(), colors = facilityCardColors()) {
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 12.dp)) {
             val wide = booleanResource(R.bool.facility_wide_layout) && maxWidth >= 540.dp * LocalDensity.current.fontScale
             if (wide) {
@@ -162,7 +151,7 @@ private fun AirportHeader(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        QuickActions(tfrs?.count, actions)
+        QuickActions(tfrs?.count, actions, onCharts)
         if (tfrs != null && (tfrs.count == null || tfrWarning != null)) {
             AirportFeedWarning(
                 tfrWarning?.let { "Nearby TFRs · $it" } ?: "Nearby TFRs unavailable", refreshing,
@@ -172,13 +161,14 @@ private fun AirportHeader(
 }
 
 @Composable
-private fun QuickActions(count: Int?, actions: AirportOverviewActions) {
+private fun QuickActions(count: Int?, actions: AirportOverviewActions, onCharts: () -> Unit) {
     val nearby = count?.takeIf { it > 0 }?.let { "TFRs · $it nearby" }
+    val charts = stringResource(R.string.charts)
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
     val density = LocalDensity.current
-    val required = remember(measurer, style, density, nearby) {
-        listOfNotNull("NOTAMs", nearby, "Charts").sumOf {
+    val required = remember(measurer, style, density, nearby, charts) {
+        listOfNotNull("NOTAMs", nearby, charts).sumOf {
             measurer.measure(it, style).size.width + with(density) { (20.dp + 9.dp * 2).roundToPx() }
         }
     }
@@ -187,7 +177,7 @@ private fun QuickActions(count: Int?, actions: AirportOverviewActions) {
         FlowRow {
             Action("NOTAMs", actions.notams, arrow = arrows)
             if (nearby != null) Action(nearby, actions.tfrs, arrow = arrows)
-            Action("Charts", actions.charts, arrow = arrows)
+            Action(charts, onCharts, arrow = arrows)
         }
     }
 }
@@ -268,7 +258,7 @@ private fun Action(label: String, onClick: () -> Unit, compact: Boolean = false,
 }
 
 @Composable
-private fun SectionHeading(title: String, action: @Composable () -> Unit = {}) {
+internal fun SectionHeading(title: String, action: @Composable () -> Unit = {}) {
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -284,60 +274,24 @@ private fun SectionHeading(title: String, action: @Composable () -> Unit = {}) {
 }
 
 @Composable
-private fun Communications(overview: AirportOverview, actions: AirportOverviewActions) {
+internal fun AirportCommunications(
+    overview: AirportOverview, actions: AirportOverviewActions, radio: String?, selectRadio: (String?) -> Unit,
+    reports: @Composable () -> Unit = {},
+) {
     val frequencies = overview.frequencies
-    val datis = overview.datis
-    val count = frequencies.size + if (datis != null) 1 else 0
     SectionHeading(stringResource(R.string.communications)) {
-        Action(if (count == 0) "Contacts" else "All frequencies", actions.communications, compact = true)
+        Action(if (frequencies.isEmpty()) "Contacts" else "All frequencies", actions.communications, compact = true)
     }
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-        if (count == 0) {
+        if (frequencies.isEmpty()) {
             Text(
                 "No primary frequencies listed", Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                // Reserve enough space for the widest actual value, including the D-ATIS chevron.
-                val text = rememberTextMeasurer()
-                val type = MaterialTheme.typography
-                val density = LocalDensity.current
-                val cellWidth = remember(text, type, density, frequencies, datis) {
-                    val reading = frequencies.maxOfOrNull {
-                        maxOf(
-                            text.measure(it.service, type.bodySmall).size.width,
-                            text.measure(it.frequency, type.titleMedium).size.width,
-                        )
-                    } ?: 0
-                    val link = if (datis == null) 0 else {
-                        text.measure("D-ATIS", type.labelLarge).size.width + with(density) { 20.dp.roundToPx() }
-                    }
-                    maxOf(reading, link) + with(density) { 12.dp.roundToPx() }
-                }
-                val capacity = (constraints.maxWidth / cellWidth).coerceAtLeast(1)
-                val columns = if (booleanResource(R.bool.facility_wide_layout) && capacity >= count) {
-                    count
-                } else minOf(capacity, 3, count)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (start in 0 until count step columns) {
-                        Row(Modifier.fillMaxWidth()) {
-                            repeat(columns) { index ->
-                                val position = start + index
-                                Box(Modifier.weight(1f)) {
-                                    val channel = frequencies.getOrNull(position)
-                                    if (channel != null) {
-                                        Reading(channel.service, channel.frequency)
-                                    } else if (position == frequencies.size && datis != null) {
-                                        Action("D-ATIS", { actions.datis(datis) }, compact = true)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            FrequencyGrid(frequencies, radio, selectRadio)
         }
+        reports()
     }
 }
 

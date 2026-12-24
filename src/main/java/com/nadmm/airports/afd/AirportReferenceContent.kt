@@ -1,0 +1,253 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.afd
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.R
+import com.nadmm.airports.ui.facilityCardColors
+
+@Composable
+internal fun AirportRemarks(remarks: List<String>) {
+    if (remarks.isEmpty()) return
+    SectionHeading(stringResource(R.string.remarks))
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (remark in remarks) {
+                Row(
+                    Modifier.semantics(mergeDescendants = true) {},
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(remark, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AirportLinks(title: String, links: List<AirportLink>, open: (AirportDestination) -> Unit) {
+    SectionHeading(title)
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
+        LinkRows(links, open)
+    }
+}
+
+@Composable
+private fun LinkRows(links: List<AirportLink>, open: (AirportDestination) -> Unit, wide: Boolean = false) {
+    DetailRows(links, wide, dividers = true) { LinkRow(it, open) }
+}
+
+/** Keep labels beside their values and keep the reading order the same on rotation. */
+@Composable
+private fun <T> DetailRows(items: List<T>, wide: Boolean, dividers: Boolean, content: @Composable (T) -> Unit) {
+    if (!wide) {
+        items.forEachIndexed { index, item ->
+            if (dividers && index > 0) Divider()
+            content(item)
+        }
+        return
+    }
+    Box(Modifier.fillMaxWidth()) {
+        Column {
+            for (index in items.indices step 2) {
+                if (dividers && index > 0) Divider()
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) { content(items[index]) }
+                    Column(Modifier.weight(1f)) { items.getOrNull(index + 1)?.let { content(it) } }
+                }
+            }
+        }
+        Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
+}
+
+@Composable
+private fun LinkRow(link: AirportLink, open: (AirportDestination) -> Unit) {
+    val destination = link.destination
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val action = if (destination == null) Modifier else Modifier.clickable(role = Role.Button) { open(destination) }
+    Row(
+        Modifier.fillMaxWidth().then(action).heightIn(min = 48.dp)
+            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(link.title, style = MaterialTheme.typography.bodyLarge)
+            if (link.note.isNotEmpty()) Text(link.note, style = MaterialTheme.typography.bodyMedium, color = secondary)
+        }
+        if (destination != null) Chevron()
+    }
+}
+
+internal enum class AirportGroup(val title: String) {
+    OPERATIONS("Operations"), SERVICES("Services"), OTHER("Other details"),
+}
+
+@Composable
+internal fun AirportInformation(
+    data: AirportDetailsData, wide: Boolean, expanded: Set<AirportGroup>, toggle: (AirportGroup) -> Unit,
+    open: (AirportDestination) -> Unit,
+) {
+    SectionHeading(stringResource(R.string.airport_information))
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
+        AirportGroup.entries.forEachIndexed { index, group ->
+            if (index > 0) Divider()
+            ExpandableAirportSection(group.title, group in expanded, { toggle(group) }) {
+                when (group) {
+                    AirportGroup.OPERATIONS -> Facts(data.operations, wide)
+                    AirportGroup.SERVICES -> {
+                        Facts(data.services, wide)
+                        Divider()
+                        LinkRow(AirportLink("Other services", AirportDetailPage.SERVICES), open)
+                    }
+                    AirportGroup.OTHER -> LinkRows(otherAirportDetails, open, wide)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExpandableAirportSection(
+    title: String, expanded: Boolean, toggle: () -> Unit, revealOnExpand: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val requester = remember { BringIntoViewRequester() }
+    // Only a tap should move the list. Restoring several open groups must leave the reader's place intact.
+    var reveal by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                reveal = !expanded && revealOnExpand
+                toggle()
+            }.semantics {
+                heading()
+                stateDescription = if (expanded) "Expanded" else "Collapsed"
+            }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(
+                painterResource(R.drawable.ic_outline_expand_more_24), null,
+                Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (expanded) {
+            Divider()
+            content()
+            LaunchedEffect(Unit) {
+                if (reveal) {
+                    reveal = false
+                    requester.bringIntoView()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Facts(facts: List<AirportFact>, wide: Boolean = false) {
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        DetailRows(facts, wide, dividers = false) { fact ->
+            Column(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+                    .padding(horizontal = 16.dp, vertical = 5.dp),
+            ) {
+                FlowRow(
+                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        fact.label, Modifier.padding(end = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = secondary,
+                    )
+                    Text(fact.value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                }
+                if (fact.note.isNotEmpty()) {
+                    Text(fact.note, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeAirportCard(home: AirportHome, open: (AirportDestination) -> Unit) {
+    SectionHeading(stringResource(R.string.home_airport))
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
+        when (home) {
+            AirportHome.Unset -> LinkRow(AirportLink("Set home airport", AirportDetailPage.SETTINGS), open)
+            AirportHome.Here -> LinkRow(AirportLink("This is your home airport", null), open)
+            is AirportHome.Missing -> LinkRow(
+                AirportLink("Home airport ${home.code} not found", AirportDetailPage.SETTINGS, "Open settings"), open,
+            )
+            is AirportHome.NoPosition -> LinkRow(AirportLink("Distance from ${home.code} unavailable", null), open)
+            is AirportHome.Route -> Facts(home.facts)
+        }
+    }
+}
+
+@Composable
+private fun Divider() {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}

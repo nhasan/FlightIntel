@@ -1,0 +1,196 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.afd
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.R
+import com.nadmm.airports.datis.DatisReports
+import com.nadmm.airports.datis.DatisState
+import com.nadmm.airports.datis.DatisType
+import com.nadmm.airports.tfr.NearbyTfrSummary
+import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.liveTimeMillis
+import kotlinx.coroutines.launch
+
+// Stable sections keep the chart target and scroll position independent of feed updates and column count.
+private enum class Section { HEADER, COMMUNICATIONS, OVERVIEW, CHARTS, INFORMATION, DATES }
+
+@Composable
+internal fun AirportDetailsScreen(
+    data: AirportDetailsData, favorite: Boolean, tfrs: NearbyTfrSummary?, tfrWarning: String?,
+    notams: KeyNotams?, weather: AirportObservations, refreshing: Boolean, dates: String?,
+    datis: DatisState, localTime: Boolean, actions: AirportOverviewActions, onHeaderHidden: (Boolean) -> Unit,
+) {
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val now = liveTimeMillis()
+    val overview = data.overview
+    var expanded by rememberSaveable { mutableStateOf(emptySet<AirportGroup>()) }
+    // Communications changes list sections on wider devices. Keep the open service with the airport.
+    var radio by rememberSaveable(overview.airport.siteNumber) { mutableStateOf<String?>(null) }
+    val selectRadio = { service: String? -> radio = service }
+    var pullFromTop by remember { mutableStateOf(true) }
+    LaunchedEffect(list) {
+        snapshotFlow { list.firstVisibleItemIndex > 0 }.collect(onHeaderHidden)
+    }
+
+    PullToRefreshBox(
+        isRefreshing = refreshing, onRefresh = actions.refresh, enabled = pullFromTop,
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)
+            .nestedScroll(rememberNestedScrollInteropConnection())
+            .pointerInput(list) {
+                // Scrolling back to the top must never turn into a refresh in the same gesture.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    pullFromTop = !list.canScrollBackward
+                }
+            },
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = booleanResource(R.bool.facility_wide_layout) &&
+                maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            // Long reports need the full width. Keep the usual paired layout at other airports.
+            val pairedRadios = wide && overview.datis == null
+            LazyColumn(
+                Modifier.fillMaxSize(), state = list,
+                contentPadding = PaddingValues(
+                    start = dimensionResource(R.dimen.padding_left), end = dimensionResource(R.dimen.padding_right),
+                    bottom = 12.dp,
+                ),
+            ) {
+                items(Section.entries, key = { it.name }) { section ->
+                    when (section) {
+                        Section.HEADER -> AirportHeader(
+                            overview, favorite, overview.cycleEnd?.let { now >= it } == true,
+                            tfrs, tfrWarning, refreshing, actions,
+                        ) {
+                            scope.launch { list.animateScrollToItem(Section.CHARTS.ordinal) }
+                        }
+                        Section.COMMUNICATIONS -> if (!pairedRadios) {
+                            AirportCommunications(overview, actions, radio, selectRadio) {
+                                overview.datis?.let { code ->
+                                    DatisSection(code, datis, localTime, wide, list.canScrollBackward, actions)
+                                }
+                            }
+                        }
+                        Section.OVERVIEW -> SectionPair(wide, first = {
+                            if (pairedRadios) AirportCommunications(overview, actions, radio, selectRadio)
+                            AirportFlightDetails(data, now, notams, weather, refreshing, actions)
+                        }) {
+                            AirportWeatherSection(data, now, weather, refreshing, actions)
+                            AirportRemarks(data.remarks)
+                        }
+                        Section.CHARTS -> SectionPair(wide, first = {
+                            AirportLinks(stringResource(R.string.charts_publications), data.publications, actions.open)
+                        }) {
+                            AirportLinks(stringResource(R.string.nearby_facilities), nearbyFacilities, actions.open)
+                            if (wide) HomeAirportCard(data.home, actions.open)
+                        }
+                        Section.INFORMATION -> {
+                            AirportInformation(data, wide, expanded, toggle = { group ->
+                                expanded = if (group in expanded) expanded - group else expanded + group
+                            }, open = actions.open)
+                            if (!wide) HomeAirportCard(data.home, actions.open)
+                        }
+                        Section.DATES -> if (dates != null) {
+                            Text(
+                                "Airport data · $dates", Modifier.fillMaxWidth().padding(top = 16.dp),
+                                textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DatisSection(
+    code: String, state: DatisState, localTime: Boolean, wide: Boolean, scrolled: Boolean,
+    actions: AirportOverviewActions,
+) {
+    var raw by rememberSaveable(code) { mutableStateOf(emptySet<DatisType>()) }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    ExpandableAirportSection(
+        stringResource(R.string.datis), state.expanded, actions.toggleDatis,
+        // Keep a pull from the top available when a cached report opens.
+        revealOnExpand = scrolled,
+    ) {
+        DatisReports(
+            code, state, localTime, wide, raw,
+            toggleRaw = { type -> raw = if (type in raw) raw - type else raw + type },
+            refresh = { actions.retry(AirportFeed.DATIS) },
+        )
+    }
+}
+
+@Composable
+private fun SectionPair(wide: Boolean, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    if (wide) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) { first() }
+            Column(Modifier.weight(1f)) { second() }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth()) {
+            first()
+            second()
+        }
+    }
+}

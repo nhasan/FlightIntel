@@ -197,6 +197,9 @@ class WxSymbol(
 
         internal fun iconFor(symbol: String) = symbols[symbol]?.drawable ?: 0
 
+        /** Use only complete, known groups when reading a mix of weather and ATC instructions. */
+        internal fun descriptionFor(symbol: String) = symbols[symbol]?.description
+
         fun parseWxSymbols(wxList: MutableList<WxSymbol>, wxString: String) {
             for (group in wxString.split(whitespace)) {
                 if (group.isEmpty()) continue

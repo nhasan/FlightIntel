@@ -438,31 +438,9 @@ object DataUtils {
 
     }
 
-    fun decodeAirspace(airspace: String): String {
-        var value = ""
-        if (airspace[0] == 'Y') {
-            value += "Class B"
-        }
-        if (airspace[1] == 'Y') {
-            if (value.isNotEmpty()) {
-                value += ", "
-            }
-            value += "Class C"
-        }
-        if (airspace[2] == 'Y') {
-            if (value.isNotEmpty()) {
-                value += ", "
-            }
-            value += "Class D"
-        }
-        if (airspace[3] == 'Y') {
-            if (value.isNotEmpty()) {
-                value += ", "
-            }
-            value += "Class E"
-        }
-        return value
-    }
+    fun decodeAirspace(airspace: String): String =
+        "BCDE".filterIndexed { index, _ -> airspace.getOrNull(index) == 'Y' }
+            .map { "Class $it" }.joinToString()
 
     /** A group of terminal procedures' title, by its d-TPP chart code, such as Terminal Arrivals for STR */
     @JvmStatic
