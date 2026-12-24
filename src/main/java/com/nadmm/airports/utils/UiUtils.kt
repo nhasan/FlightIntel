@@ -23,7 +23,6 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.RotateDrawable
 import android.graphics.drawable.VectorDrawable
 import android.os.Handler
 import android.os.Looper
@@ -82,15 +81,6 @@ object UiUtils {
         msg?.let {
             sHandler?.post { Toast.makeText(context.applicationContext, it, duration).show() }
         }
-    }
-
-    internal fun rotateDrawable(source: Drawable?, rotation: Float) = RotateDrawable().apply {
-        drawable = source
-        fromDegrees = rotation
-        toDegrees = rotation
-        pivotX = .5f
-        pivotY = .5f
-        level = 1
     }
 
     fun getBitmap(drawable: VectorDrawable): Bitmap {
@@ -200,17 +190,6 @@ object UiUtils {
         length > 3000 -> R.drawable.runway2_24
         length > 2000 -> R.drawable.runway1_24
         else -> R.drawable.runway0_24
-    }
-
-    @JvmStatic
-    fun setRunwayDrawable(
-        context: Context, tv: TextView, runwayId: String,
-        length: Int, heading: Int
-    ) {
-        val resid = runwayDrawable(runwayId, length)
-        val d = rotateDrawable(getDefaultTintedDrawable(context, resid), heading.toFloat())
-        tv.setCompoundDrawablesWithIntrinsicBounds(d, null, null, null)
-        tv.compoundDrawablePadding = convertDpToPx(context, 5f)
     }
 
     @JvmStatic

@@ -161,9 +161,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         get() =  mPreferences.getString(PreferencesActivity.KEY_LOCATION_NEARBY_RADIUS, null)
                 ?.toIntOrNull() ?: 30
 
-    val prefShowExtraRunwayData: Boolean
-        get() = mPreferences.getBoolean(PreferencesActivity.KEY_SHOW_EXTRA_RUNWAY_DATA, false)
-
     val prefAutoDownloadOnMeteredNetwork: Boolean
         get() = mPreferences.getBoolean(PreferencesActivity.KEY_AUTO_DOWNLOAD_ON_3G, false)
 

@@ -56,10 +56,14 @@ internal sealed interface AirportDetailsState {
     data object Unavailable : AirportDetailsState
 }
 
-internal class AirportDetailsData(
+internal class AirportField(
     val overview: AirportOverview,
     val location: Location,
     val declination: Float,
+)
+
+internal class AirportDetailsData(
+    val field: AirportField,
     val zone: ZoneId?,
     val weather: AirportWeather,
     val remarks: List<String>,
@@ -69,12 +73,14 @@ internal class AirportDetailsData(
     val publications: List<AirportLink>,
     val operations: List<AirportFact>,
     val services: List<AirportFact>,
-) : AirportDetailsState
+) : AirportDetailsState {
+    val overview get() = field.overview
+    val location get() = field.location
+    val declination get() = field.declination
+}
 
-/** Read all reference information before the airport cursor leaves the IO dispatcher. */
-internal fun SQLiteDatabase.airportDetails(
-    row: Cursor, radius: Int, home: String, procedures: SQLiteDatabase, supplement: SQLiteDatabase,
-): AirportDetailsData {
+/** Also used when Android restores a runway before its parent screen has loaded. */
+internal fun SQLiteDatabase.airportField(row: Cursor): AirportField {
     val field = AirportRowReader(row).read()
     val site = field.siteNumber
     val faa = field.faa
@@ -93,15 +99,26 @@ internal fun SQLiteDatabase.airportDetails(
         airport, row.text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
         airportCycleEnd(row.text(Airports.EFFECTIVE_DATE)), runways, pads,
     )
+    return AirportField(overview, location, declination)
+}
+
+/** Read all reference information before the airport cursor leaves the IO dispatcher. */
+internal fun SQLiteDatabase.airportDetails(
+    row: Cursor, radius: Int, home: String, procedures: SQLiteDatabase, supplement: SQLiteDatabase,
+): AirportDetailsData {
+    val field = airportField(row)
+    (val overview, val location, val declination) = field
+    val airport = overview.airport
+    (val siteNumber, val faa) = airport
     val zone = try {
         ZoneId.of(row.text(Airports.TIMEZONE_ID))
     } catch (_: DateTimeException) {
         null
     }
     return AirportDetailsData(
-        overview, location, declination, zone,
+        field, zone,
         weather = AirportWeather(NearbyWxCursor(this, location, radius).weatherStations(includeAlternate = true)),
-        remarks = airportRemarks(site, faa),
+        remarks = airportRemarks(siteNumber, faa),
         radius = radius,
         homeCode = home,
         home = homeAirport(home, airport, declination),

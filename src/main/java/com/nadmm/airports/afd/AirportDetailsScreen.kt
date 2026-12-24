@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.booleanResource
@@ -64,6 +65,7 @@ import com.nadmm.airports.datis.DatisType
 import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.utils.TimeUtils
 import kotlinx.coroutines.launch
 
 // Stable sections keep the chart target and scroll position independent of feed updates and column count.
@@ -72,7 +74,7 @@ private enum class Section { HEADER, COMMUNICATIONS, OVERVIEW, CHARTS, INFORMATI
 @Composable
 internal fun AirportDetailsScreen(
     data: AirportDetailsData, favorite: Boolean, tfrs: NearbyTfrSummary?, tfrWarning: String?,
-    notams: KeyNotams?, weather: AirportObservations, refreshing: Boolean, dates: String?,
+    notams: KeyNotams?, weather: AirportObservations, refreshing: Boolean,
     datis: DatisState, localTime: Boolean, actions: AirportOverviewActions, onHeaderHidden: (Boolean) -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -146,18 +148,28 @@ internal fun AirportDetailsScreen(
                             }, open = actions.open)
                             if (!wide) HomeAirportCard(data.home, actions.open)
                         }
-                        Section.DATES -> if (dates != null) {
-                            Text(
-                                "Airport data · $dates", Modifier.fillMaxWidth().padding(top = 16.dp),
-                                textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Section.DATES -> AirportDataFooter(overview, localTime)
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun AirportDataFooter(overview: AirportOverview, localTime: Boolean) {
+    val start = overview.cycleStart ?: return
+    val end = overview.cycleEnd ?: return
+    val context = LocalContext.current
+    val dates = remember(context, start, end, localTime) {
+        if (localTime) TimeUtils.formatDateRangeLocal(context, start, end)
+        else TimeUtils.formatDateRangeUTC(context, start, end)
+    }
+    Text(
+        "Airport data · $dates", Modifier.fillMaxWidth().padding(top = 16.dp),
+        textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -181,7 +193,7 @@ private fun DatisSection(
 }
 
 @Composable
-private fun SectionPair(wide: Boolean, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+internal fun SectionPair(wide: Boolean, first: @Composable () -> Unit, second: @Composable () -> Unit) {
     if (wide) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) { first() }

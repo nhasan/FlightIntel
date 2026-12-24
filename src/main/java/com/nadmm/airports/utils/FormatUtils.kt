@@ -146,11 +146,4 @@ object FormatUtils {
     fun formatDegrees(degrees: Int): String {
         return String.format(Locale.US, "%03d\u00B0", degrees)
     }
-
-    fun formatRunway(width: Int, length: Int): String {
-        return String.format(Locale.US, "%s x %s",
-            formatFeet(length.toFloat()), formatFeet(width.toFloat())
-        )
-    }
-
 }
