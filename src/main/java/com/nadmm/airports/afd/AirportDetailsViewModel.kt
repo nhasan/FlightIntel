@@ -67,7 +67,7 @@ internal data class AirportObservations(
 
 private class TfrCheck(val search: TfrSearch, val feed: TfrFeed?)
 
-/** Live parts of the overview survive a visit to a runway or communications and a rotation. */
+/** One airport per AirportActivity. Its runway screen shares the same in-flight observations and favorites. */
 internal class AirportDetailsViewModel(
     application: Application, private val saved: SavedStateHandle,
 ) : AndroidViewModel(application) {
@@ -102,6 +102,15 @@ internal class AirportDetailsViewModel(
     fun setFavorite(site: String, favorite: Boolean) {
         viewModelScope.launch {
             if (!db.setAirportFavorite(site, favorite)) errors.send("Couldn’t update favorites.")
+        }
+    }
+
+    /** A restored runway can be visible before the airport fragment has a view. */
+    fun restoreRunwayWeather(station: String) {
+        if (page.value != AirportDetailsState.Loading || station in observations.value.reports) return
+        viewModelScope.launch {
+            val cached = MetarRepository.load(getApplication(), listOf(station), force = false, cacheOnly = true)
+            observations.update { it.copy(reports = cached + it.reports) }
         }
     }
 

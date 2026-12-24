@@ -145,6 +145,8 @@ internal data class RunwayWind(
 ) {
     fun current(now: Long) = observedAt in 1..now && !isStaleObservation(observedAt, now)
 
+    val gustFactor = gust?.takeIf { it > speed }?.let { round((it - speed) / 2.0).toInt() }
+
     /** Preserve the existing headwind end and half-gust-spread calculation. */
     fun summary(runway: LandingArea): String? {
         if (runway.helipad) return null
@@ -163,10 +165,7 @@ internal data class RunwayWind(
                 append(abs(crosswind))
                 append(if (crosswind > 0) " kt right crosswind" else " kt left crosswind")
             }
-            if (gust != null && gust > speed) {
-                val factor = round((gust - speed) / 2.0).toInt()
-                append(" · $factor kt gust factor")
-            }
+            gustFactor?.let { append(" · $it kt gust factor") }
         }
     }
 }

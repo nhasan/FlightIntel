@@ -261,6 +261,28 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   variation at each end of the trip. Show the final bearing only for a
   change of at least 10° using the shorter angle across north.
 
+## Runway and helipad details
+
+- Keep the Material 3 detail screens in `afd/runway/`. Use the selected
+  runway or helipad ID in the title and the airport ID and name in the
+  subtitle. Share the airport's favorite, map, status and data dates.
+  Keep the scroll position on rotation and return from ILS details.
+- Compare both runway ends in published order. Stack them when text or
+  screen width requires it. Omit empty rows and use a dash for a missing
+  value opposite a published one. Keep zero and negative elevations.
+  Open the correct end's ILS and keep all arresting devices with their end.
+- Always show published declared distances, threshold crossing height,
+  touchdown zone elevation, LAHSO and centerline and touchdown lights.
+  Keep the distance definitions available in the info sheet. Never infer
+  missing distances from runway length.
+- Share Airport Details' current on-field wind and gust factor. Show
+  headwind or tailwind and crosswind for each end, with station and age.
+  Helipads show only their own details and applicable remarks.
+- Group remarks by runway, end or helipad and keep shared airport lighting
+  notes. Omit an obstruction remark only when the same end's **Obstructions**
+  section covers it in full. Retain other objects, different measurements,
+  qualifications and remarks with no matching structured obstruction.
+
 ## Airport and Weather search
 
 - Share the Material 3 field and recent search list in `ui/FacilitySearch.kt`.

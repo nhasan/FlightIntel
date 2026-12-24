@@ -116,7 +116,6 @@ class PreferencesActivity : FragmentActivityBase() {
         const val KEY_HOME_AIRPORT: String = "home_airport"
         const val KEY_LOCATION_USE_GPS: String = "location_use_gps"
         const val KEY_LOCATION_NEARBY_RADIUS: String = "location_nearby_radius"
-        const val KEY_SHOW_EXTRA_RUNWAY_DATA: String = "extra_runway_data"
         const val KEY_AUTO_DOWNLOAD_ON_3G: String = "auto_download_on_3G"
         const val KEY_DISCLAIMER_AGREED: String = "disclaimer_agreed"
         const val KEY_SHOW_LOCAL_TIME: String = "show_local_time"

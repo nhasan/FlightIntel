@@ -38,7 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
-import androidx.fragment.app.viewModels
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -51,6 +51,7 @@ import com.nadmm.airports.aeronav.AeroNavService
 import com.nadmm.airports.aeronav.ClassBService
 import com.nadmm.airports.aeronav.DafdService
 import com.nadmm.airports.aeronav.DtppActivity
+import com.nadmm.airports.afd.runway.RunwaysFragment
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_DAFD
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_DTPP
@@ -79,7 +80,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AirportDetailsFragment : FragmentBase() {
-    private val model: AirportDetailsViewModel by viewModels()
+    private val model: AirportDetailsViewModel by activityViewModels()
     private var localTime by mutableStateOf(false)
 
     override fun onCreateView(
@@ -139,16 +140,11 @@ class AirportDetailsFragment : FragmentBase() {
         val datis by model.datis.collectAsStateWithLifecycle()
         val refreshing by model.refreshing.collectAsStateWithLifecycle()
         val overview = data.overview
-        val dates = remember(overview, localTime) {
-            if (overview.cycleStart != null && overview.cycleEnd != null) {
-                TimeUtils.formatDateRange(activityBase, overview.cycleStart, overview.cycleEnd)
-            } else null
-        }
         val warning = tfrs?.cachedAt?.let {
             getString(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activityBase, it))
         }
         AirportDetailsScreen(
-            data, overview.airport.siteNumber in favoriteIds, tfrs, warning, notams, weather, refreshing, dates,
+            data, overview.airport.siteNumber in favoriteIds, tfrs, warning, notams, weather, refreshing,
             datis, localTime, remember(data) { actions(data) },
         ) { hidden -> setActionBarSubtitle(if (hidden) overview.toolbarSubtitle else "") }
     }
@@ -158,13 +154,7 @@ class AirportDetailsFragment : FragmentBase() {
         val site = airport.siteNumber
         return AirportOverviewActions(
             favorite = { model.setFavorite(site, it) },
-            map = { uri ->
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, uri.toUri()))
-                } catch (_: ActivityNotFoundException) {
-                    UiUtils.showToast(requireContext(), "No map app available.")
-                }
-            },
+            map = ::openAirportMap,
             notams = {
                 startActivity(Intent(requireContext(), AirportNotamActivity::class.java)
                     .putExtra(Airports.SITE_NUMBER, site))
@@ -259,5 +249,13 @@ class AirportDetailsFragment : FragmentBase() {
         service.action = ClassBService.ACTION_GET_CLASSB_GRAPHIC
         service.putExtra(Airports.FAA_CODE, faaCode)
         ServiceStarter.start(activityBase, service)
+    }
+}
+
+internal fun FragmentBase.openAirportMap(uri: String) {
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, uri.toUri()))
+    } catch (_: ActivityNotFoundException) {
+        UiUtils.showToast(requireContext(), "No map app available.")
     }
 }

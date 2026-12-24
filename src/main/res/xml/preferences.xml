@@ -56,14 +56,6 @@
             android:entryValues="@array/nearby_radius_values"
             android:defaultValue="30" />
     </PreferenceCategory>
-    <PreferenceCategory android:title="Airport details">
-        <SwitchPreferenceCompat
-            android:key="extra_runway_data"
-            android:title="Show extra runway data"
-            android:summaryOn="Showing extended runway information"
-            android:summaryOff="Showing basic runway information"
-            android:defaultValue="false" />
-    </PreferenceCategory>
     <PreferenceCategory android:title="Miscellaneous">
         <SwitchPreferenceCompat
             android:key="auto_download_on_3G"

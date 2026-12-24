@@ -235,7 +235,8 @@ object DataUtils {
             "AFSC" -> "Aggregate friction seal coat"
             "RFSC" -> "Rubberized friction seal coat"
             "WC" -> "Wire comb"
-            else -> "None"
+            "NONE" -> "None"
+            else -> treatment
         }
     }
 
@@ -269,7 +270,8 @@ object DataUtils {
             "PERI" -> "Perimeter"
             "STRB" -> "Strobe"
             "FLD" -> "Flood"
-            else -> "None"
+            "NONE" -> "None"
+            else -> edgeLights
         }
     }
 
@@ -282,7 +284,8 @@ object DataUtils {
             "NSTD" -> "Non-standard"
             "BUOY" -> "Buoys"
             "STOL" -> "STOL"
-            else -> "None"
+            "NONE" -> "None"
+            else -> marking
         }
     }
 
@@ -291,93 +294,72 @@ object DataUtils {
             "G" -> "Good"
             "F" -> "Fair"
             "P" -> "Poor"
-            else -> ""
+            else -> condition
         }
     }
 
-    fun decodeGlideSlope(glideSlope: String): String {
-        return when (glideSlope) {
-            "S2L" -> "2-box SAVASI on left side"
-            "S2R" -> "2-box SAVASI on right side"
-            "V2L" -> "2-box VASI on left side"
-            "V2R" -> "2-box VASI on right side"
-            "V4L" -> "4-box VASI on left side"
-            "V4R" -> "4-box VASI on right side"
-            "V6L" -> "6-box VASI on left side"
-            "V6R" -> "6-box VASI on right side"
-            "V12" -> "12-box VASI on both sides"
-            "V16" -> "16-box VASI on both sides"
-            "P2L" -> "2-light PAPI on left side"
-            "P2R" -> "2-light PAPI on right side"
-            "P4L" -> "4-light PAPI on left side"
-            "P4R" -> "4-light PAPI on right side"
-            "NSTD" -> "Non-standars VASI"
-            "PVT" -> "Private use only"
-            "VAS" -> "Non-specific VASI"
-            "NONE" -> "None"
-            "N" -> "None"
-            "TRIL" -> "Tri-color VASI on left side"
-            "TRIR" -> "Tri-color VASI on right side"
-            "PSIL" -> "Pulsating VASI on left side"
-            "PSIR" -> "Pulsating VASI on right side"
-            "PNIL" -> "Panel system on left side"
-            "PNIR" -> "Panel system on right side"
-            else -> glideSlope
-        }
+    fun decodeGlideSlope(glideSlope: String) = when (glideSlope) {
+        "S2L", "S2R" -> "SAVASI-${glideSlope.drop(1)}"
+        "V2L", "V2R", "V4L", "V4R", "V6L", "V6R" -> "VASI-${glideSlope.drop(1)}"
+        "V12", "V16" -> "VASI-${glideSlope.drop(1)} both sides"
+        "P2L", "P2R", "P4L", "P4R" -> "PAPI-${glideSlope.drop(1)}"
+        "NSTD" -> "Non-standard VASI"
+        "PVT" -> "Private use only"
+        "VAS" -> "VASI"
+        "NONE", "N" -> "None"
+        "TRIL" -> "Tri-color VASI left"
+        "TRIR" -> "Tri-color VASI right"
+        "PSIL" -> "Pulsating VASI left"
+        "PSIR" -> "Pulsating VASI right"
+        "PNIL" -> "Panel system left"
+        "PNIR" -> "Panel system right"
+        else -> glideSlope
     }
 
-    fun decodeControllingObjectLighted(lighted: String): String {
-        return when (lighted) {
-            "M" -> "MARKED"
-            "L" -> "LIGHTED"
-            "ML" -> "MARKED & LIGHTED"
-            else -> lighted
-        }
+    fun decodeControllingObject(code: String) = when (code) {
+        "PLINE" -> "Power line"
+        "BLDG" -> "Building"
+        "RR" -> "Railroad"
+        "GND" -> "Ground"
+        "ANT" -> "Antenna"
+        "BRDG" -> "Bridge"
+        "ACFT" -> "Aircraft"
+        "MTN" -> "Mountain"
+        "RDO ANT TWR" -> "Radio antenna tower"
+        "TREE", "TREES", "ROAD", "BRUSH", "FENCE", "POLE", "HILL", "CROPS", "BERM", "TOWER", "OTHER",
+        "BOAT", "SIGN", "HANGAR", "TANK", "STACK", "TERRAIN", "RIDGE", "BRIDGE" ->
+            code.lowercase().replaceFirstChar(Char::titlecase)
+        else -> code
     }
 
-    fun decodeControllingObjectOffset(offset: String): Int {
-        var end = 0
-        while (end < offset.length && offset[end] >= '0' && offset[end] <= '9') {
-            ++end
-        }
-        return try {
-            offset.substring(0, end).toInt()
-        } catch (_: NumberFormatException) {
-            0
-        }
+    fun decodeControllingObjectLighted(lighted: String) = when (lighted) {
+        "M" -> "Marked"
+        "L" -> "Lighted"
+        "ML", "LM" -> "Marked and lighted"
+        else -> lighted
     }
 
-    fun decodeControllingObjectOffsetDirection(offset: String): String {
-        var end = 0
-        while (end < offset.length && offset[end] >= '0' && offset[end] <= '9') {
-            ++end
+    fun decodeControllingObjectOffset(offset: String): String {
+        val digits = offset.takeWhile(Char::isDigit)
+        val distance = digits.toIntOrNull()?.let { FormatUtils.formatFeet(it.toFloat()) }
+        val side = when (offset.drop(digits.length)) {
+            "R" -> "right"
+            "L" -> "left"
+            "B", "L/R" -> "both sides"
+            "" -> return distance ?: offset
+            else -> return offset
         }
-        return when (offset.substring(end)) {
-            "R" -> "RIGHT"
-            "L" -> "LEFT"
-            "B", "L/R" -> "BOTH SIDES"
-            else -> "VICINITY"
-        }
+        return if (distance == null) side.replaceFirstChar(Char::titlecase) else "$distance $side"
     }
 
-    fun decodeRVRLocations(rvr: String): String {
-        var decodedRvr = ""
-        var index = 0
-        while (index < rvr.length) {
-            if (decodedRvr.isNotEmpty()) {
-                decodedRvr += ", "
-            }
-            if (rvr[index] == 'T') {
-                decodedRvr += "TOUCHDOWN"
-            } else if (rvr[index] == 'M') {
-                decodedRvr += "MIDPOINT"
-            } else if (rvr[index] == 'R') {
-                decodedRvr += "ROLLOUT"
-            }
-            ++index
+    fun decodeRVRLocations(rvr: String) = rvr.map {
+        when (it) {
+            'T' -> "Touchdown"
+            'M' -> "Midpoint"
+            'R' -> "Rollout"
+            else -> it.toString()
         }
-        return decodedRvr
-    }
+    }.joinToString(", ")
 
     @JvmStatic
     fun decodeNavProtectedAltitude(alt: String): String {
@@ -483,23 +465,24 @@ object DataUtils {
         return freq
     }
 
-    fun getApproachLightSystemDescription(als: String): String {
-        return when (als) {
-            "ALSAF" -> "3,000 ft high intst apch lighting system with cntrln sequenced flashers"
-            "ALSF1" -> "std 2,400 ft high intst apch lighting system with sequenced flashers, CAT I"
-            "ALSF2" -> "std 2,400 ft high intst apch lighting system with sequenced flashers, CAT II"
-            "MALS" -> "1,400 ft med intst apch lighting system"
-            "MALSF" -> "1,400 ft med intst apch lighting system with sequenced flashers"
-            "MALSR" -> "1,400 ft med intst apch lighting system with rwy alignment indicator lights"
-            "SSALS" -> "Simplified short apch lighting system"
-            "SSALF" -> "Simplified short apch lighting system with sequenced flashers"
-            "SSALR" -> "Simplified short apch lighting system with rwy alignment indicator lights"
-            "NEON" -> "Neon ladder apch lighting system"
-            "ODALS" -> "Omni-directional apch lighting system"
-            "LDIN" -> "Lead-in apch lighting system"
-            "MIL OVRN" -> "Military overrun apch lighting system"
-            else -> ""
-        }
+    fun getApproachLightSystemDescription(als: String) = when (als) {
+        "ALSAF" -> "High-intensity approach lights with centerline flashers"
+        "ALSF1" -> "High-intensity approach lights with sequenced flashers, CAT I"
+        "ALSF2" -> "High-intensity approach lights with sequenced flashers, CAT II"
+        "MALS" -> "Medium-intensity approach lights"
+        "MALSF" -> "Medium-intensity approach lights with sequenced flashers"
+        "MALSR" -> "Medium-intensity approach lights with runway alignment lights"
+        "SALS" -> "Short approach lights"
+        "SALSF" -> "Short approach lights with sequenced flashers"
+        "SSALS" -> "Simplified short approach lights"
+        "SSALF" -> "Simplified short approach lights with sequenced flashers"
+        "SSALR" -> "Simplified short approach lights with runway alignment lights"
+        "NEON" -> "Neon ladder approach lights"
+        "ODALS" -> "Omnidirectional approach lights"
+        "LDIN", "RLLS" -> "Runway lead-in lights"
+        "MIL OVRN" -> "Military overrun approach lights"
+        "NSTD" -> "Non-standard approach lights"
+        else -> ""
     }
 
     fun getAtcFacilityId(name: String): Array<String>? {
