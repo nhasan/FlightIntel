@@ -186,7 +186,7 @@ object NotamPlainLanguage {
         Regex("(?<![A-Z0-9/])NOT MNT(?![A-Z0-9/])") to "UNMONITORED",
     )
 
-    fun decode(text: String, preserve: Regex? = null): String {
+    fun decode(text: String, preserve: Regex? = null, additional: Map<String, String> = emptyMap()): String {
         // Phrases first: NOT MNT is unmonitored (FAA Order JO 7930.2, as COND NOT MNT), MNT alone monitor
         val phrased = PHRASES.entries.fold(text) { s, [phrase, meaning] -> phrase.replace(s, meaning) }
         val identifiers = identifier.findAll(phrased).map { it.range }.toMutableList()
@@ -196,7 +196,8 @@ object NotamPlainLanguage {
         return buildString(phrased.length) {
             var offset = 0
             while (words.find()) {
-                val meaning = contractions[words.group()] ?: continue
+                val token = words.group()
+                val meaning = additional[token] ?: contractions[token] ?: continue
                 val start = words.start()
                 if (identifiers.any { start in it }) continue
                 append(phrased, offset, start)

@@ -67,11 +67,4 @@
     <style name="TextTitle" parent="TextAppearance.Material3.TitleMedium">
     </style>
 
-
-
-    <style name="DetailPanel">
-        <item name="android:background">@drawable/rounded_rectangle</item>
-        <item name="android:textColor">?attr/colorOnTertiary</item>
-    </style>
-
 </resources>

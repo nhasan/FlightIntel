@@ -37,19 +37,23 @@ import com.nadmm.airports.data.DatabaseManager.Tower8
 import com.nadmm.airports.utils.ClassBUtils
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.GeoUtils
+import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.utils.NearbyWxCursor
 import com.nadmm.airports.wx.utils.weatherStations
 import java.time.DateTimeException
 import java.time.ZoneId
-
-internal data class AirportHome(val site: String, val latitude: Double, val longitude: Double)
-internal data class AirportAirspace(val types: String, val hours: String)
+import java.util.TimeZone
 
 internal class AirportWeather(stations: List<WeatherStation>) {
     // NearbyWxCursor supplies the airport-relative order. Leave the full Nearby Weather query alone.
     val preview = stations.take(3)
     val hasMore = stations.size > preview.size
+}
+
+internal sealed interface AirportDetailsState {
+    data object Loading : AirportDetailsState
+    data object Unavailable : AirportDetailsState
 }
 
 internal class AirportDetailsData(
@@ -59,16 +63,15 @@ internal class AirportDetailsData(
     val zone: ZoneId?,
     val weather: AirportWeather,
     val remarks: List<String>,
-    val home: AirportHome?,
-    val airspace: AirportAirspace?,
-    val radar: String,
-    val classBAirports: List<String>,
-    val chartCycle: String?,
-    val chartPage: String?,
-    val hasProcedures: Boolean,
-)
+    val radius: Int,
+    val homeCode: String,
+    val home: AirportHome,
+    val publications: List<AirportLink>,
+    val operations: List<AirportFact>,
+    val services: List<AirportFact>,
+) : AirportDetailsState
 
-/** The overview and remaining reference sections share the same airport lookup. */
+/** Read all reference information before the airport cursor leaves the IO dispatcher. */
 internal fun SQLiteDatabase.airportDetails(
     row: Cursor, radius: Int, home: String, procedures: SQLiteDatabase, supplement: SQLiteDatabase,
 ): AirportDetailsData {
@@ -90,56 +93,102 @@ internal fun SQLiteDatabase.airportDetails(
         airport, row.text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
         airportCycleEnd(row.text(Airports.EFFECTIVE_DATE)), runways, pads,
     )
-    val selection = " AND ${Airports.FAA_CODE} IN (${ClassBUtils.classBFacilityList})"
+    val zone = try {
+        ZoneId.of(row.text(Airports.TIMEZONE_ID))
+    } catch (_: DateTimeException) {
+        null
+    }
     return AirportDetailsData(
-        overview, location, declination,
-        zone = try {
-            ZoneId.of(row.text(Airports.TIMEZONE_ID))
-        } catch (_: DateTimeException) {
-            null
-        },
+        overview, location, declination, zone,
         weather = AirportWeather(NearbyWxCursor(this, location, radius).weatherStations(includeAlternate = true)),
         remarks = airportRemarks(site, faa),
-        home = if (home.isBlank()) null else query(
-            Airports.TABLE_NAME,
-            arrayOf(Airports.SITE_NUMBER, Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES),
-            "${Airports.FAA_CODE} = ? OR ${Airports.ICAO_CODE} = ?", arrayOf(home, home), null, null, null,
-        ).use { if (it.moveToFirst()) AirportHome(it.getString(0), it.getDouble(1), it.getDouble(2)) else null },
-        airspace = query(
-            Tower8.TABLE_NAME, arrayOf(Tower8.AIRSPACE_TYPES, Tower8.AIRSPACE_HOURS),
-            "${Tower8.FACILITY_ID} = ?", arrayOf(faa), null, null, null,
-        ).use {
-            if (it.moveToFirst()) AirportAirspace(it.getString(0).orEmpty(), it.getString(1).orEmpty()) else null
-        },
-        radar = query(
-            Tower5.TABLE_NAME, Array(4) { "TOWER_RADAR_TYPE_${it + 1}" },
-            "${Tower5.FACILITY_ID} = ?", arrayOf(faa), null, null, null,
-        ).use { cursor ->
-            if (!cursor.moveToFirst()) ""
-            else (0..3).mapNotNull { cursor.getString(it) }.filter(String::isNotBlank).distinct().joinToString()
-        },
-        classBAirports = NearbyAirportsCursor(this, location, 50, selection).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) add(cursor.text(Airports.FAA_CODE))
-            }
-        },
-        chartCycle = supplement.query(
-            DafdCycle.TABLE_NAME, arrayOf(DafdCycle.AFD_CYCLE), null, null, null, null, null,
-        ).use { if (it.moveToFirst()) it.getString(0) else null },
-        chartPage = supplement.query(
-            Dafd.TABLE_NAME, arrayOf(Dafd.PDF_NAME), "${Dafd.FAA_CODE} = ?", arrayOf(faa), null, null, null,
-        ).use { if (it.moveToFirst()) it.getString(0) else null },
-        hasProcedures = procedures.query(
-            Dtpp.TABLE_NAME, arrayOf(Dtpp.FAA_CODE), "${Dtpp.FAA_CODE} = ?", arrayOf(faa), null, null, null,
-        ).use { it.moveToFirst() },
+        radius = radius,
+        homeCode = home,
+        home = homeAirport(home, airport, declination),
+        publications = airport.publications(
+            supplement.supplementCycle(), supplement.supplementPage(faa), procedures.hasProcedures(faa),
+            row.text(Airports.SECTIONAL_CHART), nearbyClassB(location),
+        ),
+        operations = airport.operationFacts(
+            zone?.let { TimeUtils.getTimeZoneAsString(TimeZone.getTimeZone(it)) },
+            airspace(faa), towerRadar(faa), declination, row::text,
+        ),
+        services = airport.serviceFacts(row::text),
     )
+}
+
+private fun SQLiteDatabase.airspace(faa: String) = query(
+    Tower8.TABLE_NAME, arrayOf(Tower8.AIRSPACE_TYPES, Tower8.AIRSPACE_HOURS),
+    "${Tower8.FACILITY_ID} = ?", arrayOf(faa), null, null, null,
+).use { cursor ->
+    if (!cursor.moveToFirst()) return@use null
+    val classes = DataUtils.decodeAirspace(cursor.getString(0).orEmpty())
+    val hours = cursor.getString(1).orEmpty().trim()
+    when {
+        classes.isNotEmpty() -> AirportFact("Airspace", classes, hours)
+        hours.isNotEmpty() -> AirportFact("Airspace", hours)
+        else -> null
+    }
+}
+
+private fun SQLiteDatabase.towerRadar(faa: String) = query(
+    Tower5.TABLE_NAME, Array(4) { "TOWER_RADAR_TYPE_${it + 1}" },
+    "${Tower5.FACILITY_ID} = ?", arrayOf(faa), null, null, null,
+).use { cursor ->
+    if (!cursor.moveToFirst()) ""
+    else (0..3).mapNotNull { cursor.getString(it) }.filter(String::isNotBlank).distinct().joinToString()
+}
+
+private fun SQLiteDatabase.nearbyClassB(location: Location): List<String> {
+    val selection = " AND ${Airports.FAA_CODE} IN (${ClassBUtils.classBFacilityList})"
+    return NearbyAirportsCursor(this, location, 50, selection).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) add(cursor.text(Airports.FAA_CODE))
+        }
+    }
+}
+
+private fun SQLiteDatabase.supplementCycle() = query(
+    DafdCycle.TABLE_NAME, arrayOf(DafdCycle.AFD_CYCLE), null, null, null, null, null,
+).use { if (it.moveToFirst()) it.getString(0) else null }
+
+private fun SQLiteDatabase.supplementPage(faa: String) = query(
+    Dafd.TABLE_NAME, arrayOf(Dafd.PDF_NAME), "${Dafd.FAA_CODE} = ?", arrayOf(faa), null, null, null,
+).use { if (it.moveToFirst()) it.getString(0) else null }
+
+private fun SQLiteDatabase.hasProcedures(faa: String) = query(
+    Dtpp.TABLE_NAME, arrayOf(Dtpp.FAA_CODE), "${Dtpp.FAA_CODE} = ?", arrayOf(faa), null, null, null,
+).use { it.moveToFirst() }
+
+private fun SQLiteDatabase.homeAirport(code: String, airport: AirportListDataModel, declination: Float): AirportHome {
+    if (code.isEmpty()) return AirportHome.Unset
+    return query(
+        Airports.TABLE_NAME,
+        arrayOf(Airports.SITE_NUMBER, Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES),
+        "${Airports.FAA_CODE} = ? OR ${Airports.ICAO_CODE} = ?", arrayOf(code, code), null, null, null,
+    ).use { cursor ->
+        if (!cursor.moveToFirst()) return@use AirportHome.Missing(code)
+        if (cursor.getString(0) == airport.siteNumber) return@use AirportHome.Here
+        val homeLat = cursor.getString(1)?.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+        val homeLon = cursor.getString(2)?.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+        if (homeLat == null || homeLon == null || airport.latitude == null || airport.longitude == null) {
+            return@use AirportHome.NoPosition(code)
+        }
+        val origin = Location("").apply {
+            latitude = homeLat
+            longitude = homeLon
+        }
+        val result = FloatArray(3)
+        Location.distanceBetween(homeLat, homeLon, airport.latitude, airport.longitude, result)
+        homeRoute(code, result[0], result[1], result[2], GeoUtils.getMagneticDeclination(origin), declination)
+    }
 }
 
 private fun Cursor.text(name: String) = getString(getColumnIndexOrThrow(name)).orEmpty().trim()
 private fun Cursor.number(name: String) = getInt(getColumnIndexOrThrow(name))
 
 private fun SQLiteDatabase.airportChannels(faa: String): AirportChannels {
-    val frequencies = TowerFrequencies()
+    val frequencies = TowerFrequencies(includeAssignments = true)
     query(
         Tower3.TABLE_NAME, arrayOf(Tower3.MASTER_AIRPORT_FREQ_USE, Tower3.MASTER_AIRPORT_FREQ),
         "${Tower3.FACILITY_ID} = ?", arrayOf(faa), null, null, null,
@@ -181,11 +230,17 @@ private fun SQLiteDatabase.landingAreas(site: String, declination: Float) = quer
 }
 
 private fun SQLiteDatabase.airportRemarks(site: String, faa: String) = buildList {
+    fun readRemarks(cursor: Cursor) {
+        while (cursor.moveToNext()) {
+            cursor.getString(0)?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+        }
+    }
+
     query(
         Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_TEXT),
         "${Remarks.SITE_NUMBER} = ? AND ${Remarks.REMARK_NAME} IN ('E147', 'A3', 'A24', 'A70', 'A75', 'A82')",
         arrayOf(site), null, null, null,
-    ).use { while (it.moveToNext()) add(it.getString(0)) }
+    ).use(::readRemarks)
 
     // Keep non-towered remarks when no satellite frequencies are listed.
     val nonTowered = query(
@@ -200,6 +255,6 @@ private fun SQLiteDatabase.airportRemarks(site: String, faa: String) = buildList
         query(
             Tower6.TABLE_NAME, arrayOf(Tower6.REMARK_TEXT),
             "${Tower6.FACILITY_ID} = ?", arrayOf(faa), null, null, Tower6.ELEMENT_NUMBER,
-        ).use { while (it.moveToNext()) add(it.getString(0)) }
+        ).use(::readRemarks)
     }
 }

@@ -65,6 +65,19 @@ class AirportOverviewTest {
         assertEquals("KPAO", overview(field.copy(name = "")).toolbarSubtitle)
     }
 
+    @Test fun onlyAnOpenSupportedDatisSectionParticipatesInRefresh() {
+        val supported = overview(field.copy(icao = null, faa = "SJC"))
+        val baseline = listOf(AirportFeed.WEATHER, AirportFeed.NOTAMS, AirportFeed.TFRS)
+        assertEquals("KSJC", supported.datis)
+        assertEquals(baseline, supported.requestedFeeds(datisExpanded = false))
+        assertEquals(baseline, overview().requestedFeeds(datisExpanded = true))
+        assertEquals(baseline + AirportFeed.DATIS, supported.requestedFeeds(datisExpanded = true))
+        assertTrue(supported.requestedFeeds(false, AirportFeed.DATIS).isEmpty())
+        assertTrue(overview().requestedFeeds(true, AirportFeed.DATIS).isEmpty())
+        assertEquals(listOf(AirportFeed.DATIS), supported.requestedFeeds(true, AirportFeed.DATIS))
+        assertEquals(listOf(AirportFeed.WEATHER), supported.requestedFeeds(true, AirportFeed.WEATHER))
+    }
+
     @Test fun heliportAndClosedFieldKeepTheirIdentityWithoutInventingData() {
         val details = overview(field.copy(
             icao = null, faa = "4CA3", siteNumber = "02053.*H", tower = "N", use = "PR",
@@ -80,12 +93,15 @@ class AirportOverviewTest {
     }
 
     @Test fun cycleExpiresAt0901UtcAfter28Days() {
-        assertEquals(Instant.parse("2026-12-24T09:01:00Z").toEpochMilli(), airportCycleEnd("11/26/2026"))
+        val details = overview().copy(cycleEnd = airportCycleEnd("11/26/2026"))
+        assertEquals(Instant.parse("2026-11-26T09:01:00Z").toEpochMilli(), details.cycleStart)
+        assertEquals(Instant.parse("2026-12-24T09:01:00Z").toEpochMilli(), details.cycleEnd)
+        assertNull(overview().cycleStart)
         assertNull(airportCycleEnd(""))
     }
 
     @Test fun distinctPrimaryServicesStayVisibleAndCtafCanShareTheTowerChannel() {
-        val frequencies = TowerFrequencies().apply {
+        val frequencies = TowerFrequencies(includeAssignments = true).apply {
             add("LCL/P", "118.6")
             add("LCL/P", "118.600 ;RWY 31")
             add("GND/P", "121.7")
@@ -93,11 +109,78 @@ class AirportOverviewTest {
             add("D-ATIS", "135.275")
             add("ATIS", "126.95")
         }
+        val airport = field.copy(channels = frequencies.channels())
+        assertEquals(listOf("TWR 118.600", "GND Multiple", "ATIS Multiple"), airport.frequencies)
         assertEquals(listOf(
-            AirportFrequency("TWR", "118.600"), AirportFrequency("GND", "Multiple"),
-            AirportFrequency("ATIS", "Multiple"), AirportFrequency("CTAF", "118.600"),
+            AirportFrequency("TWR", "118.600"),
+            AirportFrequency("GND", "2 freqs", listOf(
+                RadioAssignment("121.700", ""), RadioAssignment("121.900", ""),
+            )),
+            AirportFrequency("ATIS", "2 freqs", listOf(
+                RadioAssignment("126.950", ""), RadioAssignment("135.275", ""),
+            )),
+            AirportFrequency("CTAF", "118.600"),
             AirportFrequency("UNICOM", "122.950"),
-        ), field.copy(channels = frequencies.channels()).overviewFrequencies())
+        ), airport.overviewFrequencies())
+    }
+
+    @Test fun sharedChannelsKeepEveryPublishedUseOnceInFrequencyOrder() {
+        val channels = TowerFrequencies(includeAssignments = true).apply {
+            add("LCL/P IC", "121.15 ;RWY 09C/27C")
+            add("LCL/P", "120.750 ;RWY 04R/22L")
+            add("LC/P", "120.75 ;RWY 10C/28C")
+            add("LCL/P", "120.75 ;RWY 04R/22L")
+            add("LCL/P", "120.75")
+            add("LCL/S", "120.8 ;RWY 28L")
+            add("LCL/P", "257.8 ;RWY 10C/28C")
+            add("GND/P", "121.85 ;EAST")
+            add("GND/P", "121.35 ;WEST")
+            add("GND METERING", "121.675")
+        }.channels()
+        val [tower, ground] = overview(field.copy(channels = channels)).frequencies
+        assertEquals("Tower", tower.title)
+        assertEquals("2 freqs", tower.value)
+        assertEquals(listOf(
+            RadioAssignment("120.750", "RWY 04R/22L\nRWY 10C/28C"),
+            RadioAssignment("121.150", "IC RWY 09C/27C"),
+        ), tower.assignments)
+        assertEquals("Ground", ground.title)
+        assertEquals(listOf(RadioAssignment("121.350", "West"), RadioAssignment("121.850", "East")), ground.assignments)
+    }
+
+    @Test fun arrivalAndDepartureLabelsSurviveAtNonToweredAirportsWithoutInventingMissingUses() {
+        val channels = TowerFrequencies(includeAssignments = true).apply {
+            add("ATIS", "115.4T ;ARR-SW")
+            add("D-ATIS", "128.725 ;ARR/DEP")
+            add("ATIS", "117.7T")
+            add("ATIS", "273.5 ;DEP")
+            add("D-ATIS", "128.725 ;ARR/DEP")
+            add("D-ATIS", "NOT AVBL")
+        }.channels()
+        val atis = field.copy(tower = "N", channels = channels).overviewFrequencies().last()
+        assertEquals("ATIS", atis.title)
+        assertEquals("3 freqs", atis.value)
+        assertEquals(listOf(
+            RadioAssignment("115.400", "Arrival · Southwest"),
+            RadioAssignment("117.700", ""),
+            RadioAssignment("128.725", "Arrival and departure"),
+        ), atis.assignments)
+    }
+
+    @Test fun listSummariesSkipAssignmentDataAndSingleChannelsStayPlain() {
+        val list = TowerFrequencies()
+        val details = TowerFrequencies(includeAssignments = true)
+        for (source in listOf(list, details)) {
+            source.add("ATIS", "125.6 ;ARR")
+            source.add("D-ATIS", "125.600 ;DEP")
+            assertTrue(source.channels().assignments.isEmpty())
+            source.add("ATIS", "134.025 ;DEP")
+            assertEquals("Multiple", source.channels().atis)
+        }
+        assertTrue(list.channels().assignments.isEmpty())
+        assertEquals(listOf(
+            RadioAssignment("125.600", "Arrival\nDeparture"), RadioAssignment("134.025", "Departure"),
+        ), details.channels().assignments["ATIS"])
     }
 
     @Test fun nonToweredFieldsLeadWithCtafAndUnicomAndOmitMissingServices() {

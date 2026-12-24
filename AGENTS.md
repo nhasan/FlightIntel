@@ -96,7 +96,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and tabs, without a source selector. Include the reference airport
   and radius beside the count. Measure from that airport and exclude
   it from results. Keep the shared Compose toolbar for Airport Details
-  and child screens with title, Back, Search and D-ATIS refresh action.
+  and child screens with title, Back and Search.
 - Keep airport symbols in `afd/map/`. Match the card's tower colors.
   Show the longest runway's published true orientation as a white bar
   when available, **H** for heliports and **×** for closed facilities.
@@ -188,25 +188,38 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Airport Details
 
-- Keep the overview in a single scrolling page. Show the ICAO identifier
-  with FAA fallback in the list's tower color, name, location, facility
-  type for non-airports, use, tower status and operational status. Keep
-  favorite and map actions together. Keep **Airport Details** as the
-  toolbar title. When the header scrolls away, show the identifier and
-  airport name in the subtitle. Clear it when the header returns.
+- Keep Airport Details in one scrolling Material 3 Compose list. Pair
+  related sections side by side on wide screens when the text fits.
+  Preserve scroll position and expanded groups on rotation and return
+  from linked screens.
+- Show the ICAO identifier with FAA fallback in the list's tower color,
+  name, location, facility type for non-airports, use, tower status and
+  operational status. Keep favorite and map actions together.
+  Keep **Airport Details** as the toolbar title. When the header scrolls
+  away, show the identifier and airport name in the subtitle. Clear it
+  when the header returns.
 - Show elevation and TPA in feet MSL. Add the published pattern height
   to elevation, or use 1,000 ft AGL and label the TPA estimated. Show
   closed status and expired airport data prominently. Keep the database
   dates in the footer and the offset from the city in Operations.
 - Keep **NOTAMs**, the conditional nearby **TFRs** count and **Charts**
-  in the header. Charts jumps to the Chart Supplement, procedures and
-  charts. Leave individual key notices tappable.
+  in the header. **Charts** jumps to **Charts & publications** regardless
+  of which notices or weather reports are visible. Leave individual key
+  notices tappable.
 - In Communications, use the airport lists' `TowerFrequencies` rules.
   Show **TWR**, **GND** and **ATIS** first at towered airports. Include
   both **CTAF** and **UNICOM** where published and put them first at
-  non-towered fields. Show **Multiple** per service. Open Communications
-  from **All frequencies** or **Contacts**. Offer **D-ATIS** here when
-  supported, using the airport record even when opened from search.
+  non-towered fields. Open Communications from **All frequencies** or
+  **Contacts**. At supported airports put the
+  collapsed [D-ATIS](#d-atis) section below the frequencies in the same card.
+- In Airport Details only, show a single channel directly. For multiple
+  TWR, GND or ATIS channels, show the distinct frequency count with a
+  chevron. Tap to expand the service below the grid, switch services
+  or tap the open service to collapse it. Keep the selected service across
+  rotation and return from child screens, independent of D-ATIS.
+  Sort by frequency and keep all published uses for a shared frequency
+  together. Never infer a missing runway, sector, arrival or departure
+  label. Keep **Multiple** on the airport list and map cards.
 - Group runways and helipads separately, longest first with ID as the
   tiebreaker. Keep each row tappable. Show the oriented runway symbol,
   ID, individual **RP** ends, dimensions, surface and condition. Only
@@ -227,12 +240,26 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   for station details. When there are additional stations, **Nearby weather**
   beside the heading opens the full airport-relative list and map.
 - Start a pull at the top to refresh weather, NOTAMs and nearby TFRs
-  together. A swipe back to the top must leave the feeds alone. Keep the
-  last readable results on failure, mark saved weather and show the original
-  timestamp for saved notices. Offer a separate retry for each failed
+  together. Include D-ATIS only while expanded. A swipe back to the top
+  must leave the feeds alone. Keep the last readable results on failure,
+  mark saved weather and show the original timestamp for saved notices.
+  Offer a separate retry for each failed
   section. Recheck shared caches on return. Update ages, runway winds,
   key notices and TFR counts every minute without network requests.
   Previewing NOTAMs or TFRs leaves their visit history unchanged.
+- Keep operational remarks visible with the weather preview. Group the
+  Chart Supplement, instrument procedures, sectional VFR, low and high IFR
+  and nearby Class B graphics under **Charts & publications**. Show one
+  graphic per Class B area. Explain unavailable publications without a
+  tap target. Keep **Nearby facilities** relative to the selected airport.
+- Start **Operations**, **Services** and **Other details** collapsed
+  under **Airport information**. Let each expand independently and
+  bring newly opened rows into view. Keep **Home airport** and the airport
+  database dates outside those groups.
+  Return from Settings to the same airport and refresh the home airport.
+  Show distance and initial magnetic bearing from home. Apply the magnetic
+  variation at each end of the trip. Show the final bearing only for a
+  change of at least 10° using the shorter angle across north.
 
 ## Airport and Weather search
 
@@ -488,15 +515,23 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Keep `@Keep` on the `Datis` model in `datis/DatisParser.kt` so R8 preserves
   the class and its members in minified release builds.
-- Pass the ICAO code resolved by Airport Details, including when a search
-  suggestion supplies only the site number. Show it with the fetch time
-  in the toolbar. Leave the airport header and database dates in Airport Details.
-- Show combined reports or separate arrival and departure cards in that
-  order. Keep the information letter, phonetic name and issue time visible.
-  Give each card **Copy** and **Share** actions for that report's full
-  displayed text with its line breaks.
-- Reuse reports for five minutes. Pulling down or tapping **Refresh** checks
-  again. Replace the whole set on success, including an empty response.
+- Show D-ATIS inline in Airport Details only for supported airports.
+  Resolve the ICAO code from the airport record even when a search
+  suggestion supplies only the site number. Start collapsed and load on
+  expansion. Preserve expansion across rotation and return from child
+  screens. Keep the ICAO code, fetch time and refresh action in the section.
+- Show combined reports or separate arrival and departure reports in that
+  order, side by side when space allows. Keep the information letter,
+  phonetic name and issue time visible. Honor the time zone preference.
+- Show plain language by default. Use the shared NOTAM contractions and
+  decode complete weather groups in context. Preserve identifiers, runway
+  pairs, frequencies and unrecognized groups. Give each report its own
+  **Raw** toggle. Keep its selection across collapse, rotation and return
+  from child screens. **Copy** and **Share** always use the original report
+  with its line breaks, in either view.
+- Reuse reports for five minutes. Pulling down with the section open
+  includes D-ATIS. Its **Refresh** and **Retry** actions check only D-ATIS.
+  Replace the whole set on success, including an empty response.
   On failure, label any reports still on screen as saved, keep their fetch
   time distinct from the issue time and offer a retry.
 

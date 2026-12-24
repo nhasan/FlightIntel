@@ -31,6 +31,25 @@ import kotlin.time.Duration.Companion.minutes
 
 internal data class DatisFeed(val reports: List<Datis>, val fetchedAt: Long)
 
+private fun isFresh(fetchedAt: Long, now: Long) = now - fetchedAt in 0 until 5.minutes.inWholeMilliseconds
+
+internal data class DatisState(
+    val expanded: Boolean = false,
+    val feed: DatisFeed? = null,
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+) {
+    // Reopening a fresh report must not dismiss a failed refresh warning by rereading the same file.
+    fun needsLoad(force: Boolean, now: Long = System.currentTimeMillis()) =
+        force || feed == null || !isFresh(feed.fetchedAt, now)
+
+    fun completed(result: DatisFeed?) = copy(
+        feed = result ?: feed,
+        loading = false,
+        failed = result == null,
+    )
+}
+
 internal object DatisRepository {
     private val lock = Mutex()
 
@@ -48,8 +67,7 @@ internal object DatisRepository {
     internal fun load(file: File, location: String, force: Boolean, download: (File) -> Boolean): DatisFeed? {
         fun read(source: File) = DatisFeed(DatisParser.parse(location, source.readText()), source.lastModified())
 
-        val age = System.currentTimeMillis() - file.lastModified()
-        if (!force && age in 0 until 5.minutes.inWholeMilliseconds) {
+        if (!force && isFresh(file.lastModified(), System.currentTimeMillis())) {
             try {
                 return read(file)
             } catch (_: Exception) {

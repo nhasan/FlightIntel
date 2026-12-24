@@ -28,6 +28,7 @@ import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.WxUtils
 import com.nadmm.airports.wx.utils.isStaleObservation
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -36,24 +37,40 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.round
 
-internal data class AirportFrequency(val service: String, val frequency: String)
+internal data class AirportFrequency(
+    val service: String, val value: String, val assignments: List<RadioAssignment> = emptyList(),
+) {
+    val title = when (service) {
+        "TWR" -> "Tower"
+        "GND" -> "Ground"
+        else -> service
+    }
+}
 
 /** Show both CTAF and UNICOM, including at towered fields. */
 internal fun AirportListDataModel.overviewFrequencies() = buildList {
+    fun addService(service: String, frequency: String?) {
+        if (frequency == null) return
+        val assignments = channels?.assignments?.get(service).orEmpty()
+        val value = if (assignments.isEmpty()) frequency else "${assignments.size} freqs"
+        add(AirportFrequency(service, value, assignments))
+    }
     if (tower == "Y") {
-        channels?.tower?.let { add(AirportFrequency("TWR", it)) }
-        channels?.ground?.let { add(AirportFrequency("GND", it)) }
-        channels?.atis?.let { add(AirportFrequency("ATIS", it)) }
+        addService("TWR", channels?.tower)
+        addService("GND", channels?.ground)
+        addService("ATIS", channels?.atis)
     }
     if (ctaf.isNotBlank()) add(AirportFrequency("CTAF", ctaf))
     if (unicom.isNotBlank()) add(AirportFrequency("UNICOM", unicom))
-    if (tower != "Y") channels?.atis?.let { add(AirportFrequency("ATIS", it)) }
+    if (tower != "Y") addService("ATIS", channels?.atis)
 }
 
 private val faaDate = DateTimeFormatter.ofPattern("MM/dd/uuuu", Locale.US)
 
+private val cycleLength = Duration.ofDays(28).toMillis()
+
 internal fun airportCycleEnd(effectiveDate: String): Long? = try {
-    LocalDate.parse(effectiveDate, faaDate).plusDays(28).atTime(9, 1).toInstant(ZoneOffset.UTC).toEpochMilli()
+    LocalDate.parse(effectiveDate, faaDate).atTime(9, 1).toInstant(ZoneOffset.UTC).toEpochMilli() + cycleLength
 } catch (_: DateTimeParseException) {
     null
 }
@@ -65,6 +82,7 @@ internal data class AirportOverview(
     val runways: List<LandingArea>,
     val helipads: List<LandingArea>,
 ) {
+    val cycleStart = cycleEnd?.minus(cycleLength)
     val toolbarSubtitle = listOf(airport.code, airport.name).filter(String::isNotBlank).joinToString(" · ")
     val location = listOf(airport.location, DataUtils.decodeLandingFacilityType(airport.siteNumber))
         .filter { it.isNotBlank() && it != "Airport" }.joinToString(" · ")
