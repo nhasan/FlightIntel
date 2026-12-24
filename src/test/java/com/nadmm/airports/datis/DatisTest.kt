@@ -51,8 +51,22 @@ class DatisTest {
         assertEquals(DatisType.Combined, report.type)
         assertEquals("KILO", report.phonetic)
         assertEquals(Instant.parse("2026-12-19T18:53:00Z"), report.issued)
-        assertEquals("SFO ATIS INFORMATION K 18:53 UTC.\n  RUNWAY 28L.", report.decodedText)
+        assertEquals("SFO ATIS INFORMATION KILO 18:53 UTC.\n  RUNWAY 28L.", report.decodedText)
         assertEquals("SFO ATIS INFO K 1853Z.\n  RWY 28L.", report.text)
+    }
+
+    @Test fun theBodyUsesTheSameAlphabetAsTheHeaderAndKeepsTheRawBroadcast() {
+        for (letter in 'A'..'Z') {
+            val raw = "INFO $letter 1853Z.\nBA ADZYS IN EFCT.\nADZ YOU HAVE INFORMATION $letter."
+            val report = Datis(DatisType.Combined, letter.toString(), null, raw)
+            assertTrue(report.phonetic.isNotBlank())
+            assertEquals(
+                "INFORMATION ${report.phonetic} 18:53 UTC.\nBRAKING ACTION ADVISORIES IN EFFECT.\n" +
+                    "ADVISE YOU HAVE INFORMATION ${report.phonetic}.",
+                report.decodedText,
+            )
+            assertEquals(raw, report.text)
+        }
     }
 
     @Test fun arrivalPrecedesDepartureEvenWithMissingMetadata() {

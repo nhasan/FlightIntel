@@ -20,6 +20,7 @@
 package com.nadmm.airports.datis
 
 import com.nadmm.airports.notams.NotamPlainLanguage
+import com.nadmm.airports.utils.DataUtils
 
 /** D-ATIS combines a weather observation with runway assignments and local instructions. */
 internal object DatisPlainLanguage {
@@ -28,9 +29,13 @@ internal object DatisPlainLanguage {
         "ADV" to "ADVISE",
         "ADVS" to "ADVISE",
         "ADZ" to "ADVISE",
+        "ADZY" to "ADVISORY",
+        "ADZYS" to "ADVISORIES",
         "APCHS" to "APPROACHES",
         "ARRG" to "ARRIVING",
         "ARRS" to "ARRIVALS",
+        "BA" to "BRAKING ACTION",
+        "CIG" to "CEILING",
         "CLNC" to "CLEARANCE",
         "CLNCS" to "CLEARANCES",
         "DEPG" to "DEPARTING",
@@ -62,11 +67,15 @@ internal object DatisPlainLanguage {
 
     // SAT in "SAT ARR INFO" is San Antonio. TWY SS is not a reference to sunset.
     private val identifiers = Regex(
-        """(?m)^[ \t]*[A-Z0-9]{3,4}(?=\s+(?:(?:ARR|DEP|ARRIVAL|DEPARTURE)\s+)?(?:(?:D-)?ATIS|INFO)\b)""" +
-            """|(?<=\bTWY\s)[A-Z]{2}\b|(?<=\bTAXIWAY\s)[A-Z]{2}\b""" +
+        """(?m)^[ \t]*[A-Z0-9]{3,4}(?=\s+(?:(?:ARR|DEP|ARRIVAL|DEPARTURE)\s+)?(?:(?:D-)?ATIS|INFO(?:RMATION)?)\b)""" +
+            """|(?<=\b(?:TWY|TAXIWAY)S?)\s+[A-Z]{2}\b""" +
             """|\b[A-Z]{3}(?=\s+(?:VOR|VORTAC|NDB)\b)""",
+        RegexOption.IGNORE_CASE,
     )
-    private val time = Regex("""\b(INFO(?:RMATION)?\s+[A-Z]\s+)([01]\d|2[0-3])([0-5]\d)Z\b""")
+    private val word = Regex("""(?<![\w/])[A-Za-z]+(?![\w/])""")
+    private val time = Regex("""\b(INFO(?:RMATION)?\s+[A-Z]\s+)([01]\d|2[0-3])([0-5]\d)Z\b""", RegexOption.IGNORE_CASE)
+    private val information = Regex("""\bINFORMATION(\s+)([A-Z])(?![\w/-])""", RegexOption.IGNORE_CASE)
+    private val peakWind = Regex("""(?<![\w/])PK\s+WND(?![\w/])""", RegexOption.IGNORE_CASE)
     private val joinedRunway = Regex("""\bRWY(?=(?:0?[1-9]|[12]\d|3[0-6])[LRC]?\b)""")
     private val visual = Regex("""\bVIS(?=\s+(?:APCHS?|APPROACH(?:ES)?|RWYS?|RUNWAYS?|[0-3]?\d[LRC])\b)""")
     private val visualRunways = Regex("""\bAPCHS? IN USE VIS \d{1,2}[LRC]?(?:, VIS \d{1,2}[LRC]?)*\b""")
@@ -79,12 +88,23 @@ internal object DatisPlainLanguage {
     private val departureProcedure = Regex("""\bDP(?=\s+AND\s+(?:TRSN|TRANSITION)\b)""")
     private val sentenceBreak = Regex("""(?<=\.)[ \t]+(?=[A-Z0-9]|\.\.\.)""")
 
+    // Only normalize known contractions in mixed-case broadcasts. Leave identifiers as published.
+    private fun normalizeContractions(text: String): String {
+        if (text.none(Char::isLowerCase)) return text
+        val preserved = identifiers.findAll(text).map { it.range }.toList()
+        return word.replace(text) { match ->
+            val code = match.value.uppercase()
+            if (code in contractions && preserved.none { match.range.first in it }) code else match.value
+        }
+    }
+
     fun decode(text: String): String {
-        val timed = time.replace(text) { match ->
+        val timed = time.replace(normalizeContractions(text)) { match ->
             val [info, hour, minute] = match.destructured
             "$info$hour:$minute UTC"
         }
         val instructions = timed
+            .replace(peakWind, "PEAK WIND")
             .replace(joinedRunway, "RWY ")
             .replace(visualRunways) { it.value.replace("VIS ", "VISUAL ") }
             .replace(visual, "VISUAL")
@@ -96,7 +116,12 @@ internal object DatisPlainLanguage {
             .replace(from, "FROM")
             .replace(departureProcedure, "DEPARTURE PROCEDURE")
         val decoded = NotamPlainLanguage.decode(DatisWeather.decode(instructions), identifiers, contractions)
+        // Expand the letter after INFO has been written out and the issue time has been decoded.
+        val phonetic = information.replace(decoded) { match ->
+            val [space, letter] = match.destructured
+            "INFORMATION$space${DataUtils.getPhoneticAlphabet(letter.uppercase()).uppercase()}"
+        }
         // Radio broadcasts often arrive as one paragraph. Keep decimal points and existing line breaks intact.
-        return sentenceBreak.replace(decoded, "\n")
+        return sentenceBreak.replace(phonetic, "\n")
     }
 }
