@@ -306,6 +306,7 @@ class DatabaseManager private constructor(private val context: Context) {
 
     object Tower7 {
         const val TABLE_NAME = "tower7"
+        const val FACILITY_ID = "FACILITY_ID"
         const val SATELLITE_AIRPORT_FREQ_USE = "SATELLITE_AIRPORT_FREQ_USE"
         const val SATELLITE_AIRPORT_SITE_NUMBER = "SATELLITE_AIRPORT_SITE_NUMBER"
         const val MASTER_AIRPORT_SITE_NUMBER = "MASTER_AIRPORT_SITE_NUMBER"
@@ -471,6 +472,16 @@ class DatabaseManager private constructor(private val context: Context) {
         const val FREQ_ALTITUDE = "FREQ_ALTITUDE"
         const val FREQ_USAGE_NAME = "FREQ_USAGE_NAME"
         const val IFR_FACILITY_ID = "IFR_FACILITY_ID"
+    }
+
+    object Aff4 {
+        const val TABLE_NAME = "aff4"
+        const val ARTCC_ID = "ARTCC_ID"
+        const val SITE_LOCATION = "SITE_LOCATION"
+        const val FACILITY_TYPE = "FACILITY_TYPE"
+        const val REMARK_FREQUENCY = "REMARK_FREQUENCY"
+        const val REMARKS_ELEMENT_NO = "REMARKS_ELEMENT_NO"
+        const val REMARK_TEXT = "REMARK_TEXT"
     }
 
     object Com {

@@ -216,7 +216,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   in the header. **Charts** jumps to **Charts & publications** regardless
   of which notices or weather reports are visible. Leave individual key
   notices tappable.
-- In Communications, use the airport lists' `TowerFrequencies` rules.
+- In the Communications preview, use the airport lists' `TowerFrequencies` rules.
   Show **TWR**, **GND** and **ATIS** first at towered airports. Include
   both **CTAF** and **UNICOM** where published and put them first at
   non-towered fields. Open Communications from **All frequencies** or
@@ -270,6 +270,39 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Show distance and initial magnetic bearing from home. Apply the magnetic
   variation at each end of the trip. Show the final bearing only for a
   change of at least 10° using the shorter angle across north.
+
+## Airport communications
+
+- Keep Communications in `afd/communications/`. Open **Frequencies** from
+  **All frequencies** and **Contacts** from **Contacts**. Show pinned tabs
+  and allow swiping when both pages have content. Otherwise show the one
+  available page. Keep a scrolling airport summary, status and airport
+  data dates on each page. Shorten the title to **Comms** only when
+  screen width and font scale leave too little room. Preserve the selected
+  tab, both scroll positions and independently expanded groups on rotation
+  and return.
+- List local channels inline with TWR, GND and ATIS or D-ATIS first at
+  towered fields and CTAF and UNICOM first elsewhere. Combine shared CTAF
+  and UNICOM. Keep primary before secondary, retain channel suffixes and
+  every published assignment, and never infer a runway, sector or facility.
+  Match satellite services by site and the controller by facility ID.
+  Keep the center frequency's altitude, charted status and notes with
+  its exact facility, site, type and channel.
+- Show each season on its own row under the ATC service, with the published
+  period on the left and 24-hour times such as **07:00–22:00** on the right.
+  Preserve the published order and time basis. Keep the original text
+  when a date range, time or qualification is unclear. Show each ATIS
+  purpose and expand a standalone **24** to **24 hours**. Keep approach and
+  departure, center frequencies, emergency channels and remarks visible.
+  Start airspace and radar, additional frequencies and UHF collapsed with
+  counts. Keep UHF emergency channels with the other emergency channels.
+- Group airport contacts, ATC offices, clearance delivery and flight
+  service. Keep regional and national contacts collapsed. Distinguish
+  duty and business offices and retain all roles for shared numbers.
+  Keep clearance conditions with the applicable phone numbers. Open the
+  dialer only for an unambiguous number. Keep other entries readable.
+  Verify special service numbers against the FAA Chart Supplement and
+  honor regional and Alaska exceptions.
 
 ## Runway and helipad details
 

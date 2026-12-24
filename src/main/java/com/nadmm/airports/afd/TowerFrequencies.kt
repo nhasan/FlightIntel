@@ -47,7 +47,7 @@ internal class TowerFrequencies(private val includeAssignments: Boolean = false)
             val qualifier = usage.substringAfter(' ', "").trim()
             val note = published.substringAfter(';', "").trim()
             val purpose = listOf(qualifier, note).filter(String::isNotBlank).distinct().joinToString(" ")
-            channels[frequency] = if (purpose.isBlank()) labels else labels + purposeLabel(purpose)
+            channels[frequency] = if (purpose.isBlank()) labels else labels + frequencyPurpose(purpose)
         } else {
             channels[frequency] = labels
         }
@@ -76,21 +76,25 @@ internal class TowerFrequencies(private val includeAssignments: Boolean = false)
         val mhz = number.substringBefore('.')
         val band = if (allowNav) 108..136 else 118..136
         if (mhz.toInt() !in band) return null
-        return mhz + "." + number.substringAfter('.', "").padEnd(3, '0')
-    }
-
-    private fun purposeLabel(purpose: String) = when (purpose) {
-        "ARR", "ARRIVAL" -> "Arrival"
-        "DEP", "DEPART", "DEPARTURE" -> "Departure"
-        "ARR/DEP" -> "Arrival and departure"
-        "ARR-NE" -> "Arrival · Northeast"
-        "ARR-SW" -> "Arrival · Southwest"
-        "EAST", "WEST", "NORTH", "SOUTH", "NORTHEAST", "NORTHWEST", "SOUTHEAST", "SOUTHWEST",
-        "INNER", "OUTER", "INBOUND", "OUTBOUND", "HELICOPTERS" -> purpose.lowercase().replaceFirstChar(Char::uppercase)
-        else -> purpose
+        return formatChannel(number)
     }
 
     private companion object {
         val channel = Regex("""[0-9]{3}(?:\.[0-9]{1,3})?""")
     }
+}
+
+/** Keep the published decimal digits without rounding through a floating-point value. */
+internal fun formatChannel(number: String) =
+    number.substringBefore('.') + "." + number.substringAfter('.', "").padEnd(3, '0')
+
+internal fun frequencyPurpose(purpose: String) = when (purpose) {
+    "ARR", "ARRIVAL" -> "Arrival"
+    "DEP", "DEPART", "DEPARTURE" -> "Departure"
+    "ARR/DEP" -> "Arrival and departure"
+    "ARR-NE" -> "Arrival · Northeast"
+    "ARR-SW" -> "Arrival · Southwest"
+    "EAST", "WEST", "NORTH", "SOUTH", "NORTHEAST", "NORTHWEST", "SOUTHEAST", "SOUTHWEST",
+    "INNER", "OUTER", "INBOUND", "OUTBOUND", "HELICOPTERS" -> purpose.lowercase().replaceFirstChar(Char::uppercase)
+    else -> purpose
 }
