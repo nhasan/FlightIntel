@@ -172,6 +172,36 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   48 dp tap target without adding space between the city and distance lines.
   Offer **Undo** when removing a favorite from a list or map.
 
+## Airport Details
+
+- Keep the overview in a single scrolling page. Show the ICAO identifier
+  with FAA fallback in the list's tower color, name, location, facility
+  type for non-airports, use, tower status and operational status. Keep
+  favorite and map actions together. Bring the identifier into the pinned
+  toolbar when the header scrolls away.
+- Show elevation and TPA in feet MSL. Add the published pattern height
+  to elevation, or use 1,000 ft AGL and label the TPA estimated. Show
+  closed status and expired airport data prominently. Keep the database
+  dates in the footer and the offset from the city in Operations.
+- Keep **NOTAMs**, the conditional nearby **TFRs** count and **Charts**
+  in the header. Charts jumps to the Chart Supplement, procedures and
+  charts. Leave individual key notices tappable.
+- In Communications, use the airport lists' `TowerFrequencies` rules.
+  Show **TWR**, **GND** and **ATIS** first at towered airports. Include
+  both **CTAF** and **UNICOM** where published and put them first at
+  non-towered fields. Show **Multiple** per service. Open Communications
+  from **All frequencies** or **Contacts**. Offer **D-ATIS** here when
+  supported, using the airport record even when opened from search.
+- Group runways and helipads separately, longest first with ID as the
+  tiebreaker. Keep each row tappable. Show the oriented runway symbol,
+  ID, individual **RP** ends, dimensions, surface and condition. Only
+  show crosswinds for current directional winds at the airport's own
+  station. Include the station and observation age. Omit saved, stale
+  and invalid reports and never calculate winds for helipads.
+- Preview the three closest distinct weather stations. Only request
+  METARs for those stations here. **More** opens the complete nearby
+  list and map when there are additional stations.
+
 ## Airport and Weather search
 
 - Share the Material 3 field and recent search list in `ui/FacilitySearch.kt`.
@@ -569,7 +599,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Use the FlightIntel REST API for TFRs. The Android app requests
   `GET https://api.flightintel.com/tfrs?include=schedules` and accepts
   the original `{loaded, count, tfrs}` response when schedule data is
-  unavailable. Share the JSON cache across both TFR lists and Airport Info.
+  unavailable. Share the JSON cache across both TFR lists and Airport Details.
   Keep XML out of the new app's data path.
 - Keep plain `GET /tfrs` backward compatible, including the existing
   notice, shape and area fields, first-window dates and response order.
@@ -591,7 +621,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## TFR behavior to preserve
 
-- In Airport Info, show **View TFRs** and the count only for restrictions
+- In the Airport Details header, show **TFRs** and the count only for restrictions
   within 50 NM that are active, upcoming or have uncertain schedules.
   Use `TfrSearch` in `tfr/NearbyTfrs.kt` for both the count and the list. It
   measures distance to the nearest point of the footprint, includes airports
@@ -607,10 +637,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Pass the decoded notice to details and leave the search index out of the intent.
 - On refresh failure, keep the last readable TFRs available across screens
   and app restarts. Evaluate them at the live or preview time. Show a warning
-  with the original feed timestamp in Airport Info, both tabs and details.
+  with the original feed timestamp in Airport Details, both tabs and details.
   Preserve the file's age and retry on the next load. When a failed check
-  leaves no usable nearby matches, offer a retry in Airport Info. A successful
-  check with zero matches hides the row.
+  leaves no usable nearby matches, offer a retry in Airport Details. A successful
+  check with zero matches hides the TFR action.
 - Sort nationwide TFRs by distance to the nearest unexpired footprint,
   active first on ties and unmapped notices last. Use one device location
   fix on open and refresh with existing permissions. Keep the most recently
@@ -636,7 +666,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   new visit without one.
 - Apply the NOTAM **New** and **Modified** rules to TFR list cards and map
   popups. Store nationwide history and each airport's 50 NM history under
-  separate keys in `tfrs_seen`. Opening Airport Info only checks the count.
+  separate keys in `tfrs_seen`. Opening Airport Details only checks the count.
   Compare the published notice, including times, boundaries and altitudes,
   before applying search, filters or a time preview. Ignore clock ticks,
   distance, feed timestamps and whitespace changes. Failed refreshes must
@@ -653,7 +683,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   preview time and zone visible while scrolling, on both maps and in
   details. Keep the original feed timestamp on saved data warnings.
   Preserve the preview across refreshes and rotation. **Now** restores
-  live results without clearing filters. A new visit and Airport Info
+  live results without clearing filters. A new visit and Airport Details
   always start live. On wide screens put the time and filter rows side
   by side so the map has room for overlapping TFR cards.
 - Use `TfrCard` for both lists and map popups. Tapping a card opens details.

@@ -114,44 +114,50 @@ internal data class AirportListDataModel(
         } else null
 }
 
-/** Read the column indices once per query, then close the cursor before publishing the list. */
-internal fun Cursor.airportRows(origin: AirportOrigin? = null): List<AirportListDataModel> = use { cursor ->
-    val site = getColumnIndexOrThrow(Airports.SITE_NUMBER)
-    val icao = getColumnIndexOrThrow(Airports.ICAO_CODE)
-    val faa = getColumnIndexOrThrow(Airports.FAA_CODE)
-    val name = getColumnIndexOrThrow(Airports.FACILITY_NAME)
-    val city = getColumnIndexOrThrow(Airports.ASSOC_CITY)
-    val state = getColumnIndexOrThrow(Airports.ASSOC_STATE)
-    val use = getColumnIndexOrThrow(Airports.FACILITY_USE)
-    val tower = getColumnIndexOrThrow(Airports.TOWER_ON_SITE)
-    val lighting = getColumnIndexOrThrow(Airports.LIGHTING_SCHEDULE)
-    val status = getColumnIndexOrThrow(Airports.STATUS_CODE)
-    val elevation = getColumnIndexOrThrow(Airports.ELEVATION_MSL)
-    val ctaf = getColumnIndexOrThrow(Airports.CTAF_FREQ)
-    val unicom = getColumnIndexOrThrow(Airports.UNICOM_FREQS)
-    val fuel = getColumnIndexOrThrow(Airports.FUEL_TYPES)
-    val latitude = getColumnIndexOrThrow(Airports.REF_LATTITUDE_DEGREES)
-    val longitude = getColumnIndexOrThrow(Airports.REF_LONGITUDE_DEGREES)
-    fun text(index: Int) = cursor.getString(index).orEmpty().trim()
-    fun coordinate(index: Int) = when (cursor.getType(index)) {
+/** Read the column indices once for a list or the current Airport Details row. */
+internal class AirportRowReader(private val cursor: Cursor) {
+    private val site = cursor.getColumnIndexOrThrow(Airports.SITE_NUMBER)
+    private val icao = cursor.getColumnIndexOrThrow(Airports.ICAO_CODE)
+    private val faa = cursor.getColumnIndexOrThrow(Airports.FAA_CODE)
+    private val name = cursor.getColumnIndexOrThrow(Airports.FACILITY_NAME)
+    private val city = cursor.getColumnIndexOrThrow(Airports.ASSOC_CITY)
+    private val state = cursor.getColumnIndexOrThrow(Airports.ASSOC_STATE)
+    private val use = cursor.getColumnIndexOrThrow(Airports.FACILITY_USE)
+    private val tower = cursor.getColumnIndexOrThrow(Airports.TOWER_ON_SITE)
+    private val lighting = cursor.getColumnIndexOrThrow(Airports.LIGHTING_SCHEDULE)
+    private val status = cursor.getColumnIndexOrThrow(Airports.STATUS_CODE)
+    private val elevation = cursor.getColumnIndexOrThrow(Airports.ELEVATION_MSL)
+    private val ctaf = cursor.getColumnIndexOrThrow(Airports.CTAF_FREQ)
+    private val unicom = cursor.getColumnIndexOrThrow(Airports.UNICOM_FREQS)
+    private val fuel = cursor.getColumnIndexOrThrow(Airports.FUEL_TYPES)
+    private val latitude = cursor.getColumnIndexOrThrow(Airports.REF_LATTITUDE_DEGREES)
+    private val longitude = cursor.getColumnIndexOrThrow(Airports.REF_LONGITUDE_DEGREES)
+    private fun text(index: Int) = cursor.getString(index).orEmpty().trim()
+    private fun coordinate(index: Int) = when (cursor.getType(index)) {
         Cursor.FIELD_TYPE_FLOAT, Cursor.FIELD_TYPE_INTEGER -> cursor.getDouble(index)
         Cursor.FIELD_TYPE_STRING -> text(index).toDoubleOrNull()
         else -> null
     }
+
+    fun read(origin: AirportOrigin? = null): AirportListDataModel {
+        val lat = coordinate(latitude)?.takeIf { it in -90.0..90.0 }
+        val lon = coordinate(longitude)?.takeIf { it in -180.0..180.0 }
+        val position = if (lat != null && lon != null) origin?.measure(lat, lon) else null
+        return AirportListDataModel(
+            siteNumber = text(site), icao = text(icao).ifEmpty { null }, faa = text(faa),
+            name = text(name), city = text(city), state = text(state),
+            use = text(use), tower = text(tower), status = text(status),
+            elevation = text(elevation).toFloatOrNull(),
+            ctaf = text(ctaf), unicom = text(unicom), fuel = cursor.getString(fuel).orEmpty(),
+            distance = position?.distance, bearing = position?.bearing,
+            latitude = lat, longitude = lon, lightingSchedule = text(lighting),
+        )
+    }
+}
+
+internal fun Cursor.airportRows(origin: AirportOrigin? = null): List<AirportListDataModel> = use { cursor ->
+    val rows = AirportRowReader(cursor)
     buildList(count) {
-        while (cursor.moveToNext()) {
-            val lat = coordinate(latitude)?.takeIf { it in -90.0..90.0 }
-            val lon = coordinate(longitude)?.takeIf { it in -180.0..180.0 }
-            val position = if (lat != null && lon != null) origin?.measure(lat, lon) else null
-            add(AirportListDataModel(
-                siteNumber = text(site), icao = text(icao).ifEmpty { null }, faa = text(faa),
-                name = text(name), city = text(city), state = text(state),
-                use = text(use), tower = text(tower), status = text(status),
-                elevation = text(elevation).toFloatOrNull(),
-                ctaf = text(ctaf), unicom = text(unicom), fuel = cursor.getString(fuel).orEmpty(),
-                distance = position?.distance, bearing = position?.bearing,
-                latitude = lat, longitude = lon, lightingSchedule = text(lighting),
-            ))
-        }
+        while (cursor.moveToNext()) add(rows.read(origin))
     }
 }
