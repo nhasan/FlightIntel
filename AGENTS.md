@@ -553,6 +553,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   **Raw** toggle. Keep its selection across collapse, rotation and return
   from child screens. **Copy** and **Share** always use the original report
   with its line breaks, in either view.
+- In decoded D-ATIS, spell a standalone letter after **INFO** or
+  **INFORMATION** using the header's phonetic alphabet, including in the
+  closing acknowledgment. Decode **PK WND** as peak wind, **CIG** as
+  ceiling, **BA** as braking action and **ADZY** / **ADZYS** as advisory /
+  advisories. Preserve taxiway identifiers such as **TWY BA**.
 - Reuse reports for five minutes. Pulling down with the section open
   includes D-ATIS. Its **Refresh** and **Retry** actions check only D-ATIS.
   Replace the whole set on success, including an empty response.

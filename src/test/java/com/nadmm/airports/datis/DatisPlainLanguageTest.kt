@@ -30,13 +30,13 @@ class DatisPlainLanguageTest {
 
     @Test fun combinedReportKeepsOperationalDetailsAndExpandsWeather() {
         checkReport(
-            "SJC ATIS INFORMATION A 01:53 UTC.\nWIND CALM, VISIBILITY 10 STATUTE MILES, " +
+            "SJC ATIS INFORMATION ALPHA 01:53 UTC.\nWIND CALM, VISIBILITY 10 STATUTE MILES, " +
                 "SCATTERED CLOUDS AT 7,000 FEET, BROKEN CLOUDS AT 10,000 FEET, TEMPERATURE 11°C, " +
                 "DEW POINT 0°C, ALTIMETER 30.30 inHg (THREE ZERO THREE ZERO).\n" +
                 "RNAV Y, RNAV Z, FAIRGROUNDS VISUAL, RUNWAY 30L APPROACHES IN USE.\n" +
                 "DEPARTING RUNWAYS 30L AND 30R.\nTAXIWAY V CLOSED BETWEEN V3 AND D.\n" +
                 "GLIDE SLOPE OUT OF SERVICE, RUNWAY 12R RUNWAY ALIGNMENT INDICATOR LIGHTS OUT OF SERVICE.\n" +
-                "BIRD ACTIVITY VICINITY AIRPORT.\nCONTACT 121.7 FOR CLEARANCE DELIVERY.\n...ADVISE YOU HAVE INFORMATION A.",
+                "BIRD ACTIVITY VICINITY AIRPORT.\nCONTACT 121.7 FOR CLEARANCE DELIVERY.\n...ADVISE YOU HAVE INFORMATION ALPHA.",
             "SJC ATIS INFO A 0153Z. 00000KT 10SM SCT070 BKN100 11/00 A3030 (THREE ZERO THREE ZERO). " +
                 "RNAV Y, RNAV Z, FAIRGROUNDS VISUAL, RWY 30L APCHS IN USE. DEPG RWYS 30L AND 30R. " +
                 "TWY V CLSD BTN V3 AND D. GS OTS, RWY 12R RAIL OTS. " +
@@ -46,7 +46,7 @@ class DatisPlainLanguageTest {
 
     @Test fun distinguishesVisualApproachesFromVisibility() {
         checkReport(
-            "ATL ARRIVAL INFORMATION E 00:52 UTC.\nSIMULTANEOUS APPROACHES IN USE VISUAL 26R, " +
+            "ATL ARRIVAL INFORMATION ECHO 00:52 UTC.\nSIMULTANEOUS APPROACHES IN USE VISUAL 26R, " +
                 "VISUAL 27L, VISUAL 28.\nINNER MARKER RUNWAY 28 OUT OF SERVICE.\n" +
                 "VISIBILITY 2.\nVISUAL APPROACH RUNWAY 10.",
             "ATL ARR INFO E 0052Z. SIMUL APCHS IN USE VIS 26R, VIS 27L, VIS 28. " +
@@ -56,12 +56,42 @@ class DatisPlainLanguageTest {
 
     @Test fun separateDeparturePreservesProcedureAndTaxiwayIds() {
         checkReport(
-            "ATL DEPARTURE INFORMATION R 00:52 UTC.\nSIMULTANEOUS DEPARTURES, DEPARTING RUNWAYS 26L, 27R.\n" +
+            "ATL DEPARTURE INFORMATION ROMEO 00:52 UTC.\nSIMULTANEOUS DEPARTURES, DEPARTING RUNWAYS 26L, 27R.\n" +
                 "EXPECT RNAV OFF THE GROUND DEPARTING RUNWAY 26L.\nTAXIWAY R10 CLOSED.\n" +
                 "LAND AND HOLD SHORT OPERATIONS IN EFFECT.\nBIRD ACTIVITY VICINITY OF AIRPORT.",
             "ATL DEP INFO R 0052Z.\nSIMUL DEPS, DEPG RWYS 26L, 27R. " +
                 "XPECT RNAV OFF THE GROUND DEPTG RWY 26L. TWY R10 CLSD. LAHSO IN EFCT. BIRD ACTIVITY VC OF AP.",
         )
+    }
+
+    @Test fun peakWindCeilingAndBrakingAdvisoriesKeepThePublishedReadings() {
+        checkReport(
+            "REMARKS AO2 PEAK WIND 25026/1620 CEILING 004V010.\nBRAKING ACTION ADVISORIES IN EFFECT.\n" +
+                "BRAKING ACTION GOOD RUNWAY 04L.",
+            "RMK AO2 PK  WND 25026/1620 CIG 004V010. BA ADZYS IN EFCT. BA GOOD RWY 04L.",
+        )
+        checkReport("PEAK WIND, CEILING, BRAKING ACTION, ADVISORIES.", "pk wnd, cig, ba, adzys.")
+        checkReport("ADVISE BRAKING ACTION.\nADVISORY.", "ADZ BA. ADZY.")
+    }
+
+    @Test fun informationLettersArePhoneticOnlyWhenStandalone() {
+        checkReport(
+            "SAT ARRIVAL INFORMATION BRAVO 12:34 UTC.\nTAXIWAY B CLOSED.\nADVISE YOU HAVE INFORMATION\nBRAVO.",
+            "SAT ARR INFORMATION B 1234Z. TWY B CLSD. ADZ YOU HAVE INFO\nB.",
+        )
+        checkReport("INFORMATION KILO.", "information k.")
+        checkReport(
+            "INFORMATION ALPHA, INFORMATION FOR CO, INFORMATION R10, INFORMATION A/B, INFORMATION A-1.",
+            "INFORMATION ALPHA, INFO FOR CO, INFO R10, INFORMATION A/B, INFORMATION A-1.",
+        )
+    }
+
+    @Test fun identifiersAndPartialCodesStayIntact() {
+        checkReport(
+            "TAXIWAY BA CLOSED.\nTAXIWAY BA, CIG VOR, PK WND2, PK, WND, BA2, CIGS, ADZYS1.",
+            "TWY BA CLSD. TAXIWAY BA, CIG VOR, PK WND2, PK, WND, BA2, CIGS, ADZYS1.",
+        )
+        checkReport("TAXIWAY  BA, TAXIWAYS\nBA, Taxiway Ba, Cig VOR.", "TWY  BA, TWYS\nBA, Taxiway Ba, Cig VOR.")
     }
 
     @Test fun gustsVariableDirectionMixedMilesAndBelowFreezing() {
@@ -105,7 +135,7 @@ class DatisPlainLanguageTest {
 
     @Test fun identifiersTimesAndRunwayPairsSurviveWithoutWeatherContext() {
         checkReport(
-            "SAT ARRIVAL ATIS INFORMATION Z 23:59 UTC.\n  RUNWAY 04/22 CLOSED.\n" +
+            "SAT ARRIVAL ATIS INFORMATION ZULU 23:59 UTC.\n  RUNWAY 04/22 CLOSED.\n" +
                 "TAXIWAY SS AND TAXIWAY NE.\nSAT VOR.\n11/02 22/19 A3030.\n5/5/5.\n" +
                 "R22/1200FT.\nCONTACT GROUND 121.75.\nILS RUNWAY 31L.\n2026-AGL-12377-NRA.",
             "SAT ARR ATIS INFO Z 2359Z.\n  RWY 04/22 CLSD. " +
@@ -116,7 +146,7 @@ class DatisPlainLanguageTest {
 
     @Test fun malformedOrUnrecognizedCodesRemainReadableInPlace() {
         checkReport(
-            "SUN ATIS INFORMATION M 2561Z.\n99922KT 1/0SM OVC/// 01/ A29XX.\n" +
+            "SUN ATIS INFORMATION MIKE 2561Z.\n99922KT 1/0SM OVC/// 01/ A29XX.\n" +
                 "VISIBILITY 10 STATUTE MILES, LIGHT RAIN XYZRA BKN120X.\n04/22 A1234.\nNOTX RWYS3",
             "SUN ATIS INFO M 2561Z. 99922KT 1/0SM OVC/// 01/ A29XX. " +
                 "10SM -RA XYZRA BKN120X. 04/22 A1234. NOTX RWYS3",
@@ -126,5 +156,7 @@ class DatisPlainLanguageTest {
     @Test fun datisExtensionsDoNotChangeNotamMeanings() {
         assertEquals("SATURDAY VISIBILITY 26R INFORMATION", NotamPlainLanguage.decode("SAT VIS 26R INFORMATION"))
         assertEquals("SIMUL DEPG RUNWAY 12", NotamPlainLanguage.decode("SIMUL DEPG RWY 12"))
+        val raw = "PK WND CIG BA ADZYS INFORMATION A"
+        assertEquals(raw, NotamPlainLanguage.decode(raw))
     }
 }
