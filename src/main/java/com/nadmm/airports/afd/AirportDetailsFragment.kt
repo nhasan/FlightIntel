@@ -51,6 +51,7 @@ import com.nadmm.airports.aeronav.AeroNavService
 import com.nadmm.airports.aeronav.ClassBService
 import com.nadmm.airports.aeronav.DafdService
 import com.nadmm.airports.aeronav.DtppActivity
+import com.nadmm.airports.afd.communications.CommunicationsFragment
 import com.nadmm.airports.afd.runway.RunwaysFragment
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_DAFD
@@ -184,7 +185,13 @@ class AirportDetailsFragment : FragmentBase() {
                 }
             },
             open = { open(it, data) },
-            communications = { activityBase.replaceFragment(CommunicationsFragment::class.java, arguments, true) },
+            communications = {
+                val args = Bundle().apply {
+                    putString(Airports.SITE_NUMBER, site)
+                    putBoolean(CommunicationsFragment.START_CONTACTS, data.overview.frequencies.isEmpty())
+                }
+                activityBase.replaceFragment(CommunicationsFragment::class.java, args, true)
+            },
             toggleDatis = model::toggleDatis,
             runway = { id ->
                 val args = Bundle().apply {

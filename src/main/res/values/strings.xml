@@ -51,7 +51,6 @@
     <string name="scratchpad_clear">Clear</string>
     <string name="scratchpad_share">Share</string>
     <string name="scratchpad_template">Template</string>
-    <string name="airport_communications">Airport Communications</string>
     <string name="airport_services">Airport Services</string>
     <string name="weather_stations">Weather stations</string>
     <string name="airport_owner">Ownership and Contact</string>
@@ -60,10 +59,6 @@
     <string name="nearby_facilities">Nearby facilities</string>
     <string name="home_airport">Home airport</string>
     <string name="airport_attendance">Airport Attendance</string>
-    <string name="atc_communications">ATC Communications</string>
-    <string name="atc_hours">ATC Hours</string>
-    <string name="atc_phones">ATC Phone Numbers</string>
-    <string name="apt_phones">Airport Phone Numbers</string>
     <string name="runways">Runways</string>
     <string name="helipads">Helipads</string>
     <string name="navaid_details">Navaid Details</string>

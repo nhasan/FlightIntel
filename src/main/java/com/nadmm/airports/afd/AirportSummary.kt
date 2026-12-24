@@ -72,24 +72,29 @@ internal fun AirportSummaryCard(airport: AirportListDataModel, content: @Composa
     }
 }
 
+/** Read just the summary without loading the parent screen's runways or weather stations. */
+internal fun Cursor.airportSummary(): AirportOverview {
+    fun text(column: String) = getString(getColumnIndexOrThrow(column)).orEmpty().trim()
+    val airport = AirportRowReader(this).read().copy(
+        state = text(States.STATE_NAME).ifBlank { text(Airports.ASSOC_COUNTY) },
+    )
+    return AirportOverview(
+        airport, text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
+        airportCycleEnd(text(Airports.EFFECTIVE_DATE)), emptyList(), emptyList(),
+    )
+}
+
 /** The remaining view-based airport pages share the same summary as the Compose detail screens. */
 internal fun FragmentBase.showAirportTitle(
     row: Cursor, host: ComposeView = requireView().findViewById(R.id.airport_title_layout),
 ) {
-    // Copy the published fields before the caller closes the cursor.
     fun text(column: String) = row.getString(row.getColumnIndexOrThrow(column)).orEmpty().trim()
-    val airport = AirportRowReader(row).read().copy(
-        state = text(States.STATE_NAME).ifBlank { text(Airports.ASSOC_COUNTY) },
-    )
-    val overview = AirportOverview(
-        airport, text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
-        airportCycleEnd(text(Airports.EFFECTIVE_DATE)), emptyList(), emptyList(),
-    )
+    val overview = row.airportSummary()
     val lines = overview.summaryLines(
         text(Airports.DISTANCE_FROM_CITY_NM).toFloatOrNull(), text(Airports.DIRECTION_FROM_CITY),
     )
     composeView(host) {
-        AirportSummaryCard(airport) {
+        AirportSummaryCard(overview.airport) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -116,8 +121,12 @@ internal fun AirportOverview.summaryLines(distance: Float?, direction: String) =
         direction.isBlank() -> "$status · $offset from city center"
         else -> "$status · $offset $direction of city center"
     })
-    if (elevation != null && pattern != null) {
-        val estimate = if (estimated) " (est.)" else ""
-        add("Elevation $elevation · TPA $pattern$estimate")
-    }
+    altitudeSummary?.let(::add)
 }
+
+internal val AirportOverview.altitudeSummary: String?
+    get() {
+        if (elevation == null || pattern == null) return null
+        val estimate = if (estimated) " (est.)" else ""
+        return "Elevation $elevation · TPA $pattern$estimate"
+    }
