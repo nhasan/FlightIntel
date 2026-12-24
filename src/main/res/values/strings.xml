@@ -53,7 +53,7 @@
     <string name="scratchpad_template">Template</string>
     <string name="airport_communications">Airport Communications</string>
     <string name="airport_services">Airport Services</string>
-    <string name="weather_stations">Weather Stations</string>
+    <string name="weather_stations">Weather stations</string>
     <string name="airport_owner">Ownership and Contact</string>
     <string name="airport_manager">Airport Manager</string>
     <string name="remarks">Remarks</string>
@@ -105,7 +105,7 @@
     <string name="database_storage_retry">FlightIntel can’t access the folder for downloaded databases. Check that device storage is available, then try again.</string>
     <string name="try_again">Try again</string>
     <string name="charts_download">Charts Download</string>
-    <string name="airport_info">Airport Info</string>
+    <string name="key_notams">Key NOTAMs</string>
     <string name="tfr_text">TFR Text</string>
     <string name="tfr_details">TFR Details</string>
     <string name="tfr_cached_warning">Couldn\'t refresh. Data from %1$s</string>

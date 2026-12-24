@@ -20,8 +20,10 @@
 package com.nadmm.airports.afd
 
 import com.nadmm.airports.utils.DataUtils
+import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.StationReport
 import java.time.Instant
 import kotlin.time.Duration.Companion.hours
 import org.junit.Assert.assertEquals
@@ -55,6 +57,12 @@ class AirportOverviewTest {
         assertEquals("KSJC", overview(field.copy(icao = null, faa = "SJC")).datis)
         assertEquals("890 ft MSL", published.pattern)
         assertFalse(published.estimated)
+    }
+
+    @Test fun scrolledToolbarShowsIdentifierAndNameWithFaaFallback() {
+        assertEquals("KPAO · Palo Alto", overview().toolbarSubtitle)
+        assertEquals("4CA3 · Hospital", overview(field.copy(icao = null, faa = "4CA3", name = "Hospital")).toolbarSubtitle)
+        assertEquals("KPAO", overview(field.copy(name = "")).toolbarSubtitle)
     }
 
     @Test fun heliportAndClosedFieldKeepTheirIdentityWithoutInventingData() {
@@ -158,5 +166,33 @@ class AirportOverviewTest {
         assertNull(metar.copy(isValid = false).runwayWind("KPAO", -13f))
         assertNull(metar.copy(windDirDegrees = 0).runwayWind("KPAO", -13f))
         assertNull(metar.copy(windSpeedKnots = 0).runwayWind("KPAO", -13f))
+    }
+
+    @Test fun airportPreviewKeepsRadioAndCardinalDirectionWithoutTheCourse() {
+        val station = WeatherStation(
+            "KSQL", "San Carlos", "", "AWOS-3P", 3, "119.275 · 124.025", "123-555-1111", 0f,
+            distance = 7.1f, bearing = 283f,
+        )
+        fun WeatherStation.subtitle() = airportSubtitle("KPAO").replace('\u00a0', ' ')
+        assertEquals("AWOS-3P · 7.1 NM WNW · 119.275 · 124.025", station.subtitle())
+        assertEquals("AWOS-3P · On-site", station.copy(id = "KPAO", frequency = "").subtitle())
+        assertEquals("On-site", station.copy(distance = 0f, sensor = "", frequency = "").subtitle())
+        assertEquals("AWOS-3P", station.copy(bearing = null, frequency = "").subtitle())
+    }
+
+    @Test fun savedMissingStaleAndFutureReportsCannotSupplyCrosswinds() {
+        val now = 10.hours.inWholeMilliseconds
+        val metar = Metar(
+            stationId = "KPAO", isValid = true, observationTime = now, windDirDegrees = 148, windSpeedKnots = 10,
+        )
+        val live = StationReport(metar, ReportStatus.AVAILABLE)
+        assertEquals("Rwy 09 · 7 kt right crosswind", live.runwayWind("KPAO", -13f, now)?.summary(runway))
+        for (status in listOf(ReportStatus.NOT_FETCHED, ReportStatus.FAILED, ReportStatus.UNAVAILABLE)) {
+            assertNull(live.copy(status = status).runwayWind("KPAO", -13f, now))
+        }
+        assertNull(live.copy(metar = null).runwayWind("KPAO", -13f, now))
+        assertNull(live.runwayWind("KSQL", -13f, now))
+        assertNull(live.runwayWind("KPAO", -13f, now - 1))
+        assertNull(live.runwayWind("KPAO", -13f, now + 3.hours.inWholeMilliseconds + 1))
     }
 }

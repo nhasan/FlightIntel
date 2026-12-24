@@ -21,6 +21,7 @@ package com.nadmm.airports.afd
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.MotionEvent
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +42,7 @@ class AirportActivity : FragmentActivityBase(R.layout.activity_airport) {
     private var heading by mutableStateOf("Airport Details")
     private var subtitle by mutableStateOf<String?>(null)
     private var showRefresh by mutableStateOf(false)
+    private var startedBelowTop = false
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +63,15 @@ class AirportActivity : FragmentActivityBase(R.layout.activity_airport) {
         }
         addFragment(AirportDetailsFragment::class.java, intent.extras)
     }
+
+    // A long swipe back to the top can leave unconsumed scroll for the refresh layout.
+    // Only a new pull from the top should request another round of downloads.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) startedBelowTop = super.canSwipeRefreshChildScrollUp()
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun canSwipeRefreshChildScrollUp() = startedBelowTop || super.canSwipeRefreshChildScrollUp()
 
     override fun onFragmentStarted(fragment: FragmentBase) {
         super.onFragmentStarted(fragment)

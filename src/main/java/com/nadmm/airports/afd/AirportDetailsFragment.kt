@@ -28,7 +28,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.compose.runtime.getValue
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
@@ -56,13 +55,7 @@ import com.nadmm.airports.databinding.AirportDetailViewBinding
 import com.nadmm.airports.datis.DatisFragment
 import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.notams.AirportNotamActivity
-import com.nadmm.airports.notams.NotamDisplay
-import com.nadmm.airports.notams.NotamItem
-import com.nadmm.airports.notams.NotamPlainLanguage
-import com.nadmm.airports.notams.NotamRepository
-import com.nadmm.airports.notams.NotamResult
 import com.nadmm.airports.tfr.TfrListActivity
-import com.nadmm.airports.tfr.TfrSearch
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.ClassBUtils
 import com.nadmm.airports.utils.CoroutineIntentService
@@ -76,15 +69,7 @@ import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.wx.NearbyWxActivity
 import com.nadmm.airports.wx.NoaaService
-import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.WxDetailActivity
-import com.nadmm.airports.wx.metar.Metar
-import com.nadmm.airports.wx.metar.MetarService
-import com.nadmm.airports.wx.utils.WxUtils
-import java.time.DateTimeException
-import java.time.Instant
-import java.time.ZoneId
-import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -94,12 +79,8 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** About how long a key NOTAM is shown on an airport's screen, in characters */
-private const val KEY_NOTAM_CHARS = 70
-
 class AirportDetailsFragment : FragmentBase() {
     private val model: AirportDetailsViewModel by viewModels()
-    private val weatherRows = mutableMapOf<String, View>()
     private lateinit var mLocation: Location
     private var mDeclination = 0f
     private lateinit var mIcaoCode: String
@@ -145,16 +126,6 @@ class AirportDetailsFragment : FragmentBase() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { model.messages.collect { UiUtils.showToast(requireContext(), it) } }
                 launch {
-                    CoroutineIntentService.Events.events.filterIsInstance<NoaaService.Result>().collect { result ->
-                        if (result.action != NoaaService.ACTION_GET_METAR) return@collect
-                        val metar = result.result as? Metar ?: return@collect
-                        if (metar.stationId !in weatherRows) return@collect
-                        model.updateWind(metar, mIcaoCode, mDeclination)
-                        if (metar.isValid) showWxInfo(metar)
-                        isRefreshing = false
-                    }
-                }
-                launch {
                     CoroutineIntentService.Events.events.filterIsInstance<DafdService.Result>()
                         .filter { it.action == AeroNavService.ACTION_GET_AFD && it.path.isNotEmpty() }
                         .collect { SystemUtils.startPDFViewer(requireContext(), it.path) }
@@ -170,17 +141,20 @@ class AirportDetailsFragment : FragmentBase() {
     }
 
     override fun onDestroyView() {
-        weatherRows.clear()
         _binding = null
         super.onDestroyView()
     }
 
     override fun isRefreshable() = true
 
+    override fun canSwipeRefreshChildScrollUp() = _binding?.root?.canScrollVertically(-1) == true
+
     override fun requestDataRefresh() {
-        model.refreshTfrs()
-        if (weatherRows.isEmpty()) isRefreshing = false else requestMetars(true)
+        model.refresh(savedWeatherOnly())
+        if (!model.refreshing.value) isRefreshing = false
     }
+
+    private fun savedWeatherOnly() = !NetworkUtils.canDownloadData(activityBase)
 
     private fun getAfdPage(afdCycle: String, pdfName: String) {
         val service = Intent(activity, DafdService::class.java)
@@ -203,16 +177,16 @@ class AirportDetailsFragment : FragmentBase() {
         mDeclination = data.declination
         mIcaoCode = data.overview.stationId
         activityBase.showFaddsEffectiveDate(apt)
-        showOverview(data.overview)
-        showKeyNotams(apt)
-        val search = TfrSearch(mLocation.latitude, mLocation.longitude)
+        showOverview(data)
         viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watchTfrs(search) }
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                model.start(data, activityBase.prefShowLocalTime, savedWeatherOnly())
+                model.refreshing.collect { isRefreshing = it }
+            }
         }
         binding.detailRemarksLabel.isVisible = data.remarks.isNotEmpty()
         binding.detailRemarksLayout.isVisible = data.remarks.isNotEmpty()
         data.remarks.forEach { addBulletedRow(binding.detailRemarksLayout, it) }
-        showAwosDetails(data.weather, airport)
         showHomeDistance(data.home)
         showNearbyFacilities(airport)
         showCharts(apt, data.classBAirports)
@@ -220,14 +194,11 @@ class AirportDetailsFragment : FragmentBase() {
         showAeroNavDetails(data)
         showServicesDetails(apt)
         showOtherDetails()
-        requestMetars(false)
         setFragmentContentShown(true)
     }
 
-    private fun notamsIntent() = Intent(requireContext(), AirportNotamActivity::class.java)
-        .putExtra(Airports.SITE_NUMBER, mSiteNumber)
-
-    private fun showOverview(overview: AirportOverview) {
+    private fun showOverview(data: AirportDetailsData) {
+        val overview = data.overview
         val airport = overview.airport
         val scroll = binding.root
         val actions = AirportOverviewActions(
@@ -239,9 +210,33 @@ class AirportDetailsFragment : FragmentBase() {
                     UiUtils.showToast(requireContext(), "No map app available.")
                 }
             },
-            notams = { startActivity(notamsIntent()) },
+            notams = {
+                startActivity(Intent(requireContext(), AirportNotamActivity::class.java)
+                    .putExtra(Airports.SITE_NUMBER, mSiteNumber))
+            },
             tfrs = { startActivity(TfrListActivity.nearAirport(requireContext(), airport.code, mLocation)) },
-            retryTfrs = model::refreshTfrs,
+            retry = { model.refresh(savedWeatherOnly(), it) },
+            station = { id ->
+                startActivity(Intent(requireContext(), WxDetailActivity::class.java).apply {
+                    putExtra(NoaaService.STATION_ID, id)
+                    putExtra(Airports.SITE_NUMBER, mSiteNumber)
+                })
+            },
+            nearbyWeather = {
+                startActivity(Intent(requireContext(), NearbyWxActivity::class.java).apply {
+                    putExtra(LocationColumns.LOCATION, mLocation)
+                    putExtra(LocationColumns.RADIUS, mRadius)
+                    putExtra(Airports.ICAO_CODE, airport.icao)
+                    putExtra(Airports.FAA_CODE, airport.faa)
+                })
+            },
+            dial = { phone ->
+                try {
+                    startActivity(Intent(Intent.ACTION_DIAL, "tel:${DataUtils.decodePhoneNumber(phone)}".toUri()))
+                } catch (_: ActivityNotFoundException) {
+                    UiUtils.showToast(requireContext(), "No phone app available.")
+                }
+            },
             charts = {
                 // Include the Chart Supplement and procedures immediately above the VFR and IFR charts.
                 val target = binding.detailAeronavLabel
@@ -265,65 +260,29 @@ class AirportDetailsFragment : FragmentBase() {
         )
         var headerHeight = 0
         var pinned = false
-        fun updateTitle() {
+        fun updateSubtitle() {
             val pastHeader = headerHeight > 0 && scroll.scrollY >= headerHeight
             if (pinned == pastHeader || !isResumed) return
             pinned = pastHeader
-            setActionBarTitle(if (pinned) "Airport Details · ${airport.code}" else "Airport Details", "")
+            setActionBarSubtitle(if (pinned) overview.toolbarSubtitle else "")
         }
-        scroll.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> updateTitle() })
+        scroll.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> updateSubtitle() })
         binding.detailOverview.addView(composeView {
             val favoriteIds by model.favoriteIds.collectAsStateWithLifecycle(emptySet())
             val tfrs by model.tfrs.collectAsStateWithLifecycle()
-            val wind by model.wind.collectAsStateWithLifecycle()
+            val notams by model.notams.collectAsStateWithLifecycle()
+            val weather by model.weather.collectAsStateWithLifecycle()
+            val refreshing by model.refreshing.collectAsStateWithLifecycle()
             val warning = tfrs?.cachedAt?.let {
                 getString(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activityBase, it))
             }
-            AirportOverviewContent(overview, mSiteNumber in favoriteIds, tfrs, warning, wind, actions) {
+            AirportOverviewContent(
+                data, mSiteNumber in favoriteIds, tfrs, warning, notams, weather, refreshing, actions,
+            ) {
                 headerHeight = it
-                updateTitle()
+                updateSubtitle()
             }
         })
-    }
-
-    private fun showAwosDetails(weather: AirportWeather, airport: AirportListDataModel) {
-        val layout = binding.detailAwosLayout
-        for (station in weather.preview) {
-            val row = addClickableRow(
-                layout, listOf(station.id, station.name).filter(String::isNotBlank).joinToString(" - "),
-                station.frequency, stationLocation(station), station.phone,
-                Runnable {
-                    cacheMetars()
-                    startActivity(Intent(activity, WxDetailActivity::class.java).apply {
-                        putExtra(NoaaService.STATION_ID, station.id)
-                        putExtra(Airports.SITE_NUMBER, mSiteNumber)
-                    })
-                },
-            )
-            if (station.phone.isNotBlank()) makeClickToCall(row.findViewById(R.id.item_extra_value))
-            weatherRows[station.id] = row
-        }
-        if (weather.hasMore) {
-            val intent = Intent(activity, NearbyWxActivity::class.java).apply {
-                putExtra(LocationColumns.LOCATION, mLocation)
-                putExtra(LocationColumns.RADIUS, mRadius)
-                putExtra(Airports.ICAO_CODE, airport.icao)
-                putExtra(Airports.FAA_CODE, airport.faa)
-            }
-            addClickableRow(layout, "More...", intent)
-        } else if (weather.preview.isEmpty()) {
-            addRow(layout, "No Wx stations found nearby.")
-        }
-    }
-
-    private fun stationLocation(station: WeatherStation): String {
-        val where = when {
-            station.id == mIcaoCode || station.distance == 0f -> "On-site"
-            station.distance != null && station.bearing != null ->
-                FormatUtils.formatNauticalMiles(station.distance) + " " + GeoUtils.getCardinalDirection(station.bearing)
-            else -> return station.sensor
-        }
-        return listOf(station.sensor, where).filter(String::isNotBlank).joinToString(", ")
     }
 
     private fun showHomeDistance(home: AirportHome?) {
@@ -381,44 +340,6 @@ class AirportDetailsFragment : FragmentBase() {
         obstacles.putExtra(NearbyObstaclesActivity.EXTRA_PLACE_NAME,
             if (name.isBlank()) airport.code else "${airport.code} - $name")
         addClickableRow(layout, "Obstacles", obstacles)
-    }
-
-    /**
-     * The NOTAMs that matter most here, such as a runway closed or an ILS
-     * out of service, added to Airport Info once they're in; nothing when
-     * there are none, or they can't be had.
-     */
-    private fun showKeyNotams(apt: Cursor) {
-        val faaCode = apt.getString(apt.getColumnIndexOrThrow(Airports.FAA_CODE)) ?: return
-        val zone = if (activityBase.prefShowLocalTime) {
-            apt.getString(apt.getColumnIndexOrThrow(Airports.TIMEZONE_ID))?.takeIf { it.isNotBlank() }
-                ?.let { try { ZoneId.of(it) } catch (_: DateTimeException) { null } } ?: ZoneId.systemDefault()
-        } else null
-        val repository = NotamRepository(requireContext())
-        viewLifecycleOwner.lifecycleScope.launch {
-            val result = repository.load(faaCode, force = false) as? NotamResult.Loaded ?: return@launch
-            val now = Instant.now()
-            val items = result.notams.map { NotamItem.from(it, faaCode) }
-            val key = NotamDisplay.keyNotams(items, now)
-            if (key.isEmpty()) return@launch
-            binding.detailAirportInfoLabel.isVisible = true
-            binding.detailAirportInfoLayout.isVisible = true
-            val intent = notamsIntent()
-            for (item in key) {
-                val text = NotamDisplay.keyText(item) ?: NotamPlainLanguage.decode(item.text)
-                addClickableTwoLineRow(
-                    binding.detailAirportInfoLayout, shorten(text), NotamDisplay.keyStatus(item, zone, now), intent,
-                )
-            }
-        }
-    }
-
-    /** [text] on one line, cut at a word to about [KEY_NOTAM_CHARS] */
-    private fun shorten(text: String): String {
-        val line = text.replace(Regex("\\s+"), " ").trim()
-        if (line.length <= KEY_NOTAM_CHARS) return line
-        val cut = line.lastIndexOf(' ', KEY_NOTAM_CHARS).takeIf { it > KEY_NOTAM_CHARS / 2 } ?: KEY_NOTAM_CHARS
-        return line.take(cut).trimEnd(',', '.', ';') + "…"
     }
 
     private fun showCharts(apt: Cursor, classBAirports: List<String>) {
@@ -572,98 +493,5 @@ class AirportDetailsFragment : FragmentBase() {
         addClickableRow(layout, "Additional remarks", RemarksFragment::class.java, arguments)
         addClickableRow(layout, "Attendance", AttendanceFragment::class.java, arguments)
         addClickableRow(layout, "Sunrise and sunset", AlmanacFragment::class.java, arguments)
-    }
-
-    private fun cacheMetars() {
-        requestMetars(NoaaService.ACTION_CACHE_METAR)
-    }
-
-    private fun requestMetars(force: Boolean) {
-        val cacheOnly = !NetworkUtils.canDownloadData(activityBase)
-        requestMetars(NoaaService.ACTION_GET_METAR, force, cacheOnly)
-    }
-
-    private fun requestMetars(action: String, force: Boolean = false, cacheOnly: Boolean = false) {
-        if (weatherRows.isEmpty()) return
-        activity?.let {
-            val stationIds = ArrayList(weatherRows.keys)
-            val service = Intent(activity, MetarService::class.java)
-            service.action = action
-            service.putExtra(NoaaService.STATION_IDS, stationIds)
-            service.putExtra(NoaaService.TYPE, NoaaService.TYPE_TEXT)
-            if (force) {
-                service.putExtra(NoaaService.FORCE_REFRESH, true)
-            } else if (cacheOnly) {
-                service.putExtra(NoaaService.CACHE_ONLY, true)
-            }
-            ServiceStarter.start(it, service)
-        }
-    }
-
-    private fun showWxInfo(metar: Metar) {
-        val row = weatherRows[metar.stationId] ?: return
-        var tv = row.findViewById<TextView>(R.id.item_label)
-        WxUtils.setColorizedWxDrawable(tv, metar, mDeclination)
-        tv = row.findViewById(R.id.item_extra_label2)
-        tv.visibility = View.VISIBLE
-
-        val info = StringBuilder()
-        info.append(metar.flightCategory)
-
-        if (metar.wxList.isNotEmpty()) {
-            for (wx in metar.wxList) {
-                if (wx.symbol != "NSW") {
-                    info.append(", ")
-                    info.append(wx.toString().lowercase(Locale.US))
-                }
-            }
-        }
-
-        if (metar.visibilitySM < java.lang.Float.MAX_VALUE) {
-            info.append(", ")
-            info.append(FormatUtils.formatStatuteMiles(metar.visibilitySM))
-        }
-
-        if (metar.windSpeedKnots < Integer.MAX_VALUE) {
-            if (metar.windSpeedKnots == 0) {
-                info.append(", winds calm")
-            } else {
-                info.append(", ${metar.windSpeedKnots} knots")
-                when (metar.windDirDegrees) {
-                    0 -> info.append(" variable")
-                    in 1..360 -> info.append(" ").append(
-                        GeoUtils.getCardinalDirection(metar.windDirDegrees.toFloat())
-                    )
-                }
-                if (metar.windGustKnots < Integer.MAX_VALUE) {
-                    info.append(" gusting")
-                }
-            }
-        }
-
-        info.append(", ")
-        var sky = WxUtils.getCeiling(metar.skyConditions)
-        var skyCover = sky.skyCover
-        if (skyCover == "OVX") {
-            info.append("Ceiling indefinite")
-        } else if (skyCover != "NSC") {
-            val ceiling = sky.cloudBaseAGL
-            info.append("Ceiling ")
-            info.append(FormatUtils.formatFeet(ceiling.toFloat()))
-        } else {
-            if (metar.skyConditions.isNotEmpty()) {
-                sky = metar.skyConditions[0]
-                skyCover = sky.skyCover
-                if (skyCover == "CLR" || skyCover == "SKC") {
-                    info.append("Sky clear")
-                } else if (skyCover != "SKM") {
-                    info.append(skyCover)
-                    info.append(" ")
-                    info.append(FormatUtils.formatFeet(sky.cloudBaseAGL.toFloat()))
-                }
-            }
-        }
-
-        tv.text = info.toString()
     }
 }

@@ -18,10 +18,8 @@
  */
 package com.nadmm.airports.wx.utils
 
-import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.Drawable
 import android.widget.TextView
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
@@ -135,36 +133,6 @@ object WxUtils {
             rotation = if (wind) GeoUtils.applyDeclination(metar.windDirDegrees, declination).toFloat() else 0f,
             tint = getFlightCategoryColor(metar.flightCategory),
         )
-    }
-
-    private fun StationSymbol.drawable(context: Context): Drawable? {
-        val cover = AppCompatResources.getDrawable(context, sky) ?: return null
-        val wind = barb?.let { AppCompatResources.getDrawable(context, it) }?.let { UiUtils.rotateDrawable(it, rotation) }
-        // A rotated drawable forwards color filters to its child. Tint only this row's finished
-        // bitmap so a station using the same wind barb cannot change either half of the symbol.
-        return UiUtils.combineDrawables(context, cover, wind, 4).apply { setTint(tint) }
-    }
-
-    @JvmStatic
-    fun getErrorDrawable(context: Context): Drawable? {
-        val resid = R.drawable.ic_outline_error_outline_24
-        val key = resid.toString()
-        var d = UiUtils.getDrawableFromCache(key)
-        if (d == null) {
-            d = AppCompatResources.getDrawable(context, resid)
-            UiUtils.putDrawableIntoCache(key, d)
-        }
-        return d
-    }
-
-    @JvmStatic
-    fun setColorizedWxDrawable(tv: TextView, metar: Metar?, declination: Float) {
-        val drawable = when {
-            metar == null -> null
-            !metar.isValid -> getErrorDrawable(tv.context)
-            else -> stationSymbol(metar, declination).drawable(tv.context)
-        }
-        UiUtils.setTextViewDrawable(tv, drawable)
     }
 
     fun isWindAvailable(metar: Metar): Boolean {

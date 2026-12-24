@@ -144,6 +144,16 @@ class MetarRepositoryTest {
         assertEquals(22, result.values.count { it.status == ReportStatus.AVAILABLE })
     }
 
+    @Test fun reReadingAYoungCacheFileAfterAFailedPullKeepsTheReportSaved() {
+        val saved = StationReport(old, ReportStatus.FAILED)
+        val cached = StationReport(old, ReportStatus.AVAILABLE)
+        val first = mapOf("KAAA" to saved)
+        val reopened = first.withReports(mapOf("KAAA" to cached))
+        assertEquals(first, reopened)
+        val fresh = cached.copy(metar = old.copy(fetchTime = clock + 120_000))
+        assertEquals(fresh, reopened.withReports(mapOf("KAAA" to fresh))["KAAA"])
+    }
+
     @Test fun cachedReportsStayWithTheirStationAfterOutOfOrderResults() {
         val latest = StationReport(newer, ReportStatus.AVAILABLE)
         val first = mapOf("KAAA" to latest)

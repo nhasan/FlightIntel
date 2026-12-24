@@ -40,6 +40,8 @@ import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.utils.NearbyWxCursor
 import com.nadmm.airports.wx.utils.weatherStations
+import java.time.DateTimeException
+import java.time.ZoneId
 
 internal data class AirportHome(val site: String, val latitude: Double, val longitude: Double)
 internal data class AirportAirspace(val types: String, val hours: String)
@@ -54,6 +56,7 @@ internal class AirportDetailsData(
     val overview: AirportOverview,
     val location: Location,
     val declination: Float,
+    val zone: ZoneId?,
     val weather: AirportWeather,
     val remarks: List<String>,
     val home: AirportHome?,
@@ -90,7 +93,12 @@ internal fun SQLiteDatabase.airportDetails(
     val selection = " AND ${Airports.FAA_CODE} IN (${ClassBUtils.classBFacilityList})"
     return AirportDetailsData(
         overview, location, declination,
-        weather = AirportWeather(NearbyWxCursor(this, location, radius).weatherStations()),
+        zone = try {
+            ZoneId.of(row.text(Airports.TIMEZONE_ID))
+        } catch (_: DateTimeException) {
+            null
+        },
+        weather = AirportWeather(NearbyWxCursor(this, location, radius).weatherStations(includeAlternate = true)),
         remarks = airportRemarks(site, faa),
         home = if (home.isBlank()) null else query(
             Airports.TABLE_NAME,

@@ -55,11 +55,6 @@ internal object TfrRepository {
             }
         }
     }
-
-    suspend fun nearby(context: Context, search: TfrSearch, force: Boolean = false): NearbyTfrSummary {
-        val feed = load(context, force) ?: return NearbyTfrSummary(count = null)
-        return withContext(Dispatchers.Default) { feed.nearby(search) }
-    }
 }
 
 /** Access is serialized by the repository. Never change the saved file's age on failure. */

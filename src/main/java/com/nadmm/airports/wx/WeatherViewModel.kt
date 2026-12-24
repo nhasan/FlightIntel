@@ -148,7 +148,16 @@ internal class WeatherPage(
 
 /** Keep a last good in-memory report even if its file was unavailable or an older request finished late. */
 internal fun Map<String, StationReport>.withReports(latest: Map<String, StationReport>) = this +
-    latest.mapValues { [id, incoming] -> incoming.keepingNewer(get(id)?.metar) }
+    latest.mapValues { [id, incoming] ->
+        val previous = get(id)
+        val report = incoming.keepingNewer(previous?.metar)
+        // A failed pull can leave a file younger than 30 minutes. Keep its saved label on return
+        // until a subsequent download confirms the observation, including for runway winds.
+        if (previous?.saved == true && report.status == ReportStatus.AVAILABLE &&
+            report.metar?.fetchTime == previous.metar?.fetchTime &&
+            report.metar?.observationTime == previous.metar?.observationTime
+        ) previous else report
+    }
 
 internal class WeatherViewModel(application: Application) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)

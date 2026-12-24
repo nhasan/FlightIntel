@@ -418,11 +418,17 @@ object NotamDisplay {
      * Until 16 Dec 16:00Z, Permanent, or From 15 Dec 14:00Z, in UTC or [zone]
      */
     fun keyStatus(item: NotamItem, zone: ZoneId?, now: Instant): String {
-        // A report's age matters more than when its NOTAM ends
-        item.fieldCondition?.observed?.let { return "Observed ${age(it, now)}" }
         if (!activeNow(item, now)) return nextApplies(item, now)?.let { "From ${time(it, zone, now)}" } ?: "In effect"
-        item.activity?.windowAt(now)?.let { return "Active for ${duration(Duration.between(now, it.end))}" }
-        return item.end?.let { "Until ${time(it, zone, now)}" } ?: "Permanent"
+        // Once in effect, a report's age matters more than when its NOTAM ends.
+        item.fieldCondition?.observed?.let { return "Observed ${age(it, now)}" }
+        item.activity?.windowAt(now)?.let { window ->
+            return remainingTime(Duration.between(now, window.end))?.let { "Active for $it" }
+                ?: "Active until ${time(window.end, zone, now)}"
+        }
+        val end = item.end ?: return "Permanent"
+        expirationLabel(item, now)?.let { return it }
+        val label = if (item.estimatedEnd) "Est. end" else "Until"
+        return "$label ${time(end, zone, now)}"
     }
 
     /**
@@ -440,12 +446,13 @@ object NotamDisplay {
      * schedule that's understood, Active for 2 h, or Next in 3 h
      */
     fun status(item: NotamItem, now: Instant): String = when {
-        timing(item, now) == NotamTiming.UPCOMING -> "Starts in ${duration(Duration.between(now, item.start))}"
+        timing(item, now) == NotamTiming.UPCOMING ->
+            remainingTime(Duration.between(now, item.start))?.let { "Starts in $it" } ?: "Upcoming"
         item.activity != null -> item.activity.windowAt(now).let { w ->
             when {
                 w == null -> "Not active again"
-                w.contains(now) -> "Active for ${remainingTime(Duration.between(now, w.end))}"
-                else -> "Next in ${duration(Duration.between(now, w.start))}"
+                w.contains(now) -> remainingTime(Duration.between(now, w.end))?.let { "Active for $it" } ?: "Active"
+                else -> remainingTime(Duration.between(now, w.start))?.let { "Next in $it" } ?: "Upcoming"
             }
         }
         item.end == null -> "Permanent"
@@ -456,7 +463,7 @@ object NotamDisplay {
     fun expirationLabel(item: NotamItem, now: Instant): String? =
         expirationLabel(item.end, now, item.estimatedEnd)
 
-    /** 40 min under an hour, 5 h under a day, then 1 d, 3 d; rounded down, at least 1 min */
+    /** Compact elapsed age. Use remainingTime for future events. */
     fun duration(d: Duration): String = when {
         d < Duration.ofHours(1) -> "${maxOf(1, d.toMinutes())} min"
         d < Duration.ofDays(1) -> "${d.toHours()} h"

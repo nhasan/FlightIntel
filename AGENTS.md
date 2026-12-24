@@ -67,6 +67,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   one-time permission prompt on Android 13 and later. Skipping or denying it
   leaves subscriptions unchanged. Keep the app messages switch out of Settings.
 
+## Time remaining
+
+- Use `remainingTime` in `utils/Expiration.kt` for countdowns to published
+  starts, ends and changes, including scheduled windows. Measure from the
+  selected preview time or the live clock before rounding.
+- At **10 days or more**, show the actual date and time in the preferred
+  time zone. Hide countdown chips, including **Starts in**, **Ends in**
+  and **Est. end in**. Keep the status and published dates visible.
+- From **3 days** to just under **10 days**, show whole days only (`6 d`).
+  From **1 day** to just under **3 days**, show days and hours (`2 d 7 h`).
+  Below a day use hours and minutes (`6 h 15 min`). Omit zero units and
+  use `<1 min` in the final minute. Omit expired and unknown countdowns.
+  Keep elapsed observation ages and fetch times separate.
+
 ## Airport lists and maps
 
 - Open Airports on **List**. Share one **Nearby** / **Favorites** segmented
@@ -177,8 +191,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Keep the overview in a single scrolling page. Show the ICAO identifier
   with FAA fallback in the list's tower color, name, location, facility
   type for non-airports, use, tower status and operational status. Keep
-  favorite and map actions together. Bring the identifier into the pinned
-  toolbar when the header scrolls away.
+  favorite and map actions together. Keep **Airport Details** as the
+  toolbar title. When the header scrolls away, show the identifier and
+  airport name in the subtitle. Clear it when the header returns.
 - Show elevation and TPA in feet MSL. Add the published pattern height
   to elevation, or use 1,000 ft AGL and label the TPA estimated. Show
   closed status and expired airport data prominently. Keep the database
@@ -198,9 +213,26 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   show crosswinds for current directional winds at the airport's own
   station. Include the station and observation age. Omit saved, stale
   and invalid reports and never calculate winds for helipads.
-- Preview the three closest distinct weather stations. Only request
-  METARs for those stations here. **More** opens the complete nearby
-  list and map when there are additional stations.
+- After runways and helipads, show **Key NOTAMs** before **Weather stations**.
+  Use `NotamDisplay.keyNotams` for active notices followed by those applying
+  within 24 hours. Show decoded text or the runway condition summary and
+  timing in the preferred time zone. Apply the [time remaining](#time-remaining)
+  rule to active notices and their scheduled windows. Tap any notice for the
+  full airport NOTAM list. Hide the section after a successful check with no key notices.
+- Preview the three closest distinct weather stations. Request only their
+  METARs through the shared Weather cache and honor the mobile data setting.
+  Show the station ID, name, category and symbols, sensor, airport-relative
+  position, available frequencies, right-aligned phone and a short weather
+  summary with observation age. Tap the phone for the dialer or the row
+  for station details. When there are additional stations, **Nearby weather**
+  beside the heading opens the full airport-relative list and map.
+- Start a pull at the top to refresh weather, NOTAMs and nearby TFRs
+  together. A swipe back to the top must leave the feeds alone. Keep the
+  last readable results on failure, mark saved weather and show the original
+  timestamp for saved notices. Offer a separate retry for each failed
+  section. Recheck shared caches on return. Update ages, runway winds,
+  key notices and TFR counts every minute without network requests.
+  Previewing NOTAMs or TFRs leaves their visit history unchanged.
 
 ## Airport and Weather search
 
@@ -230,7 +262,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   segmented button across **List** and **Map**. Use the existing startup preference
   and start on Nearby if there are no favorites. Keep the scroll position,
   sort order and map camera independent for each source. In Airport Details,
-  **More** under Weather Stations opens the same tabs for the selected
+  **Nearby weather** beside Weather stations opens the same tabs for the selected
   airport with its radius and subtitle and no source selector.
 - Open **Search** from either Weather home tab and offer a shortcut when
   Nearby or Favorites is empty. Search the installed
@@ -369,8 +401,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   its card, opening **Earlier periods** for a past forecast.
 - Use **From** and **30% probability** (with the published percentage)
   on decoded TAF cards. Keep FM and PROB codes in the raw report.
-  Show **In** and the time remaining until each upcoming period begins,
-  once per card. Update every minute.
+  Show **In** and the [time remaining](#time-remaining) until each upcoming
+  period begins once per card. Update every minute.
   At the start switch to **Now** or **In window**. Omit timing on past cards.
 - Keep the entire TAF in the 30-minute cache. Preserve the last valid
   forecast and fetch time on a failed refresh. Label saved and expired
@@ -493,9 +525,9 @@ section of `docs/airports.md` for the user-facing behavior.
   card. Keep **ICAO** and **Q-line** independent when available. Copy and
   share use the original text. Keep timing visible directly on each card.
   Leave out the old Details button and global decoding preference.
-- Put **Ends in** or **Est. end in** beside the status chip only when the
-  final end is in the future and strictly less than 30 days away. Use the
-  selected preview time. Keep final expiration separate from schedule windows.
+- Apply the [time remaining](#time-remaining) rule to starts, scheduled
+  windows and final expiration. Use **Ends in** or **Est. end in** beside
+  the status chip for final expiration. Keep it separate from schedule windows.
   Preserve the original schedule and **Check schedule** when decoding fails.
 - Search original, decoded and ICAO text. Combine search with time, status,
   change, closure and subject filters. **Now** keeps other selections. Tapping
@@ -739,9 +771,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Base nationwide and detail status on the whole notice, nearby status on
   intersecting areas and popup status on the areas under the tap. Draw
   identical outlines once, with active areas taking priority.
-  Show **Starts in** until the next window. Use the same `expirationLabel`
-  as NOTAMs for **Ends in** when the current uninterrupted interval ends
-  in less than 30 days. Show a known end even when the start is missing.
+  Apply the [time remaining](#time-remaining) rule to **Starts in** for
+  the next window and **Ends in** for the current uninterrupted interval.
+  Use the same `expirationLabel` as NOTAMs. Show a known end even when
+  the start is missing.
 - Expand **Operating restrictions** by default. Keep the published general
   restriction, decoded instructions and all following text, including
   response agencies and contacts. Expand **AUTH** to **Authorized**,
@@ -771,9 +804,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   **Area B** and so on in feed order before skipping invalid geometry.
   Keep the published names for change history and single-area cards.
 - Give each affected area its own card with its altitude, effective dates
-  and all applicable windows. Show **Starts in** or **Ends in** beside
-  each area's status using its own schedule and the same countdown rules
-  as the summary, even for a single area or a shared schedule.
+  and all applicable windows. Use each area's own schedule and the same
+  countdown chip rules as the summary, even for a single area or a shared schedule.
   Keep circle centers, radii and exclusions visible when boundary details
   are collapsed. Preserve point and arc order and close each polygon once.
 - Start **Original TFR text** collapsed. Keep the full text selectable

@@ -22,17 +22,20 @@ package com.nadmm.airports.utils
 import java.time.Duration
 import java.time.Instant
 
-/** Show a countdown only during the last 30 days before final expiration. */
+internal val countdownLimit: Duration = Duration.ofDays(10)
+
 internal fun expirationLabel(end: Instant?, now: Instant, estimated: Boolean = false): String? {
-    if (end == null || !end.isAfter(now)) return null
-    val remaining = Duration.between(now, end)
-    if (remaining >= Duration.ofDays(30)) return null
+    if (end == null) return null
+    val remaining = remainingTime(Duration.between(now, end)) ?: return null
     val label = if (estimated) "Est. end in" else "Ends in"
-    return "$label ${remainingTime(remaining)}"
+    return "$label $remaining"
 }
 
-internal fun remainingTime(left: Duration): String =
+/** Compare the full interval before dropping smaller units for display. */
+internal fun remainingTime(left: Duration): String? =
     when {
+        left <= Duration.ZERO || left >= countdownLimit -> null
+        left.toDays() >= 3 -> "${left.toDays()} d"
         left.toDays() > 0 -> {
             val hours = left.toHours() % 24
             "${left.toDays()} d" + if (hours > 0) " $hours h" else ""

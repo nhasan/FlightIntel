@@ -21,7 +21,6 @@
  -->
 
 <resources>
-    <dimen name="smaller_text_size">15sp</dimen>
     <dimen name="small_text_size">17sp</dimen>
     <dimen name="medium_text_size">19sp</dimen>
 

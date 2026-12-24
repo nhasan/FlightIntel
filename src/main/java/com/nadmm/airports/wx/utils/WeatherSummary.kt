@@ -52,11 +52,12 @@ internal fun Metar.windSummary(): String? {
     }
 }
 
-internal fun Metar.conditionSummary() = buildList {
+internal fun Metar.conditionSummary(includeWind: Boolean = false) = buildList {
     if (visibilitySM >= 0 && visibilitySM < Float.MAX_VALUE) {
         val visibility = if (visibilitySM == 10.1f) "10+ SM" else FormatUtils.formatStatuteMiles(visibilitySM)
         add(visibility.replace(' ', '\u00a0'))
     }
+    if (includeWind) windSummary()?.let(::add)
     val ceiling = WxUtils.getCeiling(skyConditions)
     val sky = if (ceiling.skyCover == "NSC") skyConditions.firstOrNull() else ceiling
     val height = sky?.cloudBaseAGL?.takeIf { it in 1 until Int.MAX_VALUE }

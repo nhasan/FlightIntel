@@ -194,6 +194,17 @@ class TafDetailsTest {
         assertEquals("Nov 1, 01:00 EDT – 01:00 EST", local.range(fall, fall + hour))
     }
 
+    @Test fun forecastAndPeriodCountdownsUseTheSamePrecisionAndCutoff() {
+        val details = TafDetails(report(period(0, 12)), ZoneId.of("America/New_York"))
+        val first = details.periods.single()
+        val tenDaysBefore = start - 240 * hour
+        assertNull(first.timing(tenDaysBefore))
+        assertEquals(ReportField("Starts", "Dec 22, 15:00 EST"), details.countdown(tenDaysBefore))
+        assertEquals("In 9 d", first.timing(tenDaysBefore + 1))
+        assertEquals(ReportField("In", "3 d"), details.countdown(start - 72 * hour))
+        assertEquals("In 2 d 23 h", first.timing(start - 72 * hour + 1))
+    }
+
     @Test fun rawTextKeepsProbabilityWithTempoAndIgnoresRemarks() {
         val raw = "TAF AMD KAAA 221900Z 2220/2308 20008KT P6SM SCT030 PROB30 TEMPO 2221/2222 2SM " +
             "FM230100 VRB04KT BECMG 2302/2303 4SM RMK TEMPO TEST"

@@ -54,13 +54,24 @@ class TfrDetailFormatTest {
         assertNull(notice.countdown(notice.expireTime))
     }
 
-    @Test fun activeCountdownOnlyAppearsForKnownEndsUnderThirtyDaysAway() {
+    @Test fun activeCountdownOnlyAppearsForKnownEndsUnderTenDaysAway() {
         val notice = Tfr()
         assertNull(notice.countdown(0))
-        notice.expireTime = 30.days.inWholeMilliseconds
+        notice.expireTime = 10.days.inWholeMilliseconds
         assertNull(notice.countdown(0))
-        assertEquals("Ends in 29 d 23 h", notice.countdown(1))
+        assertEquals("Ends in 9 d", notice.countdown(1))
+        assertEquals("Ends in 3 d", notice.countdown(7.days.inWholeMilliseconds))
+        assertEquals("Ends in 2 d 23 h", notice.countdown(7.days.inWholeMilliseconds + 1))
         assertEquals("Ends in 1 h 15 min", notice.countdown(notice.expireTime - 75.minutes.inWholeMilliseconds))
+    }
+
+    @Test fun upcomingCountdownUsesTheSameCutoffsAsExpiration() {
+        val notice = Tfr().apply { activeTime = 10.days.inWholeMilliseconds }
+        assertEquals(TfrStatus.UPCOMING, notice.statusAt(0))
+        assertNull(notice.countdown(0))
+        assertEquals("Starts in 9 d", notice.countdown(1))
+        assertEquals("Starts in 3 d", notice.countdown(7.days.inWholeMilliseconds))
+        assertEquals("Starts in 2 d 23 h", notice.countdown(7.days.inWholeMilliseconds + 1))
     }
 
     @Test fun anEndWithoutAStartIsStillShown() {

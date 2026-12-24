@@ -94,4 +94,17 @@ class WeatherSummaryTest {
         assertEquals("", text("SKM"))
         assertEquals("10+ SM", Metar(visibilitySM = 10.1f).conditionSummary().spaces())
     }
+
+    @Test fun airportSummaryAddsWindWithoutChangingTheWeatherListOrDroppingSignificantConditions() {
+        val report = Metar(
+            visibilitySM = 2f, windDirDegrees = 260, windSpeedKnots = 9, windGustKnots = 19,
+            skyConditions = mutableListOf(SkyCondition.of("SCT", 500), SkyCondition.of("BKN", 1100)),
+            wxList = mutableListOf(WxSymbol("-SN", 0, "Light snow"), WxSymbol("BR", 0, "Mist")),
+        )
+        assertEquals("2 SM · 260° 9G19 kt · Ceiling 1,100 ft · Light snow · Mist",
+            report.conditionSummary(includeWind = true).spaces())
+        assertEquals("2 SM · Ceiling 1,100 ft · Light snow · Mist", report.conditionSummary().spaces())
+        assertEquals("Calm", Metar(windSpeedKnots = 0).conditionSummary(includeWind = true))
+        assertEquals("", Metar().conditionSummary(includeWind = true))
+    }
 }

@@ -273,7 +273,6 @@
                 android:resource="@xml/scratchpad_paths" />
         </provider>
 
-		<service android:name=".wx.metar.MetarService" />
         <service android:name=".library.LibraryService" />
         <service android:name=".aeronav.DtppService" />
         <service android:name=".aeronav.DafdService" />
