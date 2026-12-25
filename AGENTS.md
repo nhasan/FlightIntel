@@ -719,6 +719,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 Airport and navaid screens share `notams/NotamScreen.kt`. See the NOTAMs
 section of `docs/airports.md` for the user-facing behavior.
 
+- Share the complete cached feed by location. Airport NOTAMs keep the full
+  response. In Navaid Details, match the selected identifier and equipment
+  before computing counts and visit history. Include applicable component
+  notices, such as VOR and DME for a VOR/DME. Keep airport landing systems,
+  receiver checkpoints, satellite notices and other stations out of that
+  list. Use the NAV heading and equipment Q-code. Ignore incidental mentions.
+  Keep visit history separate for different navaid types at the same ID.
 - Show decoded wording by default. **Raw** toggles the original text on one
   card. Keep **ICAO** and **Q-line** independent when available. Copy and
   share use the original text. Keep timing visible directly on each card.

@@ -22,16 +22,13 @@ import android.os.Bundle
 import android.view.View
 import com.nadmm.airports.data.DatabaseManager.Nav1
 
-/** The NOTAMs about a navaid: those at its ident, about navaids */
+/** A location can have an airport, a radio aid and a test facility with the same identifier. */
 class NavaidNotamFragment : NotamFragmentBase() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val args = arguments ?: return
         val id = args.getString(Nav1.NAVAID_ID) ?: return
-        // Such as YARDLEY VOR/DME
-        val name = listOfNotNull(args.getString(Nav1.NAVAID_NAME), args.getString(Nav1.NAVAID_TYPE))
-            .filter { it.isNotBlank() }
-            .joinToString(" ")
-        showNotams(id, name, zone = null, subjects = setOf(NotamSubject.NAVAIDS))
+        val type = args.getString(Nav1.NAVAID_TYPE).orEmpty()
+        showNotams(NotamTarget(id, args.getString(Nav1.NAVAID_NAME), type), zone = null)
     }
 }
