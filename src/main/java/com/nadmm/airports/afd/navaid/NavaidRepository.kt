@@ -25,6 +25,7 @@ import android.location.Location
 import android.provider.BaseColumns
 import com.nadmm.airports.afd.AirportOrigin
 import com.nadmm.airports.afd.AirportOverview
+import com.nadmm.airports.afd.coordinate
 import com.nadmm.airports.data.DatabaseManager.Com
 import com.nadmm.airports.data.DatabaseManager.Nav1
 import com.nadmm.airports.data.DatabaseManager.Nav2
@@ -60,10 +61,9 @@ internal class NavaidRepository(private val db: SQLiteDatabase, private val over
     }
 
     private fun read(row: Cursor): Navaid? {
-        val latitude = row.text(Nav1.REF_LATTITUDE_DEGREES).toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-            ?: return null
-        val longitude = row.text(Nav1.REF_LONGITUDE_DEGREES).toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-            ?: return null
+        val latitude = row.coordinate(row.getColumnIndexOrThrow(Nav1.REF_LATTITUDE_DEGREES)) ?: return null
+        val longitude = row.coordinate(row.getColumnIndexOrThrow(Nav1.REF_LONGITUDE_DEGREES)) ?: return null
+        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return null
         val ident = row.text(Nav1.NAVAID_ID).ifBlank { return null }
         val type = row.text(Nav1.NAVAID_TYPE)
         val position = origin.measure(latitude, longitude)

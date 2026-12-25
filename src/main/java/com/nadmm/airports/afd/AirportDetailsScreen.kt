@@ -86,6 +86,7 @@ internal fun AirportDetailsScreen(
     val snackbar = rememberStationSnackbar(actions.stationActions)
     val overview = data.overview
     var expanded by rememberSaveable { mutableStateOf(emptySet<AirportGroup>()) }
+    var fssExpanded by rememberSaveable(overview.airport.siteNumber) { mutableStateOf(false) }
     // Communications changes list sections on wider devices. Keep the open service with the airport.
     var radio by rememberSaveable(overview.airport.siteNumber) { mutableStateOf<String?>(null) }
     val selectRadio = { service: String? -> radio = service }
@@ -143,7 +144,11 @@ internal fun AirportDetailsScreen(
                         Section.CHARTS -> SectionPair(wide, first = {
                             AirportLinks(stringResource(R.string.charts_publications), data.publications, actions.open)
                         }) {
-                            AirportLinks(stringResource(R.string.nearby_facilities), nearbyFacilities, actions.open)
+                            AirportLinks(stringResource(R.string.nearby_facilities), nearbyFacilities, actions.open) {
+                                FssOutletsSection(
+                                    data.fssOutlets, data.radius, fssExpanded, { fssExpanded = !fssExpanded }, actions.open,
+                                )
+                            }
                             if (wide) HomeAirportCard(data.home, actions.open)
                         }
                         Section.INFORMATION -> {

@@ -109,10 +109,11 @@ internal fun stationRadial(trueAzimuth: Float, variation: Int?, direction: Strin
     return (trueAzimuth + correction + 360f).roundToInt() % 360
 }
 
-internal fun navaidFrequency(type: String, raw: String): String? {
+internal fun navaidFrequency(type: String, raw: String, transmitOnly: Boolean = false): String? {
     val value = raw.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.stripTrailingZeros() ?: return null
-    return if (type.contains("NDB")) "${value.toPlainString()} kHz"
-        else "${value.setScale(maxOf(2, value.scale())).toPlainString()} MHz"
+    if (type.contains("NDB")) return "${value.toPlainString()} kHz"
+    val mhz = value.setScale(maxOf(2, value.scale())).toPlainString()
+    return if (transmitOnly) "${mhz}T MHz" else "$mhz MHz"
 }
 
 /** When only a channel is listed, keep the paired tuning frequency distinct from a published frequency. */

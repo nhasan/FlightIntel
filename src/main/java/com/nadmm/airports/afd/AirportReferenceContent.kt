@@ -84,10 +84,17 @@ internal fun AirportRemarks(remarks: List<String>, caution: String? = null) {
 }
 
 @Composable
-internal fun AirportLinks(title: String, links: List<AirportLink>, open: (AirportDestination) -> Unit) {
+internal fun AirportLinks(
+    title: String, links: List<AirportLink>, open: (AirportDestination) -> Unit,
+    footer: @Composable (() -> Unit)? = null,
+) {
     SectionHeading(title)
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         LinkRows(links, open)
+        if (footer != null) {
+            Divider()
+            footer()
+        }
     }
 }
 
@@ -174,31 +181,49 @@ internal fun AirportInformation(
 
 @Composable
 internal fun ExpandableAirportSection(
-    title: String, expanded: Boolean, toggle: () -> Unit, revealOnExpand: Boolean = true,
-    content: @Composable () -> Unit,
+    title: String, expanded: Boolean, toggle: (() -> Unit)?, revealOnExpand: Boolean = true,
+    summary: String? = null, content: @Composable () -> Unit,
 ) {
     val requester = remember { BringIntoViewRequester() }
     // Only a tap should move the list. Restoring several open groups must leave the reader's place intact.
     var reveal by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
+        val action = if (toggle == null) Modifier else Modifier.clickable(role = Role.Button) {
+            reveal = !expanded && revealOnExpand
+            toggle()
+        }.semantics {
+            stateDescription = if (expanded) "Expanded" else "Collapsed"
+        }
+        val paddingEnd = if (summary != null && toggle != null) 10.dp else 16.dp
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                reveal = !expanded && revealOnExpand
-                toggle()
-            }.semantics {
-                heading()
-                stateDescription = if (expanded) "Expanded" else "Collapsed"
-            }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) { heading() }
+                .heightIn(min = if (summary == null) 52.dp else 48.dp)
+                .padding(start = 16.dp, end = paddingEnd, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Icon(
-                painterResource(R.drawable.ic_outline_expand_more_24), null,
-                Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (summary == null) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            } else {
+                FlowRow(
+                    Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        summary, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (toggle != null) {
+                Icon(
+                    painterResource(R.drawable.ic_outline_expand_more_24), null,
+                    Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        if (expanded) {
+        if (expanded && toggle != null) {
             Divider()
             content()
             LaunchedEffect(Unit) {
