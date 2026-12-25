@@ -36,7 +36,6 @@
     <string name="download_available">Available for download</string>
     <string name="download_all">Download All</string>
     <string name="delete_all">Delete All</string>
-    <string name="download_expired">Expired</string>
     <!-- A download's dates, once they have passed -->
     <string name="download_dates_expired">%1$s (Expired)</string>
     <string name="download_error">Unable to contact update server</string>
@@ -63,8 +62,6 @@
     <string name="navaid_details">Navaid Details</string>
     <string name="navaid_notams">Navaid NOTAMs</string>
     <string name="airport_notams">Airport NOTAMs</string>
-    <string name="vor">Directional Navaids</string>
-    <string name="ndb">Non-directional Navaids</string>
     <string name="airport_information">Airport information</string>
     <string name="agree">I Agree</string>
     <string name="disagree">I Disagree</string>

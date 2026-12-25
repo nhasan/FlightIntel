@@ -78,7 +78,7 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 }
 
 @Composable
-private fun AirportSubscreenHeader(overview: AirportOverview) {
+internal fun AirportSubscreenHeader(overview: AirportOverview) {
     val warning = overview.headerWarning(liveTimeMillis())
     Column(
         Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets).padding(

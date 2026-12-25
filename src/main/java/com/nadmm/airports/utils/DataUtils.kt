@@ -21,9 +21,6 @@ package com.nadmm.airports.utils
 import kotlin.math.roundToInt
 
 object DataUtils {
-    private const val DOT = "\u2022"
-    private const val DASH = "\u2013"
-    private val sMorseCodes = HashMap<String, String>()
     private val sAtcIdToName: MutableMap<String, String> = HashMap()
     private val sAtcNameToId: MutableMap<String, String> = HashMap()
     private val sDatisApts: MutableSet<String> = HashSet()
@@ -55,35 +52,6 @@ object DataUtils {
             }
         }
         return builder.toString()
-    }
-
-    @JvmStatic
-    fun getMorseCode(text: String): String {
-        val morseCode = StringBuilder()
-        var i = 0
-        while (i < text.length) {
-            if (morseCode.isNotEmpty()) {
-                morseCode.append("  ")
-            }
-            morseCode.append(sMorseCodes[text.substring(i, i + 1)])
-            ++i
-        }
-        return morseCode.toString()
-    }
-
-    fun calculateMagneticHeading(trueHeading: Int, variation: Int): Int {
-        var magneticHeading = (trueHeading + variation + 360) % 360
-        if (magneticHeading == 0) {
-            magneticHeading = 360
-        }
-        return magneticHeading
-    }
-
-    @JvmStatic
-    fun calculateRadial(dir: Float, variance: Int): Int {
-        var heading = (dir + 360).roundToInt() % 360
-        heading = calculateMagneticHeading(heading, variance)
-        return (heading + 180) % 360
     }
 
     fun decodeLandingFacilityType(siteNumber: String): String {
@@ -361,16 +329,6 @@ object DataUtils {
         }
     }.joinToString(", ")
 
-    @JvmStatic
-    fun decodeNavProtectedAltitude(alt: String): String {
-        return when (alt) {
-            "T" -> "Terminal (25NM)"
-            "L" -> "Low altitude (40NM)"
-            "H" -> "High altitude (130NM)"
-            else -> alt
-        }
-    }
-
     fun decodeArtcc(artcc: String): String {
         return when (artcc) {
             "ZAB" -> "Albuquerque Center"
@@ -440,31 +398,6 @@ object DataUtils {
         else -> "Other"
     }
 
-    @JvmStatic
-    fun isDirectionalNavaid(type: String): Boolean {
-        return type == "VOR" || type == "VOR/DME" || type == "DME"
-                || type == "VORTAC" || type == "VOT" || type == "TACAN"
-    }
-
-    @JvmStatic
-    fun getTacanChannelFrequency(channel: String): Double {
-        var freq = 0.0
-        if (channel.isNotEmpty()) {
-            val type = channel.substring(channel.length - 1)
-            val num = Integer.valueOf(channel.substring(0, channel.length - 1))
-            var offset = num.toDouble() / 10
-            if (type == "Y") {
-                offset += 0.05
-            }
-            if (num in 17..59) {
-                freq = 106.3 + offset
-            } else if (num in 70..126) {
-                freq = 105.3 + offset
-            }
-        }
-        return freq
-    }
-
     fun getApproachLightSystemDescription(als: String) = when (als) {
         "ALSAF" -> "High-intensity approach lights with centerline flashers"
         "ALSF1" -> "High-intensity approach lights with sequenced flashers, CAT I"
@@ -520,77 +453,6 @@ object DataUtils {
 
     fun getPhoneticAlphabet(letter: String): String {
         return sPhoneticAlphabets.getOrDefault(letter, "")
-    }
-
-    init {
-        sMorseCodes["A"] = DOT + DASH
-        sMorseCodes["B"] =
-            DASH + DOT + DOT + DOT
-        sMorseCodes["C"] =
-            DASH + DOT + DASH + DOT
-        sMorseCodes["D"] =
-            DASH + DOT + DOT
-        sMorseCodes["E"] = DOT
-        sMorseCodes["F"] =
-            DOT + DOT + DASH + DOT
-        sMorseCodes["G"] =
-            DASH + DASH + DOT
-        sMorseCodes["H"] =
-            DOT + DOT + DOT + DOT
-        sMorseCodes["I"] =
-            DOT + DOT
-        sMorseCodes["J"] =
-            DOT + DASH + DASH + DASH
-        sMorseCodes["K"] =
-            DASH + DOT + DASH
-        sMorseCodes["L"] =
-            DOT + DASH + DOT + DOT
-        sMorseCodes["M"] = DASH + DASH
-        sMorseCodes["N"] =
-            DASH + DOT
-        sMorseCodes["O"] =
-            DASH + DASH + DASH
-        sMorseCodes["P"] =
-            DOT + DASH + DASH + DOT
-        sMorseCodes["Q"] =
-            DASH + DASH + DOT + DASH
-        sMorseCodes["R"] =
-            DOT + DASH + DOT
-        sMorseCodes["S"] =
-            DOT + DOT + DOT
-        sMorseCodes["T"] = DASH
-        sMorseCodes["U"] =
-            DOT + DOT + DASH
-        sMorseCodes["V"] =
-            DOT + DOT + DOT + DASH
-        sMorseCodes["W"] =
-            DOT + DASH + DASH
-        sMorseCodes["X"] =
-            DASH + DOT + DOT + DASH
-        sMorseCodes["Y"] =
-            DASH + DOT + DASH + DASH
-        sMorseCodes["Z"] =
-            DASH + DASH + DOT + DOT
-        sMorseCodes["1"] =
-            DOT + DASH + DASH + DASH + DASH
-        sMorseCodes["2"] =
-            DOT + DOT + DASH + DASH + DASH
-        sMorseCodes["3"] =
-            DOT + DOT + DOT + DASH + DASH
-        sMorseCodes["4"] =
-            DOT + DOT + DOT + DOT + DASH
-        sMorseCodes["5"] =
-            DOT + DOT + DOT + DOT + DOT
-        sMorseCodes["6"] =
-            DASH + DOT + DOT + DOT + DOT
-        sMorseCodes["7"] =
-            DASH + DASH + DOT + DOT + DOT
-        sMorseCodes["8"] =
-            DASH + DASH + DASH + DOT + DOT
-        sMorseCodes["9"] =
-            DASH + DASH + DASH + DASH + DOT
-        sMorseCodes["0"] =
-            DASH + DASH + DASH + DASH + DASH
     }
 
     init {

@@ -194,10 +194,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         return activityBase.getAirportDetails(siteNumber)
     }
 
-    protected fun showNavaidTitle(c: Cursor) {
-        activityBase.showNavaidTitle(c)
-    }
-
     private fun makeClickToCall(row: View, resid: Int) {
         val tv = row.findViewById<TextView>(resid)
         makeClickToCall(tv)

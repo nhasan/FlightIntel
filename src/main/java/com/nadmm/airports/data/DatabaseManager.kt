@@ -368,14 +368,17 @@ class DatabaseManager private constructor(private val context: Context) {
         const val VOICE_FEATURE = "VOICE_FEATURE"
         const val POWER_OUTPUT = "POWER_OUTPUT"
         const val AUTOMATIC_VOICE_IDENT = "AUTOMATIC_VOICE_IDENT"
+        const val RADIO_VOICE_CALL = "RADIO_VOICE_CALL"
         const val TACAN_CHANNEL = "TACAN_CHANNEL"
         const val NAVAID_FREQUENCY = "NAVAID_FREQUENCY"
         const val FANMARKER_TYPE = "FANMARKER_TYPE"
         const val PROTECTED_FREQUENCY_ALTITUDE = "PROTECTED_FREQUENCY_ALTITUDE"
+        const val DME_SERVICE_VOLUME = "DME_SERVICE_VOLUME"
     }
 
     object Nav2 {
         const val TABLE_NAME = "nav2"
+        const val NAV1_ROW_ID = "NAV1_ROW_ID"
         const val NAVAID_ID = "NAVAID_ID"
         const val NAVAID_TYPE = "NAVAID_TYPE"
         const val REMARK_TEXT = "REMARK_TEXT"

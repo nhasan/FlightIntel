@@ -769,7 +769,8 @@ my $create_nav1_table = "CREATE TABLE nav1 ("
         ."TACAN_CHANNEL TEXT, "
         ."NAVAID_FREQUENCY TEXT, "
         ."FANMARKER_TYPE TEXT, "
-        ."PROTECTED_FREQUENCY_ALTITUDE TEXT"
+        ."PROTECTED_FREQUENCY_ALTITUDE TEXT, "
+        ."DME_SERVICE_VOLUME TEXT"
         .")";
 
 my $insert_nav1_record = "INSERT INTO nav1 ("
@@ -794,25 +795,28 @@ my $insert_nav1_record = "INSERT INTO nav1 ("
         ."TACAN_CHANNEL, "
         ."NAVAID_FREQUENCY, "
         ."FANMARKER_TYPE, "
-        ."PROTECTED_FREQUENCY_ALTITUDE"
+        ."PROTECTED_FREQUENCY_ALTITUDE, "
+        ."DME_SERVICE_VOLUME"
         .") VALUES ("
         ."?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
         ."?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-        ."?, ?)";
+        ."?, ?, ?)";
 
 my $create_nav2_table = "CREATE TABLE nav2 ("
         ."_id INTEGER PRIMARY KEY AUTOINCREMENT, "
         ."NAVAID_ID TEXT, "
         ."NAVAID_TYPE TEXT, "
-        ."REMARK_TEXT TEXT"
+        ."REMARK_TEXT TEXT, "
+        ."NAV1_ROW_ID INTEGER NOT NULL"
         .")";
 
 my $insert_nav2_record = "INSERT INTO nav2 ("
         ."NAVAID_ID, "
         ."NAVAID_TYPE, "
-        ."REMARK_TEXT"
+        ."REMARK_TEXT, "
+        ."NAV1_ROW_ID"
         .") VALUES ("
-        ."?, ?, ?"
+        ."?, ?, ?, ?"
         .")";
 
 my $create_ils1_table = "CREATE TABLE ils1 ("
@@ -1951,6 +1955,7 @@ open( NAV_FILE, "<$NAV" ) or die "Could not open data file\n";
 
 $i = 0;
 print( "$NAV\n" );
+my ( $nav1_key, $nav1_row_id );
 while ( my $line = <NAV_FILE> )
 {
     ++$i;
@@ -2016,21 +2021,28 @@ while ( my $line = <NAV_FILE> )
         $sth_nav1->bind_param( 20, substrim( $line, 533,  6 ) );
         #FANMARKER_TYPE
         $sth_nav1->bind_param( 21, capitalize( $line, 563, 10 ) );
-        #PROTECTED_FREQUENCY_ALTITUDE
-        $sth_nav1->bind_param( 22, substrim( $line, 576,  1 ) );
+        # NAV1 positions 577-580 contain separate two-character VOR and DME service volumes.
+        $sth_nav1->bind_param( 22, substrim( $line, 576,  2 ) );
+        $sth_nav1->bind_param( 23, substrim( $line, 578,  2 ) );
 
-        $sth_nav1->execute();
+        $sth_nav1->execute() or die $sth_nav1->errstr;
+        $nav1_key = substr( $line, 4, 24 );
+        $nav1_row_id = $dbh->sqlite_last_insert_rowid();
     }
     elsif ( $type eq "NAV2" )
     {
+        # FAA nav_rf.txt assigns each remark to the preceding NAV1. Ident and type alone can repeat.
+        die "NAV2 without matching NAV1 at $NAV line $i\n"
+            unless defined $nav1_key && substr( $line, 4, 24 ) eq $nav1_key;
         #NAVAID_ID
         $sth_nav2->bind_param( 1, substrim( $line,  4,   4 ) );
         #NAVAID_TYPE
         $sth_nav2->bind_param( 2, substrim( $line,  8,  20 ) );
         #NAVAID_REMARK_TEXT
         $sth_nav2->bind_param( 3, substrim( $line, 28, 600 ) );
+        $sth_nav2->bind_param( 4, $nav1_row_id );
 
-        $sth_nav2->execute();
+        $sth_nav2->execute() or die $sth_nav2->errstr;
     }
 
     if ( ($i % 100) == 0 )

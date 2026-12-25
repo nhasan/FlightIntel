@@ -56,16 +56,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.wx.staleColor
 
 @Composable
-internal fun AirportRemarks(remarks: List<String>) {
+internal fun AirportRemarks(remarks: List<String>, caution: String? = null) {
     if (remarks.isEmpty()) return
-    SectionHeading(stringResource(R.string.remarks))
+    SectionHeading(if (caution == null) stringResource(R.string.remarks) else "Unassigned remarks")
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         Column(
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (caution != null) {
+                Text(caution, style = MaterialTheme.typography.titleSmall, color = staleColor())
+            }
             for (remark in remarks) {
                 Row(
                     Modifier.semantics(mergeDescendants = true) {},

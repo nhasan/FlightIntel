@@ -51,7 +51,6 @@ import com.nadmm.airports.R
  * | TextSmaller  | bodySmall                             |
  * | TextSmall    | bodyMedium                            |
  * | TextMedium   | bodyLarge                             |
- * | TextTitle    | titleMedium                           |
  * | .Light       | color onSurfaceVariant                |
  */
 @Composable
