@@ -31,6 +31,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
+import com.nadmm.airports.afd.AirportDestination
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Nav1
 import com.nadmm.airports.notams.NavaidNotamActivity
@@ -83,7 +84,7 @@ class NavaidDetailsFragment : FragmentBase() {
     internal companion object {
         private const val ROW_ID = "navaid_row_id"
 
-        fun arguments(site: String, station: Navaid) = Bundle().apply {
+        fun arguments(site: String, station: AirportDestination.Navaid) = Bundle().apply {
             putString(Airports.SITE_NUMBER, site)
             putLong(ROW_ID, station.rowId)
             putString(Nav1.NAVAID_ID, station.ident)

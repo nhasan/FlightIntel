@@ -71,6 +71,7 @@ internal class AirportDetailsData(
     val homeCode: String,
     val home: AirportHome,
     val publications: List<AirportLink>,
+    val fssOutlets: List<FssOutlet>?,
     val operations: List<AirportFact>,
     val services: AirportServices,
 ) : AirportDetailsState {
@@ -126,6 +127,7 @@ internal fun SQLiteDatabase.airportDetails(
             supplement.supplementCycle(), supplement.supplementPage(faa), procedures.hasProcedures(faa),
             row.text(Airports.SECTIONAL_CHART), nearbyClassB(location),
         ),
+        fssOutlets = nearbyFssOutlets(field, radius),
         operations = airport.operationFacts(
             zone?.let { TimeUtils.getTimeZoneAsString(TimeZone.getTimeZone(it)) },
             airspace(faa), towerRadar(faa), declination, row::text,

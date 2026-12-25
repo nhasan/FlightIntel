@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.FragmentBase
+import com.nadmm.airports.afd.AirportDestination
 import com.nadmm.airports.afd.SearchActivity
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.ui.composeView
@@ -48,8 +49,9 @@ class NearbyNavaidsFragment : FragmentBase() {
             retry = ::load,
             open = { station ->
                 val site = requireArguments().getString(Airports.SITE_NUMBER).orEmpty()
+                val destination = AirportDestination.Navaid(station.rowId, station.ident, station.type, station.name)
                 activityBase.replaceFragment(
-                    NavaidDetailsFragment::class.java, NavaidDetailsFragment.arguments(site, station), true,
+                    NavaidDetailsFragment::class.java, NavaidDetailsFragment.arguments(site, destination), true,
                 )
             },
         )

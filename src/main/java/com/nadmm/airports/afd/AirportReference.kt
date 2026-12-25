@@ -33,10 +33,11 @@ internal sealed interface AirportDestination {
     data class Supplement(val cycle: String, val page: String) : AirportDestination
     data class Chart(val title: String, val url: String) : AirportDestination
     data class ClassB(val faa: String) : AirportDestination
+    data class Navaid(val rowId: Long, val ident: String, val type: String, val name: String) : AirportDestination
 }
 
 internal enum class AirportDetailPage : AirportDestination {
-    PROCEDURES, AIRPORTS, FSS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, OWNERSHIP, AIRCRAFT_OPS, REMARKS, ATTENDANCE,
+    PROCEDURES, AIRPORTS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, OWNERSHIP, AIRCRAFT_OPS, REMARKS, ATTENDANCE,
     ALMANAC, SETTINGS,
 }
 
@@ -44,7 +45,6 @@ internal data class AirportLink(val title: String, val destination: AirportDesti
 
 internal val nearbyFacilities = listOf(
     AirportLink("Airports", AirportDetailPage.AIRPORTS),
-    AirportLink("FSS outlets", AirportDetailPage.FSS),
     AirportLink("Navaids", AirportDetailPage.NAVAIDS),
     AirportLink("Obstacles", AirportDetailPage.OBSTACLES),
 )

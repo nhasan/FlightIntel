@@ -52,6 +52,7 @@ import com.nadmm.airports.aeronav.ClassBService
 import com.nadmm.airports.aeronav.DafdService
 import com.nadmm.airports.aeronav.DtppActivity
 import com.nadmm.airports.afd.communications.CommunicationsFragment
+import com.nadmm.airports.afd.navaid.NavaidDetailsFragment
 import com.nadmm.airports.afd.navaid.NearbyNavaidsFragment
 import com.nadmm.airports.afd.runway.RunwaysFragment
 import com.nadmm.airports.data.DatabaseManager.Airports
@@ -215,12 +216,14 @@ class AirportDetailsFragment : FragmentBase() {
             is AirportDestination.Chart -> startActivity(
                 WebViewActivity.intent(requireContext(), destination.url, destination.title, airport.code),
             )
+            is AirportDestination.Navaid -> activityBase.replaceFragment(
+                NavaidDetailsFragment::class.java, NavaidDetailsFragment.arguments(airport.siteNumber, destination), true,
+            )
             is AirportDetailPage -> when (destination) {
                 AirportDetailPage.PROCEDURES -> startActivity(
                     Intent(requireContext(), DtppActivity::class.java).putExtra(Airports.SITE_NUMBER, airport.siteNumber),
                 )
                 AirportDetailPage.AIRPORTS -> child(NearbyAirportsFragment::class.java)
-                AirportDetailPage.FSS -> child(NearbyFssFragment::class.java)
                 AirportDetailPage.NAVAIDS -> child(NearbyNavaidsFragment::class.java)
                 AirportDetailPage.OBSTACLES -> startActivity(Intent(requireContext(), NearbyObstaclesActivity::class.java).apply {
                     putExtra(LocationColumns.LOCATION, data.location)

@@ -114,6 +114,13 @@ internal data class AirportListDataModel(
         } else null
 }
 
+/** Reading SQLite REAL coordinates as strings rounds them to six significant digits on Android. */
+internal fun Cursor.coordinate(index: Int): Double? = when (getType(index)) {
+    Cursor.FIELD_TYPE_FLOAT, Cursor.FIELD_TYPE_INTEGER -> getDouble(index)
+    Cursor.FIELD_TYPE_STRING -> getString(index)?.trim()?.toDoubleOrNull()
+    else -> null
+}
+
 /** Read the column indices once for a list or the current Airport Details row. */
 internal class AirportRowReader(private val cursor: Cursor) {
     private val site = cursor.getColumnIndexOrThrow(Airports.SITE_NUMBER)
@@ -133,15 +140,10 @@ internal class AirportRowReader(private val cursor: Cursor) {
     private val latitude = cursor.getColumnIndexOrThrow(Airports.REF_LATTITUDE_DEGREES)
     private val longitude = cursor.getColumnIndexOrThrow(Airports.REF_LONGITUDE_DEGREES)
     private fun text(index: Int) = cursor.getString(index).orEmpty().trim()
-    private fun coordinate(index: Int) = when (cursor.getType(index)) {
-        Cursor.FIELD_TYPE_FLOAT, Cursor.FIELD_TYPE_INTEGER -> cursor.getDouble(index)
-        Cursor.FIELD_TYPE_STRING -> text(index).toDoubleOrNull()
-        else -> null
-    }
 
     fun read(origin: AirportOrigin? = null): AirportListDataModel {
-        val lat = coordinate(latitude)?.takeIf { it in -90.0..90.0 }
-        val lon = coordinate(longitude)?.takeIf { it in -180.0..180.0 }
+        val lat = cursor.coordinate(latitude)?.takeIf { it in -90.0..90.0 }
+        val lon = cursor.coordinate(longitude)?.takeIf { it in -180.0..180.0 }
         val position = if (lat != null && lon != null) origin?.measure(lat, lon) else null
         return AirportListDataModel(
             siteNumber = text(site), icao = text(icao).ifEmpty { null }, faa = text(faa),

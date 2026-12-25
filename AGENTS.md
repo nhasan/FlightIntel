@@ -266,6 +266,24 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and nearby Class B graphics under **Charts & publications**. Show one
   graphic per Class B area. Explain unavailable publications without a
   tap target. Keep **Nearby facilities** relative to the selected airport.
+- End **Nearby facilities** with **FSS outlets** below Airports, Navaids
+  and Obstacles. Show the outlet count and configured radius. Start collapsed
+  and remember the expansion independently on rotation and return. For no
+  matches, show **None within 30 NM** using the actual radius, without a
+  tap target. Distinguish unavailable data from an empty result.
+- Read the offline COM outlets with Airport Details. Use the outlet
+  coordinates and the unrounded distance from the airport, nearest first.
+  Show **On-site** below 1 NM and the usual compact distance, direction
+  and magnetic course elsewhere. Show the outlet ID, location, radio call
+  and all distinct channels in published order, including R/T suffixes.
+  Keep frequencies together to the right of the radio name when they fit.
+  Otherwise move them below the name and wrap between channels as needed.
+  Keep the assigned station and phone numbers in **Services**.
+- Link directly to Navaid Details only for one matching non-VOT facility
+  using the associated navaid ID. Show its tuning separately. Mark the VOR
+  frequency **T** only for a voice-equipped VOR, VOR/DME or VORTAC with
+  a receive-only outlet channel and no explicit transmit channel. Preserve
+  separate outlets even when they share an ID.
 - Start **Operations**, **Services** and **Other details** collapsed
   under **Airport information**. Let each expand independently and
   bring newly opened rows into view. Keep **Home airport** and the airport
