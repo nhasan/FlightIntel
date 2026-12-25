@@ -45,7 +45,6 @@ import java.util.TimeZone
 @Composable
 fun TppCycleCard(
     cycle: String?, starts: Date?, expires: Date?, onDownloads: () -> Unit, volume: String? = null,
-    heading: @Composable () -> Unit = {},
 ) {
     val now = System.currentTimeMillis()
     val expired = expires != null && expires.time < now
@@ -57,7 +56,6 @@ fun TppCycleCard(
             else MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
-        heading()
         Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

@@ -101,7 +101,7 @@ class NearbyNavaidsFragment : FragmentBase() {
         savedInstanceState: Bundle?
     ): View? {
         val view = inflater.inflate(R.layout.airport_navaids_view, container, false)
-        return createContentView(view)
+        return airportContentView(view)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -123,8 +123,8 @@ class NearbyNavaidsFragment : FragmentBase() {
         val apt = result[0]
         val vor = result[1]
         val ndb = result[2]
+        apt?.let { showAirportTitle(it) }
         if (vor != null || ndb != null) {
-            showAirportTitle(apt!!)
             showNavaidDetails(result)
         } else {
             setContentMsg(String.format(Locale.US, "No navaids found within %d NM radius",

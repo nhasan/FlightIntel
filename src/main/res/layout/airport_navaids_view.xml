@@ -29,7 +29,6 @@
             android:orientation="vertical"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
-        <include layout="@layout/airport_title_layout" />
         <LinearLayout
                 android:id="@+id/detail_content_layout"
                 android:orientation="vertical"

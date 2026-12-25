@@ -32,6 +32,7 @@ import com.nadmm.airports.tfr.TfrFeed
 import com.nadmm.airports.tfr.TfrRepository
 import com.nadmm.airports.tfr.TfrSearch
 import com.nadmm.airports.ui.flightTimeTicks
+import com.nadmm.airports.wx.StationActions
 import com.nadmm.airports.wx.metar.MetarRepository
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.withReports
@@ -73,6 +74,7 @@ internal class AirportDetailsViewModel(
 ) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val favoriteIds = db.favoriteAirportIds
+    val stationActions = StationActions(db, viewModelScope)
     private val errors = Channel<String>(Channel.CONFLATED)
     val messages = errors.receiveAsFlow()
 

@@ -20,14 +20,12 @@
 package com.nadmm.airports.afd.ils
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -50,28 +48,25 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDataFooter
 import com.nadmm.airports.afd.AirportRemarks
-import com.nadmm.airports.afd.AirportSummaryCard
+import com.nadmm.airports.afd.AirportSubscreen
 import com.nadmm.airports.afd.Chevron
 import com.nadmm.airports.afd.SectionHeading
 import com.nadmm.airports.afd.SectionPair
 import com.nadmm.airports.afd.runway.RunwayFact
 import com.nadmm.airports.afd.runway.TableDivider
 import com.nadmm.airports.ui.facilityCardColors
-import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.ui.liveTimeMillis
-import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.wx.staleColor
 
 @Composable
 internal fun IlsDetailsScreen(data: IlsDetails, localTime: Boolean, notams: () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+    AirportSubscreen(data.overview) { maxWidth ->
         val start = dimensionResource(R.dimen.padding_left)
         val end = dimensionResource(R.dimen.padding_right)
         val wide = booleanResource(R.bool.facility_wide_layout) &&
             maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         LazyColumn(
             Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
-            contentPadding = PaddingValues(start = start, end = end, bottom = 16.dp),
+            contentPadding = PaddingValues(start = start, end = end, top = 12.dp, bottom = 16.dp),
         ) {
             item("overview") { Overview(data, wide) }
             if (data.localizer != null || data.glideSlope != null) item("guidance") {
@@ -114,9 +109,7 @@ internal fun IlsDetailsScreen(data: IlsDetails, localTime: Boolean, notams: () -
 private fun Overview(data: IlsDetails, wide: Boolean) {
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
-    val overview = data.overview
-    val now = liveTimeMillis()
-    AirportSummaryCard(overview.airport) {
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -129,12 +122,6 @@ private fun Overview(data: IlsDetails, wide: Boolean) {
                 data.identifier?.let { Text(it, style = type.titleMedium, fontWeight = FontWeight.Bold) }
                 data.category?.let { Text("CAT\u00a0$it", style = type.titleSmall, color = colors.onSurfaceVariant) }
                 data.classification?.let { Text("Class\u00a0$it", style = type.titleSmall, color = colors.onSurfaceVariant) }
-            }
-            if (!overview.airport.operational) {
-                Text(DataUtils.decodeStatus(overview.airport.status), color = colors.error, style = type.labelLarge)
-            }
-            if (overview.cycleEnd?.let { now >= it } == true) {
-                Text("Airport data expired", color = colors.error, style = type.labelLarge)
             }
             val angle = data.glideSlope?.angle
             val channel = data.dme?.channel

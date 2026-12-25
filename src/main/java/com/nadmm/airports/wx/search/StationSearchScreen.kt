@@ -19,19 +19,14 @@
 
 package com.nadmm.airports.wx.search
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,15 +37,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
-import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.SearchMessage
+import com.nadmm.airports.wx.StationHeading
+import com.nadmm.airports.wx.WeatherStationCard
 import com.nadmm.airports.wx.rememberStationSnackbar
 import com.nadmm.airports.wx.weatherSubtitle
 
@@ -103,7 +98,6 @@ internal fun StationSearchScreen(
                             open = { select(station); open(station.id) },
                             nearby = { select(station); nearby(station) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     }
                 }
             }
@@ -115,26 +109,14 @@ internal fun StationSearchScreen(
 private fun StationResult(
     station: SearchStation, selected: Boolean, favorite: (Boolean) -> Unit, open: () -> Unit, nearby: () -> Unit,
 ) {
-    ListItem(
-        onClick = open,
-        contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-        supportingContent = if (station.subtitle.isNotEmpty()) {
-            { Text(station.subtitle) }
-        } else null,
-        trailingContent = {
-            Row {
-                if (station.latitude != null && station.longitude != null) {
-                    IconButton(onClick = nearby) {
-                        Icon(painterResource(R.drawable.ic_outline_map_24), "Weather near ${station.id}")
-                    }
+    Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
+        WeatherStationCard(station.id, selected, open, favorite, heading = {
+            StationHeading(station.id, station.name, station.subtitle, Modifier.weight(1f).padding(top = 8.dp))
+            if (station.latitude != null && station.longitude != null) {
+                IconButton(onClick = nearby) {
+                    Icon(painterResource(R.drawable.ic_outline_map_24), "Weather near ${station.id}")
                 }
-                FavoriteButton(station.id, selected, favorite)
             }
-        },
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            Text(station.id, style = MaterialTheme.typography.titleMedium)
-            Text(station.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+        })
     }
 }

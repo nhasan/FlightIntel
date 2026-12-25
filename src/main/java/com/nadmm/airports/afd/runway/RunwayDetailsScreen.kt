@@ -20,7 +20,6 @@
 package com.nadmm.airports.afd.runway
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -62,13 +60,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDataFooter
-import com.nadmm.airports.afd.AirportSummaryCard
+import com.nadmm.airports.afd.AirportSubscreen
 import com.nadmm.airports.afd.SectionHeading
 import com.nadmm.airports.afd.SectionPair
 import com.nadmm.airports.ui.facilityCardColors
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
-import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.wx.metar.StationReport
@@ -80,7 +76,6 @@ internal fun RunwayDetailsScreen(
 ) {
     val now = liveTimeMillis()
     val wind = data.wind(report, now)
-    val expired = data.field.overview.cycleEnd?.let { now >= it } == true
     val ends = data.ends
     val pad = data.area.helipad
     val basics = remember(ends) { ends.endTable() }
@@ -88,21 +83,21 @@ internal fun RunwayDetailsScreen(
     val distances = remember(ends) { ends.distancesTable() }
     val obstructions = remember(ends) { ends.filter { it.obstruction != null } }
     var help by rememberSaveable(data.area.id) { mutableStateOf(false) }
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+    AirportSubscreen(data.field.overview) { maxWidth ->
         val start = dimensionResource(R.dimen.padding_left)
         val end = dimensionResource(R.dimen.padding_right)
         // The pair needs a 16 dp gutter and 16 dp on both sides inside each card.
         val wide = booleanResource(R.bool.facility_wide_layout) &&
             maxWidth - start - end >= (comparisonWidth() + 32.dp) * 2 + 16.dp
+        val paired = wide && wind != null
         LazyColumn(
             Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
-            contentPadding = PaddingValues(start = start, end = end, bottom = 16.dp),
+            contentPadding = PaddingValues(start = start, end = end, top = if (paired) 0.dp else 12.dp, bottom = 16.dp),
         ) {
             item("overview") {
-                val paired = wide && wind != null
                 SectionPair(paired, first = {
                     if (paired) SectionHeading("Surface and dimensions")
-                    Overview(data, expired)
+                    Overview(data)
                 }) {
                     if (wind != null) {
                         SectionHeading("Wind components") {
@@ -160,12 +155,11 @@ internal fun RunwayDetailsScreen(
 }
 
 @Composable
-private fun Overview(data: RunwayDetails, expired: Boolean) {
-    val airport = data.field.overview.airport
+private fun Overview(data: RunwayDetails) {
     val area = data.area
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    AirportSummaryCard(airport) {
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             FlowRow(
                 Modifier.fillMaxWidth(),
@@ -186,10 +180,6 @@ private fun Overview(data: RunwayDetails, expired: Boolean) {
             if (area.surface.isNotEmpty()) {
                 Text(area.surface, Modifier.padding(top = 3.dp), style = type.bodyMedium, color = colors.onSurfaceVariant)
             }
-            if (!airport.operational) {
-                Text(DataUtils.decodeStatus(airport.status), style = type.labelLarge, color = colors.error)
-            }
-            if (expired) Text("Airport data expired", style = type.labelLarge, color = colors.error)
             val pad = data.ends.firstOrNull()?.takeIf { area.helipad }
             RunwayFact("Elevation", pad?.elevation?.let(FormatUtils::formatFeetMsl))
             RunwayFact("Surface treatment", data.treatment)

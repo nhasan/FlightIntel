@@ -20,35 +20,42 @@
 package com.nadmm.airports.afd
 
 import android.database.Cursor
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.LinearLayout
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.States
 import com.nadmm.airports.ui.composeView
-import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.utils.DataUtils
-import com.nadmm.airports.utils.FormatUtils
 
 @Composable
-internal fun AirportName(airport: AirportListDataModel, modifier: Modifier = Modifier) {
+internal fun AirportName(airport: AirportListDataModel, modifier: Modifier = Modifier, compact: Boolean = false) {
     val style = MaterialTheme.typography.titleMedium
-    val title = style.copy(fontSize = style.fontSize * 1.125f)
+    val title = if (compact) style else style.copy(fontSize = style.fontSize * 1.125f)
     Row(
         modifier.semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -58,75 +65,57 @@ internal fun AirportName(airport: AirportListDataModel, modifier: Modifier = Mod
     }
 }
 
+/** One fixed airport heading, outside the pager and the scrolling detail pages. */
 @Composable
-internal fun AirportSummaryHeading(airport: AirportListDataModel) {
-    AirportName(airport, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp))
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-}
-
-@Composable
-internal fun AirportSummaryCard(airport: AirportListDataModel, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-        AirportSummaryHeading(airport)
-        content()
+internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable ColumnScope.(Dp) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+        val width = maxWidth
+        Column(Modifier.fillMaxSize()) {
+            overview?.let { AirportSubscreenHeader(it) }
+            content(width)
+        }
     }
 }
 
-/** Read just the summary without loading the parent screen's runways or weather stations. */
+@Composable
+private fun AirportSubscreenHeader(overview: AirportOverview) {
+    val warning = overview.headerWarning(liveTimeMillis())
+    Column(
+        Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets).padding(
+            start = dimensionResource(R.dimen.padding_left), end = dimensionResource(R.dimen.padding_right),
+            top = 4.dp, bottom = 8.dp,
+        ),
+    ) {
+        AirportName(overview.airport, compact = true)
+        if (warning.isNotEmpty()) {
+            Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+internal fun AirportOverview.headerWarning(now: Long): String = buildList {
+    if (!airport.operational) add(DataUtils.decodeStatus(airport.status))
+    if (cycleEnd != null && now >= cycleEnd) add("Airport data expired")
+}.joinToString(" · ")
+
+/** Read just the airport record without loading the parent screen's runways or weather stations. */
 internal fun Cursor.airportSummary(): AirportOverview {
     fun text(column: String) = getString(getColumnIndexOrThrow(column)).orEmpty().trim()
-    val airport = AirportRowReader(this).read().copy(
-        state = text(States.STATE_NAME).ifBlank { text(Airports.ASSOC_COUNTY) },
-    )
     return AirportOverview(
-        airport, text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
+        AirportRowReader(this).read(), text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
         airportCycleEnd(text(Airports.EFFECTIVE_DATE)), emptyList(), emptyList(),
     )
 }
 
-/** The remaining view-based airport pages share the same summary as the Compose detail screens. */
-internal fun FragmentBase.showAirportTitle(
-    row: Cursor, host: ComposeView = requireView().findViewById(R.id.airport_title_layout),
-) {
-    fun text(column: String) = row.getString(row.getColumnIndexOrThrow(column)).orEmpty().trim()
+/** Keep the same heading above the scroll view on the remaining view-based pages. */
+internal fun FragmentBase.airportContentView(content: View): View = LinearLayout(requireContext()).apply {
+    orientation = LinearLayout.VERTICAL
+    addView(ComposeView(context).apply { id = R.id.airport_header }, MATCH_PARENT, WRAP_CONTENT)
+    addView(activityBase.createContentView(content), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+}
+
+internal fun FragmentBase.showAirportTitle(row: Cursor) {
     val overview = row.airportSummary()
-    val lines = overview.summaryLines(
-        text(Airports.DISTANCE_FROM_CITY_NM).toFloatOrNull(), text(Airports.DIRECTION_FROM_CITY),
-    )
-    composeView(host) {
-        AirportSummaryCard(overview.airport) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                for (line in lines) Text(line, style = MaterialTheme.typography.bodyMedium)
-                if (overview.cycleEnd != null && liveTimeMillis() >= overview.cycleEnd) {
-                    Text(
-                        "Airport data expired", color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-        }
-    }
+    composeView(requireView().findViewById(R.id.airport_header)) { AirportSubscreenHeader(overview) }
     activityBase.showFaddsEffectiveDate(row)
 }
-
-internal fun AirportOverview.summaryLines(distance: Float?, direction: String) = buildList {
-    if (location.isNotBlank()) add(location)
-    val status = DataUtils.decodeStatus(airport.status)
-    val offset = distance?.let { FormatUtils.formatNauticalMiles(it) }
-    add(when {
-        offset == null -> status
-        direction.isBlank() -> "$status · $offset from city center"
-        else -> "$status · $offset $direction of city center"
-    })
-    altitudeSummary?.let(::add)
-}
-
-internal val AirportOverview.altitudeSummary: String?
-    get() {
-        if (elevation == null || pattern == null) return null
-        val estimate = if (estimated) " (est.)" else ""
-        return "Elevation $elevation · TPA $pattern$estimate"
-    }

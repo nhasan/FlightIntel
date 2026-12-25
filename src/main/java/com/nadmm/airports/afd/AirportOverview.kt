@@ -23,7 +23,6 @@ import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.wx.ReportStatus
-import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.WxUtils
@@ -181,15 +180,4 @@ internal fun Metar.runwayWind(airportStation: String, declination: Float): Runwa
         airportStation, observationTime, GeoUtils.applyDeclination(windDirDegrees, declination),
         windSpeedKnots, windGustKnots.takeIf { it < Int.MAX_VALUE },
     )
-}
-
-/** Keep the airport-relative position, sensor type and radio together in the compact preview. */
-internal fun WeatherStation.airportSubtitle(airportStation: String): String {
-    val position = when {
-        id == airportStation || distance == 0f -> "On-site"
-        distance != null && bearing != null ->
-            "${FormatUtils.formatNauticalMiles(distance)} ${GeoUtils.getCardinalDirection(bearing)}".replace(' ', '\u00a0')
-        else -> ""
-    }
-    return listOf(sensor, position, frequency).filter(String::isNotBlank).joinToString("\u00a0· ")
 }

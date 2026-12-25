@@ -44,6 +44,11 @@ internal data class WeatherStation(
         distance != null && bearing != null -> FormatUtils.formatDistanceAndCourse(distance, bearing)
         else -> null
     }
+
+    // The station sensor and the airport reference point can have slightly different coordinates.
+    fun positionFrom(originId: String?): String? =
+        if (originId != null && (id == originId || id == "K$originId")) "On-site" else position
+
     val elevation: String?
         get() = elevationFeet?.let { FormatUtils.formatFeetMsl(it.toFloat()).replace(' ', '\u00a0') }
 }

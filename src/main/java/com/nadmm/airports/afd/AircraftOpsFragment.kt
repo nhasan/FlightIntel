@@ -41,8 +41,7 @@ class AircraftOpsFragment : FragmentBase() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
                               savedInstanceState: Bundle?): View? {
         _binding = AircraftOpsViewBinding.inflate(inflater, container, false)
-        val view = binding.root
-        return createContentView(view)
+        return airportContentView(binding.root)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -62,7 +61,7 @@ class AircraftOpsFragment : FragmentBase() {
 
     private fun showDetails(result: Array<Cursor?>) {
         val apt = result[0]?: return
-        showAirportTitle(apt, binding.airportTitle.root)
+        showAirportTitle(apt)
         showBasedAircraft(apt)
         showAnnualOps(apt)
         setFragmentContentShown(true)
