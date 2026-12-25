@@ -139,23 +139,19 @@ abstract class NotamFragmentBase : FragmentBase() {
     }
 
     /**
-     * Shows the NOTAMs at [location], called [name], only those about
-     * [subjects] when given. [zone] is where their local times are, when the
-     * setting asks for them. [reference], where the location is, is marked on
-     * a NOTAM's map.
+     * Shows the NOTAMs for [target] in [zone] when local time is selected.
+     * The airport's [reference] point is marked on a NOTAM's map.
      */
-    protected fun showNotams(
-        location: String,
-        name: String?,
+    internal fun showNotams(
+        target: NotamTarget,
         zone: ZoneId?,
-        subjects: Set<NotamSubject>? = null,
         reference: NotamPosition? = null,
     ) {
-        setActionBarTitle("$location NOTAMs")
-        locationName = name
-        this.location = location
+        setActionBarTitle("${target.location} NOTAMs")
+        locationName = target.label
+        location = target.location
         this.reference = reference
-        model.start(location, zone, subjects)
+        model.start(target, zone)
     }
 
     private fun showMap(item: NotamItem) {

@@ -51,7 +51,7 @@ class AirportNotamFragment : NotamFragmentBase() {
                     )
                 }
             } ?: return@launch
-            showNotams(airport.faaCode, airport.name, airport.zone, reference = airport.position)
+            showNotams(NotamTarget(airport.faaCode, airport.name), airport.zone, reference = airport.position)
         }
     }
 
