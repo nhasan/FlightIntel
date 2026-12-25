@@ -51,7 +51,6 @@
     <string name="scratchpad_clear">Clear</string>
     <string name="scratchpad_share">Share</string>
     <string name="scratchpad_template">Template</string>
-    <string name="airport_services">Airport Services</string>
     <string name="weather_stations">Weather stations</string>
     <string name="airport_owner">Ownership and Contact</string>
     <string name="airport_manager">Airport Manager</string>
@@ -66,8 +65,6 @@
     <string name="airport_notams">Airport NOTAMs</string>
     <string name="vor">Directional Navaids</string>
     <string name="ndb">Non-directional Navaids</string>
-    <string name="faa_services">FAA Services</string>
-    <string name="fss_services">FSS Services</string>
     <string name="airport_information">Airport information</string>
     <string name="agree">I Agree</string>
     <string name="disagree">I Disagree</string>

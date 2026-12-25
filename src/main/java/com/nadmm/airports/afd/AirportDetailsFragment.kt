@@ -185,13 +185,6 @@ class AirportDetailsFragment : FragmentBase() {
                 }
             },
             open = { open(it, data) },
-            communications = {
-                val args = Bundle().apply {
-                    putString(Airports.SITE_NUMBER, site)
-                    putBoolean(CommunicationsFragment.START_CONTACTS, data.overview.frequencies.isEmpty())
-                }
-                activityBase.replaceFragment(CommunicationsFragment::class.java, args, true)
-            },
             toggleDatis = model::toggleDatis,
             runway = { id ->
                 val args = Bundle().apply {
@@ -232,7 +225,13 @@ class AirportDetailsFragment : FragmentBase() {
                     val name = listOf(airport.code, airport.name).filter(String::isNotBlank).joinToString(" - ")
                     putExtra(NearbyObstaclesActivity.EXTRA_PLACE_NAME, name)
                 })
-                AirportDetailPage.SERVICES -> child(ServicesFragment::class.java)
+                AirportDetailPage.FREQUENCIES, AirportDetailPage.CONTACTS -> {
+                    val args = Bundle().apply {
+                        putString(Airports.SITE_NUMBER, airport.siteNumber)
+                        putBoolean(CommunicationsFragment.START_CONTACTS, destination == AirportDetailPage.CONTACTS)
+                    }
+                    activityBase.replaceFragment(CommunicationsFragment::class.java, args, true)
+                }
                 AirportDetailPage.OWNERSHIP -> child(OwnershipFragment::class.java)
                 AirportDetailPage.AIRCRAFT_OPS -> child(AircraftOpsFragment::class.java)
                 AirportDetailPage.REMARKS -> child(RemarksFragment::class.java)

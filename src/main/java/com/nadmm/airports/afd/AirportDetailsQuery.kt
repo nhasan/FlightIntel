@@ -72,7 +72,7 @@ internal class AirportDetailsData(
     val home: AirportHome,
     val publications: List<AirportLink>,
     val operations: List<AirportFact>,
-    val services: List<AirportFact>,
+    val services: AirportServices,
 ) : AirportDetailsState {
     val overview get() = field.overview
     val location get() = field.location
@@ -130,7 +130,7 @@ internal fun SQLiteDatabase.airportDetails(
             zone?.let { TimeUtils.getTimeZoneAsString(TimeZone.getTimeZone(it)) },
             airspace(faa), towerRadar(faa), declination, row::text,
         ),
-        services = airport.serviceFacts(row::text),
+        services = airport.services(row::text),
     )
 }
 

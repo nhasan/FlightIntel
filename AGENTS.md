@@ -270,6 +270,19 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Show distance and initial magnetic bearing from home. Apply the magnetic
   variation at each end of the trip. Show the final bearing only for a
   change of at least 10° using the shorter angle across north.
+- Keep **Services** inline in **Airport information**, with one expansion
+  and no child screen. Read the airport row once with the other details.
+  Show fuel, airframe and powerplant repair, storage and the published
+  bottled and bulk oxygen pressures. Keep **None listed** for missing
+  fuel or repair data. Omit missing storage and absent oxygen supplies.
+  Wrap distinct additional services in non-interactive chips.
+- Show FAA region, ARTCC, NOTAM facility and explicit NOTAM D availability.
+  Tap the facility to open the selected airport's NOTAMs. Show the assigned
+  flight service station and its local and toll-free entries using
+  Communications' dialing and Alaska rules. **All contacts** opens
+  Communications on **Contacts**. Keep clearance, regional and national
+  contacts there. On wide screens put field services on the left and FAA
+  and flight service on the right when text fits.
 
 ## Airport communications
 

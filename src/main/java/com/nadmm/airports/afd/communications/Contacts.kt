@@ -34,6 +34,11 @@ internal data class Contact(val roles: List<ContactRole>, val phone: String, val
 internal data class Facility(val id: String, val type: String)
 internal data class Office(val duty: String, val business: String, val hours: String)
 
+internal fun facilityName(id: String, name: String) = when {
+    id.isNotBlank() && name.isNotBlank() -> "$name ($id)"
+    else -> name.ifBlank { id }
+}
+
 /** The directory uses the same (ID, type) key for both approach and departure. */
 internal fun controlFacilities(faa: String, calls: RadioCalls, center: String): Map<Facility, List<String>> {
     val roles = mutableMapOf<Facility, MutableList<String>>()
@@ -127,18 +132,22 @@ internal class Contacts {
     }
 
     fun flightService(id: String, name: String, local: String, tollFree: String) {
-        val station = when {
-            id.isNotBlank() && name.isNotBlank() -> "$name ($id)"
-            else -> name.ifBlank { id }
-        }
-        val label = station.ifBlank { "Flight service" }
+        val station = facilityName(id, name)
         if (station.isNotBlank() && local.isBlank() && tollFree.isBlank()) {
-            numbers["FSS"] = ContactSection.FLIGHT_SERVICE to Contact(listOf(ContactRole(label)), "", null)
+            numbers["FSS"] = ContactSection.FLIGHT_SERVICE to Contact(listOf(ContactRole(station)), "", null)
         }
-        add(ContactSection.FLIGHT_SERVICE, label, local, "Local office")
+        flightServicePhones(local, tollFree, station.ifBlank { "Flight service" })
+    }
+
+    /** Airport Services shows the station once above the numbers. Communications includes it in each role. */
+    fun flightServicePhones(local: String, tollFree: String, station: String? = null) {
+        fun phone(value: String, detail: String) {
+            if (station == null) add(ContactSection.FLIGHT_SERVICE, detail.ifBlank { "Phone" }, value)
+            else add(ContactSection.FLIGHT_SERVICE, station, value, detail)
+        }
+        phone(local, "Local office")
         // Some Alaska records contain a local dialing code in the toll-free field.
-        val detail = if (tollFree.startsWith("L")) "" else "Toll-free"
-        add(ContactSection.FLIGHT_SERVICE, label, tollFree, detail)
+        phone(tollFree, if (tollFree.startsWith("L")) "" else "Toll-free")
     }
 
     fun specialServices(state: String, region: String) {

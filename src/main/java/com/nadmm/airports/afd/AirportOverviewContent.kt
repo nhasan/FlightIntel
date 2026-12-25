@@ -72,7 +72,6 @@ internal class AirportOverviewActions(
     val dial: (String) -> Unit,
     val refresh: () -> Unit,
     val open: (AirportDestination) -> Unit,
-    val communications: () -> Unit,
     val toggleDatis: () -> Unit,
     val runway: (String) -> Unit,
 )
@@ -272,7 +271,11 @@ internal fun AirportCommunications(
 ) {
     val frequencies = overview.frequencies
     SectionHeading(stringResource(R.string.communications)) {
-        Action(if (frequencies.isEmpty()) "Contacts" else "All frequencies", actions.communications, compact = true)
+        if (frequencies.isEmpty()) {
+            Action("Contacts", { actions.open(AirportDetailPage.CONTACTS) }, compact = true)
+        } else {
+            Action("All frequencies", { actions.open(AirportDetailPage.FREQUENCIES) }, compact = true)
+        }
     }
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         if (frequencies.isEmpty()) {

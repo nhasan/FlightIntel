@@ -145,7 +145,7 @@ internal fun AirportDetailsScreen(
                         Section.INFORMATION -> {
                             AirportInformation(data, wide, expanded, toggle = { group ->
                                 expanded = if (group in expanded) expanded - group else expanded + group
-                            }, open = actions.open)
+                            }, actions = actions)
                             if (!wide) HomeAirportCard(data.home, actions.open)
                         }
                         Section.DATES -> AirportDataFooter(overview, localTime)
