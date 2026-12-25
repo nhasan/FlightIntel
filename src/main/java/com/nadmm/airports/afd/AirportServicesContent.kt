@@ -1,0 +1,101 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.afd
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.afd.communications.ContactRows
+
+@Composable
+internal fun AirportServicesContent(services: AirportServices, wide: Boolean, actions: AirportOverviewActions) {
+    if (wide) {
+        DividedColumns {
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) { FieldServices(services) }
+                Column(Modifier.weight(1f)) { AgencyServices(services, actions) }
+            }
+        }
+    } else {
+        FieldServices(services)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        AgencyServices(services, actions)
+    }
+}
+
+@Composable
+private fun FieldServices(services: AirportServices) {
+    Facts(services.facilities)
+    if (services.additional.isEmpty()) return
+    ServiceHeading("Additional services")
+    FlowRow(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (label in services.additional) {
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Text(label, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgencyServices(services: AirportServices, actions: AirportOverviewActions) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    if (services.hasFaa) {
+        Column(Modifier.padding(bottom = 6.dp)) {
+            ServiceHeading("FAA services")
+            FactRow("FAA region", services.region)
+            FactRow("ARTCC", services.center)
+            FactRow("NOTAM facility", services.notamFacility, onClick = actions.notams)
+            FactRow("NOTAM D available", services.notamD)
+        }
+        HorizontalDivider(color = line)
+    }
+    if (services.station.isNotBlank() || services.phones.isNotEmpty()) {
+        ServiceHeading("Flight service")
+        FactRow("Station", services.station)
+        // Only the phone role is beside the number here, so it fits in a narrower column.
+        if (services.phones.isNotEmpty()) ContactRows(services.phones, actions.dial, minInlineWidth = 280.dp)
+        HorizontalDivider(color = line)
+    }
+    LinkRow(AirportLink("All contacts", AirportDetailPage.CONTACTS), actions.open)
+}
+
+@Composable
+private fun ServiceHeading(title: String) {
+    Text(
+        title, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 3.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+    )
+}

@@ -36,7 +36,7 @@ internal sealed interface AirportDestination {
 }
 
 internal enum class AirportDetailPage : AirportDestination {
-    PROCEDURES, AIRPORTS, FSS, NAVAIDS, OBSTACLES, SERVICES, OWNERSHIP, AIRCRAFT_OPS, REMARKS, ATTENDANCE,
+    PROCEDURES, AIRPORTS, FSS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, OWNERSHIP, AIRCRAFT_OPS, REMARKS, ATTENDANCE,
     ALMANAC, SETTINGS,
 }
 
@@ -141,12 +141,6 @@ internal fun AirportListDataModel.operationFacts(
     flag("Military landing rights", Airports.MILITARY_LANDING_RIGHTS)
     flag("Medical use", Airports.MEDICAL_USE)
 }
-
-internal fun AirportListDataModel.serviceFacts(text: (String) -> String) = listOf(
-    AirportFact("Fuel available", DataUtils.decodeFuelTypes(fuel).ifBlank { "None listed" }),
-    AirportFact("Airframe repair", text(Airports.AIRFRAME_REPAIR_SERVICE).ifBlank { "None listed" }),
-    AirportFact("Power plant repair", text(Airports.POWER_PLANT_REPAIR_SERVICE).ifBlank { "None listed" }),
-)
 
 internal sealed interface AirportHome {
     data object Unset : AirportHome

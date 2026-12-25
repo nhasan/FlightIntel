@@ -102,7 +102,7 @@ private fun <T> DetailRows(items: List<T>, wide: Boolean, dividers: Boolean, con
         }
         return
     }
-    Box(Modifier.fillMaxWidth()) {
+    DividedColumns {
         Column {
             for (index in items.indices step 2) {
                 if (dividers && index > 0) Divider()
@@ -112,6 +112,13 @@ private fun <T> DetailRows(items: List<T>, wide: Boolean, dividers: Boolean, con
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun DividedColumns(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        content()
         Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -119,7 +126,7 @@ private fun <T> DetailRows(items: List<T>, wide: Boolean, dividers: Boolean, con
 }
 
 @Composable
-private fun LinkRow(link: AirportLink, open: (AirportDestination) -> Unit) {
+internal fun LinkRow(link: AirportLink, open: (AirportDestination) -> Unit) {
     val destination = link.destination
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val action = if (destination == null) Modifier else Modifier.clickable(role = Role.Button) { open(destination) }
@@ -144,7 +151,7 @@ internal enum class AirportGroup(val title: String) {
 @Composable
 internal fun AirportInformation(
     data: AirportDetailsData, wide: Boolean, expanded: Set<AirportGroup>, toggle: (AirportGroup) -> Unit,
-    open: (AirportDestination) -> Unit,
+    actions: AirportOverviewActions,
 ) {
     SectionHeading(stringResource(R.string.airport_information))
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
@@ -153,12 +160,8 @@ internal fun AirportInformation(
             ExpandableAirportSection(group.title, group in expanded, { toggle(group) }) {
                 when (group) {
                     AirportGroup.OPERATIONS -> Facts(data.operations, wide)
-                    AirportGroup.SERVICES -> {
-                        Facts(data.services, wide)
-                        Divider()
-                        LinkRow(AirportLink("Other services", AirportDetailPage.SERVICES), open)
-                    }
-                    AirportGroup.OTHER -> LinkRows(otherAirportDetails, open, wide)
+                    AirportGroup.SERVICES -> AirportServicesContent(data.services, wide, actions)
+                    AirportGroup.OTHER -> LinkRows(otherAirportDetails, actions.open, wide)
                 }
             }
         }
@@ -205,29 +208,39 @@ internal fun ExpandableAirportSection(
 }
 
 @Composable
-private fun Facts(facts: List<AirportFact>, wide: Boolean = false) {
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+internal fun Facts(facts: List<AirportFact>, wide: Boolean = false) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         DetailRows(facts, wide, dividers = false) { fact ->
-            Column(
-                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
-                    .padding(horizontal = 16.dp, vertical = 5.dp),
-            ) {
-                FlowRow(
-                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        fact.label, Modifier.padding(end = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium, color = secondary,
-                    )
-                    Text(fact.value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                }
-                if (fact.note.isNotEmpty()) {
-                    Text(fact.note, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodyMedium)
-                }
+            FactRow(fact.label, fact.value, fact.note)
+        }
+    }
+}
+
+@Composable
+internal fun FactRow(label: String, value: String, note: String = "", onClick: (() -> Unit)? = null) {
+    if (value.isBlank()) return
+    val action = if (onClick == null) Modifier else {
+        Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp)
+    }
+    Column(
+        Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) {}
+            .padding(start = 16.dp, end = if (onClick == null) 16.dp else 10.dp, top = 5.dp, bottom = 5.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label, Modifier.padding(end = 12.dp),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                if (onClick != null) Chevron()
             }
         }
+        if (note.isNotEmpty()) Text(note, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

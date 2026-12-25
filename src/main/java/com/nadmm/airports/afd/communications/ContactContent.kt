@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.SectionHeading
@@ -87,9 +88,9 @@ private fun ContactCard(section: ContactSection, contacts: List<Contact>, dial: 
 }
 
 @Composable
-private fun ContactRows(contacts: List<Contact>, dial: (String) -> Unit) {
+internal fun ContactRows(contacts: List<Contact>, dial: (String) -> Unit, minInlineWidth: Dp = 320.dp) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val stacked = maxWidth < minInlineWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
         Column {
             for ([index, contact] in contacts.withIndex()) {
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
