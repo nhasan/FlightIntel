@@ -29,8 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.nadmm.airports.afd.AirportListDataModel
-import com.nadmm.airports.afd.AirportRowReader
+import com.nadmm.airports.afd.AirportOverview
+import com.nadmm.airports.afd.airportSummary
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Dtpp
@@ -90,9 +90,9 @@ class DtppViewModel(application: Application, saved: SavedStateHandle) : Android
     private val app get() = getApplication<Application>()
     private val siteNumber: String? = saved[Airports.SITE_NUMBER]
 
-    internal var airport by mutableStateOf<AirportListDataModel?>(null)
+    internal var overview by mutableStateOf<AirportOverview?>(null)
         private set
-    val faaCode get() = airport?.faa
+    val faaCode get() = overview?.airport?.faa
     var cycle by mutableStateOf<String?>(null)
         private set
     var starts by mutableStateOf<Date?>(null)
@@ -284,7 +284,7 @@ class DtppViewModel(application: Application, saved: SavedStateHandle) : Android
     private suspend fun load() {
         val site = siteNumber ?: return
         val info = withContext(Dispatchers.IO) { read(site) } ?: run { loaded = true; return }
-        airport = info.airport
+        overview = info.overview
         cycle = info.cycle
         starts = info.starts
         expires = info.expires
@@ -294,23 +294,23 @@ class DtppViewModel(application: Application, saved: SavedStateHandle) : Android
     }
 
     private class Info(
-        val airport: AirportListDataModel, val cycle: String?, val starts: Date?, val expires: Date?,
+        val overview: AirportOverview, val cycle: String?, val starts: Date?, val expires: Date?,
         val volume: String?, val groups: List<TppGroup>,
     )
 
     private fun read(site: String): Info? {
         val manager = DatabaseManager.instance(app)
         val fadds = manager.getDatabase(DatabaseManager.DB_FADDS) ?: return null
-        val airport = fadds.query(
+        val overview = fadds.query(
             Airports.TABLE_NAME, null, "${Airports.SITE_NUMBER} = ?", arrayOf(site), null, null, null,
         ).use { c ->
             if (!c.moveToFirst()) return null
-            AirportRowReader(c).read()
+            c.airportSummary()
         }
-        // The summary uses the ICAO identifier when present. Procedure records are keyed by FAA code.
-        val faaCode = airport.faa
+        // The header uses the ICAO identifier when present. Procedure records are keyed by FAA code.
+        val faaCode = overview.airport.faa
         val db = manager.getDatabase(DatabaseManager.DB_DTPP)
-            ?: return Info(airport, null, null, null, null, emptyList())
+            ?: return Info(overview, null, null, null, null, emptyList())
         var cycle: String? = null
         var starts: Date? = null
         var expires: Date? = null
@@ -339,7 +339,7 @@ class DtppViewModel(application: Application, saved: SavedStateHandle) : Android
         }
         // The legends and general information, at the end of the publication
         groups += TppGroup("Other", listOf(TppChart("Legends & General Information", LEGENDS, "", "")))
-        return Info(airport, cycle, starts, expires, volume, groups)
+        return Info(overview, cycle, starts, expires, volume, groups)
     }
 
     companion object {

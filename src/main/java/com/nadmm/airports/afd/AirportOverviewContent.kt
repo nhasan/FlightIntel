@@ -59,6 +59,7 @@ import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.wx.StationActions
 import com.nadmm.airports.wx.utils.observationAge
 
 internal class AirportOverviewActions(
@@ -67,6 +68,7 @@ internal class AirportOverviewActions(
     val notams: () -> Unit,
     val tfrs: () -> Unit,
     val retry: (AirportFeed) -> Unit,
+    val stationActions: StationActions,
     val station: (String) -> Unit,
     val nearbyWeather: () -> Unit,
     val dial: (String) -> Unit,
@@ -113,7 +115,7 @@ internal fun AirportWeatherSection(
     SectionHeading(stringResource(R.string.weather_stations)) {
         if (data.weather.hasMore) Action("Nearby weather", actions.nearbyWeather, compact = true)
     }
-    AirportWeatherCard(data.weather, data.overview.stationId, weather, now, refreshing, actions)
+    AirportWeatherCards(data.weather, data.overview.stationId, weather, now, refreshing, actions)
 }
 
 @Composable

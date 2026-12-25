@@ -199,13 +199,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep **Airport Details** as the toolbar title. When the header scrolls
   away, show the identifier and airport name in the subtitle. Clear it
   when the header returns.
-- On child screens with an airport summary, keep the screen title in the app bar.
-  Use `AirportSummaryCard` in `afd/AirportSummary.kt` for the first card.
-  Put the tower-colored ID and full airport name inside the card as its
-  heading, with a horizontal divider immediately below. Let the name
-  wrap. Keep the airport ID and name out of the app bar subtitle.
-  In Instrument Procedures use the same `AirportSummaryHeading` inside
-  the cycle card and continue to look up procedures by FAA code.
+- On airport detail sub-screens, keep the screen title in the app bar.
+  Pin one compact heading from `afd/AirportSummary.kt` below the app bar
+  and above any tabs, pager or scrolling content. Show the tower-colored
+  identifier and full airport name. Let the name wrap and omit the divider
+  below it.
+  Add a warning only for a non-operational airport or expired airport data.
+  Keep location, elevation, TPA and routine status on Airport Details.
+  Keep the airport identity out of the app bar subtitle and scrolling cards.
+  In Instrument Procedures continue to look up procedures by FAA code.
   Leave the airport favorite and map actions on the main Airport Details
   screen only. Keep list and map card controls unchanged.
 - Show elevation and TPA in feet MSL. Add the published pattern height
@@ -242,13 +244,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   timing in the preferred time zone. Apply the [time remaining](#time-remaining)
   rule to active notices and their scheduled windows. Tap any notice for the
   full airport NOTAM list. Hide the section after a successful check with no key notices.
-- Preview the three closest distinct weather stations. Request only their
-  METARs through the shared Weather cache and honor the mobile data setting.
-  Show the station ID, name, category and symbols, sensor, airport-relative
-  position, available frequencies, right-aligned phone and a short weather
-  summary with observation age. Tap the phone for the dialer or the row
-  for station details. When there are additional stations, **Nearby weather**
-  beside the heading opens the full airport-relative list and map.
+- Preview the three closest distinct weather stations using the same
+  `WeatherStationCard` as the Weather list, one card per station. Use the
+  available column width for the wide layout. Request only their METARs
+  through the shared Weather cache and honor the mobile data setting.
+  Measure from the airport. Show **On-site** for its own station or zero
+  distance. Keep alternate frequencies and the Weather favorite action.
+  Tap the phone for the dialer or the card for station details. When there
+  are additional stations, **Nearby weather** beside the heading opens the
+  full airport-relative list and map.
 - Start a pull at the top to refresh weather, NOTAMs and nearby TFRs
   together. Include D-ATIS only while expanded. A swipe back to the top
   must leave the feeds alone. Keep the last readable results on failure,
@@ -289,11 +293,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Keep Communications in `afd/communications/`. Open **Frequencies** from
   **All frequencies** and **Contacts** from **Contacts**. Show pinned tabs
   and allow swiping when both pages have content. Otherwise show the one
-  available page. Keep a scrolling airport summary, status and airport
-  data dates on each page. Shorten the title to **Comms** only when
-  screen width and font scale leave too little room. Preserve the selected
-  tab, both scroll positions and independently expanded groups on rotation
-  and return.
+  available page. Keep the shared airport heading above both tabs and
+  the airport data dates at the end of each page. Shorten the title to
+  **Comms** only when screen width and font scale leave too little room.
+  Preserve the selected tab, both scroll positions and independently
+  expanded groups on rotation and return.
 - List local channels inline with TWR, GND and ATIS or D-ATIS first at
   towered fields and CTAF and UNICOM first elsewhere. Combine shared CTAF
   and UNICOM. Keep primary before secondary, retain channel suffixes and
@@ -411,11 +415,14 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   station first by distance and on the first tap of its map symbol.
   Preserve the query and result position on return. Keep Weather home's
   source, tab, scroll position and map intact.
-- Share `wx/WeatherStationCard.kt` between lists and map popups. Use the
-  same wide list layouts as Airports and share the sort menu and favorite
-  button through `ui/FacilityLists.kt`. Weather favorites are station IDs,
-  separate from airport favorites. Sync with station details and offer
-  **Undo** for removal from either view.
+- Share `wx/WeatherStationCard.kt` across lists, map popups and Airport
+  Details. Reuse its heading, card and favorite action in offline station
+  search with the map shortcut and no report lookup. Use the same wide
+  list layouts as Airports and share the sort menu and favorite button
+  through `ui/FacilityLists.kt`. Weather favorites are station IDs, separate
+  from airport favorites. Identify the weather station in the heart's
+  accessibility label and weather favorites in the removal message. Sync
+  with station details and offer **Undo** on removal from every station card.
 - Respect the nearby radius and exclude uncommissioned stations. Airport
   results use the airport as the origin. Use the device fix for both home
   tabs and keep every favorite even outside the radius. Never require a

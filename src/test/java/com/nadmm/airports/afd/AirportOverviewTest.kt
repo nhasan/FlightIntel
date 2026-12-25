@@ -65,21 +65,18 @@ class AirportOverviewTest {
         assertEquals("KPAO", overview(field.copy(name = "")).toolbarSubtitle)
     }
 
-    @Test fun airportChildSummaryKeepsTheLocationAndAltitudesBelowTheHeading() {
-        assertEquals(
-            listOf("Palo Alto, CA", "Operational · 2 NM NE of city center", "Elevation 6 ft MSL · TPA 1,006 ft MSL (est.)"),
-            overview().summaryLines(2f, "NE"),
-        )
-        val pad = overview(field.copy(siteNumber = "02053.*H", elevation = 0f), pattern = 500)
-        assertEquals(
-            listOf("Palo Alto, CA · Heliport", "Operational · 1 NM from city center", "Elevation 0 ft MSL · TPA 500 ft MSL"),
-            pad.summaryLines(1f, ""),
-        )
+    @Test fun airportHeaderOmitsRoutineFactsAndWarnsAtTheEndOfTheCycle() {
+        assertEquals("", overview().headerWarning(100))
+        val current = overview(pattern = 500).copy(cycleEnd = 100)
+        assertEquals("", current.headerWarning(99))
+        assertEquals("Airport data expired", current.headerWarning(100))
     }
 
-    @Test fun missingAirportFactsDoNotCreateZeroValuesOnChildScreens() {
-        val closed = overview(field.copy(status = "CP", city = "", state = "", elevation = null))
-        assertEquals(listOf("Closed Permanently"), closed.summaryLines(null, "SW"))
+    @Test fun airportHeaderKeepsClosuresVisibleAlongsideExpiredData() {
+        val closed = overview(field.copy(status = "CP"))
+        assertEquals("Closed Permanently", closed.headerWarning(100))
+        val indefinite = overview(field.copy(status = "CI")).copy(cycleEnd = 50)
+        assertEquals("Closed Indefinitely · Airport data expired", indefinite.headerWarning(100))
     }
 
     @Test fun onlyAnOpenSupportedDatisSectionParticipatesInRefresh() {
@@ -268,16 +265,22 @@ class AirportOverviewTest {
         assertNull(metar.copy(windSpeedKnots = 0).runwayWind("KPAO", -13f))
     }
 
-    @Test fun airportPreviewKeepsRadioAndCardinalDirectionWithoutTheCourse() {
-        val station = WeatherStation(
-            "KSQL", "San Carlos", "", "AWOS-3P", 3, "119.275 · 124.025", "123-555-1111", 0f,
+    @Test fun airportPreviewUsesWeatherListPositionsAndKeepsTheOnSiteSensorAndBothFrequencies() {
+        val nearby = WeatherStation(
+            "KSQL", "San Carlos", "San Carlos, CA", "AWOS-3P", 3, "119.275 · 124.025", "123-555-1111", 0f,
             distance = 7.1f, bearing = 283f,
         )
-        fun WeatherStation.subtitle() = airportSubtitle("KPAO").replace('\u00a0', ' ')
-        assertEquals("AWOS-3P · 7.1 NM WNW · 119.275 · 124.025", station.subtitle())
-        assertEquals("AWOS-3P · On-site", station.copy(id = "KPAO", frequency = "").subtitle())
-        assertEquals("On-site", station.copy(distance = 0f, sensor = "", frequency = "").subtitle())
-        assertEquals("AWOS-3P", station.copy(bearing = null, frequency = "").subtitle())
+        val onSite = nearby.copy(id = "KPAO", distance = 0.3f)
+        val preview = AirportWeather(listOf(onSite, nearby)).preview
+        val origin = overview().stationId
+        assertEquals("On-site", preview.first().positionFrom(origin))
+        assertEquals("On-site", preview.first().positionFrom("PAO"))
+        assertEquals("7.1 NM WNW · 283° M", preview.last().positionFrom(origin)?.replace('\u00a0', ' '))
+        assertEquals(nearby.position, nearby.positionFrom(null))
+        assertEquals("San Carlos, CA · AWOS-3P", preview.last().subtitle.replace('\u00a0', ' '))
+        assertEquals("119.275 · 124.025", preview.last().frequency)
+        assertEquals("On-site", nearby.copy(distance = 0f).positionFrom(origin))
+        assertNull(nearby.copy(bearing = null).positionFrom(origin))
     }
 
     @Test fun savedMissingStaleAndFutureReportsCannotSupplyCrosswinds() {

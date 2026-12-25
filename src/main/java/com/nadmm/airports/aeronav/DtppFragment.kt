@@ -28,14 +28,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -69,7 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
-import com.nadmm.airports.afd.AirportSummaryHeading
+import com.nadmm.airports.afd.AirportSubscreen
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
@@ -122,47 +117,43 @@ private fun DtppScreen(model: DtppViewModel, onRead: (String) -> Unit, onDownloa
     Box(Modifier.fillMaxSize()) {
         if (!model.loaded) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
-        } else LazyColumn(
-            Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
-            contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                .asPaddingValues(),
-        ) {
-            item(key = "cycle") {
-                TppCycleCard(model.cycle, model.starts, model.expires, onDownloads, volume = model.volume) {
-                    model.airport?.let { AirportSummaryHeading(it) }
+        } else AirportSubscreen(model.overview) {
+            LazyColumn(Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection())) {
+                item(key = "cycle") {
+                    TppCycleCard(model.cycle, model.starts, model.expires, onDownloads, volume = model.volume)
                 }
-            }
-            if (model.network == DownloadNetwork.OFFLINE) {
-                item(key = "network") {
-                    DownloadNetworkNote(
-                        model.network,
-                        offline = "No internet connection. Charts on this device can still be opened.",
-                        metered = "",
-                        onSettings = {},
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-            }
-            item(key = "actions") {
-                Actions(
-                    model,
-                    onDownloadAll = {
-                        // On mobile data, ask first, as a whole airport's charts add up
-                        if (model.network == DownloadNetwork.METERED) confirmingDownload = true else model.downloadAll()
-                    },
-                    onDeleteAll = { confirmingDelete = true },
-                )
-            }
-            model.groups.forEach { group ->
-                val open = group.title !in folded
-                item(key = "group-${group.title}") {
-                    GroupHeader(group.title, group.charts.size, open) {
-                        folded = if (open) folded + group.title else folded - group.title
+                if (model.network == DownloadNetwork.OFFLINE) {
+                    item(key = "network") {
+                        DownloadNetworkNote(
+                            model.network,
+                            offline = "No internet connection. Charts on this device can still be opened.",
+                            metered = "",
+                            onSettings = {},
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
                     }
                 }
-                if (open) {
-                    itemsIndexed(group.charts, key = { i, chart -> "${group.title}/$i/${chart.pdfName}" }) { _, chart ->
-                        ChartRow(model, chart)
+                item(key = "actions") {
+                    Actions(
+                        model,
+                        onDownloadAll = {
+                            // On mobile data, ask first, as a whole airport's charts add up
+                            if (model.network == DownloadNetwork.METERED) confirmingDownload = true else model.downloadAll()
+                        },
+                        onDeleteAll = { confirmingDelete = true },
+                    )
+                }
+                model.groups.forEach { group ->
+                    val open = group.title !in folded
+                    item(key = "group-${group.title}") {
+                        GroupHeader(group.title, group.charts.size, open) {
+                            folded = if (open) folded + group.title else folded - group.title
+                        }
+                    }
+                    if (open) {
+                        itemsIndexed(group.charts, key = { i, chart -> "${group.title}/$i/${chart.pdfName}" }) { _, chart ->
+                            ChartRow(model, chart)
+                        }
                     }
                 }
             }

@@ -35,7 +35,6 @@ import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.taf.TafStation
@@ -58,7 +57,7 @@ internal fun WxStationHeader(
                 } else {
                     val subtitle = listOfNotNull(station.sensor, station.location, station.elevation)
                         .filter(String::isNotBlank).joinToString("\u00a0· ")
-                    StationHeading(station, subtitle = subtitle)
+                    StationHeading(station.id, station.name, subtitle)
                 }
                 issuer?.position?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -67,7 +66,7 @@ internal fun WxStationHeader(
             if (wide) {
                 StationReportRow(station, state.report, dial, Modifier.weight(1f).padding(horizontal = 12.dp))
             }
-            if (favorite != null) FavoriteButton(id, favorite, setFavorite)
+            StationFavoriteButton(id, favorite, setFavorite)
         }
         if (!wide) {
             StationReportRow(station, state.report, dial, Modifier.fillMaxWidth().padding(top = 4.dp))

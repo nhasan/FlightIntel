@@ -163,6 +163,7 @@ class AirportDetailsFragment : FragmentBase() {
             tfrs = { startActivity(TfrListActivity.nearAirport(requireContext(), airport.code, data.location)) },
             retry = { model.refresh(savedWeatherOnly(), it) },
             refresh = { model.refresh(savedWeatherOnly()) },
+            stationActions = model.stationActions,
             station = { id ->
                 startActivity(Intent(requireContext(), WxDetailActivity::class.java).apply {
                     putExtra(NoaaService.STATION_ID, id)
@@ -181,7 +182,7 @@ class AirportDetailsFragment : FragmentBase() {
                 try {
                     startActivity(Intent(Intent.ACTION_DIAL, "tel:${DataUtils.decodePhoneNumber(phone)}".toUri()))
                 } catch (_: ActivityNotFoundException) {
-                    UiUtils.showToast(requireContext(), "No phone app available.")
+                    model.stationActions.dialUnavailable()
                 }
             },
             open = { open(it, data) },

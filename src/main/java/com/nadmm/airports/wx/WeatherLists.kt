@@ -123,9 +123,10 @@ internal fun WeatherLists(
     @Composable
     fun StationCard(row: WeatherRow, popup: Boolean) {
         val id = row.station.id
-        WeatherStationCard(row, wide && !popup, now, id in ids, { open(id) }, dial, popup) {
-            model.actions.setFavorite(id, it)
-        }
+        WeatherStationCard(
+            row, wide && !popup, now, favorite = id in ids,
+            open = { open(id) }, dial = dial, popup = popup, originId = originId,
+        ) { model.actions.setFavorite(id, it) }
     }
 
     FacilityPager(

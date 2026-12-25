@@ -52,8 +52,8 @@ internal class StationActions(private val db: DatabaseManager, private val scope
     fun setFavorite(id: String, favorite: Boolean) {
         scope.launch {
             val success = db.setStationFavorite(id, favorite)
-            if (!success) notices.send(WeatherNotice("Couldn’t update favorites."))
-            else if (!favorite) notices.send(WeatherNotice("$id removed from favorites", id))
+            if (!success) notices.send(WeatherNotice("Couldn’t update weather favorites."))
+            else if (!favorite) notices.send(WeatherNotice("$id removed from weather favorites", id))
         }
     }
 }

@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -66,6 +68,7 @@ import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.utils.TimeUtils
+import com.nadmm.airports.wx.rememberStationSnackbar
 import kotlinx.coroutines.launch
 
 // Stable sections keep the chart target and scroll position independent of feed updates and column count.
@@ -80,6 +83,7 @@ internal fun AirportDetailsScreen(
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val now = liveTimeMillis()
+    val snackbar = rememberStationSnackbar(actions.stationActions)
     val overview = data.overview
     var expanded by rememberSaveable { mutableStateOf(emptySet<AirportGroup>()) }
     // Communications changes list sections on wider devices. Keep the open service with the airport.
@@ -153,6 +157,7 @@ internal fun AirportDetailsScreen(
                 }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
