@@ -63,7 +63,6 @@ import com.nadmm.airports.clocks.ClocksActivity
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
-import com.nadmm.airports.data.DatabaseManager.Nav1
 import com.nadmm.airports.data.DatabaseManager.States
 import com.nadmm.airports.data.DatabaseManager.Companion.instance
 import com.nadmm.airports.data.DatabaseUnavailableException
@@ -76,7 +75,6 @@ import com.nadmm.airports.scratchpad.ScratchPadActivity
 import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.ExternalStorageActivity
-import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.views.MultiSwipeRefreshLayout
@@ -652,35 +650,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         }
         startActivity(intent)
         finish()
-    }
-
-    fun showNavaidTitle(c: Cursor) {
-        val root = findViewById<View>(R.id.navaid_title_layout)
-        val id = c.getString(c.getColumnIndexOrThrow(Nav1.NAVAID_ID))
-        val name = c.getString(c.getColumnIndexOrThrow(Nav1.NAVAID_NAME))
-        val type = c.getString(c.getColumnIndexOrThrow(Nav1.NAVAID_TYPE))
-        var tv = root.findViewById<TextView>(R.id.navaid_name)
-        tv.text = String.format(Locale.US, "%s - %s %s", id, name, type)
-        val city = c.getString(c.getColumnIndexOrThrow(Nav1.ASSOC_CITY))
-        val state = c.getString(c.getColumnIndexOrThrow(States.STATE_NAME))
-        tv = root.findViewById(R.id.navaid_info)
-        tv.text = String.format(Locale.US, "%s, %s", city, state)
-        val use = c.getString(c.getColumnIndexOrThrow(Nav1.PUBLIC_USE))
-        val elevMsl = c.getFloat(c.getColumnIndexOrThrow(Nav1.ELEVATION_MSL))
-        tv = root.findViewById(R.id.navaid_info2)
-        tv.text = String.format(Locale.US, "%s, %s elevation",
-                if (use == "Y") "Public use" else "Private use",
-                FormatUtils.formatFeetMsl(elevMsl))
-        tv = root.findViewById(R.id.navaid_morse1)
-        tv.text = DataUtils.getMorseCode(id.substring(0, 1))
-        if (id.length > 1) {
-            tv = root.findViewById(R.id.navaid_morse2)
-            tv.text = DataUtils.getMorseCode(id.substring(1, 2))
-        }
-        if (id.length > 2) {
-            tv = root.findViewById(R.id.navaid_morse3)
-            tv.text = DataUtils.getMorseCode(id.substring(2, 3))
-        }
     }
 
     fun postRunnable(r: Runnable, delayMillis: Long) {

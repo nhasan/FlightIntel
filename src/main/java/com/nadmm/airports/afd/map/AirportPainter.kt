@@ -23,7 +23,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.core.graphics.ColorUtils
@@ -31,6 +30,10 @@ import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.map.FacilityPainter
+import com.nadmm.airports.ui.map.SELECTED_RADIUS
+import com.nadmm.airports.ui.map.SYMBOL_HALO
+import com.nadmm.airports.ui.map.SectionalText
+import com.nadmm.airports.ui.map.layoutSectionalLabels
 
 /** Draw the same north-up symbols on the map and in its legend, in dp. */
 internal class AirportPainter(context: Context) : FacilityPainter<AirportMarker> {
@@ -43,48 +46,22 @@ internal class AirportPainter(context: Context) : FacilityPainter<AirportMarker>
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
     }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
-        strokeJoin = Paint.Join.ROUND
-        textSize = 12.5f
-        strokeWidth = 3.5f
-    }
-    private val title = Paint(text).apply { textSize = 13.5f }
-    private val baseline = -(text.ascent() + text.descent()) / 2
-    private val measure: (List<String>) -> Float = { lines ->
-        lines.indices.maxOf { index -> linePaint(index).measureText(lines[index]) }
-    }
-
-    private fun linePaint(index: Int) = if (index == 0) title else text
+    private val labels = SectionalText()
 
     override fun layout(
         visible: List<AirportMarker>, viewport: Rect, zoom: Double, origin: Offset?, selected: String?, card: Rect?,
-    ) = layoutAirports(visible, viewport, origin, selected, zoom, measure, card)
+    ) = layoutSectionalLabels(visible, viewport, origin, selected, zoom, labels.measure, card)
 
     override fun draw(canvas: Canvas, marker: AirportMarker, selected: Boolean) {
         canvas.withTranslation(marker.center.x, marker.center.y) {
             symbol(this, marker.airport.tower, marker.heading, marker.heliport, marker.closed, selected)
         }
-        if (marker.bounds.isEmpty) return
         val color = when (marker.airport.tower) {
             "Y" -> toweredText
             "N" -> nonToweredText
             else -> INK
         }
-        val center = marker.bounds.center
-        val lines = marker.block.lines
-        val first = center.y + baseline - (lines.size - 1) * FIELD_LINE_HEIGHT / 2
-        for (i in lines.indices) {
-            val font = linePaint(i)
-            val y = first + i * FIELD_LINE_HEIGHT
-            font.style = Paint.Style.STROKE
-            font.color = Color.WHITE
-            canvas.drawText(lines[i], center.x, y, font)
-            font.style = Paint.Style.FILL
-            font.color = color
-            canvas.drawText(lines[i], center.x, y, font)
-        }
+        labels.draw(canvas, marker, color)
     }
 
     fun symbol(
@@ -99,7 +76,7 @@ internal class AirportPainter(context: Context) : FacilityPainter<AirportMarker>
             drawCircle(0f, 0f, 13.5f, paint)
         }
         paint.color = Color.WHITE
-        drawCircle(0f, 0f, AIRPORT_HALO, paint)
+        drawCircle(0f, 0f, SYMBOL_HALO, paint)
         paint.color = when (tower) {
             "Y" -> towered
             "N" -> nonTowered

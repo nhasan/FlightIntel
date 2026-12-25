@@ -30,6 +30,7 @@ import androidx.core.view.isVisible
 import com.nadmm.airports.FragmentActivityBase
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
+import com.nadmm.airports.afd.navaid.NearbyNavaidsFragment
 import com.nadmm.airports.ui.FlightIntelTheme
 
 class AirportActivity : FragmentActivityBase(R.layout.activity_airport) {
@@ -52,8 +53,9 @@ class AirportActivity : FragmentActivityBase(R.layout.activity_airport) {
 
     override fun onFragmentStarted(fragment: FragmentBase) {
         super.onFragmentStarted(fragment)
-        // Nearby Airports owns its bar so sorting and counts follow its list.
-        findViewById<ComposeView>(R.id.airport_toolbar).isVisible = fragment !is NearbyAirportsFragment
+        // Nearby pagers own their toolbar so sorting and counts follow the selected tab.
+        findViewById<ComposeView>(R.id.airport_toolbar).isVisible =
+            fragment !is NearbyAirportsFragment && fragment !is NearbyNavaidsFragment
     }
 
     override fun setActionBarTitle(title: String, subtitle: String?) {

@@ -52,6 +52,7 @@ import com.nadmm.airports.aeronav.ClassBService
 import com.nadmm.airports.aeronav.DafdService
 import com.nadmm.airports.aeronav.DtppActivity
 import com.nadmm.airports.afd.communications.CommunicationsFragment
+import com.nadmm.airports.afd.navaid.NearbyNavaidsFragment
 import com.nadmm.airports.afd.runway.RunwaysFragment
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_DAFD

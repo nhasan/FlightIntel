@@ -27,6 +27,7 @@ import com.nadmm.airports.afd.AirportOptions
 import com.nadmm.airports.afd.AirportOrder
 import com.nadmm.airports.afd.AirportResults
 import com.nadmm.airports.afd.AirportRunway
+import com.nadmm.airports.ui.map.layoutSectionalLabels
 import com.nadmm.airports.ui.map.mapActionBounds
 import com.nadmm.airports.ui.map.pickFacility
 import com.nadmm.airports.ui.map.sameLocationsAs
@@ -102,7 +103,7 @@ class AirportMarkerTest {
         val marker = AirportMarker(airport).apply { center = Offset(190f, 170f) }
         val markers = listOf(marker)
         fun lines(zoom: Double): List<String> {
-            layoutAirports(markers, viewport, null, null, zoom, measure)
+            layoutSectionalLabels(markers, viewport, null, null, zoom, measure)
             return marker.block.lines
         }
         assertEquals(listOf("KZZZ"), lines(6.0))
@@ -120,7 +121,7 @@ class AirportMarkerTest {
             name = "Albertville Rgnl/Thomas J Brumlik Fld", tower = "N", rightTraffic = listOf("13"),
         )
         val marker = AirportMarker(airport).apply { center = Offset(65f, 125f) }
-        layoutAirports(listOf(marker), Rect(0f, 0f, 150f, 260f), null, null, 11.0, measure)
+        layoutSectionalLabels(listOf(marker), Rect(0f, 0f, 150f, 260f), null, null, 11.0, measure)
         assertEquals(listOf("KZZZ", "321 – 24", "RP 13"), marker.block.lines)
     }
 
@@ -129,7 +130,7 @@ class AirportMarkerTest {
         val markers = List(30) { index ->
             marker(index, 176f + index % 6 * 33f, 300f + index / 6 * 36f)
         }
-        layoutAirports(markers, viewport, origin, markers.first().id, 11.0, measure)
+        layoutSectionalLabels(markers, viewport, origin, markers.first().id, 11.0, measure)
         val labeled = markers.filterNot { it.bounds.isEmpty }
         assertTrue(labeled.size in 1..<markers.size)
         for (marker in labeled) {
@@ -150,16 +151,16 @@ class AirportMarkerTest {
         val hidden = marker(2, 235f, 280f)
         val markers = listOf(selected, hidden)
         val card = Rect(10f, 225f, 350f, 335f)
-        layoutAirports(markers, viewport, null, selected.id, 11.0, measure)
+        layoutSectionalLabels(markers, viewport, null, selected.id, 11.0, measure)
         assertTrue(selected.bounds.overlaps(card))
         assertFalse(hidden.bounds.isEmpty)
         val lines = selected.block.lines
-        layoutAirports(markers, viewport, null, selected.id, 11.0, measure, card)
+        layoutSectionalLabels(markers, viewport, null, selected.id, 11.0, measure, card)
         assertTrue(hidden.bounds.isEmpty)
         assertTrue(selected.bounds.bottom < selected.center.y)
         assertEquals(lines, selected.block.lines)
         assertEquals(selected.id, pickFacility(markers, selected.bounds.center, null))
-        layoutAirports(markers, viewport, null, null, 11.0, measure)
+        layoutSectionalLabels(markers, viewport, null, null, 11.0, measure)
         assertFalse(hidden.bounds.isEmpty)
     }
 
@@ -167,14 +168,14 @@ class AirportMarkerTest {
         val first = marker(1, 100f, 140f)
         val second = marker(2, 100f, 140f)
         val markers = listOf(second, first)
-        layoutAirports(markers, viewport, null, second.id, 11.0, measure)
+        layoutSectionalLabels(markers, viewport, null, second.id, 11.0, measure)
         assertEquals(first.id, pickFacility(markers, first.center, null))
         assertEquals(second.id, pickFacility(markers, first.center, first.id))
         assertEquals(first.id, pickFacility(markers, first.center, second.id))
         assertEquals(second.id, pickFacility(markers, second.bounds.center, first.id))
         val oldLabel = second.bounds.center
         second.center = Offset(16f, 3f)
-        layoutAirports(listOf(second), viewport, null, null, 11.0, measure)
+        layoutSectionalLabels(listOf(second), viewport, null, null, 11.0, measure)
         assertNull(pickFacility(listOf(second), oldLabel, null))
         assertTrue(second.bounds.isEmpty || second.bounds.left >= 0)
     }

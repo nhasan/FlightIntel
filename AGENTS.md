@@ -42,7 +42,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Reuse `FragmentColumn` or `MenuList` where they fit. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
   Use the shared theme for light and dark colors and tablet typography.
-- Share `ui/FacilityPager.kt` and `ui/map/` between Airports and Weather.
+- Share `ui/FacilityPager.kt` and `ui/map/` across Airports, Weather and Navaids.
   Pin shared controls above the pager. Use `FacilityList` in
   `ui/FacilityLists.kt` with a small top gap on List and a matching spacer
   for controls over full search results. A sticky header at index zero
@@ -52,12 +52,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Always use `R.color.dashed_line` for dashed lines and outlines, including
   NOTAM reference lines and TFR radius circles.
 - Run every map edge to edge below its toolbar and tabs, including
-  Airports, Weather, Obstacles, NOTAMs, the TFR lists and TFR Details. Let the
+  Airports, Weather, Navaids, Obstacles, NOTAMs, the TFR lists and TFR Details. Let the
   tiles extend behind the navigation bar and side cutouts. Apply insets to
   list content, tabs, filters and popups separately. Use
   `OsmMaps.addScaleAndAttribution` after attaching the map to keep its
   scale, attribution and zoom buttons clear of system bars.
-- Keep Airports, Obstacles, Weather and TFR map popup backgrounds at 15% transparency
+- Keep Airports, Navaids, Obstacles, Weather and TFR map popup backgrounds at 15% transparency
   using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Use the same value for the
   Obstacles hint. Keep text and controls opaque.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
@@ -368,6 +368,33 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   restricted and VFR-only components in amber and shutdowns in red,
   naming the affected equipment in the summary. Never infer live
   availability from the database or the system name.
+
+## Nearby Navaids and Navaid Details
+
+- Keep both screens in `afd/navaid/`. Measure from the selected airport
+  using the nearby radius preference. Pin the compact airport heading above
+  **List** and **Map**. Show count and radius in the toolbar. Open on List
+  with all types together, nearest first. Offer Identifier, Name and Type
+  sorting on List. Keep the list position, order, tab, camera and selected
+  facility on return from details and on rotation.
+- Reuse the navaid card on both tabs. Show the facility symbol, complete
+  identifier, applicable Morse code, name, type, frequency with MHz or kHz,
+  and channel where published. Use neutral text for distance, direction and
+  magnetic course from the airport. Calculate the radial toward the airport
+  at the station with its published variation, only for VOR, VOR/DME,
+  VORTAC and TACAN. Omit directions at zero distance.
+- Keep the symbols in `afd/navaid/map/`. Share label placement with the
+  airport map through `ui/map/SectionalLabels.kt`. Reserve symbols and
+  identifiers before adding tuning, name and Morse code. Keep the legend
+  in sync and let repeated taps cycle through overlapping stations.
+- Open the exact selected catalog row. Check the identifier, type and name
+  when reading it again. Link each NAV2 remark to the preceding matching
+  NAV1 row during import. With older catalogs, warn when multiple stations
+  share the identifier and type used to match remarks. Preserve separate
+  two-character VOR and DME service volumes. Mark an old truncated **V**
+  as incomplete. Group unambiguous FSS frequencies and retain R/T suffixes.
+  Keep published limitations visible and link to the navaid's NOTAMs.
+  Distinguish absent data from published zeros and explicit negative flags.
 
 ## Airport and Weather search
 
