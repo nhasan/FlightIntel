@@ -24,8 +24,8 @@ import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
-import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.nadmm.airports.settings.flightPreferences
 
 /** Ask once on Android 13 and later. Android controls whether notifications appear. */
 class NotificationPermission(private val activity: ActivityBase) {
@@ -37,7 +37,7 @@ class NotificationPermission(private val activity: ActivityBase) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         ) return
-        val prefs = PreferenceManager.getDefaultSharedPreferences(activity)
+        val prefs = activity.flightPreferences
         if (prefs.getBoolean(KEY_ASKED, false)) return
         // Let the screen's fragments start their own requests first
         activity.postRunnable({

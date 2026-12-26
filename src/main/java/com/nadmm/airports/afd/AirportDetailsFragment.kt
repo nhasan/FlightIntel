@@ -119,7 +119,7 @@ class AirportDetailsFragment : FragmentBase() {
                 }
 
                 localTime = activityBase.prefShowLocalTime
-                val home = activityBase.prefHomeAirport.trim().uppercase()
+                val home = activityBase.prefHomeAirport
                 val radius = activityBase.prefNearbyRadius
                 val current = model.details.value as? AirportDetailsData
                 val data = current?.takeIf { it.homeCode == home && it.radius == radius } ?: withContext(Dispatchers.IO) {

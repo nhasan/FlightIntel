@@ -22,7 +22,7 @@ package com.nadmm.airports.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import androidx.preference.PreferenceManager
+import com.nadmm.airports.settings.flightPreferences
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
@@ -51,7 +51,7 @@ internal class RecentSearches(context: Context, private val source: Source) {
         }
     }
 
-    private val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+    private val prefs = context.applicationContext.flightPreferences
     fun read() = decode(prefs.getString(source.key, null))
 
     // A second search can be opened from details while the first one stays on the back stack.

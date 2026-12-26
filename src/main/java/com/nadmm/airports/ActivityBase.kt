@@ -20,7 +20,6 @@
 package com.nadmm.airports
 
 import android.content.Intent
-import android.content.SharedPreferences
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteQueryBuilder
@@ -51,7 +50,6 @@ import androidx.core.view.size
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
-import androidx.preference.PreferenceManager
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.navigation.NavigationView
@@ -70,6 +68,8 @@ import com.nadmm.airports.checklists.ChecklistsActivity
 import com.nadmm.airports.e6b.E6bActivity
 import com.nadmm.airports.library.LibraryActivity
 import com.nadmm.airports.scratchpad.ScratchPadActivity
+import com.nadmm.airports.settings.FlightSettings
+import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.ExternalStorageActivity
@@ -92,7 +92,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
 
     private lateinit var mInflater: LayoutInflater
     private lateinit var mHandler: Handler
-    private lateinit var mPreferences: SharedPreferences
+    private lateinit var settings: FlightSettings
     // Registered for every screen; the home screens ask with it
     protected val notificationPermission = NotificationPermission(this)
 
@@ -138,33 +138,17 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
                 mSwipeRefreshLayout?.isRefreshing = refreshing
         }
 
-    val prefHomeAirport: String
-        get() = mPreferences.getString(PreferencesActivity.KEY_HOME_AIRPORT, "") ?: ""
-
-    val prefUseGps: Boolean
-        get() = mPreferences.getBoolean(PreferencesActivity.KEY_LOCATION_USE_GPS, false)
-
-    val prefNearbyRadius: Int
-        get() =  mPreferences.getString(PreferencesActivity.KEY_LOCATION_NEARBY_RADIUS, null)
-                ?.toIntOrNull() ?: 30
-
-    val prefAutoDownloadOnMeteredNetwork: Boolean
-        get() = mPreferences.getBoolean(PreferencesActivity.KEY_AUTO_DOWNLOAD_ON_3G, false)
-
-    val prefDisclaimerAgreed: Boolean
-        get() = mPreferences.getBoolean(PreferencesActivity.KEY_DISCLAIMER_AGREED, false)
-
-    val prefShowLocalTime: Boolean
-        get() = mPreferences.getBoolean(PreferencesActivity.KEY_SHOW_LOCAL_TIME, true)
-
-    val prefHomeScreen: String
-        get() = mPreferences.getString(PreferencesActivity.KEY_HOME_SCREEN, "A/FD") ?: ""
-
-    val prefAlwaysShowNearby: Boolean
-        get() = mPreferences.getBoolean(PreferencesActivity.KEY_ALWAYS_SHOW_NEARBY, false)
+    val prefHomeAirport get() = settings.homeAirport
+    val prefUseGps get() = settings.useGps
+    val prefNearbyRadius get() = settings.radiusNm
+    val prefAutoDownloadOnMeteredNetwork get() = settings.mobileData
+    val prefDisclaimerAgreed get() = settings.disclaimerAgreed
+    val prefShowLocalTime get() = settings.localTime
+    internal val prefHomeScreen get() = settings.homeScreen
+    val prefAlwaysShowNearby get() = settings.alwaysNearby
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        mPreferences = PreferenceManager.getDefaultSharedPreferences(this)
+        settings = FlightSettings(flightPreferences)
 
         enableEdgeToEdge()
 

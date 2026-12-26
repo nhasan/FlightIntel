@@ -106,10 +106,10 @@ internal fun FacilitySearch(
     placeholder: String,
     hint: String,
     example: String,
-    history: RecentSearches,
+    history: RecentSearches? = null,
     snackbar: SnackbarHostState,
     back: () -> Unit,
-    openRecent: (String) -> Unit,
+    openRecent: (String) -> Unit = {},
     onQuery: (term: String?, submitted: Boolean) -> Unit,
     voiceSearch: Boolean = false,
     matches: @Composable (term: String, submitted: Boolean, submit: () -> Unit) -> Unit,
@@ -130,7 +130,7 @@ internal fun FacilitySearch(
     var showKeyboardOnFocus by rememberSaveable { mutableStateOf(true) }
     fun submit(query: String) {
         val value = query.searchTerm() ?: return
-        history.add(RecentSearches.Entry(value))
+        history?.add(RecentSearches.Entry(value))
         submittedText = value
         showKeyboardOnFocus = false
         if (inputMode.inputMode == InputMode.Keyboard) focus.moveFocus(FocusDirection.Down)
@@ -155,7 +155,8 @@ internal fun FacilitySearch(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
-                text.isEmpty() -> {
+                text.isEmpty() && history == null -> SearchMessage(hint, example)
+                text.isEmpty() && history != null -> {
                     val entries by history.entries.collectAsStateWithLifecycle(
                         initialValue = remember(history) { history.read() },
                     )

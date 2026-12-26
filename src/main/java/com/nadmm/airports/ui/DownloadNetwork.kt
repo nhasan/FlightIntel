@@ -42,16 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.preference.PreferenceManager
-import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
+import com.nadmm.airports.settings.FlightSettings
+import com.nadmm.airports.settings.flightPreferences
 
 /** Whether charts and books can be downloaded now, and if not, why */
 enum class DownloadNetwork { OK, OFFLINE, METERED }
 
 /**
  * Follows whether downloads can happen: the network, and on mobile data,
- * the Use mobile data freely setting, read again by [refresh] on return from Settings.
+ * the Use mobile data setting, read again by [refresh] on return from Settings.
  * Database downloads always ask before using a metered network. [close] stops monitoring.
  */
 class DownloadNetworkMonitor(context: Context, private val alwaysConfirmMetered: Boolean = false) {
@@ -90,8 +90,7 @@ class DownloadNetworkMonitor(context: Context, private val alwaysConfirmMetered:
     }
 
     private fun update(capabilities: NetworkCapabilities?) {
-        val freely = !alwaysConfirmMetered && PreferenceManager.getDefaultSharedPreferences(app)
-            .getBoolean(PreferencesActivity.KEY_AUTO_DOWNLOAD_ON_3G, false)
+        val freely = !alwaysConfirmMetered && FlightSettings(app.flightPreferences).mobileData
         network = when {
             capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true -> DownloadNetwork.OFFLINE
             !freely && !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ->

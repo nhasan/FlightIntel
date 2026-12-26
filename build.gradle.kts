@@ -19,7 +19,6 @@ allprojects {
 
 dependencies {
     implementation (fileTree(mapOf("include" to "*.jar", "dir" to "libs")))
-    implementation (libs.androidx.preference.ktx)
     implementation (libs.androidx.activity.ktx)
     implementation (libs.androidx.fragment.ktx)
     implementation (libs.material)

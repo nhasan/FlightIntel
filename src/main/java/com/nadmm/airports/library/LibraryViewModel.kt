@@ -121,7 +121,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 return
             }
             DownloadNetwork.METERED -> {
-                _events.tryEmit(LibraryEvent.Message("Books download on Wi-Fi unless Use mobile data freely is on",
+                _events.tryEmit(LibraryEvent.Message("Turn on “Use mobile data” to download books on this network.",
                     toSettings = true))
                 return
             }

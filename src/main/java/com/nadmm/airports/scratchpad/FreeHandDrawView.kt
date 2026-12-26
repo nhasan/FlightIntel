@@ -32,8 +32,8 @@ import android.view.View
 import androidx.core.content.withStyledAttributes
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
-import androidx.preference.PreferenceManager
 import com.nadmm.airports.R
+import com.nadmm.airports.settings.flightPreferences
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -263,7 +263,7 @@ class FreeHandDrawView(context: Context, attrs: AttributeSet?) : View(context, a
      * it was written; it's estimated if the pad hasn't been seen upright.
      */
     private fun measurePage(w: Int, h: Int) {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val prefs = context.flightPreferences
         if (h >= w) {
             pageWidth = w / density
             pageHeight = h / density

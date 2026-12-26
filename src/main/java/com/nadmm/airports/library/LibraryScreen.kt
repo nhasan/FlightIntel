@@ -167,7 +167,7 @@ private fun CategoryPage(model: LibraryViewModel, category: Category, onSettings
                 DownloadNetworkNote(
                     model.network,
                     offline = "No internet connection. Books on this device can still be read.",
-                    metered = "On mobile data, books download only if Use mobile data freely is on.",
+                    metered = "Turn on “Use mobile data” to download books on this network.",
                     onSettings = onSettings,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )

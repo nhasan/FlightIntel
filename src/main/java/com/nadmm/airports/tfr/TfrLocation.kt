@@ -24,12 +24,12 @@ import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.location.Location
 import android.location.LocationManager
-import androidx.preference.PreferenceManager
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
-import com.nadmm.airports.KEY_LOCATION_USE_GPS
+import com.nadmm.airports.settings.FlightSettings
+import com.nadmm.airports.settings.flightPreferences
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -42,7 +42,7 @@ internal suspend fun deviceLocation(context: Context): Location? {
         context.checkSelfPermission(ACCESS_COARSE_LOCATION) != PERMISSION_GRANTED) return null
     if (context.getSystemService(LocationManager::class.java)?.isLocationEnabled != true) return null
 
-    val useGps = PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY_LOCATION_USE_GPS, false)
+    val useGps = FlightSettings(context.flightPreferences).useGps
     val request = CurrentLocationRequest.Builder()
         .setPriority(if (useGps) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY)
         .setMaxUpdateAgeMillis(1.minutes.inWholeMilliseconds)

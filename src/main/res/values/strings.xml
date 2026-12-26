@@ -155,7 +155,6 @@
     <string name="range">Range</string>
     <string name="drawer_open">Open Drawer</string>
     <string name="drawer_close">Close Drawer</string>
-    <string name="afd">A/FD</string>
     <string name="airports">Airports</string>
     <string name="title_navdrawer_afd">Airports</string>
     <string name="title_navdrawer_wx">Weather</string>
@@ -184,12 +183,5 @@
     <string name="combined_atis">Combined ATIS</string>
     <string name="arrival_atis">Arrival ATIS</string>
     <string name="departure_atis">Departure ATIS</string>
-    <!-- The nearby radius setting's choices, and the values it saves in NM -->
-    <string name="nearby_radius_10">10 NM</string>
-    <string name="nearby_radius_30">30 NM</string>
-    <string name="nearby_radius_50">50 NM</string>
-    <string name="nearby_radius_value_10" translatable="false">10</string>
-    <string name="nearby_radius_value_30" translatable="false">30</string>
-    <string name="nearby_radius_value_50" translatable="false">50</string>
     <string name="back_to_my_location">Back to my location</string>
 </resources>

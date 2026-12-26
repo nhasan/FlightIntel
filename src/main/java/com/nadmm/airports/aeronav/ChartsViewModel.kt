@@ -145,7 +145,7 @@ class ChartsViewModel(application: Application) : AndroidViewModel(application) 
         return when {
             expired -> "This cycle has expired. Install the new one from Downloads."
             network == DownloadNetwork.OFFLINE -> "No internet connection"
-            network == DownloadNetwork.METERED -> "Charts download on Wi-Fi unless Use mobile data freely is on"
+            network == DownloadNetwork.METERED -> "Turn on “Use mobile data” to download charts on this network."
             work != null -> "Wait for ${work?.volume} to finish"
             else -> null
         }

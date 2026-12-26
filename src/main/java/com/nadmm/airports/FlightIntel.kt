@@ -22,10 +22,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import com.google.firebase.messaging.FirebaseMessaging
 import com.nadmm.airports.afd.AfdMainActivity
 import com.nadmm.airports.data.DownloadActivity
+import com.nadmm.airports.settings.HomeScreen
 import com.nadmm.airports.utils.ExternalStorageActivity
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.wx.WxMainActivity
@@ -59,8 +59,6 @@ class FlightIntel : ActivityBase() {
     }
 
     private fun startMainActivity(installed: Boolean?) {
-        PreferenceManager.setDefaultValues(this, R.xml.preferences, false)
-
         val messaging = FirebaseMessaging.getInstance()
         for (topic in appMessageTopics(prefHomeAirport)) messaging.subscribeToTopic(topic)
 
@@ -69,7 +67,7 @@ class FlightIntel : ActivityBase() {
             installed == null || !SystemUtils.isExternalStorageAvailable ->
                 Intent(this, ExternalStorageActivity::class.java)
             !installed -> DownloadActivity.setupIntent(this)
-            prefHomeScreen == getString(R.string.afd) -> Intent(this, AfdMainActivity::class.java)
+            prefHomeScreen == HomeScreen.AIRPORTS -> Intent(this, AfdMainActivity::class.java)
             else -> Intent(this, WxMainActivity::class.java)
         }
         startActivity(intent)
