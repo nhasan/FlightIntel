@@ -326,6 +326,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   when a field is missing. Match A11, A12, A12A and A13 for the owner
   and A14, A15, A15A and A16 for the manager exactly. Leave A110 remarks
   in **Additional remarks**.
+- Under **Other details**, keep **Additional remarks** and **Sunrise and sunset**.
+  Leave aircraft activity notes in **Additional remarks** and omit the
+  **Aircraft operations** page and its counts.
 
 ## Airport communications
 
