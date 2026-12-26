@@ -36,12 +36,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.ExpandableSection
 
 @Composable
 internal fun FssOutletsSection(
     outlets: List<FssOutlet>?, radius: Int, expanded: Boolean, toggle: () -> Unit, open: (AirportDestination) -> Unit,
 ) {
-    ExpandableAirportSection(
+    ExpandableSection(
         "FSS outlets", expanded, toggle.takeUnless { outlets.isNullOrEmpty() },
         summary = fssSummary(outlets?.size, radius), compact = true,
     ) {

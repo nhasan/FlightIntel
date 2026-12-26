@@ -31,35 +31,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ExpandableSection
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.wx.staleColor
 
@@ -200,7 +190,7 @@ internal fun LazyListScope.airportInformation(
                     else -> sun.summary
                 }
                 val onToggle = { toggle(group) }
-                ExpandableAirportSection(
+                ExpandableSection(
                     group.title, open, onToggle.takeUnless { solar && sun == null },
                     revealOnExpand = !additional, summary = summary, stackSummary = !wide,
                     count = if (additional) data.additionalRemarks.size else null,
@@ -263,74 +253,6 @@ private fun AttendanceContent(attendance: AirportAttendance) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (remark in attendance.remarks) RemarkRow(remark, MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ExpandableAirportSection(
-    title: String, expanded: Boolean, toggle: (() -> Unit)?, revealOnExpand: Boolean = true,
-    summary: String? = null, count: Int? = null, compact: Boolean = false, stackSummary: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    val requester = remember { BringIntoViewRequester() }
-    // Only a tap should move the list. Restoring several open groups must leave the reader's place intact.
-    var reveal by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
-        val action = if (toggle == null) Modifier else Modifier.clickable(role = Role.Button) {
-            reveal = !expanded && revealOnExpand
-            toggle()
-        }.semantics {
-            stateDescription = if (expanded) "Expanded" else "Collapsed"
-        }
-        val paddingEnd = if (compact && toggle != null) 10.dp else 16.dp
-        Row(
-            Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) { heading() }
-                .heightIn(min = if (compact) 48.dp else 52.dp)
-                .padding(start = 16.dp, end = paddingEnd, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (summary == null) {
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (count != null) {
-                    Text(
-                        count.toString(), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                FlowRow(
-                    Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween,
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                    maxItemsInEachRow = if (stackSummary) 1 else 2,
-                ) {
-                    Text(
-                        title, Modifier.padding(end = 8.dp),
-                        style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        summary, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (toggle != null) {
-                Icon(
-                    painterResource(R.drawable.ic_outline_expand_more_24), null,
-                    Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (expanded && toggle != null) {
-            Divider()
-            content()
-            LaunchedEffect(Unit) {
-                if (reveal) {
-                    reveal = false
-                    requester.bringIntoView()
-                }
             }
         }
     }

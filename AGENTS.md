@@ -68,6 +68,28 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   one-time permission prompt on Android 13 and later. Skipping or denying it
   leaves subscriptions unchanged. Keep the app messages switch out of Settings.
 
+## About and Disclaimer
+
+- Keep the two native Material 3 screens and their shared offline notices
+  in `about/`. Use `ui/ExpandableSection.kt` for independent information
+  sections here and in Airport Details. On wide screens let Help and
+  the longer notices in About scroll independently. Preserve expansion
+  and scroll position on rotation and return.
+- On first launch, display the entire disclaimer with **Privacy** and
+  **License** initially collapsed. Pin **I Disagree** and **I Agree** above
+  the navigation bar. Only **I Agree** accepts and resumes normal startup.
+  Back and **I Disagree** exit without acceptance. Preserve
+  `FlightSettings.disclaimerAgreed` across upgrades.
+- Keep About read-only with respect to acceptance. Copy the installed
+  version and build number from the identity card. Offer the guide,
+  issue tracker, developer email, Google Play and source code. Fall back
+  to the Play website and offer to copy an address when no app opens it.
+- Share privacy, disclaimer and GPL text between the two screens. Retain
+  provider links and credits, including FAA NMS, OpenStreetMap and CC BY
+  attributions. Distinguish local device calculations from the station
+  coordinates sent to Open-Meteo, airport coordinates sent to VFRmap and
+  the area covered by map requests.
+
 ## Settings
 
 - Keep Settings in `settings/` with one scrollable Material 3 screen.

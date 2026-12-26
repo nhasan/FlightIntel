@@ -65,6 +65,7 @@ import com.nadmm.airports.datis.DatisReports
 import com.nadmm.airports.datis.DatisState
 import com.nadmm.airports.datis.DatisType
 import com.nadmm.airports.tfr.NearbyTfrSummary
+import com.nadmm.airports.ui.ExpandableSection
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.utils.TimeUtils
@@ -206,7 +207,7 @@ private fun DatisSection(
 ) {
     var raw by rememberSaveable(code) { mutableStateOf(emptySet<DatisType>()) }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    ExpandableAirportSection(
+    ExpandableSection(
         stringResource(R.string.datis), state.expanded, actions.toggleDatis,
         // Keep a pull from the top available when a cached report opens.
         revealOnExpand = scrolled,
