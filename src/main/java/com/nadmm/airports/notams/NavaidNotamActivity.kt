@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,15 +16,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.notams
 
-import android.os.Bundle
-import com.nadmm.airports.FragmentActivityBase
+import com.nadmm.airports.data.DatabaseManager.Nav1
 
-class NavaidNotamActivity : FragmentActivityBase() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val args = intent.extras
-        addFragment(NavaidNotamFragment::class.java, args)
+class NavaidNotamActivity : NotamListActivity() {
+    internal override fun resolveTarget(): NotamTarget? {
+        val id = intent.getStringExtra(Nav1.NAVAID_ID)?.takeIf { it.isNotBlank() } ?: return null
+        val type = intent.getStringExtra(Nav1.NAVAID_TYPE)?.takeIf { it.isNotBlank() } ?: return null
+        return NotamTarget(id, intent.getStringExtra(Nav1.NAVAID_NAME), type)
     }
 }

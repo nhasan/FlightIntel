@@ -112,7 +112,7 @@ enum class NotamSubject(val title: String, vararg val keywords: String) {
          */
         fun ofQCode(qCode: String?): NotamSubject? {
             val code = QCode.of(qCode) ?: return null
-            val (group, item) = code[1] to code[2]
+            val [group, item] = code[1] to code[2]
             return when (group) {
                 // Movement and landing area
                 'M' -> when (item) {
@@ -160,8 +160,8 @@ internal object QCode {
     fun condition(qCode: String?): String? = of(qCode)?.substring(3)?.takeIf { it != "XX" }
 }
 
-/** Whether a NOTAM is in effect, or yet to start */
-enum class NotamTiming { IN_EFFECT, UPCOMING }
+/** The published period, before applying any schedule within it. */
+enum class NotamTiming { IN_EFFECT, UPCOMING, ENDED }
 
 /**
  * What's become of what a NOTAM is about, as a badge. Those [serious], what
@@ -317,10 +317,13 @@ object NotamDisplay {
      * open, may hold some that have.
      */
     fun current(items: List<NotamItem>, now: Instant): List<NotamItem> =
-        items.filter { it.end == null || it.end.isAfter(now) }
+        items.filter { timing(it, now) != NotamTiming.ENDED }
 
-    fun timing(item: NotamItem, now: Instant): NotamTiming =
-        if (item.start != null && item.start.isAfter(now)) NotamTiming.UPCOMING else NotamTiming.IN_EFFECT
+    fun timing(item: NotamItem, now: Instant): NotamTiming = when {
+        item.end != null && !item.end.isAfter(now) -> NotamTiming.ENDED
+        item.start != null && item.start.isAfter(now) -> NotamTiming.UPCOMING
+        else -> NotamTiming.IN_EFFECT
+    }
 
     /**
      * [items] by subject, in the subjects' order, and in each, those in
@@ -446,6 +449,9 @@ object NotamDisplay {
      * schedule that's understood, Active for 2 h, or Next in 3 h
      */
     fun status(item: NotamItem, now: Instant): String = when {
+        // An open map can outlive the notice that opened it.
+        timing(item, now) == NotamTiming.ENDED -> if (item.estimatedEnd) "Est. end passed" else "Expired"
+        item.schedule != null && item.activity == null -> "Check schedule"
         timing(item, now) == NotamTiming.UPCOMING ->
             remainingTime(Duration.between(now, item.start))?.let { "Starts in $it" } ?: "Upcoming"
         item.activity != null -> item.activity.windowAt(now).let { w ->
@@ -511,18 +517,9 @@ object NotamDisplay {
         return if (age < Duration.ofMinutes(1)) "just now" else "${duration(age)} ago"
     }
 
-    /**
-     * The title bar's second line: what [name]s the location and how fresh
-     * the NOTAMs are, as much as is known. How many there are, the All chip
-     * shows.
-     */
+    /** Keep the source and its age together when the toolbar shortens the facility name. */
     fun subtitle(name: String?, fetchedAt: Instant?, now: Instant): String =
-        (listOfNotNull(name?.takeIf { it.isNotBlank() }) + subtitleDetails(fetchedAt, now))
-            .joinToString(SEPARATOR)
-
-    /** The parts of [subtitle] after the name, which always show */
-    fun subtitleDetails(fetchedAt: Instant?, now: Instant): List<String> =
-        listOfNotNull(fetchedAt?.let { age(it, now) })
+        listOfNotNull(name?.takeIf { it.isNotBlank() }, fetchedAt?.let { age(it, now) }).joinToString(SEPARATOR)
 
     const val SEPARATOR = " · "
 

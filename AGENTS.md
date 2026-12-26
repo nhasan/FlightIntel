@@ -886,9 +886,30 @@ section of `docs/airports.md` for the user-facing behavior.
 - Search original, decoded and ICAO text. Combine search with time, status,
   change, closure and subject filters. **Now** keeps other selections. Tapping
   an already selected **All** resets search, filters, preview and folded groups.
-- Share the Search and Refresh toolbar actions and Material 3 search field
-  with TFRs through `ui/NoticeSearch.kt`. Open the field above the filters,
-  give it keyboard focus and keep it visible when the chips scroll away.
+- Pin the Material 3 toolbar on both NOTAM lists. Show the facility ID
+  in the title and the name, navaid type when applicable and fetch age
+  below it. Shorten the name first. Keep counts in the filter chips.
+  Pull to refresh only on a gesture started at the top.
+- Keep Search before Refresh and share the Material 3 search field with
+  TFRs through `ui/NoticeSearch.kt`. Focus it on opening. Keep it above
+  the filters when they scroll away. Back closes search before leaving
+  the list. Preserve the query, filters, folds, scroll position and card
+  selections on rotation and return from a map.
+- Pin the preview date, time and zone above the scrolling filters and on
+  the map and its notice sheet. Use the same fixed instant throughout.
+  Measure fetch age from the live clock. **Now** on the list returns to
+  live time without clearing the other selections.
+- Open the map for one notice. Fit its shapes and reference points,
+  including a single point and crossings of the date line. Reuse the
+  lower-right legend and recenter controls. Preserve a manual pan or
+  zoom across rotation, sheet use and late reference lookups.
+  Tap a red notice point, obstacle symbol or height label, route or
+  shaded area to open the notice. Keep the blue reference markers and
+  dashed lines passive. Use confirmed single taps to preserve map gestures.
+  Keep a visible **View notice** text button in the toolbar. Both actions
+  open the same scrollable Material 3 bottom sheet with decoded content
+  and original-text actions. Omit the Map action there.
+  Opening the map or sheet must not fetch notices or advance visit history.
 - Share the **Custom** preview dialog with TFRs in `ui/FlightTimeChips.kt`.
   Keep the Material 3 calendar and 24-hour time input in a single dialog,
   side by side on wide screens. In portrait trim unused calendar weeks
@@ -912,8 +933,9 @@ section of `docs/airports.md` for the user-facing behavior.
   the next visit's history. Separate airports and navaids and expire history
   after 30 days of inactivity. Share the badge and filter chip styling with
   TFRs through `ui/NoticeChanges.kt`.
-- On refresh failure, keep the last readable notices and their fetch time
-  visible with a warning. Distinguish an empty feed from no matching results.
+- On refresh failure, keep the last readable notices and their original
+  fetch time. Mark them **Saved** on the list and map. Distinguish an
+  empty feed from no matching results.
 
 ## Backend Docker releases
 

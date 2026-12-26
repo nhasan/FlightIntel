@@ -19,8 +19,19 @@
 
 package com.nadmm.airports.notams
 
+import java.io.Serializable
+import java.time.ZoneId
+
 /** The location feed is shared. Only an airport shows the entire response. */
-internal class NotamTarget(val location: String, name: String?, private val navaidType: String? = null) {
+internal class NotamTarget(
+    val location: String,
+    val name: String?,
+    val navaidType: String? = null,
+    val zone: ZoneId? = null,
+    val airport: NotamPosition? = null,
+) : Serializable {
+    fun displayZone(local: Boolean): ZoneId? = if (local) zone ?: ZoneId.systemDefault() else null
+
     val label = listOfNotNull(name, navaidType).filter(String::isNotBlank).joinToString(" ")
     // Earlier versions shared a visit between all the navaids at an identifier.
     val previousSeenKey = navaidType?.let { "$location/NAVAIDS" }
