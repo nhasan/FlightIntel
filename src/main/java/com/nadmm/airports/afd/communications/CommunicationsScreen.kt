@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDataFooter
 import com.nadmm.airports.afd.AirportSubscreen
-import com.nadmm.airports.afd.ExpandableAirportSection
+import com.nadmm.airports.ui.ExpandableSection
 import com.nadmm.airports.ui.facilityCardColors
 import kotlinx.coroutines.launch
 
@@ -114,7 +114,7 @@ internal fun AdditionalCard(
 ) {
     val expanded = title in open.value
     Card(Modifier.fillMaxWidth().padding(top = 12.dp), colors = facilityCardColors()) {
-        ExpandableAirportSection(
+        ExpandableSection(
             if (expanded) title else "$title · $count", expanded,
             toggle = { open.value = if (expanded) open.value - title else open.value + title },
             content = content,
