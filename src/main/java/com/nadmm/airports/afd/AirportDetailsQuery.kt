@@ -21,8 +21,10 @@ package com.nadmm.airports.afd
 
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.location.Location
 import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.DatabaseManager.Attendance
 import com.nadmm.airports.data.DatabaseManager.Dafd
 import com.nadmm.airports.data.DatabaseManager.DafdCycle
 import com.nadmm.airports.data.DatabaseManager.Dtpp
@@ -73,6 +75,7 @@ internal class AirportDetailsData(
     val publications: List<AirportLink>,
     val fssOutlets: List<FssOutlet>?,
     val operations: List<AirportFact>,
+    val attendance: AirportAttendance,
     val services: AirportServices,
 ) : AirportDetailsState {
     val overview get() = field.overview
@@ -132,6 +135,7 @@ internal fun SQLiteDatabase.airportDetails(
             zone?.let { TimeUtils.getTimeZoneAsString(TimeZone.getTimeZone(it)) },
             airspace(faa), towerRadar(faa), declination, row::text,
         ),
+        attendance = airportAttendance(siteNumber),
         services = airport.services(row::text),
     )
 }
@@ -248,18 +252,35 @@ private fun SQLiteDatabase.landingAreas(site: String, declination: Float) = quer
     }
 }
 
-private fun SQLiteDatabase.airportRemarks(site: String, faa: String) = buildList {
-    fun readRemarks(cursor: Cursor) {
-        while (cursor.moveToNext()) {
-            cursor.getString(0)?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
-        }
+private fun Cursor.nonBlankLines() = buildList {
+    while (moveToNext()) {
+        getString(0)?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
     }
+}
 
-    query(
+private fun SQLiteDatabase.airportAttendance(site: String): AirportAttendance {
+    val schedules = try {
+        query(
+            Attendance.TABLE_NAME, arrayOf(Attendance.ATTENDANCE_SCHEDULE),
+            "${Attendance.SITE_NUMBER} = ?", arrayOf(site), null, null, Attendance.SEQUENCE_NUMBER,
+        ).use(Cursor::nonBlankLines)
+    } catch (_: SQLiteException) {
+        // Keep the airport and its attendance remarks readable if the schedule table is unavailable.
+        null
+    }
+    val remarks = query(
+        Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_TEXT),
+        "${Remarks.SITE_NUMBER} = ? AND ${Remarks.REMARK_NAME} LIKE 'A17%'", arrayOf(site), null, null, "_id",
+    ).use(Cursor::nonBlankLines)
+    return AirportAttendance(schedules, remarks)
+}
+
+private fun SQLiteDatabase.airportRemarks(site: String, faa: String) = buildList {
+    addAll(query(
         Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_TEXT),
         "${Remarks.SITE_NUMBER} = ? AND ${Remarks.REMARK_NAME} IN ('E147', 'A3', 'A24', 'A70', 'A75', 'A82')",
         arrayOf(site), null, null, null,
-    ).use(::readRemarks)
+    ).use(Cursor::nonBlankLines))
 
     // Keep non-towered remarks when no satellite frequencies are listed.
     val nonTowered = query(
@@ -271,9 +292,9 @@ private fun SQLiteDatabase.airportRemarks(site: String, faa: String) = buildList
             "${Tower7.SATELLITE_AIRPORT_SITE_NUMBER} = ?", arrayOf(site), null, null, null,
         ).use { !it.moveToFirst() }
     ) {
-        query(
+        addAll(query(
             Tower6.TABLE_NAME, arrayOf(Tower6.REMARK_TEXT),
             "${Tower6.FACILITY_ID} = ?", arrayOf(faa), null, null, Tower6.ELEMENT_NUMBER,
-        ).use(::readRemarks)
+        ).use(Cursor::nonBlankLines))
     }
 }

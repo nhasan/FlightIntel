@@ -80,7 +80,7 @@ private fun seasonLabel(dates: String): String? {
     return parts.map { seasonDate(it.trim()) ?: return null }.joinToString(" – ")
 }
 
-private fun seasonDate(text: String): String? {
+internal fun seasonDate(text: String): String? {
     weekdayDate.matchEntire(text)?.let {
         val [ordinal, weekday, month] = it.destructured
         if (month !in monthNames) return null

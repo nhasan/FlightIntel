@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,16 +71,19 @@ internal fun AirportRemarks(remarks: List<String>, caution: String? = null) {
             if (caution != null) {
                 Text(caution, style = MaterialTheme.typography.titleSmall, color = staleColor())
             }
-            for (remark in remarks) {
-                Row(
-                    Modifier.semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(remark, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            for (remark in remarks) RemarkRow(remark)
         }
+    }
+}
+
+@Composable
+private fun RemarkRow(remark: String, color: Color = Color.Unspecified) {
+    Row(
+        Modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(remark, style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
 
@@ -170,10 +174,53 @@ internal fun AirportInformation(
             if (index > 0) Divider()
             ExpandableAirportSection(group.title, group in expanded, { toggle(group) }) {
                 when (group) {
-                    AirportGroup.OPERATIONS -> Facts(data.operations, wide)
+                    AirportGroup.OPERATIONS -> {
+                        Facts(data.operations, wide)
+                        Divider()
+                        AttendanceContent(data.attendance)
+                    }
                     AirportGroup.SERVICES -> AirportServicesContent(data.services, wide, actions)
                     AirportGroup.OTHER -> LinkRows(otherAirportDetails, actions.open, wide)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AirportInfoHeading(title: String) {
+    Text(
+        title, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 3.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+    )
+}
+
+@Composable
+private fun AttendanceContent(attendance: AirportAttendance) {
+    val title = stringResource(R.string.airport_attendance)
+    val summary = attendance.summary
+    Column(Modifier.fillMaxWidth().padding(top = if (summary == null) 0.dp else 6.dp, bottom = 6.dp)) {
+        if (summary != null) {
+            FactRow(title, summary)
+        } else {
+            AirportInfoHeading(title)
+            for (schedule in attendance.schedules) {
+                if (schedule.period != null) {
+                    FactRow(schedule.period, schedule.hours)
+                } else {
+                    Text(
+                        schedule.hours, Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+        }
+        if (attendance.remarks.isNotEmpty()) {
+            Column(
+                Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (remark in attendance.remarks) RemarkRow(remark, MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

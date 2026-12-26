@@ -240,7 +240,6 @@ class AirportDetailsFragment : FragmentBase() {
                 AirportDetailPage.OWNERSHIP -> child(OwnershipFragment::class.java)
                 AirportDetailPage.AIRCRAFT_OPS -> child(AircraftOpsFragment::class.java)
                 AirportDetailPage.REMARKS -> child(RemarksFragment::class.java)
-                AirportDetailPage.ATTENDANCE -> child(AttendanceFragment::class.java)
                 AirportDetailPage.ALMANAC -> child(AlmanacFragment::class.java)
                 AirportDetailPage.SETTINGS -> startActivity(Intent(requireContext(), PreferencesActivity::class.java))
             }

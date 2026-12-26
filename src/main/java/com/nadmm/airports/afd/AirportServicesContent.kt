@@ -31,8 +31,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.afd.communications.ContactRows
 
@@ -56,7 +54,7 @@ internal fun AirportServicesContent(services: AirportServices, wide: Boolean, ac
 private fun FieldServices(services: AirportServices) {
     Facts(services.facilities)
     if (services.additional.isEmpty()) return
-    ServiceHeading("Additional services")
+    AirportInfoHeading("Additional services")
     FlowRow(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -74,7 +72,7 @@ private fun AgencyServices(services: AirportServices, actions: AirportOverviewAc
     val line = MaterialTheme.colorScheme.outlineVariant
     if (services.hasFaa) {
         Column(Modifier.padding(bottom = 6.dp)) {
-            ServiceHeading("FAA services")
+            AirportInfoHeading("FAA services")
             FactRow("FAA region", services.region)
             FactRow("ARTCC", services.center)
             FactRow("NOTAM facility", services.notamFacility, onClick = actions.notams)
@@ -83,19 +81,11 @@ private fun AgencyServices(services: AirportServices, actions: AirportOverviewAc
         HorizontalDivider(color = line)
     }
     if (services.station.isNotBlank() || services.phones.isNotEmpty()) {
-        ServiceHeading("Flight service")
+        AirportInfoHeading("Flight service")
         FactRow("Station", services.station)
         // Only the phone role is beside the number here, so it fits in a narrower column.
         if (services.phones.isNotEmpty()) ContactRows(services.phones, actions.dial, minInlineWidth = 280.dp)
         HorizontalDivider(color = line)
     }
     LinkRow(AirportLink("All contacts", AirportDetailPage.CONTACTS), actions.open)
-}
-
-@Composable
-private fun ServiceHeading(title: String) {
-    Text(
-        title, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 3.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-    )
 }

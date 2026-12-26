@@ -292,6 +292,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Show distance and initial magnetic bearing from home. Apply the magnetic
   variation at each end of the trip. Show the final bearing only for a
   change of at least 10° using the shorter angle across north.
+- End **Operations** with **Attendance** below a divider. Show it inline
+  across the full width, without a second expansion or a child screen.
+  Read offline schedules by airport site number in sequence order. Use
+  one fact row for a simple status or put the season and days on the left
+  and 24-hour times on the right. Preserve overnight periods, time zone
+  suffixes, exceptions and unclear text. Never infer live attendance.
+  Keep A17 remarks below the schedules, even when no hours are listed.
+  Show **Not listed** only when both schedules and remarks are missing.
+  Keep explicit **Unattended** and unavailable data distinct.
 - Keep **Services** inline in **Airport information**, with one expansion
   and no child screen. Read the airport row once with the other details.
   Show fuel, airframe and powerplant repair, storage and the published
