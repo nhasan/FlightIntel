@@ -132,7 +132,7 @@ private fun Roles(roles: List<ContactRole>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Phone(text: String, callable: Boolean, modifier: Modifier = Modifier) {
+internal fun Phone(text: String, callable: Boolean, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (callable) {
             Icon(

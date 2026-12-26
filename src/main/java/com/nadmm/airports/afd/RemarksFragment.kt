@@ -90,11 +90,11 @@ class RemarksFragment : FragmentBase() {
         val builder = SQLiteQueryBuilder()
         builder.tables = Remarks.TABLE_NAME
         cursors[1] = builder.query(db, arrayOf(Remarks.REMARK_TEXT),
-            "${Runways.SITE_NUMBER}=? "
+            "${Remarks.SITE_NUMBER}=? "
                 + "AND substr(${Remarks.REMARK_NAME}, 1, 2) not in ('A3', 'A4', 'A5', 'A6') "
                 + "AND substr(${Remarks.REMARK_NAME}, 1, 3) not in ('A23', 'A17', 'A81') "
                 + "AND ${Remarks.REMARK_NAME} "
-                + "not in ('E147', 'A3', 'A11', 'A12', 'A13', 'A14', 'A15', 'A16', 'A17', "
+                + "not in ('E147', 'A3', $ownershipRemarkSql, 'A17', "
                 + "'A24', 'A70', 'A75', 'A82')",
             arrayOf(siteNumber), null, null, Remarks.REMARK_NAME, null)
 

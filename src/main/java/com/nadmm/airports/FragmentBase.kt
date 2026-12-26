@@ -22,7 +22,6 @@ package com.nadmm.airports
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
@@ -35,7 +34,6 @@ import android.widget.LinearLayout.LayoutParams
 import android.widget.TextView
 import androidx.appcompat.app.ActionBar
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.core.view.isNotEmpty
 import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.Fragment
@@ -43,7 +41,6 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.UiUtils
 
 @SuppressLint("Range")
@@ -59,14 +56,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         } else if (tag is Runnable) {
             tag.run()
         }
-    }
-
-    private val mOnPhoneClickListener = { v : View ->
-        val tv = v as TextView
-        val action = tv.tag as String
-        val phone = DataUtils.decodePhoneNumber(tv.text.toString())
-        val intent = Intent(action, "tel:$phone".toUri())
-        startActivity(intent)
     }
 
     val applicationContext : Context
@@ -194,28 +183,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         return activityBase.getAirportDetails(siteNumber)
     }
 
-    private fun makeClickToCall(row: View, resid: Int) {
-        val tv = row.findViewById<TextView>(resid)
-        makeClickToCall(tv)
-        if (tv.isClickable) {
-            val backgroundResource = UiUtils.getSelectableItemBackgroundResource(requireActivity())
-            row.setBackgroundResource(backgroundResource)
-        }
-    }
-
-    protected fun makeClickToCall(tv: TextView) {
-        val pm = activityBase.packageManager
-        val hasTelephony = pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
-        if (hasTelephony && tv.text.isNotEmpty()) {
-            UiUtils.setTextViewDrawable(tv, R.drawable.ic_outline_phone_16)
-            tv.tag = Intent.ACTION_DIAL
-            tv.setOnClickListener(mOnPhoneClickListener)
-        } else {
-            UiUtils.removeTextViewDrawable(tv)
-            tv.setOnClickListener(null)
-        }
-    }
-
     private fun makeRowClickable(row: View, clss: Class<*>, args: Bundle?) {
         val r = Runnable { activityBase.replaceFragment(clss, args, true) }
         makeRowClickable(row, r)
@@ -285,25 +252,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         val row = addRow(layout, label1, value1, label2, value2)
         makeRowClickable(row, clss, args)
         return row
-    }
-
-    protected fun addPhoneRow(layout: LinearLayout, label: String, phone: String): View {
-        val row = addRow(layout, label, phone)
-        makeClickToCall(row, R.id.item_value)
-        return row
-    }
-
-    protected fun addPhoneRow(layout: LinearLayout, phone: String): View {
-        val row = addRow(layout, phone)
-        makeClickToCall(row, R.id.item_label)
-        return row
-    }
-
-    protected fun addSimpleRow(layout: LinearLayout, value: String): View {
-        val tv = inflate<TextView>(R.layout.detail_row_simple)
-        tv.text = value
-        layout.addView(tv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return tv
     }
 
     @JvmOverloads

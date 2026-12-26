@@ -77,7 +77,7 @@ internal fun AirportRemarks(remarks: List<String>, caution: String? = null) {
 }
 
 @Composable
-private fun RemarkRow(remark: String, color: Color = Color.Unspecified) {
+internal fun RemarkRow(remark: String, color: Color = Color.Unspecified) {
     Row(
         Modifier.semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -160,7 +160,10 @@ internal fun LinkRow(link: AirportLink, open: (AirportDestination) -> Unit) {
 }
 
 internal enum class AirportGroup(val title: String) {
-    OPERATIONS("Operations"), SERVICES("Services"), OTHER("Other details"),
+    OPERATIONS("Operations"),
+    SERVICES("Services"),
+    OWNERSHIP("Ownership and contact"),
+    OTHER("Other details"),
 }
 
 @Composable
@@ -180,6 +183,7 @@ internal fun AirportInformation(
                         AttendanceContent(data.attendance)
                     }
                     AirportGroup.SERVICES -> AirportServicesContent(data.services, wide, actions)
+                    AirportGroup.OWNERSHIP -> AirportOwnershipContent(data.ownership, wide, actions.dial)
                     AirportGroup.OTHER -> LinkRows(otherAirportDetails, actions.open, wide)
                 }
             }

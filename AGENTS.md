@@ -284,10 +284,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   frequency **T** only for a voice-equipped VOR, VOR/DME or VORTAC with
   a receive-only outlet channel and no explicit transmit channel. Preserve
   separate outlets even when they share an ID.
-- Start **Operations**, **Services** and **Other details** collapsed
-  under **Airport information**. Let each expand independently and
-  bring newly opened rows into view. Keep **Home airport** and the airport
-  database dates outside those groups.
+- Start **Operations**, **Services**, **Ownership and contact** and
+  **Other details** collapsed under **Airport information**. Let each
+  expand independently and bring newly opened rows into view. Keep
+  **Home airport** and the airport database dates outside those groups.
   Return from Settings to the same airport and refresh the home airport.
   Show distance and initial magnetic bearing from home. Apply the magnetic
   variation at each end of the trip. Show the final bearing only for a
@@ -314,6 +314,18 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Communications on **Contacts**. Keep clearance, regional and national
   contacts there. On wide screens put field services on the left and FAA
   and flight service on the right when text fits.
+- Keep **Ownership and contact** inline below **Services**. Show ownership
+  and facility use separately. Read the manager and owner from the same
+  offline airport row, manager first. Pair them when the width and text
+  size allow. Keep names and mailing addresses selectable. Share the
+  phone display and dialing rules with Communications and keep both
+  roles on its **Contacts** tab.
+- Show a matching phone or complete mailing address once below both
+  roles. Combine **Manager and owner** only when the name, full address
+  and phone all match and are present. Keep role-specific remarks even
+  when a field is missing. Match A11, A12, A12A and A13 for the owner
+  and A14, A15, A15A and A16 for the manager exactly. Leave A110 remarks
+  in **Additional remarks**.
 
 ## Airport communications
 

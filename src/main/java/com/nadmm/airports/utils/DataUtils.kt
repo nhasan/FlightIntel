@@ -67,25 +67,22 @@ object DataUtils {
         }
     }
 
-    @JvmStatic
-    fun decodeOwnershipType(ownership: String): String {
-        return when (ownership) {
-            "PU" -> "Public owned"
-            "PR" -> "Private owned"
-            "MA" -> "Airforce owned"
-            "MN" -> "Navy owned"
-            "MR" -> "Army owned"
-            else -> "Unknown ownership"
-        }
+    fun decodeOwnershipType(ownership: String) = when (ownership) {
+        "PU" -> "Publicly owned"
+        "PR" -> "Privately owned"
+        "MA" -> "Air Force owned"
+        "MN" -> "Navy owned"
+        "MR" -> "Army owned"
+        "CG" -> "Coast Guard owned"
+        "" -> ""
+        else -> "Unknown ownership"
     }
 
-    @JvmStatic
-    fun decodeFacilityUse(use: String): String {
-        return when (use) {
-            "PU" -> "Public use"
-            "PR" -> "Private Use"
-            else -> "Unknown"
-        }
+    fun decodeFacilityUse(use: String) = when (use) {
+        "PU" -> "Public use"
+        "PR" -> "Private use"
+        "" -> ""
+        else -> "Unknown use"
     }
 
     fun decodeFuelTypes(fuelTypes: String): String {
