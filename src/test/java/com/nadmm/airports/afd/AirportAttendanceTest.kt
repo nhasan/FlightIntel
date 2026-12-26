@@ -20,7 +20,6 @@
 package com.nadmm.airports.afd
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -35,7 +34,6 @@ class AirportAttendanceTest {
         )) {
             assertEquals(published, display, AirportAttendance(listOf(published), emptyList()).summary)
         }
-        assertFalse(otherAirportDetails.any { it.title == "Attendance" })
     }
 
     @Test fun publishedWeekdayAndSeasonalSchedulesStayInSequence() {

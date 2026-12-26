@@ -29,8 +29,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,12 +82,17 @@ internal fun AirportRemarks(remarks: List<String>, caution: String? = null) {
 
 @Composable
 internal fun RemarkRow(remark: String, color: Color = Color.Unspecified) {
+    RemarkRow { Text(remark, style = MaterialTheme.typography.bodyMedium, color = color) }
+}
+
+@Composable
+internal fun RemarkRow(content: @Composable () -> Unit) {
     Row(
         Modifier.semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(remark, style = MaterialTheme.typography.bodyMedium, color = color)
+        content()
     }
 }
 
@@ -94,17 +103,12 @@ internal fun AirportLinks(
 ) {
     SectionHeading(title)
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-        LinkRows(links, open)
+        DetailRows(links, wide = false, dividers = true) { LinkRow(it, open) }
         if (footer != null) {
             Divider()
             footer()
         }
     }
-}
-
-@Composable
-private fun LinkRows(links: List<AirportLink>, open: (AirportDestination) -> Unit, wide: Boolean = false) {
-    DetailRows(links, wide, dividers = true) { LinkRow(it, open) }
 }
 
 /** Keep labels beside their values and keep the reading order the same on rotation. */
@@ -163,30 +167,53 @@ internal enum class AirportGroup(val title: String) {
     OPERATIONS("Operations"),
     SERVICES("Services"),
     OWNERSHIP("Ownership and contact"),
-    OTHER("Other details"),
+    ADDITIONAL_REMARKS("Additional remarks"),
 }
 
-@Composable
-internal fun AirportInformation(
-    data: AirportDetailsData, wide: Boolean, expanded: Set<AirportGroup>, toggle: (AirportGroup) -> Unit,
-    actions: AirportOverviewActions,
+internal fun LazyListScope.airportInformation(
+    data: AirportDetailsData, wide: Boolean, expanded: Set<AirportGroup>, actions: AirportOverviewActions,
+    matches: List<RemarkMatch>, query: String?, onQuery: (String?) -> Unit, toggle: (AirportGroup) -> Unit,
 ) {
-    SectionHeading(stringResource(R.string.airport_information))
-    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-        AirportGroup.entries.forEachIndexed { index, group ->
-            if (index > 0) Divider()
-            ExpandableAirportSection(group.title, group in expanded, { toggle(group) }) {
-                when (group) {
-                    AirportGroup.OPERATIONS -> {
-                        Facts(data.operations, wide)
-                        Divider()
-                        AttendanceContent(data.attendance)
+    // Keep one continuous card while composing only the remarks currently in view.
+    val square = CornerSize(0.dp)
+    for (group in AirportGroup.entries) {
+        val additional = group == AirportGroup.ADDITIONAL_REMARKS
+        if (additional && data.additionalRemarks.isEmpty()) continue
+        item(group) {
+            val first = group == AirportGroup.OPERATIONS
+            if (first) SectionHeading(stringResource(R.string.airport_information))
+            val shape = if (first) MaterialTheme.shapes.medium.copy(bottomStart = square, bottomEnd = square)
+                else RectangleShape
+            Card(Modifier.fillMaxWidth(), shape = shape, colors = facilityCardColors()) {
+                if (!first) Divider()
+                ExpandableAirportSection(
+                    group.title, group in expanded, { toggle(group) }, revealOnExpand = !additional,
+                    count = if (additional) data.additionalRemarks.size else null,
+                ) {
+                    when (group) {
+                        AirportGroup.OPERATIONS -> {
+                            Facts(data.operations, wide)
+                            Divider()
+                            AttendanceContent(data.attendance)
+                        }
+                        AirportGroup.SERVICES -> AirportServicesContent(data.services, wide, actions)
+                        AirportGroup.OWNERSHIP -> AirportOwnershipContent(data.ownership, wide, actions.dial)
+                        AirportGroup.ADDITIONAL_REMARKS -> if (data.additionalRemarks.size >= MIN_REMARKS_FOR_FIND) {
+                            RemarkFind(data.additionalRemarks.size, matches.size, query, onQuery)
+                        }
                     }
-                    AirportGroup.SERVICES -> AirportServicesContent(data.services, wide, actions)
-                    AirportGroup.OWNERSHIP -> AirportOwnershipContent(data.ownership, wide, actions.dial)
-                    AirportGroup.OTHER -> LinkRows(otherAirportDetails, actions.open, wide)
                 }
             }
+        }
+    }
+    items(matches, key = { "remark-${it.index}" }) { match ->
+        AdditionalRemark(match, last = match.index == matches.last().index)
+    }
+    item("almanac") {
+        val bottom = MaterialTheme.shapes.medium.copy(topStart = square, topEnd = square)
+        Card(Modifier.fillMaxWidth(), shape = bottom, colors = facilityCardColors()) {
+            Divider()
+            LinkRow(sunriseAndSunset, actions.open)
         }
     }
 }
@@ -233,7 +260,7 @@ private fun AttendanceContent(attendance: AirportAttendance) {
 @Composable
 internal fun ExpandableAirportSection(
     title: String, expanded: Boolean, toggle: (() -> Unit)?, revealOnExpand: Boolean = true,
-    summary: String? = null, content: @Composable () -> Unit,
+    summary: String? = null, count: Int? = null, content: @Composable () -> Unit,
 ) {
     val requester = remember { BringIntoViewRequester() }
     // Only a tap should move the list. Restoring several open groups must leave the reader's place intact.
@@ -255,6 +282,12 @@ internal fun ExpandableAirportSection(
         ) {
             if (summary == null) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (count != null) {
+                    Text(
+                        count.toString(), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
                 FlowRow(
                     Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween,

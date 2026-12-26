@@ -133,6 +133,44 @@ class RunwayDetailsTest {
         assertEquals(mapOf("Runway 06" to listOf("NOTE")), groupRemarks(runway, ends(), notes.takeLast(1)))
     }
 
+    @Test fun monteVistaKeepsBothRunwayRemarksAndExcludesTheOtherLandingArea() {
+        val area = runway.copy(id = "10/28", base = "10", reciprocal = "28")
+        val notes = listOf(
+            "A33-10/28" to "EXTREME CROSSWIND USE ONLY.", "A33-10/28 1" to "SOFT WHEN WET.",
+            "A33-16/34" to "SANDY & SOFT.", "A33-16/34 1" to "OTHER",
+        )
+        assertEquals(
+            mapOf("Runway 10/28" to listOf("EXTREME CROSSWIND USE ONLY.", "SOFT WHEN WET.")),
+            groupRemarks(area, ends(area = area), notes),
+        )
+    }
+
+    @Test fun numberedEndRemarksMatchTheCompleteIdAndOnlyANumericSequenceIsRemoved() {
+        val area = runway.copy(id = "09L/27R", base = "09L", reciprocal = "27R")
+        val notes = listOf(
+            "A42-09L 1" to "NO CNTRLN.", "A42-09R 1" to "OTHER", "A42-09L B" to "OTHER",
+            "A42-27R 12" to "MARKINGS", "A42-09 1" to "OTHER", "A42-09L/27R 1" to "BOTH",
+        )
+        assertEquals(
+            mapOf("Runway 09L/27R" to listOf("BOTH"), "Runway 09L" to listOf("NO CNTRLN."),
+                "Runway 27R" to listOf("MARKINGS")),
+            groupRemarks(area, ends(area = area), notes),
+        )
+    }
+
+    @Test fun helipadSequencesKeepHyphensAndDoNotMatchJustTheLastPartOfTheId() {
+        val notes = listOf(
+            "A42-H1" to "FATO", "A42-H1 1" to "FADED YELLOW OUTLINE.", "A42-H11 1" to "OTHER",
+            "A30-H-A" to "WEST", "A30-H-A 1" to "MARKED", "A30-X-H1" to "OTHER",
+        )
+        assertEquals(
+            mapOf("Helipad H1" to listOf("FATO", "FADED YELLOW OUTLINE.")),
+            groupRemarks(pad, ends(area = pad), notes),
+        )
+        val area = pad.copy(id = "H-A", base = "H-A")
+        assertEquals(mapOf("Helipad H-A" to listOf("WEST", "MARKED")), groupRemarks(area, ends(area = area), notes))
+    }
+
     @Test fun paloAltoBermsAreNotRepeatedAndOnlyTheMatchingEndsAreFiltered() {
         val area = runway.copy(id = "13/31", base = "13", reciprocal = "31")
         val ends = ends(
@@ -147,6 +185,7 @@ class RunwayDetailsTest {
             "A57-31" to "RY 31 +5 FT DIKE 230 FT FROM RY END, OBSTN LGTD.",
         )
         assertTrue(groupRemarks(area, ends, notes).isEmpty())
+        assertTrue(groupRemarks(area, ends, notes.map { [code, text] -> "$code 1" to text }).isEmpty())
         val withLighting = groupRemarks(area, ends, notes + ("A81-APT" to "LIGHTING"))
         assertEquals(mapOf("Airport lighting" to listOf("LIGHTING")), withLighting)
         val withoutObjects = groupRemarks(area, ends(area = area), notes)

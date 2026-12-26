@@ -331,13 +331,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         return row
     }
 
-    protected fun addBulletedRow(layout: LinearLayout, text: String) {
-        val row = inflate<LinearLayout>(R.layout.detail_row_bullet)
-        val tv = row.findViewById<TextView>(R.id.item_value)
-        tv.text = text
-        layout.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-    }
-
     protected fun addRow(layout: LinearLayout, row: View): View {
         if (layout.isNotEmpty()) {
             addSeparator(layout)

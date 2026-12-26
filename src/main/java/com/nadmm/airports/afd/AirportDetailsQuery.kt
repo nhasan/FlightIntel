@@ -69,6 +69,7 @@ internal class AirportDetailsData(
     val zone: ZoneId?,
     val weather: AirportWeather,
     val remarks: List<String>,
+    val additionalRemarks: List<String>,
     val radius: Int,
     val homeCode: String,
     val home: AirportHome,
@@ -115,6 +116,7 @@ internal fun SQLiteDatabase.airportDetails(
     (val overview, val location, val declination) = field
     val airport = overview.airport
     (val siteNumber, val faa) = airport
+    val remarks = airportRemarkGroups(airportRemarks(siteNumber), towerRemarks(siteNumber, faa))
     val zone = try {
         ZoneId.of(row.text(Airports.TIMEZONE_ID))
     } catch (_: DateTimeException) {
@@ -123,7 +125,8 @@ internal fun SQLiteDatabase.airportDetails(
     return AirportDetailsData(
         field, zone,
         weather = AirportWeather(NearbyWxCursor(this, location, radius).weatherStations(includeAlternate = true)),
-        remarks = airportRemarks(siteNumber, faa),
+        remarks = remarks.operational,
+        additionalRemarks = remarks.additional,
         radius = radius,
         homeCode = home,
         home = homeAirport(home, airport, declination),
@@ -136,9 +139,9 @@ internal fun SQLiteDatabase.airportDetails(
             zone?.let { TimeUtils.getTimeZoneAsString(TimeZone.getTimeZone(it)) },
             airspace(faa), towerRadar(faa), declination, row::text,
         ),
-        attendance = airportAttendance(siteNumber),
+        attendance = airportAttendance(siteNumber, remarks.attendance),
         services = airport.services(row::text),
-        ownership = airportOwnership(ownershipRemarks(siteNumber), row::text),
+        ownership = airportOwnership(remarks.ownership, row::text),
     )
 }
 
@@ -260,7 +263,7 @@ private fun Cursor.nonBlankLines() = buildList {
     }
 }
 
-private fun SQLiteDatabase.airportAttendance(site: String): AirportAttendance {
+private fun SQLiteDatabase.airportAttendance(site: String, remarks: List<String>): AirportAttendance {
     val schedules = try {
         query(
             Attendance.TABLE_NAME, arrayOf(Attendance.ATTENDANCE_SCHEDULE),
@@ -270,32 +273,19 @@ private fun SQLiteDatabase.airportAttendance(site: String): AirportAttendance {
         // Keep the airport and its attendance remarks readable if the schedule table is unavailable.
         null
     }
-    val remarks = query(
-        Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_TEXT),
-        "${Remarks.SITE_NUMBER} = ? AND ${Remarks.REMARK_NAME} LIKE 'A17%'", arrayOf(site), null, null, "_id",
-    ).use(Cursor::nonBlankLines)
     return AirportAttendance(schedules, remarks)
 }
 
-// These are fixed FAA field codes. Match whole codes so A11 never captures A110 airport remarks.
-internal val ownershipRemarkSql = ownershipRemarkCodes.joinToString { "'$it'" }
-
-private fun SQLiteDatabase.ownershipRemarks(site: String) = query(
+private fun SQLiteDatabase.airportRemarks(site: String) = query(
     Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_NAME, Remarks.REMARK_TEXT),
-    "${Remarks.SITE_NUMBER} = ? AND ${Remarks.REMARK_NAME} IN ($ownershipRemarkSql)", arrayOf(site), null, null, "_id",
+    "${Remarks.SITE_NUMBER} = ?", arrayOf(site), null, null, "_id",
 ).use { cursor ->
     buildList {
-        while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1).orEmpty())
+        while (cursor.moveToNext()) add(cursor.text(Remarks.REMARK_NAME) to cursor.text(Remarks.REMARK_TEXT))
     }
 }
 
-private fun SQLiteDatabase.airportRemarks(site: String, faa: String) = buildList {
-    addAll(query(
-        Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_TEXT),
-        "${Remarks.SITE_NUMBER} = ? AND ${Remarks.REMARK_NAME} IN ('E147', 'A3', 'A24', 'A70', 'A75', 'A82')",
-        arrayOf(site), null, null, null,
-    ).use(Cursor::nonBlankLines))
-
+private fun SQLiteDatabase.towerRemarks(site: String, faa: String) = buildList {
     // Keep non-towered remarks when no satellite frequencies are listed.
     val nonTowered = query(
         Tower1.TABLE_NAME, arrayOf(Tower1.FACILITY_TYPE), "${Tower1.SITE_NUMBER} = ?",
