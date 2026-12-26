@@ -29,9 +29,4 @@
     <declare-styleable name="MultiSwipeRefreshLayout">
         <attr name="foreground" format="reference" />
     </declare-styleable>
-
-    <declare-styleable name="FreeHandDrawView">
-        <attr name="penColor" format="color" />
-        <attr name="paperColor" format="color" />
-    </declare-styleable>
 </resources>

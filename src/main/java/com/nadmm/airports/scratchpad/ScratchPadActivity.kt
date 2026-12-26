@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,17 +16,32 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.scratchpad
 
 import android.os.Bundle
-import com.nadmm.airports.FragmentActivityBase
+import androidx.activity.viewModels
+import androidx.compose.ui.platform.ComposeView
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FlightIntelTheme
 
-class ScratchPadActivity : FragmentActivityBase() {
+class ScratchPadActivity : ActivityBase() {
+    private val model: ScratchPadViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_compose_drawer)
+        findViewById<ComposeView>(R.id.compose_view).setContent {
+            FlightIntelTheme {
+                ScratchPadScreen(model, openDrawer = ::openNavDrawer, share = { startActivity(it) })
+            }
+        }
+    }
 
-        addFragment(ScratchPadFragment::class.java, intent.extras)
+    override fun onPause() {
+        model.flush()
+        super.onPause()
     }
 
     override val selfNavDrawerItem: Int

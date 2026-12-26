@@ -24,6 +24,14 @@ import java.io.IOException
 /** Blank pads saved before strokes were stored as an image. */
 internal const val IMAGE_FILE = "scratchpad.png"
 
+/** An old note can have ink in the top-left corner. Sample across the page to find the paper. */
+internal fun legacyPaperColor(width: Int, height: Int, pixel: (Int, Int) -> Int): Int {
+    val colors = buildList {
+        for (y in 1..8) for (x in 1..8) add(pixel(x * width / 9, y * height / 9))
+    }
+    return colors.groupingBy { it }.eachCount().maxBy { it.value }.key
+}
+
 /**
  * The pad saved for [template] and, for the blank pad, the ink of an image
  * saved before strokes, decoded from its bytes by [decodeInk]. Null when the
@@ -38,7 +46,9 @@ internal fun <T : Any> readScratchPad(
     try {
         val names = directory?.list() ?: return null
         val strokes = if (template.fileName in names) {
-            ScratchPadStrokes.parse(directory.resolve(template.fileName).readText())
+            val text = directory.resolve(template.fileName).readText()
+            // Never autosave a partially parsed pad over the original file.
+            ScratchPadStrokes.parse(text) { return null }
         } else emptyList()
         val ink = if (template == ScratchPadTemplate.BLANK && IMAGE_FILE in names) {
             decodeInk(directory.resolve(IMAGE_FILE).readBytes())
@@ -49,5 +59,54 @@ internal fun <T : Any> readScratchPad(
         return null
     } catch (_: SecurityException) {
         return null
+    }
+}
+
+/** Only a read of the original pad authorizes a later write. Completion refers to one snapshot. */
+internal class PadSaveState(private val temporary: Boolean) {
+    private var submitted = 0L
+    var failed = false
+        private set
+
+    fun submit(revision: Long): Boolean {
+        if (temporary || (revision == submitted && !failed)) return false
+        submitted = revision
+        failed = false
+        return true
+    }
+
+    fun complete(revision: Long, success: Boolean) {
+        if (revision == submitted) failed = !success
+    }
+}
+
+/** Write the complete file alongside the old one before replacing it. Called on the serial file dispatcher. */
+internal fun writeScratchPad(
+    directory: File?, template: ScratchPadTemplate, snapshot: StrokeSnapshot, legacyImage: ByteArray?,
+): Boolean {
+    if (directory == null) return false
+    try {
+        val image = directory.resolve(IMAGE_FILE)
+        val blank = template == ScratchPadTemplate.BLANK
+        // Clear may already have autosaved when Undo restores ink from a pre-strokes installation.
+        if (blank && snapshot.background && !image.exists()) {
+            image.replaceWith(legacyImage ?: return false)
+        }
+        directory.resolve(template.fileName).replaceWith(snapshot.encode().toByteArray())
+        return !blank || snapshot.background || !image.exists() || image.delete()
+    } catch (_: IOException) {
+        return false
+    } catch (_: SecurityException) {
+        return false
+    }
+}
+
+private fun File.replaceWith(contents: ByteArray) {
+    val temp = File(parentFile, "$name.tmp")
+    try {
+        temp.writeBytes(contents)
+        if (!temp.renameTo(this)) throw IOException("Cannot replace $name")
+    } finally {
+        if (temp.isFile) temp.delete()
     }
 }
