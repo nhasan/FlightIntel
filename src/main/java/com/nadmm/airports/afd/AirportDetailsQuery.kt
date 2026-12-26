@@ -77,6 +77,7 @@ internal class AirportDetailsData(
     val operations: List<AirportFact>,
     val attendance: AirportAttendance,
     val services: AirportServices,
+    val ownership: AirportOwnership,
 ) : AirportDetailsState {
     val overview get() = field.overview
     val location get() = field.location
@@ -137,6 +138,7 @@ internal fun SQLiteDatabase.airportDetails(
         ),
         attendance = airportAttendance(siteNumber),
         services = airport.services(row::text),
+        ownership = airportOwnership(ownershipRemarks(siteNumber), row::text),
     )
 }
 
@@ -273,6 +275,18 @@ private fun SQLiteDatabase.airportAttendance(site: String): AirportAttendance {
         "${Remarks.SITE_NUMBER} = ? AND ${Remarks.REMARK_NAME} LIKE 'A17%'", arrayOf(site), null, null, "_id",
     ).use(Cursor::nonBlankLines)
     return AirportAttendance(schedules, remarks)
+}
+
+// These are fixed FAA field codes. Match whole codes so A11 never captures A110 airport remarks.
+internal val ownershipRemarkSql = ownershipRemarkCodes.joinToString { "'$it'" }
+
+private fun SQLiteDatabase.ownershipRemarks(site: String) = query(
+    Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_NAME, Remarks.REMARK_TEXT),
+    "${Remarks.SITE_NUMBER} = ? AND ${Remarks.REMARK_NAME} IN ($ownershipRemarkSql)", arrayOf(site), null, null, "_id",
+).use { cursor ->
+    buildList {
+        while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1).orEmpty())
+    }
 }
 
 private fun SQLiteDatabase.airportRemarks(site: String, faa: String) = buildList {

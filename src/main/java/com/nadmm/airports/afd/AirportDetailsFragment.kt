@@ -237,7 +237,6 @@ class AirportDetailsFragment : FragmentBase() {
                     }
                     activityBase.replaceFragment(CommunicationsFragment::class.java, args, true)
                 }
-                AirportDetailPage.OWNERSHIP -> child(OwnershipFragment::class.java)
                 AirportDetailPage.AIRCRAFT_OPS -> child(AircraftOpsFragment::class.java)
                 AirportDetailPage.REMARKS -> child(RemarksFragment::class.java)
                 AirportDetailPage.ALMANAC -> child(AlmanacFragment::class.java)

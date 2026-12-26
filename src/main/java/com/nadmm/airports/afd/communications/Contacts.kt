@@ -80,6 +80,9 @@ internal fun dialNumber(phone: String): String? {
     return digits.takeIf { it.length == 7 || it.length == 10 || it.length == 11 && it.startsWith('1') }
 }
 
+/** Compare published contacts without changing the number shown or sent to the dialer. */
+internal fun phoneKey(text: String, dial: String?) = if (dial?.length == 11) dial.drop(1) else dial ?: text
+
 private val fullPhone = Regex("""(?<![0-9])(?:1[ -])?(?:\([0-9]{3}\) ?|[0-9]{3}[ -])[0-9]{3}[ -] ?[0-9]{4}(?![0-9])""")
 private val clearanceOffice = Regex("""FOR CD (WHEN ATCT (?:IS )?CLSD,? )?CTC ([A-Z0-9 .'-]+) (APCH|ARTCC|CERAP|ATCT|TWR) AT""")
 
@@ -114,7 +117,7 @@ internal class Contacts {
     fun add(section: ContactSection, label: String, phone: String, detail: String = "") {
         val text = phone.trim().ifEmpty { return }
         val dial = dialNumber(text)
-        val key = if (dial?.length == 11) dial.drop(1) else dial ?: text
+        val key = phoneKey(text, dial)
         val role = ContactRole(label, detail)
         val previous = numbers[key]
         numbers[key] = if (previous == null) {

@@ -109,11 +109,6 @@ object UiUtils {
     }
 
     @JvmStatic
-    fun removeTextViewDrawable(tv: TextView) {
-        tv.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0)
-    }
-
-    @JvmStatic
     fun getTintedDrawable(context: Context?, resid: Int, color: Int): Drawable {
         // Get a mutable copy of the drawable so each can be set to a different color
         val key = String.format(Locale.US, "%d:%d", resid, color)

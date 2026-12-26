@@ -51,8 +51,6 @@
     <string name="scratchpad_share">Share</string>
     <string name="scratchpad_template">Template</string>
     <string name="weather_stations">Weather stations</string>
-    <string name="airport_owner">Ownership and Contact</string>
-    <string name="airport_manager">Airport Manager</string>
     <string name="remarks">Remarks</string>
     <string name="nearby_facilities">Nearby facilities</string>
     <string name="home_airport">Home airport</string>
@@ -66,7 +64,6 @@
     <string name="agree">I Agree</string>
     <string name="disagree">I Disagree</string>
     <string name="raw_text">Raw Text</string>
-    <string name="phone">Phone</string>
     <string name="close">Close</string>
     <string name="about">About</string>
     <string name="rate_it">Rate It</string>
