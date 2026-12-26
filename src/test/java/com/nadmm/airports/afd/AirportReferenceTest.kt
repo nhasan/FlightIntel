@@ -34,14 +34,12 @@ class AirportReferenceTest {
         fuel = "100LLA    ", latitude = 37.46, longitude = -122.11, lightingSchedule = "SEE RMK",
     )
 
-    @Test fun otherDetailsKeepsRemarksAndSunTimesWithoutAnAircraftCountsPage() {
+    @Test fun airportInformationKeepsRemarksInlineAndLinksDirectlyToSunTimes() {
         assertEquals(
-            listOf(
-                AirportLink("Additional remarks", AirportDetailPage.REMARKS),
-                AirportLink("Sunrise and sunset", AirportDetailPage.ALMANAC),
-            ),
-            otherAirportDetails,
+            listOf("Operations", "Services", "Ownership and contact", "Additional remarks"),
+            AirportGroup.entries.map { it.title },
         )
+        assertEquals(AirportLink("Sunrise and sunset", AirportDetailPage.ALMANAC), sunriseAndSunset)
     }
 
     @Test fun publicationsKeepThePublishedPageAndCenterEachChartOnTheAirport() {

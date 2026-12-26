@@ -72,7 +72,7 @@ import com.nadmm.airports.wx.rememberStationSnackbar
 import kotlinx.coroutines.launch
 
 // Stable sections keep the chart target and scroll position independent of feed updates and column count.
-private enum class Section { HEADER, COMMUNICATIONS, OVERVIEW, CHARTS, INFORMATION, DATES }
+private enum class Section { HEADER, COMMUNICATIONS, OVERVIEW, CHARTS }
 
 @Composable
 internal fun AirportDetailsScreen(
@@ -85,10 +85,21 @@ internal fun AirportDetailsScreen(
     val now = liveTimeMillis()
     val snackbar = rememberStationSnackbar(actions.stationActions)
     val overview = data.overview
-    var expanded by rememberSaveable { mutableStateOf(emptySet<AirportGroup>()) }
-    var fssExpanded by rememberSaveable(overview.airport.siteNumber) { mutableStateOf(false) }
+    val site = overview.airport.siteNumber
+    var expanded by rememberSaveable(site) { mutableStateOf(emptySet<AirportGroup>()) }
+    var remarkQuery by rememberSaveable(site) { mutableStateOf<String?>(null) }
+    val remarksOpen = AirportGroup.ADDITIONAL_REMARKS in expanded
+    val matches = remember(data.additionalRemarks, remarksOpen, remarkQuery) {
+        if (remarksOpen) matchingRemarks(data.additionalRemarks, remarkQuery) else emptyList()
+    }
+    // Leave room for matches above the keyboard. Only explicit taps should move the list.
+    fun revealRemarks() {
+        val heading = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == AirportGroup.ADDITIONAL_REMARKS }
+        if (heading != null) scope.launch { list.animateScrollToItem(heading.index) }
+    }
+    var fssExpanded by rememberSaveable(site) { mutableStateOf(false) }
     // Communications changes list sections on wider devices. Keep the open service with the airport.
-    var radio by rememberSaveable(overview.airport.siteNumber) { mutableStateOf<String?>(null) }
+    var radio by rememberSaveable(site) { mutableStateOf<String?>(null) }
     val selectRadio = { service: String? -> radio = service }
     var pullFromTop by remember { mutableStateOf(true) }
     LaunchedEffect(list) {
@@ -151,15 +162,20 @@ internal fun AirportDetailsScreen(
                             }
                             if (wide) HomeAirportCard(data.home, actions.open)
                         }
-                        Section.INFORMATION -> {
-                            AirportInformation(data, wide, expanded, toggle = { group ->
-                                expanded = if (group in expanded) expanded - group else expanded + group
-                            }, actions = actions)
-                            if (!wide) HomeAirportCard(data.home, actions.open)
-                        }
-                        Section.DATES -> AirportDataFooter(overview, localTime)
                     }
                 }
+                airportInformation(data, wide, expanded, actions, matches, remarkQuery, onQuery = {
+                    if (remarkQuery == null && it != null) revealRemarks()
+                    remarkQuery = it
+                }) { group ->
+                    if (group == AirportGroup.ADDITIONAL_REMARKS) {
+                        if (!remarksOpen) revealRemarks()
+                        remarkQuery = null
+                    }
+                    expanded = if (group in expanded) expanded - group else expanded + group
+                }
+                if (!wide) item("home") { HomeAirportCard(data.home, actions.open) }
+                item("dates") { AirportDataFooter(overview, localTime) }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

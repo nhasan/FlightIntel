@@ -25,6 +25,7 @@ import com.nadmm.airports.afd.AirportField
 import com.nadmm.airports.afd.LandingArea
 import com.nadmm.airports.afd.ils.ILS_MATCH
 import com.nadmm.airports.afd.runwayHeading
+import com.nadmm.airports.afd.runwayRemarkTarget
 import com.nadmm.airports.data.DatabaseManager.Ars
 import com.nadmm.airports.data.DatabaseManager.Ils1
 import com.nadmm.airports.data.DatabaseManager.Remarks
@@ -78,7 +79,7 @@ private fun SQLiteDatabase.arrestingDevices(site: String, id: String) = query(
 private fun SQLiteDatabase.runwayRemarks(site: String) = query(
     Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_NAME, Remarks.REMARK_TEXT),
     "${Remarks.SITE_NUMBER} = ? AND (${Remarks.REMARK_NAME} GLOB 'A[2-6]*-*' OR ${Remarks.REMARK_NAME} LIKE 'A81%')",
-    arrayOf(site), null, null, null,
+    arrayOf(site), null, null, "_id",
 ).use { cursor ->
     buildList {
         while (cursor.moveToNext()) {
@@ -93,11 +94,11 @@ internal fun groupRemarks(
     area: LandingArea, ends: List<RunwayEnd>, notes: List<Pair<String, String>>,
 ): Map<String, List<String>> {
     val ids = (listOf(area.id) + ends.map { it.id }).distinct()
+    val byTarget = notes.groupBy { runwayRemarkTarget(it.first) }
     return buildMap {
         for (id in ids) {
             val obstruction = if (area.helipad) null else ends.find { it.id == id }?.obstruction
-            val texts = notes.mapNotNull { [code, text] ->
-                if (!code.endsWith("-$id")) return@mapNotNull null
+            val texts = byTarget[id].orEmpty().mapNotNull { [code, text] ->
                 if (obstruction != null && code.substringBefore('-') in "A52".."A58" &&
                     obstruction.covers(id, text)
                 ) return@mapNotNull null

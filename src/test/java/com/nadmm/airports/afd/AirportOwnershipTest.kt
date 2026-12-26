@@ -21,7 +21,6 @@ package com.nadmm.airports.afd
 
 import com.nadmm.airports.data.DatabaseManager.Airports
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,7 +33,7 @@ class AirportOwnershipTest {
         return airportOwnership(remarks) { row[it].orEmpty().trim() }
     }
 
-    @Test fun ownershipIsIndependentOfPublicAccessAndNoLongerAChildPage() {
+    @Test fun ownershipIsIndependentOfPublicAccess() {
         for ([code, label] in mapOf(
             "PU" to "Publicly owned", "PR" to "Privately owned", "MA" to "Air Force owned",
             "MN" to "Navy owned", "MR" to "Army owned", "CG" to "Coast Guard owned",
@@ -48,7 +47,6 @@ class AirportOwnershipTest {
         assertEquals("Coast Guard owned · Private use", military.summary)
         assertEquals("Public use", ownership(Airports.FACILITY_USE to "PU").summary)
         assertEquals("Unknown ownership", ownership(Airports.OWNERSHIP_TYPE to "XX").summary)
-        assertFalse(otherAirportDetails.any { it.title == "Ownership and contact" })
     }
 
     @Test fun separateContactsKeepPublishedAddressAndPhoneWithManagerFirst() {

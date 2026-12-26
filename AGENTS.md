@@ -285,7 +285,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   a receive-only outlet channel and no explicit transmit channel. Preserve
   separate outlets even when they share an ID.
 - Start **Operations**, **Services**, **Ownership and contact** and
-  **Other details** collapsed under **Airport information**. Let each
+  **Additional remarks** collapsed under **Airport information**. Let each
   expand independently and bring newly opened rows into view. Keep
   **Home airport** and the airport database dates outside those groups.
   Return from Settings to the same airport and refresh the home airport.
@@ -326,9 +326,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   when a field is missing. Match A11, A12, A12A and A13 for the owner
   and A14, A15, A15A and A16 for the manager exactly. Leave A110 remarks
   in **Additional remarks**.
-- Under **Other details**, keep **Additional remarks** and **Sunrise and sunset**.
-  Leave aircraft activity notes in **Additional remarks** and omit the
-  **Aircraft operations** page and its counts.
+- Read the site's airport remarks once. Keep operational, attendance and
+  contact notes with their sections. Leave runway, helipad and airport
+  lighting notes in landing area details. In **Additional remarks**, keep
+  aircraft activity notes and omit the **Aircraft operations** page and
+  its counts. Sort field codes and sequences numerically so A110-2 precedes
+  A110-10. Omit blank notes and exact repeats of the main **Remarks** card.
+  Preserve the published wording and separate notes from distinct fields.
+- Show the **Additional remarks** count beside the chevron and omit the
+  row when empty. Keep the selectable bullets in one full-width column
+  within the main list. At ten or more notes, offer **Find** when expanded.
+  Match literal text without regard to case, highlight each occurrence
+  and count matching notes. Keep the query on rotation and return. Reset
+  it when closing Find or collapsing the section. Place **Sunrise and
+  sunset** directly below the groups, even when there are no remarks.
 
 ## Airport communications
 
@@ -381,7 +392,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   headwind or tailwind and crosswind for each end, with station and age.
   Helipads show only their own details and applicable remarks.
 - Group remarks by runway, end or helipad and keep shared airport lighting
-  notes. Omit an obstruction remark only when the same end's **Obstructions**
+  notes. Match the full identifier, including internal hyphens, after
+  removing only a space followed by a trailing sequence number, as in
+  `A33-10/28 1`. Omit an obstruction remark only when the same end's **Obstructions**
   section covers it in full. Retain other objects, different measurements,
   qualifications and remarks with no matching structured obstruction.
 
