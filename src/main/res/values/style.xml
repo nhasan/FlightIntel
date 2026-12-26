@@ -20,11 +20,6 @@
  */
  -->
 <resources xmlns:android="http://schemas.android.com/apk/res/android">
-    <style name="FlatButton" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
-        <item name="android:textAllCaps">true</item>
-    </style>
-
     <style name="TextSmall" parent="TextAppearance.Material3.BodySmall">
         <item name="android:textSize">@dimen/small_text_size</item>
     </style>

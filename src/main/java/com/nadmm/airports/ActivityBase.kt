@@ -36,7 +36,6 @@ import android.view.animation.AnimationUtils
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.ActionBarDrawerToggle
@@ -195,12 +194,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         mInflater = layoutInflater
 
         mHandler = Handler(Looper.getMainLooper())
-
-        val intent = intent
-        if (intent.hasExtra(EXTRA_MSG)) {
-            val msg = intent.getStringExtra(EXTRA_MSG)
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-        }
     }
 
     override fun onPause() {
@@ -641,8 +634,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         val intent = if (dbManager.databaseDirectory == null) {
             Intent(this, ExternalStorageActivity::class.java)
         } else {
-            Intent(this, DownloadActivity::class.java)
-                .putExtra("MSG", "Database is corrupted. Please delete and re-install")
+            DownloadActivity.setupIntent(this)
         }
         startActivity(intent)
         finish()
@@ -702,7 +694,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
 
         private const val NAVDRAWER_LAUNCH_DELAY = 250
         protected const val NAVDRAWER_ITEM_INVALID = -1
-        protected const val EXTRA_MSG = "MSG"
 
         const val FRAGMENT_TAG_EXTRA = "FRAGMENT_TAG_EXTRA"
     }

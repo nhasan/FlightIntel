@@ -16,26 +16,39 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.data
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.MenuItem
-import com.nadmm.airports.FragmentActivityBase
-import com.nadmm.airports.afd.AfdMainActivity
+import androidx.activity.compose.setContent
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.FlightIntel
+import com.nadmm.airports.ui.FlightIntelTheme
 
-class DownloadActivity : FragmentActivityBase() {
-
+class DownloadActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        addFragment(DownloadFragment::class.java, intent.extras)
+        setContent {
+            FlightIntelTheme {
+                DownloadScreen(
+                    model = viewModel(),
+                    setup = intent.getBooleanExtra(SETUP, false),
+                    localTime = prefShowLocalTime,
+                    back = ::finish,
+                    onContinue = {
+                        startActivity(Intent(this, FlightIntel::class.java))
+                        finish()
+                    },
+                )
+            }
+        }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) {
-            startActivity(Intent(this, AfdMainActivity::class.java))
-            return true
-        }
-        return super.onOptionsItemSelected(item)
+    companion object {
+        private const val SETUP = "setup"
+        fun setupIntent(context: Context) = Intent(context, DownloadActivity::class.java).putExtra(SETUP, true)
     }
 }
