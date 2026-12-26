@@ -19,9 +19,7 @@
 
 package com.nadmm.airports
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.Intent
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
@@ -29,12 +27,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.LinearLayout.LayoutParams
 import android.widget.TextView
 import androidx.appcompat.app.ActionBar
-import androidx.core.content.ContextCompat
-import androidx.core.view.isNotEmpty
 import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.Fragment
 import androidx.work.WorkInfo
@@ -43,20 +37,10 @@ import androidx.work.WorkRequest
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.utils.UiUtils
 
-@SuppressLint("Range")
 abstract class FragmentBase : Fragment(), IRefreshable {
 
     lateinit var activityBase: ActivityBase
         private set
-
-    private val mOnRowClickListener = { v : View ->
-        val tag = v.tag
-        if (tag is Intent) {
-            startActivity(tag)
-        } else if (tag is Runnable) {
-            tag.run()
-        }
-    }
 
     val applicationContext : Context
         get() = activityBase.applicationContext
@@ -181,170 +165,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
 
     fun getAirportDetails(siteNumber: String): Cursor? {
         return activityBase.getAirportDetails(siteNumber)
-    }
-
-    private fun makeRowClickable(row: View, clss: Class<*>, args: Bundle?) {
-        val r = Runnable { activityBase.replaceFragment(clss, args, true) }
-        makeRowClickable(row, r)
-    }
-
-    private fun makeRowClickable(row: View, tag: Any) {
-        row.tag = tag
-        row.setOnClickListener(mOnRowClickListener)
-        val backgroundResource = UiUtils.getSelectableItemBackgroundResource(requireActivity())
-        row.setBackgroundResource(backgroundResource)
-    }
-
-    protected fun addClickableRow(
-        layout: LinearLayout, label: String, value: String,
-        clss: Class<*>, args: Bundle,
-    ): View {
-        val row = addRow(layout, label, value)
-        makeRowClickable(row, clss, args)
-        return row
-    }
-
-    protected fun addClickableRow(
-        layout: LinearLayout, label: String, clss: Class<*>,
-        args: Bundle?,
-    ): View {
-        val row = addRow(layout, label)
-        makeRowClickable(row, clss, args)
-        return row
-    }
-
-    protected fun addClickableRow(
-        layout: LinearLayout, row: View, clss: Class<*>,
-        args: Bundle?,
-    ): View {
-        addRow(layout, row)
-        makeRowClickable(row, clss, args)
-        return row
-    }
-
-    protected fun addClickableRow(layout: LinearLayout, label: String, tag: Any): View {
-        return addClickableRow(layout, label, null, tag)
-    }
-
-    protected fun addClickableRow(
-        layout: LinearLayout, label: String, value: String?,
-        tag: Any,
-    ): View {
-        val row = addRow(layout, label, value)
-        makeRowClickable(row, tag)
-        return row
-    }
-
-    protected fun addClickableRow(
-        layout: LinearLayout, label1: String, value1: String,
-        label2: String, value2: String, tag: Any,
-    ): View {
-        val row = addRow(layout, label1, value1, label2, value2)
-        makeRowClickable(row, tag)
-        return row
-    }
-
-    protected fun addClickableRow(
-        layout: LinearLayout, label1: String, value1: String,
-        label2: String, value2: String, clss: Class<*>,
-        args: Bundle,
-    ): View {
-        val row = addRow(layout, label1, value1, label2, value2)
-        makeRowClickable(row, clss, args)
-        return row
-    }
-
-    @JvmOverloads
-    protected fun addRow(layout: LinearLayout, label: String, value: String? = null): View {
-        if (layout.isNotEmpty()) {
-            addSeparator(layout)
-        }
-
-        val row = inflate<LinearLayout>(R.layout.detail_row_item2)
-        var tv = row.findViewById<TextView>(R.id.item_label)
-        tv.text = label
-        tv = row.findViewById(R.id.item_value)
-        if (!value.isNullOrBlank()) {
-            tv.text = value
-        } else {
-            tv.visibility = View.GONE
-        }
-        layout.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return row
-    }
-
-    protected fun addRow(layout: LinearLayout, label: String, value1: String?, value2: String?)
-            : View {
-        if (layout.isNotEmpty()) {
-            addSeparator(layout)
-        }
-
-        val row = inflate<LinearLayout>(R.layout.detail_row_item3)
-        var tv = row.findViewById<TextView>(R.id.item_label)
-        tv.text = label
-        tv = row.findViewById(R.id.item_value)
-        if (!value1.isNullOrBlank()) {
-            tv.text = value1
-        } else {
-            tv.visibility = View.GONE
-        }
-        tv = row.findViewById(R.id.item_extra_value)
-        if (!value2.isNullOrBlank()) {
-            tv.text = value2
-        } else {
-            tv.visibility = View.GONE
-        }
-        layout.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return row
-    }
-
-    protected fun addRow(
-        layout: LinearLayout, label1: String, value1: String?,
-        label2: String?, value2: String?,
-    ): View {
-        if (layout.isNotEmpty()) {
-            addSeparator(layout)
-        }
-
-        val row = inflate<LinearLayout>(R.layout.detail_row_item4)
-        var tv = row.findViewById<TextView>(R.id.item_label)
-        tv.text = label1
-        tv = row.findViewById(R.id.item_value)
-        if (!value1.isNullOrBlank()) {
-            tv.text = value1
-        } else {
-            tv.visibility = View.GONE
-        }
-        tv = row.findViewById(R.id.item_extra_label)
-        if (!label2.isNullOrBlank()) {
-            tv.text = label2
-        } else {
-            tv.visibility = View.GONE
-        }
-        tv = row.findViewById(R.id.item_extra_value)
-        if (!value2.isNullOrBlank()) {
-            tv.text = value2
-        } else {
-            tv.visibility = View.GONE
-        }
-        layout.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return row
-    }
-
-    protected fun addRow(layout: LinearLayout, row: View): View {
-        if (layout.isNotEmpty()) {
-            addSeparator(layout)
-        }
-
-        layout.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return row
-    }
-
-    protected fun addSeparator(layout: LinearLayout) {
-        val separator = View(activityBase)
-        separator.setBackgroundColor(
-            ContextCompat.getColor(activityBase, com.google.android.material.R.color.material_on_surface_stroke))
-        layout.addView(separator, LayoutParams(LayoutParams.MATCH_PARENT, 1))
     }
 
     fun <T : View> findViewById(id: Int): T? {

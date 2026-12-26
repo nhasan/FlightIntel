@@ -284,8 +284,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   frequency **T** only for a voice-equipped VOR, VOR/DME or VORTAC with
   a receive-only outlet channel and no explicit transmit channel. Preserve
   separate outlets even when they share an ID.
-- Start **Operations**, **Services**, **Ownership and contact** and
-  **Additional remarks** collapsed under **Airport information**. Let each
+- Start **Operations**, **Services**, **Ownership and contact**,
+  **Additional remarks** and **Sunrise and sunset** collapsed under
+  **Airport information**, in that order. Let each
   expand independently and bring newly opened rows into view. Keep
   **Home airport** and the airport database dates outside those groups.
   Return from Settings to the same airport and refresh the home airport.
@@ -338,8 +339,27 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   within the main list. At ten or more notes, offer **Find** when expanded.
   Match literal text without regard to case, highlight each occurrence
   and count matching notes. Keep the query on rotation and return. Reset
-  it when closing Find or collapsing the section. Place **Sunrise and
-  sunset** directly below the groups, even when there are no remarks.
+  it when closing Find or collapsing the section.
+- Keep **Sunrise and sunset** inline even when there are no additional
+  remarks. Preview sunrise and sunset in the preferred time zone. Label
+  them individually when sunset occurs first or only one event occurs.
+  Expand to compare the current time, civil dawn, sunrise, sunset and
+  civil dusk in airport local time and UTC, preferred column first.
+  Mark previous and following dates. Pair the table with **Night flying**
+  on wide screens when the text fits.
+- Calculate solar events offline for the airport's calendar date using
+  the actual offset at each event. Use UTC alone and explain when the
+  airport zone is unavailable. Omit calculations without coordinates.
+  Use the Airport Details clock for current time and status. Recalculate
+  the daily events on a change of airport or date. Distinguish continuous
+  daylight, a sun below the horizon all day and missing civil twilight.
+- Show calculated time windows, never an assessment of pilot currency.
+  For **Flight logging** under 14 CFR §1.1 use civil dusk to civil dawn.
+  For **Passenger night currency** under 14 CFR §61.57(b) use one hour
+  after sunset until one hour before the following sunrise. Compare
+  instants across midnight and daylight saving changes. Omit empty
+  intervals, identify unavailable boundaries and show the next known
+  change in the preferred zone. Keep NOTAM scheduling independent.
 
 ## Airport communications
 
