@@ -34,6 +34,16 @@ class AirportReferenceTest {
         fuel = "100LLA    ", latitude = 37.46, longitude = -122.11, lightingSchedule = "SEE RMK",
     )
 
+    @Test fun otherDetailsKeepsRemarksAndSunTimesWithoutAnAircraftCountsPage() {
+        assertEquals(
+            listOf(
+                AirportLink("Additional remarks", AirportDetailPage.REMARKS),
+                AirportLink("Sunrise and sunset", AirportDetailPage.ALMANAC),
+            ),
+            otherAirportDetails,
+        )
+    }
+
     @Test fun publicationsKeepThePublishedPageAndCenterEachChartOnTheAirport() {
         val links = field.publications("2612", "PAO.pdf", true, "San Francisco", listOf("SFO"))
         assertEquals(AirportDestination.Supplement("2612", "PAO.pdf"), links.first().destination)

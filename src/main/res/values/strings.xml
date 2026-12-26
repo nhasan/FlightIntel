@@ -79,8 +79,6 @@
     <string name="precipitation">Precipitation</string>
     <string name="instrument_procedures">Instrument Procedures</string>
     <string name="charts_publications">Charts &amp; publications</string>
-    <string name="based_aircraft">Based Aircraft</string>
-    <string name="annual_ops">Annual Operations</string>
     <string name="database_storage_unavailable">Database storage unavailable</string>
     <string name="database_storage_retry">FlightIntel can’t access the folder for downloaded databases. Check that device storage is available, then try again.</string>
     <string name="try_again">Try again</string>

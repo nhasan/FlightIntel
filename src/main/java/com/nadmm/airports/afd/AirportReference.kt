@@ -37,8 +37,7 @@ internal sealed interface AirportDestination {
 }
 
 internal enum class AirportDetailPage : AirportDestination {
-    PROCEDURES, AIRPORTS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, AIRCRAFT_OPS, REMARKS,
-    ALMANAC, SETTINGS,
+    PROCEDURES, AIRPORTS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, REMARKS, ALMANAC, SETTINGS,
 }
 
 internal data class AirportLink(val title: String, val destination: AirportDestination?, val note: String = "")
@@ -50,7 +49,6 @@ internal val nearbyFacilities = listOf(
 )
 
 internal val otherAirportDetails = listOf(
-    AirportLink("Aircraft operations", AirportDetailPage.AIRCRAFT_OPS),
     AirportLink("Additional remarks", AirportDetailPage.REMARKS),
     AirportLink("Sunrise and sunset", AirportDetailPage.ALMANAC),
 )
