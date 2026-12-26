@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,15 +16,36 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.notams
 
-import android.os.Bundle
-import com.nadmm.airports.FragmentActivityBase
+import android.database.Cursor
+import com.nadmm.airports.data.DatabaseManager.Airports
+import java.time.DateTimeException
+import java.time.ZoneId
 
-class AirportNotamActivity : FragmentActivityBase() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val args = intent.extras
-        addFragment(AirportNotamFragment::class.java, args)
+class AirportNotamActivity : NotamListActivity() {
+    internal override fun resolveTarget(): NotamTarget? {
+        val site = intent.getStringExtra(Airports.SITE_NUMBER) ?: return null
+        return getAirportDetails(site)?.use { c ->
+            if (!c.moveToFirst()) return@use null
+            val id = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))?.takeIf { it.isNotBlank() }
+                ?: return@use null
+            val zone = c.getString(c.getColumnIndexOrThrow(Airports.TIMEZONE_ID))?.takeIf { it.isNotBlank() }?.let {
+                try { ZoneId.of(it) } catch (_: DateTimeException) { null }
+            }
+            NotamTarget(
+                id, c.getString(c.getColumnIndexOrThrow(Airports.FACILITY_NAME)),
+                zone = zone, airport = position(c),
+            )
+        }
+    }
+
+    /** The airport's reference point, when the database gives one */
+    private fun position(c: Cursor): NotamPosition? {
+        val lat = c.getColumnIndex(Airports.REF_LATTITUDE_DEGREES)
+        val lon = c.getColumnIndex(Airports.REF_LONGITUDE_DEGREES)
+        if (lat < 0 || lon < 0 || c.isNull(lat) || c.isNull(lon)) return null
+        return NotamPosition(c.getDouble(lat), c.getDouble(lon))
     }
 }

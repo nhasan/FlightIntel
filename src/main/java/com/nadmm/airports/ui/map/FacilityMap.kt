@@ -22,6 +22,7 @@ package com.nadmm.airports.ui.map
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -116,6 +117,26 @@ private fun FacilityMapActions(
     if (legend) showLegend { legend = false }
 }
 
+/** Keep map controls and any floating card inside the usable area, above attribution and scale. */
+@Composable
+internal fun MapControls(
+    state: FacilityMapState,
+    offlineHeight: Int,
+    recenterLabel: String,
+    legendLabel: String,
+    legend: @Composable (dismiss: () -> Unit) -> Unit,
+    content: @Composable BoxScope.(Rect) -> Unit = {},
+) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)
+            .padding(top = with(LocalDensity.current) { offlineHeight.toDp() }),
+    ) {
+        val buttons = mapActionBounds(Rect(0f, 0f, maxWidth.value, maxHeight.value))
+        FacilityMapActions(state, recenterLabel, buttons, Modifier.align(AbsoluteAlignment.TopRight), legendLabel, legend)
+        content(buttons)
+    }
+}
+
 @Composable
 internal fun <M : FacilityMarker> FacilityMap(
     state: FacilityMapState,
@@ -140,15 +161,12 @@ internal fun <M : FacilityMarker> FacilityMap(
             state, markers, origin, selected?.id, cardBounds, painter, { anchor = it }, { offlineHeight = it },
         )
         if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)
-            .padding(top = with(LocalDensity.current) { offlineHeight.toDp() })) {
-            val buttons = mapActionBounds(Rect(0f, 0f, maxWidth.value, maxHeight.value))
-            val label = when {
-                origin == null -> fitFavorites
-                originId != null -> "Recenter on $originId"
-                else -> "Recenter on my location"
-            }
-            FacilityMapActions(state, label, buttons, Modifier.align(AbsoluteAlignment.TopRight), legendLabel, legend)
+        val label = when {
+            origin == null -> fitFavorites
+            originId != null -> "Recenter on $originId"
+            else -> "Recenter on my location"
+        }
+        MapControls(state, offlineHeight, label, legendLabel, legend) { buttons ->
             if (selected != null && anchor != Offset.Unspecified) key(selected.id) {
                 Box(Modifier.clearOfMarker(anchor, buttons) { cardBounds = it }.verticalScroll(rememberScrollState())) {
                     popup(selected)

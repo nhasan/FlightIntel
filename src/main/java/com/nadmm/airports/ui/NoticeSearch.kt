@@ -35,12 +35,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -62,6 +67,22 @@ internal fun Fragment.addNoticeMenu(toggleSearch: () -> Unit, refresh: () -> Uni
             return true
         }
     }, viewLifecycleOwner, Lifecycle.State.RESUMED)
+}
+
+/** Compose counterpart to the TFR menu, using the same actions and order. */
+@Composable
+internal fun NoticeActions(
+    searchOpen: Boolean, toggleSearch: () -> Unit, refreshEnabled: Boolean, refresh: () -> Unit,
+) {
+    IconButton(onClick = toggleSearch) {
+        Icon(
+            painterResource(R.drawable.ic_outline_search_24),
+            if (searchOpen) "Close search" else stringResource(R.string.search),
+        )
+    }
+    IconButton(onClick = refresh, enabled = refreshEnabled) {
+        Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
+    }
 }
 
 @Composable
@@ -87,5 +108,12 @@ internal fun NoticeSearchField(
         },
         singleLine = true,
     )
-    LaunchedEffect(requester) { requester.requestFocus() }
+    // Request the keyboard on opening, never when restoring results after rotation or a map visit.
+    var opening by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(requester) {
+        if (opening) {
+            opening = false
+            requester.requestFocus()
+        }
+    }
 }

@@ -22,7 +22,6 @@ package com.nadmm.airports
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -35,7 +34,6 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.utils.UiUtils
 
 abstract class FragmentBase : Fragment(), IRefreshable {
 
@@ -106,14 +104,6 @@ abstract class FragmentBase : Fragment(), IRefreshable {
 
     protected fun createContentView(view: View): View? {
         return activityBase.createContentView(view)
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        view.findViewById<View>(R.id.main_content)?.let {
-            UiUtils.setupWindowInsetsListener(it)
-        }
     }
 
     protected fun setContentShown(shown: Boolean) {

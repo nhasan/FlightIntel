@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,29 +19,32 @@
 
 package com.nadmm.airports.notams
 
+import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Canvas
-import android.graphics.DashPathEffect
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Typeface
 import android.location.Location
-import android.database.sqlite.SQLiteDatabase
-import android.os.Bundle
 import android.util.TypedValue
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
+import android.view.MotionEvent
+import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
-import androidx.core.os.BundleCompat
-import androidx.lifecycle.lifecycleScope
-import com.nadmm.airports.FragmentBase
+import androidx.core.view.doOnLayout
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import com.nadmm.airports.R
-import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.Nav1
+import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.MapCamera
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
+import java.util.Locale
+import kotlin.math.cos
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -49,55 +52,98 @@ import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
-import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.cos
 
-/**
- * Draws where a NOTAM is on an OpenStreetMap map: its circle, area or
- * points, and the location it was asked about, when that's near.
- */
-class NotamMapFragment : FragmentBase() {
-    private var mapView: MapView? = null
-    // What the NOTAM covers
-    private val notamColor by lazy { ContextCompat.getColor(requireContext(), R.color.red_700) }
-    private var title: String? = null
-    // The title bar's second line: the airport's name, such as Helena Rgnl, else its ident
-    private var subtitle: String? = null
+/** The map owns its overlays. Recomposition, opening a sheet and the live clock leave them alone. */
+@SuppressLint("ViewConstructor") // AndroidView supplies the selected notice, lifecycle and camera.
+internal class NotamMapView(
+    context: Context,
+    private val owner: LifecycleOwner,
+    private val state: FacilityMapState,
+    private val item: NotamItem,
+    private val airport: NotamReference?,
+    private val stated: StatedReference?,
+    private val showNotice: () -> Unit,
+    onOfflineHeight: (Int) -> Unit,
+) : FrameLayout(context), DefaultLifecycleObserver, MapListener {
+    private val map = MapView(context)
+    private val notamColor = ContextCompat.getColor(context, R.color.red_700)
+    private val fit = ArrayList<GeoPoint>()
+    private val referencesAt: Int
+    private var referencesDrawn = false
+    private var positioning = false
+    private var request = -1
 
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? {
-        OsmMaps.configure(requireContext())
-        val view = inflater.inflate(R.layout.notam_map_view, container, false)
-        mapView = view.findViewById<MapView>(R.id.notam_map).also { OsmMaps.setUp(it) }
-        return createContentView(view)
+    init {
+        addView(map)
+        OsmMaps.setUp(map)
+        map.setVerticalMapRepetitionEnabled(false)
+        drawNotice()
+        referencesAt = map.overlays.size
+        OsmMaps.addScaleAndAttribution(map)
+        OsmMaps.showWhenOffline(map, owner)
+        map.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ -> onOfflineHeight(top) }
+        owner.lifecycle.addObserver(this)
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        val map = mapView ?: return
-        val args = requireArguments()
-        val shapes = BundleCompat.getSerializable(args, EXTRA_SHAPES, ArrayList::class.java)
-            .orEmpty().filterIsInstance<NotamShape>()
-        val number = args.getString(EXTRA_NUMBER).orEmpty()
-        subtitle = args.getString(EXTRA_LOCATION_NAME)?.takeIf { it.isNotBlank() } ?: args.getString(EXTRA_LOCATION)
-        val obstacle = args.getBoolean(EXTRA_OBSTACLE)
-        val agl = args.getInt(EXTRA_HEIGHT_AGL, -1).takeIf { it >= 0 }
-        // Heights belong to the one obstacle a NOTAM names
-        val heights = agl?.takeIf { shapes.size == 1 }?.let {
-            // As the obstacles screen gives them
-            String.format(Locale.US, "%,d' (%,d')", args.getInt(EXTRA_HEIGHT_MSL), it)
+    override fun onResume(owner: LifecycleOwner) = map.onResume()
+    override fun onPause(owner: LifecycleOwner) = map.onPause()
+
+    fun release() {
+        owner.lifecycle.removeObserver(this)
+        map.removeMapListener(this)
+        map.onDetach()
+    }
+
+    fun show(fitRequest: Int, resolved: Boolean, named: NotamReference?) {
+        val first = request == -1
+        val addReferences = resolved && !referencesDrawn
+        if (addReferences) {
+            referencesDrawn = true
+            fit += drawReferences(map, referencesAt, item.shapes, airport, named, stated)
+            map.invalidate()
         }
-        title = "NOTAM $number"
+        if (fitRequest == request && (!addReferences || state.camera != null)) return
+        request = fitRequest
+        map.doOnLayout {
+            position()
+            if (first) map.addMapListener(this)
+        }
+    }
+
+    private fun position() {
+        if (map.width == 0 || map.height == 0) return
+        positioning = true
+        try {
+            val camera = state.camera
+            if (camera == null) zoomTo(map, fit) else {
+                map.controller.setZoom(camera.zoom)
+                map.controller.setCenter(camera.center)
+            }
+        } finally {
+            positioning = false
+        }
+    }
+
+    override fun onScroll(event: ScrollEvent?) = moved()
+    override fun onZoom(event: ZoomEvent?) = moved()
+
+    private fun moved(): Boolean {
+        if (!positioning && map.width > 0 && map.height > 0) {
+            state.camera = MapCamera(GeoPoint(map.mapCenter), map.zoomLevelDouble)
+        }
+        return false
+    }
+
+    private fun drawNotice() {
+        val shapes = item.shapes
+        val obstacle = item.subject == NotamSubject.OBSTACLES
+        val height = if (obstacle && shapes.size == 1) NotamGeometry.obstacleHeights(item.text) else null
+        val heights = height?.let { [msl, agl] -> String.format(Locale.US, "%,d' (%,d')", msl, agl) }
+        val tall = (height?.second ?: 0) >= TALL_AGL_FT
         val metrics = resources.displayMetrics
         val density = metrics.density
 
         // What the map fits, the NOTAM's outline or points
-        val fit = ArrayList<GeoPoint>()
         // Areas first, so lines and points show over them
         for (shape in shapes.sortedBy { it is NotamShape.Line || it is NotamShape.Point }) when (shape) {
             is NotamShape.Circle -> {
@@ -116,6 +162,9 @@ class NotamMapFragment : FragmentBase() {
                     setPoints(points)
                     outlinePaint.color = notamColor
                     outlinePaint.strokeWidth = LINE_WIDTH_DP * density
+                    // osmdroid multiplies the stroke width by both density and this factor.
+                    setDensityMultiplier(NOTAM_TAP_RADIUS_DP / outlinePaint.strokeWidth)
+                    setOnClickListener { _, _, _ -> openNotice() }
                     infoWindow = null
                 })
                 fit += points
@@ -123,35 +172,12 @@ class NotamMapFragment : FragmentBase() {
             is NotamShape.Point -> {
                 val point = shape.position.geoPoint()
                 map.overlays.add(
-                    if (obstacle) ObstacleSymbolOverlay(point, notamColor, heights, (agl ?: 0) >= TALL_AGL_FT, density,
-                        metrics.scaledDensity())
-                    else PointOverlay(point, notamColor, null, density, metrics.scaledDensity())
+                    if (obstacle) ObstacleSymbolOverlay(point, notamColor, heights, tall, density,
+                        metrics.scaledDensity(), showNotice)
+                    else PointOverlay(point, notamColor, null, density, metrics.scaledDensity(), showNotice)
                 )
                 fit += point
             }
-        }
-
-        // The airport, and what the NOTAM is measured from, are drawn once
-        // the point the NOTAM names is looked up, under the scale bar
-        val airport = BundleCompat.getSerializable(args, EXTRA_REFERENCE, NotamPosition::class.java)?.let {
-            NotamReference(args.getString(EXTRA_REFERENCE_NAME).orEmpty(), it, airport = true)
-        }
-        val stated = BundleCompat.getSerializable(args, EXTRA_STATED, StatedReference::class.java)
-        val referencesAt = map.overlays.size
-        // The title bar names the NOTAM and its location
-        OsmMaps.addScaleAndAttribution(map)
-        OsmMaps.showWhenOffline(map, viewLifecycleOwner)
-
-        setFragmentContentShown(true)
-        viewLifecycleOwner.lifecycleScope.launch {
-            val candidates = if (stated == null) emptyList()
-            else withContext(Dispatchers.IO) {
-                referencesNamed(getDatabase(DatabaseManager.DB_FADDS), stated.ident)
-            }
-            val named = stated?.let { NotamGeometry.matchReference(it, candidates) }
-            fit += drawReferences(map, referencesAt, shapes, airport, named, stated)
-            zoomTo(map, fit)
-            map.invalidate()
         }
     }
 
@@ -167,7 +193,7 @@ class NotamMapFragment : FragmentBase() {
     ): List<GeoPoint> {
         val metrics = resources.displayMetrics
         val density = metrics.density
-        val referenceColor = ContextCompat.getColor(requireContext(), R.color.blue_800)
+        val referenceColor = ContextCompat.getColor(context, R.color.blue_800)
         var index = at
         val drawn = ArrayList<GeoPoint>()
         val nearAirport = airport?.takeIf { NotamGeometry.near(it.position, shapes) }
@@ -187,14 +213,14 @@ class NotamMapFragment : FragmentBase() {
                 map.overlays.add(0, Polyline(map).apply {
                     setPoints(listOf(from.position.geoPoint(), target.geoPoint()))
                     // Lighter than the airport and the label, so the line stays in the background
-                    outlinePaint.color = ContextCompat.getColor(requireContext(), R.color.dashed_line)
+                    outlinePaint.color = ContextCompat.getColor(context, R.color.dashed_line)
                     outlinePaint.strokeWidth = OFFSET_LINE_DP * density
                     outlinePaint.pathEffect = DashPathEffect(floatArrayOf(8 * density, 6 * density), 0f)
                     infoWindow = null
                 })
                 index++
                 val halfway = GeoPoint((from.position.latitude + target.latitude) / 2,
-                    (from.position.longitude + target.longitude) / 2)
+                    NotamGeometry.meanLongitude(listOf(from.position.longitude, target.longitude)))
                 map.overlays.add(index++, TextOverlay(halfway, short, referenceColor, density, metrics.scaledDensity()))
             }
         }
@@ -207,38 +233,19 @@ class NotamMapFragment : FragmentBase() {
         return drawn
     }
 
-    /** The airports and navaids called [ident], as points a NOTAM may be measured from */
-    private fun referencesNamed(db: SQLiteDatabase, ident: String): List<NotamReference> {
-        val found = ArrayList<NotamReference>()
-        db.query(Airports.TABLE_NAME, arrayOf(Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES),
-            "${Airports.FAA_CODE} = ?", arrayOf(ident), null, null, null).use { c ->
-            while (c.moveToNext()) {
-                if (!c.isNull(0) && !c.isNull(1)) found += NotamReference(ident, NotamPosition(c.getDouble(0), c.getDouble(1)), true)
-            }
-        }
-        db.query(Nav1.TABLE_NAME, arrayOf(Nav1.NAVAID_TYPE, Nav1.REF_LATTITUDE_DEGREES, Nav1.REF_LONGITUDE_DEGREES),
-            "${Nav1.NAVAID_ID} = ?", arrayOf(ident), null, null, null).use { c ->
-            while (c.moveToNext()) {
-                if (c.isNull(1) || c.isNull(2)) continue
-                // Such as HLN VORTAC
-                val name = listOfNotNull(ident, c.getString(0)?.trim()?.ifEmpty { null }).joinToString(" ")
-                found += NotamReference(name, NotamPosition(c.getDouble(1), c.getDouble(2)), false)
-            }
-        }
-        return found
-    }
-
-    /** Fits the map to [fit], with room about it, once it has its size */
+    /** Fit the NOTAM and the reference points actually drawn on the map. */
     private fun zoomTo(map: MapView, fit: List<GeoPoint>) {
         if (fit.isEmpty()) return
-        val box = atLeast(BoundingBox.fromGeoPointsSafe(fit), MIN_SPAN_NM).let {
-            // Room about it, clear of the scale bar and the system bars the map runs under
-            it.increaseByScale(1 + 2 * MARGIN)
-        }
-        val padding = (ZOOM_PADDING_DP * resources.displayMetrics.density).toInt()
-        // Zooming needs the map's size, which is known only after layout
-        if (map.width > 0 && map.height > 0) map.zoomToBoundingBox(box, false, padding)
-        else map.addOnFirstLayoutListener { _, _, _, _, _ -> map.zoomToBoundingBox(box, false, padding) }
+        val north = fit.maxOf { it.latitude }
+        val south = fit.minOf { it.latitude }
+        val center = (north + south) / 2
+        val minDegrees = MIN_SPAN_NM / 60
+        val halfLat = maxOf(north - south, minDegrees) / 2
+        val scale = cos(Math.toRadians(center)).coerceAtLeast(0.01)
+        val [west, east] = NotamGeometry.mapLongitudes(fit.map { it.longitude }, minDegrees / scale)
+        val box = BoundingBox(center + halfLat, east, center - halfLat, west).increaseByScale(1 + 2 * MARGIN)
+        val padding = minOf((ZOOM_PADDING_DP * resources.displayMetrics.density).toInt(), minOf(map.width, map.height) / 4)
+        map.zoomToBoundingBox(box, false, padding)
     }
 
     private fun area(map: MapView, points: List<GeoPoint>) = Polygon(map).apply {
@@ -246,28 +253,13 @@ class NotamMapFragment : FragmentBase() {
         outlinePaint.color = notamColor
         outlinePaint.strokeWidth = OUTLINE_WIDTH_DP * resources.displayMetrics.density
         fillPaint.color = Color.argb(FILL_ALPHA, Color.red(notamColor), Color.green(notamColor), Color.blue(notamColor))
+        setOnClickListener { _, _, _ -> openNotice() }
         infoWindow = null
     }
 
-    override fun onResume() {
-        super.onResume()
-        mapView?.onResume()
-        title?.let { setActionBarTitle(it, subtitle.orEmpty()) }
-    }
-
-    override fun onPause() {
-        mapView?.onPause()
-        super.onPause()
-    }
-
-    // The map takes every drag, so it never scrolls the toolbar away
-    override val scrollsAppBar: Boolean
-        get() = false
-
-    override fun onDestroyView() {
-        mapView?.onDetach()
-        mapView = null
-        super.onDestroyView()
+    private fun openNotice(): Boolean {
+        showNotice()
+        return true
     }
 
     /** [text] centered on [position], with a halo for contrast with the tiles */
@@ -312,7 +304,10 @@ class NotamMapFragment : FragmentBase() {
         private val label: String?,
         private val density: Float,
         scaledDensity: Float,
+        showNotice: (() -> Unit)? = null,
     ) : Overlay() {
+        // The same overlay draws blue reference points, which have no action.
+        private val target = showNotice?.let { NotamSymbolTarget(density, it) }
         private val point = Point()
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -337,6 +332,7 @@ class NotamMapFragment : FragmentBase() {
             projection.toPixels(position, point)
             val x = point.x.toFloat()
             val y = point.y.toFloat()
+            target?.place(x, y)
             val radius = DOT_DP * density
             canvas.drawCircle(x, y, radius, fill)
             canvas.drawCircle(x, y, radius, ring)
@@ -346,6 +342,9 @@ class NotamMapFragment : FragmentBase() {
                 canvas.drawText(it, x, baseline, text)
             }
         }
+
+        override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean =
+            target?.tap(e.x, e.y) == true
 
         private companion object {
             const val DOT_DP = 6f
@@ -370,7 +369,9 @@ class NotamMapFragment : FragmentBase() {
         private val tall: Boolean,
         private val density: Float,
         scaledDensity: Float,
+        showNotice: () -> Unit,
     ) : Overlay() {
+        private val target = NotamSymbolTarget(density, showNotice)
         private val point = Point()
         private val path = android.graphics.Path()
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -414,17 +415,23 @@ class NotamMapFragment : FragmentBase() {
             canvas.drawCircle(x, y, dot + HALO_DP * density, fill)
             fill.color = symbolColor
             canvas.drawCircle(x, y, dot, fill)
-            heights?.let {
+            val middle = y - height / 2
+            if (heights == null) {
+                target.place(x, middle)
+            } else {
                 // To the right, or the left when it wouldn't fit there
                 val gap = LABEL_GAP_DP * density
-                val width = text.measureText(it)
+                val width = text.measureText(heights)
                 val right = x + half + gap
                 val left = if (right + width + gap <= projection.width) right else x - half - gap - width
-                val baseline = y - height / 2 - (text.ascent() + text.descent()) / 2
-                canvas.drawText(it, left, baseline, textHalo)
-                canvas.drawText(it, left, baseline, text)
+                target.place(x, middle, left, width)
+                val baseline = middle - (text.ascent() + text.descent()) / 2
+                canvas.drawText(heights, left, baseline, textHalo)
+                canvas.drawText(heights, left, baseline, text)
             }
         }
+
+        override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean = target.tap(e.x, e.y)
 
         private companion object {
             // The nearby obstacles map's symbol, at the size it gives the tallest
@@ -439,49 +446,49 @@ class NotamMapFragment : FragmentBase() {
         }
     }
 
-    companion object {
-        const val EXTRA_NUMBER = "NOTAM_NUMBER"
-        const val EXTRA_LOCATION = "NOTAM_LOCATION"
-        const val EXTRA_LOCATION_NAME = "NOTAM_LOCATION_NAME"
-        const val EXTRA_SHAPES = "NOTAM_SHAPES"
-        const val EXTRA_REFERENCE = "NOTAM_REFERENCE"
-        const val EXTRA_REFERENCE_NAME = "NOTAM_REFERENCE_NAME"
-        const val EXTRA_STATED = "NOTAM_STATED"
-        const val EXTRA_OBSTACLE = "NOTAM_OBSTACLE"
-        const val EXTRA_HEIGHT_MSL = "NOTAM_HEIGHT_MSL"
-        const val EXTRA_HEIGHT_AGL = "NOTAM_HEIGHT_AGL"
-
+    private companion object {
         /** Closer than this, the NOTAM is at the airport: no distance or direction */
-        private const val MIN_OFFSET_NM = 0.5
-        private const val OFFSET_LINE_DP = 2f
+        const val MIN_OFFSET_NM = 0.5
+        const val OFFSET_LINE_DP = 2f
 
         /** As on the chart, a taller symbol from this height AGL, in feet */
-        private const val TALL_AGL_FT = 1000
+        const val TALL_AGL_FT = 1000
 
-        private const val METERS_PER_NM = 1852.0
+        const val METERS_PER_NM = 1852.0
         // At least this much around a lone point, so the map doesn't zoom all the way in
-        private const val MIN_SPAN_NM = 2.0
+        const val MIN_SPAN_NM = 2.0
         // Each side, as a share of what the map fits
-        private const val MARGIN = 0.15f
-        private const val FILL_ALPHA = 0x40
-        private const val OUTLINE_WIDTH_DP = 2f
-        private const val LINE_WIDTH_DP = 4f
-        private const val ZOOM_PADDING_DP = 48f
+        const val MARGIN = 0.15f
+        const val FILL_ALPHA = 0x40
+        const val OUTLINE_WIDTH_DP = 2f
+        const val LINE_WIDTH_DP = 4f
+        const val ZOOM_PADDING_DP = 48f
 
-        private fun NotamPosition.geoPoint() = GeoPoint(latitude, longitude)
+        fun NotamPosition.geoPoint() = GeoPoint(latitude, longitude)
 
-        /** [box], grown about its center to span at least [nm] each way */
-        private fun atLeast(box: BoundingBox, nm: Double): BoundingBox {
-            val halfLat = maxOf(box.latitudeSpan, nm / 60) / 2
-            val lonScale = cos(Math.toRadians(box.centerLatitude)).coerceAtLeast(0.01)
-            val halfLon = maxOf(box.longitudeSpanWithDateLine, nm / 60 / lonScale) / 2
-            return BoundingBox(
-                box.centerLatitude + halfLat, box.centerLongitude + halfLon,
-                box.centerLatitude - halfLat, box.centerLongitude - halfLon,
-            )
-        }
-
-        private fun android.util.DisplayMetrics.scaledDensity() =
+        fun android.util.DisplayMetrics.scaledDensity() =
             TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, this)
+    }
+}
+
+internal const val NOTAM_TAP_RADIUS_DP = 24f
+
+/** A 48 dp target around the drawn symbol, extended to the label on whichever side it fits. */
+internal class NotamSymbolTarget(density: Float, private val showNotice: () -> Unit) {
+    private val radius = NOTAM_TAP_RADIUS_DP * density
+    private var left = Float.NaN
+    private var right = Float.NaN
+    private var centerY = Float.NaN
+
+    fun place(x: Float, y: Float, labelLeft: Float = x, labelWidth: Float = 0f) {
+        left = minOf(x - radius, labelLeft)
+        right = maxOf(x + radius, labelLeft + labelWidth)
+        centerY = y
+    }
+
+    fun tap(x: Float, y: Float): Boolean {
+        if (x !in left..right || y !in centerY - radius..centerY + radius) return false
+        showNotice()
+        return true
     }
 }

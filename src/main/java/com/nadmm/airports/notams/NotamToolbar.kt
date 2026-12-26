@@ -1,0 +1,137 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.notams
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.R
+import java.time.Instant
+import java.time.ZoneId
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NotamToolbar(
+    title: String, name: String?, onBack: () -> Unit,
+    equipment: String? = null, age: String? = null, lifted: Boolean = false,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val background = if (lifted) colors.surfaceContainer else colors.surface
+    Surface(color = background) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        ) {
+            // Leave space for Back, the toolbar actions and their margins. Use the full width
+            // for the subtitle on narrow screens or with enlarged text.
+            val narrow = maxWidth - 160.dp < 166.dp * LocalDensity.current.fontScale
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = if (narrow) MaterialTheme.typography.titleMedium else LocalTextStyle.current,
+                        )
+                    },
+                    subtitle = { if (!narrow) NotamSubtitle(name, equipment, age) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
+                    actions = actions,
+                )
+                if (narrow && (!name.isNullOrBlank() || !equipment.isNullOrBlank() || age != null)) {
+                    ProvideTextStyle(MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant)) {
+                        NotamSubtitle(name, equipment, age, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotamSubtitle(name: String?, equipment: String?, age: String?, modifier: Modifier = Modifier) {
+    // Reserve the type and freshness before shortening the name.
+    Row(modifier.semantics(mergeDescendants = true) {}) {
+        if (!name.isNullOrBlank()) {
+            Text(name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!equipment.isNullOrBlank()) Text(equipment, Modifier.padding(start = 4.dp))
+        if (age != null) {
+            val separator = if (name.isNullOrBlank() && equipment.isNullOrBlank()) "" else NotamDisplay.SEPARATOR
+            Text(separator + age)
+        }
+    }
+}
+
+/** A preview is a fixed instant. Keep its date and time visible even when the filters have scrolled away. */
+@Composable
+internal fun NotamPreviewIndicator(
+    preview: Instant, zone: ZoneId?, live: Instant, onNow: (() -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(color = colors.surfaceContainerHigh) {
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(start = 16.dp, end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_outline_access_time_24), null, Modifier.size(18.dp))
+            Text(
+                "Preview · ${NotamDisplay.time(preview, zone, live)}",
+                Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge,
+            )
+            if (onNow != null) TextButton(onClick = onNow) { Text("Now") }
+        }
+    }
+}

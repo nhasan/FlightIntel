@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.notams
 
+import com.nadmm.airports.utils.longitudeBounds
 import java.io.Serializable
 import kotlin.math.abs
 import kotlin.math.asin
@@ -215,7 +216,7 @@ object NotamGeometry {
     /** The Q-line's position, 3902N08440W, or null */
     fun qLinePosition(qCoordinates: String?): NotamPosition? =
         qCoordinates?.trim()?.let { qPosition.find(it) }?.let { m ->
-            val (latD, latM, ns, lonD, lonM, ew) = m.destructured
+            val [latD, latM, ns, lonD, lonM, ew] = m.destructured
             position(latD.toDouble(), latM.toDouble(), 0.0, ns, lonD.toDouble(), lonM.toDouble(), 0.0, ew)
         }
 
@@ -233,7 +234,27 @@ object NotamGeometry {
     fun middle(shapes: List<NotamShape>): NotamPosition? {
         val positions = shapes.flatMap { it.positions }
         if (positions.isEmpty()) return null
-        return NotamPosition(positions.map { it.latitude }.average(), positions.map { it.longitude }.average())
+        return NotamPosition(positions.map { it.latitude }.average(), meanLongitude(positions.map { it.longitude }))
+    }
+
+    /** Average offsets from the first point so a short line across the date line stays near 180°. */
+    internal fun meanLongitude(longitudes: List<Double>): Double {
+        val first = longitudes.first()
+        return wrap(first + longitudes.map { wrap(it - first) }.average())
+    }
+
+    /** Equal east and west mean the whole world to osmdroid. Give even a lone point a local extent. */
+    internal fun mapLongitudes(longitudes: List<Double>, minimumSpan: Double): Pair<Double, Double> {
+        val [west, east] = longitudeBounds(longitudes)
+        val span = if (east >= west) east - west else east + 360 - west
+        val padding = (minimumSpan - span).coerceAtLeast(0.0) / 2
+        return wrap(west - padding) to wrap(east + padding)
+    }
+
+    private fun wrap(degrees: Double): Double = when {
+        degrees < -180 -> degrees + 360
+        degrees > 180 -> degrees - 360
+        else -> degrees
     }
 
     /** The initial true bearing from [a] to [b], in degrees from 0 to 360 */
@@ -272,7 +293,7 @@ object NotamGeometry {
     private fun lookBack(text: String, end: Int) = text.substring(maxOf(0, end - LOOK_BACK), end)
 
     private fun toPosition(match: MatchResult): NotamPosition? {
-        val (latD, latM, latS, ns, lonD, lonM, lonS, ew) = match.destructured
+        val [latD, latM, latS, ns, lonD, lonM, lonS, ew] = match.destructured
         return position(
             latD.toDouble(), latM.toDouble(), latS.toDouble(), ns,
             lonD.toDouble(), lonM.toDouble(), lonS.toDouble(), ew,

@@ -27,7 +27,6 @@ import android.graphics.drawable.VectorDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
-import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.DrawableRes
@@ -37,8 +36,6 @@ import androidx.core.graphics.BlendModeColorFilterCompat
 import androidx.core.graphics.BlendModeCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.DrawableCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.nadmm.airports.R
 import java.util.Locale
 
@@ -185,26 +182,6 @@ object UiUtils {
         length > 3000 -> R.drawable.runway2_24
         length > 2000 -> R.drawable.runway1_24
         else -> R.drawable.runway0_24
-    }
-
-
-    fun setupWindowInsetsListener(view: View) {
-        // Insets are applied again on rotation and similar changes, so add them
-        // to the view's own padding rather than to the padding last applied
-        val paddingLeft = view.paddingLeft
-        val paddingRight = view.paddingRight
-        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
-            val innerPadding = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars()
-                        or WindowInsetsCompat.Type.displayCutout()
-            )
-            v.setPadding(
-                innerPadding.left + paddingLeft,
-                0,
-                innerPadding.right + paddingRight,
-                innerPadding.bottom)
-            insets
-        }
     }
 
     init {

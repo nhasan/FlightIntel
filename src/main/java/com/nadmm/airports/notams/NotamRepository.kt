@@ -24,12 +24,15 @@ import android.text.format.DateUtils
 import android.util.Log
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.SystemUtils
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** What [NotamRepository.load] got */
 sealed interface NotamResult {
@@ -66,7 +69,11 @@ class NotamRepository(private val context: Context) {
             if (!download.renameTo(file)) throw IOException("Couldn't keep the NOTAMs")
             loaded
         } catch (e: Exception) {
-            val reason = e.message?.takeIf { it.isNotBlank() } ?: "The server didn't answer"
+            val reason = when (e) {
+                is UnknownHostException, is ConnectException -> "Check your internet connection and try again."
+                is SocketTimeoutException -> "The NOTAM service took too long to respond."
+                else -> e.message?.takeIf { it.isNotBlank() } ?: "The NOTAM service didn't respond."
+            }
             readOrNull(file)?.copy(error = reason) ?: NotamResult.Failed(reason)
         }
     }
