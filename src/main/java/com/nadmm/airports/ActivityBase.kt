@@ -36,7 +36,6 @@ import android.view.animation.AnimationUtils
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -76,12 +75,9 @@ import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.ExternalStorageActivity
 import com.nadmm.airports.utils.SystemUtils
-import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.views.MultiSwipeRefreshLayout
 import com.nadmm.airports.wx.WxMainActivity
-import java.util.Calendar
 import java.util.Locale
-import java.util.TimeZone
 
 abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanChildScrollUpCallback {
 
@@ -700,22 +696,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
 
     open fun setActionBarSubtitle(subtitle: String) {
         supportActionBar?.subtitle = subtitle
-    }
-
-    fun showFaddsEffectiveDate(c: Cursor) {
-        val tv = findViewById<TextView>(R.id.effective_date) ?: return
-        val s = c.getString(c.getColumnIndexOrThrow(Airports.EFFECTIVE_DATE))
-        val date = TimeUtils.parseFaaDate(s) ?: return
-        val start = Calendar.getInstance()
-        start.timeZone = TimeZone.getTimeZone("UTC")
-        start.time = date
-        start.add(Calendar.MINUTE, 9 * 60 + 1)
-        val end = Calendar.getInstance()
-        end.timeZone = TimeZone.getTimeZone("UTC")
-        end.time = date
-        end.add(Calendar.DATE, 28)
-        end.add(Calendar.MINUTE, 9 * 60 + 1)
-        tv.text = TimeUtils.formatDateRange(this, start, end)
     }
 
     companion object {

@@ -25,12 +25,8 @@
     <dimen name="padding_top">8dip</dimen>
     <dimen name="padding_right">16dip</dimen>
     <dimen name="padding_bottom">12dip</dimen>
-    <dimen name="section_margin">16dip</dimen>
     <dimen name="item_padding">16dip</dimen>
-    <dimen name="label_padding">4dip</dimen>
     <dimen name="item_spacing">8dip</dimen>
-    <dimen name="list_item_height">48dip</dimen>
-
 
     <dimen name="navdrawer_width">320dip</dimen>
 

@@ -43,7 +43,7 @@ internal fun FssOutletsSection(
 ) {
     ExpandableAirportSection(
         "FSS outlets", expanded, toggle.takeUnless { outlets.isNullOrEmpty() },
-        summary = fssSummary(outlets?.size, radius),
+        summary = fssSummary(outlets?.size, radius), compact = true,
     ) {
         outlets.orEmpty().forEachIndexed { index, outlet ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

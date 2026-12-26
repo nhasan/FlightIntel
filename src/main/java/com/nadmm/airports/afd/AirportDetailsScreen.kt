@@ -85,6 +85,7 @@ internal fun AirportDetailsScreen(
     val now = liveTimeMillis()
     val snackbar = rememberStationSnackbar(actions.stationActions)
     val overview = data.overview
+    val sun = rememberSunDisplay(data, now, localTime)
     val site = overview.airport.siteNumber
     var expanded by rememberSaveable(site) { mutableStateOf(emptySet<AirportGroup>()) }
     var remarkQuery by rememberSaveable(site) { mutableStateOf<String?>(null) }
@@ -164,7 +165,7 @@ internal fun AirportDetailsScreen(
                         }
                     }
                 }
-                airportInformation(data, wide, expanded, actions, matches, remarkQuery, onQuery = {
+                airportInformation(data, wide, expanded, actions, sun, matches, remarkQuery, onQuery = {
                     if (remarkQuery == null && it != null) revealRemarks()
                     remarkQuery = it
                 }) { group ->

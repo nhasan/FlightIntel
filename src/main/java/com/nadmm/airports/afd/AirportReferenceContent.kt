@@ -168,26 +168,41 @@ internal enum class AirportGroup(val title: String) {
     SERVICES("Services"),
     OWNERSHIP("Ownership and contact"),
     ADDITIONAL_REMARKS("Additional remarks"),
+    SUN_TIMES("Sunrise and sunset"),
 }
 
 internal fun LazyListScope.airportInformation(
     data: AirportDetailsData, wide: Boolean, expanded: Set<AirportGroup>, actions: AirportOverviewActions,
-    matches: List<RemarkMatch>, query: String?, onQuery: (String?) -> Unit, toggle: (AirportGroup) -> Unit,
+    sun: AirportSunDisplay?, matches: List<RemarkMatch>, query: String?, onQuery: (String?) -> Unit,
+    toggle: (AirportGroup) -> Unit,
 ) {
     // Keep one continuous card while composing only the remarks currently in view.
     val square = CornerSize(0.dp)
     for (group in AirportGroup.entries) {
         val additional = group == AirportGroup.ADDITIONAL_REMARKS
+        val solar = group == AirportGroup.SUN_TIMES
         if (additional && data.additionalRemarks.isEmpty()) continue
         item(group) {
             val first = group == AirportGroup.OPERATIONS
             if (first) SectionHeading(stringResource(R.string.airport_information))
-            val shape = if (first) MaterialTheme.shapes.medium.copy(bottomStart = square, bottomEnd = square)
-                else RectangleShape
+            val shape = when {
+                first -> MaterialTheme.shapes.medium.copy(bottomStart = square, bottomEnd = square)
+                solar -> MaterialTheme.shapes.medium.copy(topStart = square, topEnd = square)
+                else -> RectangleShape
+            }
             Card(Modifier.fillMaxWidth(), shape = shape, colors = facilityCardColors()) {
                 if (!first) Divider()
+                val open = group in expanded
+                val summary = when {
+                    !solar -> null
+                    sun == null -> "Airport coordinates unavailable"
+                    open -> null
+                    else -> sun.summary
+                }
+                val onToggle = { toggle(group) }
                 ExpandableAirportSection(
-                    group.title, group in expanded, { toggle(group) }, revealOnExpand = !additional,
+                    group.title, open, onToggle.takeUnless { solar && sun == null },
+                    revealOnExpand = !additional, summary = summary, stackSummary = !wide,
                     count = if (additional) data.additionalRemarks.size else null,
                 ) {
                     when (group) {
@@ -201,19 +216,15 @@ internal fun LazyListScope.airportInformation(
                         AirportGroup.ADDITIONAL_REMARKS -> if (data.additionalRemarks.size >= MIN_REMARKS_FOR_FIND) {
                             RemarkFind(data.additionalRemarks.size, matches.size, query, onQuery)
                         }
+                        AirportGroup.SUN_TIMES -> if (sun != null) AirportSunTimesContent(sun, wide)
                     }
                 }
             }
         }
-    }
-    items(matches, key = { "remark-${it.index}" }) { match ->
-        AdditionalRemark(match, last = match.index == matches.last().index)
-    }
-    item("almanac") {
-        val bottom = MaterialTheme.shapes.medium.copy(topStart = square, topEnd = square)
-        Card(Modifier.fillMaxWidth(), shape = bottom, colors = facilityCardColors()) {
-            Divider()
-            LinkRow(sunriseAndSunset, actions.open)
+        if (additional) {
+            items(matches, key = { "remark-${it.index}" }) { match ->
+                AdditionalRemark(match, last = match.index == matches.last().index)
+            }
         }
     }
 }
@@ -260,7 +271,8 @@ private fun AttendanceContent(attendance: AirportAttendance) {
 @Composable
 internal fun ExpandableAirportSection(
     title: String, expanded: Boolean, toggle: (() -> Unit)?, revealOnExpand: Boolean = true,
-    summary: String? = null, count: Int? = null, content: @Composable () -> Unit,
+    summary: String? = null, count: Int? = null, compact: Boolean = false, stackSummary: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
     val requester = remember { BringIntoViewRequester() }
     // Only a tap should move the list. Restoring several open groups must leave the reader's place intact.
@@ -272,10 +284,10 @@ internal fun ExpandableAirportSection(
         }.semantics {
             stateDescription = if (expanded) "Expanded" else "Collapsed"
         }
-        val paddingEnd = if (summary != null && toggle != null) 10.dp else 16.dp
+        val paddingEnd = if (compact && toggle != null) 10.dp else 16.dp
         Row(
             Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) { heading() }
-                .heightIn(min = if (summary == null) 52.dp else 48.dp)
+                .heightIn(min = if (compact) 48.dp else 52.dp)
                 .padding(start = 16.dp, end = paddingEnd, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -292,8 +304,12 @@ internal fun ExpandableAirportSection(
                 FlowRow(
                     Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween,
                     itemVerticalAlignment = Alignment.CenterVertically,
+                    maxItemsInEachRow = if (stackSummary) 1 else 2,
                 ) {
-                    Text(title, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        title, Modifier.padding(end = 8.dp),
+                        style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+                    )
                     Text(
                         summary, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

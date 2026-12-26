@@ -237,7 +237,6 @@ class AirportDetailsFragment : FragmentBase() {
                     }
                     activityBase.replaceFragment(CommunicationsFragment::class.java, args, true)
                 }
-                AirportDetailPage.ALMANAC -> child(AlmanacFragment::class.java)
                 AirportDetailPage.SETTINGS -> startActivity(Intent(requireContext(), PreferencesActivity::class.java))
             }
         }

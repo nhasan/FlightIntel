@@ -187,15 +187,6 @@ object UiUtils {
         else -> R.drawable.runway0_24
     }
 
-    @JvmStatic
-    fun getSelectableItemBackgroundResource(context: Context): Int {
-        val attrs = intArrayOf(androidx.appcompat.R.attr.selectableItemBackground)
-        val typedArray = context.obtainStyledAttributes(attrs)
-        val res = typedArray.getResourceId(0, 0)
-        typedArray.recycle()
-        return res
-    }
-
 
     /**
      * For a full-screen page with a button bar at the bottom, such as the

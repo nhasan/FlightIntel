@@ -20,10 +20,6 @@
 package com.nadmm.airports.afd
 
 import android.database.Cursor
-import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.LinearLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,16 +33,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.liveTimeMillis
@@ -105,17 +98,4 @@ internal fun Cursor.airportSummary(): AirportOverview {
         AirportRowReader(this).read(), text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
         airportCycleEnd(text(Airports.EFFECTIVE_DATE)), emptyList(), emptyList(),
     )
-}
-
-/** Keep the same heading above the scroll view on the remaining view-based pages. */
-internal fun FragmentBase.airportContentView(content: View): View = LinearLayout(requireContext()).apply {
-    orientation = LinearLayout.VERTICAL
-    addView(ComposeView(context).apply { id = R.id.airport_header }, MATCH_PARENT, WRAP_CONTENT)
-    addView(activityBase.createContentView(content), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-}
-
-internal fun FragmentBase.showAirportTitle(row: Cursor) {
-    val overview = row.airportSummary()
-    composeView(requireView().findViewById(R.id.airport_header)) { AirportSubscreenHeader(overview) }
-    activityBase.showFaddsEffectiveDate(row)
 }
