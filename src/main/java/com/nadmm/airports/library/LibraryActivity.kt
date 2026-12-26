@@ -34,7 +34,7 @@ class LibraryActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.library_activity)
+        setContentView(R.layout.activity_compose_drawer)
         findViewById<ComposeView>(R.id.compose_view).setContent {
             FlightIntelTheme {
                 LibraryScreen(

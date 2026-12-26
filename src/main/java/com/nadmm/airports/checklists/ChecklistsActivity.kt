@@ -99,7 +99,7 @@ class ChecklistsActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.checklists_activity)
+        setContentView(R.layout.activity_compose_drawer)
         findViewById<ComposeView>(R.id.compose_view).setContent {
             FlightIntelTheme {
                 ChecklistListScreen(

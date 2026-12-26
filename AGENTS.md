@@ -90,6 +90,28 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   coordinates sent to Open-Meteo, airport coordinates sent to VFRmap and
   the area covered by map requests.
 
+## Scratch Pad
+
+- Keep the Material 3 tools in `scratchpad/`. Share the Compose drawer
+  host with Library and Checklists. Keep the screen awake while writing.
+  Pin Draw, Erase, Undo and Redo above the page. Use a template menu
+  on phones and a Blank / Clearance / ATIS segmented button when it fits.
+  Keep Clear in the overflow menu with an Undo snackbar for that edit only.
+- Use `FreeHandDrawView` inside Compose. A single finger draws or erases
+  whole strokes. Two fingers pan a page that extends past the visible
+  area. Cancel any mark or erase started by the first finger. Keep the
+  original form dimensions and ink in the same dp coordinates on rotation
+  and resize. Share the entire page, including offscreen handwriting.
+- Keep independent Undo and Redo histories in the ViewModel across template
+  changes and rotation. A single erase gesture is one edit. Discard Redo
+  only after a new edit. Persist the selected template and completed
+  strokes, leaving history in memory for the current visit.
+- Save changed pads after a short idle period and flush pending edits on
+  template changes and pause. Serialize snapshots off the main thread and
+  replace files atomically in order. Preserve the existing stroke format
+  and restore legacy ink if Undo follows an autosaved Clear. Follow the
+  storage and sharing rules under Reliability and Android vitals.
+
 ## Settings
 
 - Keep Settings in `settings/` with one scrollable Material 3 screen.

@@ -37,9 +37,10 @@
     <string name="scratchpad_draw">Draw</string>
     <string name="scratchpad_erase">Erase</string>
     <string name="scratchpad_undo">Undo</string>
-    <string name="scratchpad_clear">Clear</string>
+    <string name="scratchpad_redo">Redo</string>
+    <string name="scratchpad_clear">Clear this pad</string>
     <string name="scratchpad_share">Share</string>
-    <string name="scratchpad_template">Template</string>
+    <string name="scratchpad_template">Choose template</string>
     <string name="weather_stations">Weather stations</string>
     <string name="remarks">Remarks</string>
     <string name="nearby_facilities">Nearby facilities</string>

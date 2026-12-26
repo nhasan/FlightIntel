@@ -21,8 +21,6 @@
  -->
 
 <resources>
-    <color name="scratchpad_toolbar_color">#20000000</color>
-
     <color name="blue_300">#64b5f6</color>
     <color name="blue_600">#1e88e5</color>
     <color name="blue_800">#1565c0</color>
