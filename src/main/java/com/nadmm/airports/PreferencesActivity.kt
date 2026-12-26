@@ -19,107 +19,18 @@
 package com.nadmm.airports
 
 import android.os.Bundle
-import android.text.InputType
-import android.text.TextUtils
-import android.view.MenuItem
-import android.view.View
-import android.widget.EditText
-import androidx.appcompat.widget.Toolbar
-import androidx.preference.EditTextPreference
-import androidx.preference.ListPreference
-import androidx.preference.Preference
-import androidx.preference.Preference.SummaryProvider
-import androidx.preference.PreferenceFragmentCompat
-import com.nadmm.airports.utils.UiUtils
+import androidx.activity.compose.setContent
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nadmm.airports.settings.SettingsScreen
+import com.nadmm.airports.ui.FlightIntelTheme
 
-class PreferencesActivity : FragmentActivityBase() {
+class PreferencesActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        val toolbar = findViewById<Toolbar?>(R.id.toolbar_actionbar)
-
-        setSupportActionBar(toolbar)
-        val actionBar = supportActionBar
-        if (actionBar != null) {
-            actionBar.setDisplayHomeAsUpEnabled(true)
-            actionBar.setDisplayShowHomeEnabled(true)
-        }
-
-        addPreferencesFragment()
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) {
-            onBackPressedDispatcher.onBackPressed()
-            return true
-        }
-        return super.onOptionsItemSelected(item)
-    }
-
-    override val selfNavDrawerItem: Int
-        get() = R.id.navdrawer_settings
-
-    fun addPreferencesFragment() {
-        val clss = PreferencesFragment::class.java
-        val tag = clss.getSimpleName()
-        val fm = supportFragmentManager
-        var f = fm.findFragmentByTag(tag)
-        if (f == null) {
-            f = fm.getFragmentFactory().instantiate(classLoader, clss.getName())
-            f.setArguments(intent.extras)
-            val ft = fm.beginTransaction()
-            ft.add(R.id.fragment_container, f, tag)
-            ft.commit()
-        }
-    }
-
-    class PreferencesFragment : PreferenceFragmentCompat() {
-        override fun onCreate(savedInstanceState: Bundle?) {
-            super.onCreate(savedInstanceState)
-
-            val homeAirport = findPreference<EditTextPreference?>(KEY_HOME_AIRPORT)
-            if (homeAirport != null) {
-                homeAirport.setSummaryProvider(
-                    SummaryProvider { preference: EditTextPreference? ->
-                        val value = preference!!.text
-                        if (TextUtils.isEmpty(value)) {
-                            return@SummaryProvider "Home airport is not set"
-                        } else {
-                            return@SummaryProvider "Home airport set to: $value"
-                        }
-                    })
-
-                homeAirport.setOnBindEditTextListener { editText: EditText? ->
-                    editText!!.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                }
+        setContent {
+            FlightIntelTheme {
+                SettingsScreen(model = viewModel(), back = ::finish)
             }
-
-            val radius = findPreference<ListPreference?>(KEY_LOCATION_NEARBY_RADIUS)
-            radius?.summaryProvider = SummaryProvider { _ : Preference? -> "Show locations within " + radius.value + " NM radius" }
-
-            val homeScreen = findPreference<ListPreference?>(KEY_HOME_SCREEN)
-            homeScreen?.setSummaryProvider(SummaryProvider { _ : Preference? -> "Show " + homeScreen.entry + " screen on startup" })
         }
-
-        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-            super.onViewCreated(view, savedInstanceState)
-
-            UiUtils.setupWindowInsetsListener(listView)
-        }
-
-        override fun onCreatePreferences(bundle: Bundle?, s: String?) {
-            addPreferencesFromResource(R.xml.preferences)
-        }
-    }
-
-    companion object {
-        const val KEY_HOME_AIRPORT: String = "home_airport"
-        const val KEY_LOCATION_USE_GPS: String = "location_use_gps"
-        const val KEY_LOCATION_NEARBY_RADIUS: String = "location_nearby_radius"
-        const val KEY_AUTO_DOWNLOAD_ON_3G: String = "auto_download_on_3G"
-        const val KEY_DISCLAIMER_AGREED: String = "disclaimer_agreed"
-        const val KEY_SHOW_LOCAL_TIME: String = "show_local_time"
-        const val KEY_HOME_SCREEN: String = "home_screen"
-        const val KEY_ALWAYS_SHOW_NEARBY: String = "always_show_nearby"
     }
 }

@@ -34,16 +34,15 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.os.BundleCompat
-import androidx.preference.PreferenceManager
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
-import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.material.snackbar.Snackbar
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
+import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.utils.GeoUtils
 
 /**
@@ -70,7 +69,6 @@ abstract class LocationFragmentBase : FragmentBase() {
     private var mSettingsAsked = false
     private var mSnackbar: Snackbar? = null
     private lateinit var mFusedLocationClient: FusedLocationProviderClient
-    private lateinit var mLocationRequest: LocationRequest
     private lateinit var mLocationCallback: LocationCallback
     private lateinit var mRequestPermissionLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var mLocationSettingsLauncher: ActivityResultLauncher<IntentSenderRequest>
@@ -156,7 +154,6 @@ abstract class LocationFragmentBase : FragmentBase() {
 
     private fun setupFusedLocationProvider() {
         mFusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
-        mLocationRequest = GeoUtils.buildLocationRequest(5_000, activityBase.prefUseGps)
         mLocationCallback = object : LocationCallback() {
             override fun onLocationResult(p0: LocationResult) {
                 updateLocation(p0.locations.lastOrNull())
@@ -189,7 +186,7 @@ abstract class LocationFragmentBase : FragmentBase() {
     private fun requestPermission() {
         mPermissionAsked = true
         isRequestingPermission = true
-        PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
+        requireContext().flightPreferences.edit {
             putBoolean(KEY_LOCATION_PERMISSION_REQUESTED, true)
         }
         mRequestPermissionLauncher.launch(
@@ -198,7 +195,7 @@ abstract class LocationFragmentBase : FragmentBase() {
     }
 
     private fun wasPermissionRequested() =
-        PreferenceManager.getDefaultSharedPreferences(requireContext())
+        requireContext().flightPreferences
             .getBoolean(KEY_LOCATION_PERMISSION_REQUESTED, false)
 
     /**
@@ -225,9 +222,10 @@ abstract class LocationFragmentBase : FragmentBase() {
         // A posted request can outlive the fragment during a configuration change.
         if (!isResumed || locationUse == LocationUse.INACTIVE || view == null) return
         mSnackbar?.dismiss()
-        // First check if location is enabled in the settings
+        // Re-read the accuracy choice when returning from Settings.
+        val request = GeoUtils.buildLocationRequest(5_000, activityBase.prefUseGps)
         val builder = LocationSettingsRequest.Builder()
-            .addLocationRequest(mLocationRequest)
+            .addLocationRequest(request)
         val client = LocationServices.getSettingsClient(requireActivity())
         client.checkLocationSettings(builder.build())
             // If location is enabled then register for location updates
@@ -239,7 +237,7 @@ abstract class LocationFragmentBase : FragmentBase() {
                     mFusedLocationClient.lastLocation
                         .addOnSuccessListener(requireActivity()) { updateLocation(it) }
                     mFusedLocationClient.requestLocationUpdates(
-                        mLocationRequest,
+                        request,
                         mLocationCallback, Looper.getMainLooper()
                     )
                 } catch (_: SecurityException) {

@@ -1,0 +1,334 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nadmm.airports.R
+import com.nadmm.airports.afd.AirportIdentifier
+import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.ui.liveTimeMillis
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val scroll = rememberScrollState()
+    val behavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var removed by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(picking) { picking = false }
+    if (picking) {
+        HomeAirportPicker(back = { picking = false }) { code ->
+            model.change { homeAirport = code }
+            picking = false
+        }
+        return
+    }
+
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(removed) {
+        val code = removed ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar("Home airport cleared", "Undo", duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) model.change { homeAirport = code }
+        removed = null
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings)) },
+                navigationIcon = {
+                    IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
+                },
+                scrollBehavior = behavior,
+            )
+        },
+        contentWindowInsets = WindowInsets.safeDrawing,
+        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        val values = state.values
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            val wide = booleanResource(R.bool.facility_wide_layout) &&
+                maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val spacing = Arrangement.spacedBy(14.dp)
+            val personal: @Composable () -> Unit = {
+                HomeAirport(state, open = {
+                    removed = null
+                    picking = true
+                }, clear = {
+                    removed = values.homeAirport
+                    model.change { homeAirport = "" }
+                })
+                Startup(values, model::change)
+                DisplayTime(values.localTime) { model.change { localTime = it } }
+            }
+            val resources: @Composable () -> Unit = {
+                Location(values, model::change)
+                SettingsGroup("Data usage") {
+                    ToggleSetting(
+                        "Use mobile data", values.mobileData,
+                        "Allow weather updates, charts and books on metered networks. Database downloads always ask.",
+                    ) { model.change { mobileData = it } }
+                }
+            }
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = spacing,
+            ) {
+                if (wide) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = spacing) { personal() }
+                        Column(Modifier.weight(1f), verticalArrangement = spacing) { resources() }
+                    }
+                } else {
+                    personal()
+                    resources()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Card(Modifier.fillMaxWidth(), colors = facilityCardColors(), content = content)
+    }
+}
+
+@Composable
+private fun HomeAirport(state: SettingsState, open: () -> Unit, clear: () -> Unit) {
+    val code = state.values.homeAirport
+    val airport = state.airport
+    SettingsGroup(stringResource(R.string.home_airport)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = "Choose home airport", onClick = open)
+                .heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                when {
+                    airport != null -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AirportIdentifier(airport, Modifier.alignByBaseline())
+                            Text(airport.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
+                        }
+                        if (airport.location.isNotBlank()) SupportingText(airport.location)
+                    }
+                    code.isEmpty() -> Text("Choose home airport", style = MaterialTheme.typography.bodyLarge)
+                    else -> {
+                        Text(code, style = MaterialTheme.typography.titleMedium)
+                        if (!state.resolving) {
+                            SupportingText(if (code == "TEST") "Test messages" else "Airport details unavailable")
+                        }
+                    }
+                }
+            }
+            if (code.isEmpty()) {
+                Icon(painterResource(R.drawable.ic_outline_search_24), null, Modifier.padding(12.dp))
+            } else {
+                IconButton(onClick = clear) {
+                    Icon(painterResource(R.drawable.ic_outline_cancel_24), "Clear home airport")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Startup(values: SettingsValues, change: (FlightSettings.() -> Unit) -> Unit) {
+    SettingsGroup("Startup") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text("Home screen", style = MaterialTheme.typography.bodyLarge)
+            Choices(HomeScreen.entries, values.homeScreen, HomeScreen::label) { change { homeScreen = it } }
+        }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        ToggleSetting(
+            "Always show nearby", values.alwaysNearby,
+            if (values.alwaysNearby) "Open Airports and Weather on Nearby." else "Open Favorites when available.",
+        ) { change { alwaysNearby = it } }
+    }
+}
+
+private val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+private val localClock = DateTimeFormatter.ofPattern("HH:mm z", Locale.US)
+
+internal fun timePreview(now: Instant, zone: ZoneId): String {
+    val utc = clock.format(now.atZone(ZoneOffset.UTC)) + " UTC"
+    if (zone.normalized() == ZoneOffset.UTC) return "$utc · Same as local time"
+    return "${localClock.format(now.atZone(zone))} · $utc"
+}
+
+@Composable
+private fun DisplayTime(local: Boolean, choose: (Boolean) -> Unit) {
+    SettingsGroup("Display time") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Choices(listOf(true, false), local, { if (it) "Local" else "UTC" }, choose)
+            Text(
+                timePreview(Instant.ofEpochMilli(liveTimeMillis()), ZoneId.systemDefault()),
+                Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Location(values: SettingsValues, change: (FlightSettings.() -> Unit) -> Unit) {
+    SettingsGroup("Location") {
+        ToggleSetting(
+            "Use GPS", values.useGps,
+            if (values.useGps) "Request high accuracy." else "Balance accuracy and battery use.",
+        ) { change { useGps = it } }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text("Nearby radius", style = MaterialTheme.typography.bodyLarge)
+            Choices(nearbyRadii, values.radiusNm, { "$it NM" }) { change { radiusNm = it } }
+        }
+    }
+}
+
+@Composable
+private fun SupportingText(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun ToggleSetting(label: String, checked: Boolean, hint: String, toggle: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = toggle)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            SupportingText(hint)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun <T> Choices(options: List<T>, value: T, label: (T) -> String, choose: (T) -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val labelWidth = options.maxOf { measurer.measure(label(it), style).size.width }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Allow for the larger tablet typography as well as Android's text scaling.
+        val space = maxWidth / options.size - with(LocalDensity.current) { labelWidth.toDp() }
+        if (space < 24.dp) {
+            Column(Modifier.selectableGroup()) {
+                for (option in options) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(option == value, role = Role.RadioButton) { choose(option) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(selected = option == value, onClick = null)
+                        Text(label(option))
+                    }
+                }
+            }
+        } else {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                for ([index, option] in options.withIndex()) {
+                    SegmentedButton(
+                        selected = option == value, onClick = { choose(option) },
+                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        icon = {
+                            if (option == value && space >= 44.dp) Icon(
+                                painterResource(R.drawable.ic_outline_check_24), null, Modifier.size(18.dp),
+                            )
+                        },
+                    ) { Text(label(option), style = style) }
+                }
+            }
+        }
+    }
+}

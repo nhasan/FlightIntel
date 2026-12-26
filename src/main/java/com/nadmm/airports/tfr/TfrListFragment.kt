@@ -66,9 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.preference.PreferenceManager
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.notams.NotamChange
+import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.NoticeSearchField
@@ -151,7 +151,7 @@ class TfrListFragment : FragmentBase() {
         val showControls = !rows.isNullOrEmpty() || preview != null
         val airport = model.airport
         val filterState = remember(airport) {
-            if (airport == null) TfrFilterState(PreferenceManager.getDefaultSharedPreferences(applicationContext))
+            if (airport == null) TfrFilterState(applicationContext.flightPreferences)
             else null
         }
         // The next visit has a new baseline, so change filters only live for this visit.

@@ -35,10 +35,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import com.nadmm.airports.LocationFragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.utils.GeoUtils
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +54,7 @@ import java.util.Locale
 /** Both tabs use the area of the map, even as the search position moves. */
 class NearbyObstaclesFragment : LocationFragmentBase() {
     private val model: NearbyObstaclesViewModel by viewModels()
-    private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(applicationContext) }
+    private val prefs by lazy { applicationContext.flightPreferences }
     private var filters by mutableStateOf(emptyMap<ObstacleField, String>())
     private val placeName get() = arguments?.getString(NearbyObstaclesActivity.EXTRA_PLACE_NAME)
     private var area: ObstacleArea? = null

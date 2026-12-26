@@ -126,7 +126,7 @@ private fun ChartsScreen(model: ChartsViewModel, onSettings: () -> Unit, onDownl
                     DownloadNetworkNote(
                         model.network,
                         offline = "No internet connection. Charts on this device can still be opened.",
-                        metered = "On mobile data, charts download only if Use mobile data freely is on.",
+                        metered = "Turn on “Use mobile data” to download charts on this network.",
                         onSettings = onSettings,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )

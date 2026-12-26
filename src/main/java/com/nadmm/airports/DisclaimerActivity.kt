@@ -26,9 +26,9 @@ import android.view.View
 import android.content.Intent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.preference.PreferenceManager
+import com.nadmm.airports.settings.FlightSettings
+import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.utils.UiUtils
-import androidx.core.content.edit
 
 class DisclaimerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,9 +57,6 @@ class DisclaimerActivity : AppCompatActivity() {
     }
 
     private fun markDisclaimerAgreed(agreed: Boolean) {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        prefs.edit {
-            putBoolean(PreferencesActivity.KEY_DISCLAIMER_AGREED, agreed)
-        }
+        FlightSettings(flightPreferences).disclaimerAgreed = agreed
     }
 }

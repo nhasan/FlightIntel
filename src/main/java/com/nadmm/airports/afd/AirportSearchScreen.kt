@@ -112,20 +112,28 @@ private fun AirportSuggestions(
             }
         }
         items(airports, key = { it.siteNumber }) { airport ->
-            ListItem(
-                onClick = { open(airport) },
-                contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                supportingContent = { Text(airport.location) },
-                trailingContent = {
-                    FavoriteButton(airport.code, airport.siteNumber in favorites) { setFavorite(airport, it) }
-                },
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AirportIdentifier(airport, Modifier.alignByBaseline())
-                    Text(airport.name, Modifier.alignByBaseline(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+            AirportSuggestion(airport, { open(airport) }) {
+                FavoriteButton(airport.code, airport.siteNumber in favorites) { setFavorite(airport, it) }
             }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         }
     }
+}
+
+@Composable
+internal fun AirportSuggestion(
+    airport: AirportListDataModel, open: () -> Unit, trailing: @Composable (() -> Unit)? = null,
+) {
+    ListItem(
+        onClick = open,
+        contentPadding = PaddingValues(start = 16.dp, end = if (trailing == null) 16.dp else 4.dp,
+            top = 8.dp, bottom = 8.dp),
+        supportingContent = { Text(airport.location) },
+        trailingContent = trailing,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AirportIdentifier(airport, Modifier.alignByBaseline())
+            Text(airport.name, Modifier.alignByBaseline(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
 }

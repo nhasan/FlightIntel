@@ -68,6 +68,25 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   one-time permission prompt on Android 13 and later. Skipping or denying it
   leaves subscriptions unchanged. Keep the app messages switch out of Settings.
 
+## Settings
+
+- Keep Settings in `settings/` with one scrollable Material 3 screen.
+  Group **Home airport**, **Startup**, **Display time**, **Location** and
+  **Data usage**. Save each choice immediately and let the entire switch
+  row toggle. Use two columns when there is room and stack choices for
+  large text. Show the local and UTC clocks at the same instant.
+- Use `FlightSettings` for the shared defaults and `flightPreferences` for
+  the existing app preferences file. Preserve saved keys and value types,
+  including **A/FD**, **Weather** and the radius string. Use **Local**
+  (device time zone) when no time choice is saved. Honor saved UTC.
+  Default to Airports, Favorites when available, GPS on, 30 NM and mobile
+  data off. Reread location accuracy on return from Settings.
+- Choose a home airport with the shared offline airport search field and
+  ranked suggestions after three trimmed characters. Keep recent searches
+  and favorites out of the picker. Save ICAO with FAA fallback. Resolve
+  either saved code and retain it if data is unavailable. Allow the exact
+  **TEST** code. Support clearing with **Undo**.
+
 ## Time remaining
 
 - Use `remainingTime` in `utils/Expiration.kt` for countdowns to published
@@ -97,7 +116,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   width and font size allow. Keep the last valid manifest on failure.
   Reuse it for ten minutes. Refresh and pull-to-refresh force a check.
 - **Download all** always asks before using a metered connection, even
-  when **Use mobile data freely** is enabled. Show total and per-file
+  when **Use mobile data** is enabled. Show total and per-file
   progress in compressed bytes. Track each database by type and version.
   Keep the screen awake and retain the queue across rotation. Stop or
   leaving the screen keeps completed files. Retry only outstanding files.

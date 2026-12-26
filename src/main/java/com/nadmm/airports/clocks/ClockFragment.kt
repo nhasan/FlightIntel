@@ -85,7 +85,7 @@ class ClockFragment : FragmentBase() {
 
     /** The home airport's time zone, when one is set and known */
     private suspend fun homeAirportZone(): ZoneId? {
-        val home = activityBase.prefHomeAirport?.takeIf { it.isNotBlank() } ?: return null
+        val home = activityBase.prefHomeAirport.takeIf { it.isNotBlank() } ?: return null
         return withContext(Dispatchers.IO) {
             getDatabase(DatabaseManager.DB_FADDS).query(
                 Airports.TABLE_NAME, arrayOf(Airports.TIMEZONE_ID),

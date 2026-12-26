@@ -32,11 +32,11 @@ import android.widget.PopupMenu
 import androidx.core.content.FileProvider
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
+import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.UiUtils.showToast
 import kotlinx.coroutines.CoroutineScope
@@ -98,7 +98,7 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
             setOnClickListener { chooseTemplate(it) }
         }
         setMode(drawView.mode)
-        val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+        val prefs = requireContext().flightPreferences
         showTemplate(ScratchPadTemplate.of(prefs.getString(TEMPLATE_KEY, null)))
     }
 
@@ -114,7 +114,7 @@ class ScratchPadFragment : FragmentBase(), FreeHandDrawView.EventListener {
             setOnMenuItemClickListener { item ->
                 val template = ScratchPadTemplate.entries[item.itemId]
                 if (template != mTemplate) {
-                    PreferenceManager.getDefaultSharedPreferences(requireContext()).edit()
+                    requireContext().flightPreferences.edit()
                         .putString(TEMPLATE_KEY, template.name).apply()
                     showTemplate(template)
                 }
