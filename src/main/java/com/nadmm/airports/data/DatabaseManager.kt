@@ -36,6 +36,40 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.io.File
+import java.io.IOException
+import java.time.Instant
+
+/**
+ * The launcher and Downloads must agree on which files are usable. Never let SQLite's default
+ * corruption handler delete a catalog file. Only newly downloaded files need the full quick check.
+ */
+internal fun openCatalogFile(file: File, type: DatabaseType, checkIntegrity: Boolean = false): SQLiteDatabase? {
+    if (!file.isFile || file.length() == 0L) return null
+    val db = try {
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) { }
+    } catch (_: SQLiteException) {
+        return null
+    }
+    try {
+        val queries = when (type) {
+            DatabaseType.AIRPORTS -> listOf("SITE_NUMBER, FAA_CODE FROM airports", "STATION_ID FROM wxs")
+            DatabaseType.PROCEDURES -> listOf("TPP_CYCLE FROM cycle", "FAA_CODE, PDF_NAME FROM dtpp")
+            DatabaseType.SUPPLEMENT -> listOf("AFD_CYCLE FROM cycle", "FAA_CODE, PDF_NAME FROM dafd")
+            DatabaseType.OBSTACLES -> listOf("OAS_CODE FROM dof")
+            DatabaseType.LIBRARY -> listOf("BOOK_NAME FROM library", "CATEGORY_CODE FROM bookcategories")
+        }
+        val valid = !checkIntegrity || db.rawQuery("PRAGMA quick_check(1)", null).use {
+            it.moveToFirst() && it.getString(0) == "ok"
+        }
+        if (valid && queries.all { query -> db.rawQuery("SELECT $query LIMIT 1", null).use { it.moveToFirst() } }) {
+            return db
+        }
+    } catch (e: SQLiteException) {
+        Log.w("DatabaseManager", "Cannot read " + file.name, e)
+    }
+    db.close()
+    return null
+}
 
 /**
  * Opens the installed FAA databases by type, and keeps the catalog of
@@ -49,7 +83,8 @@ class DatabaseManager private constructor(private val context: Context) {
 
     private val catalogDbHelper = CatalogDbOpenHelper(context)
     private val userDataDbHelper = UserDataDbOpenHelper(context)
-    private val databases = HashMap<String, SQLiteDatabase>()
+    private val databases = mutableMapOf<DatabaseType, SQLiteDatabase>()
+    private var nextCycle = Long.MAX_VALUE
 
     object LocationColumns {
         const val LOCATION = "LOCATION"
@@ -614,24 +649,20 @@ class DatabaseManager private constructor(private val context: Context) {
     val userDataDb: SQLiteDatabase
         get() = userDataDbHelper.writableDatabase
 
-    /** The newest entry of each type that has taken effect, or null if the catalog can't be read. */
-    val currentFromCatalog: Cursor?
-        get() = try {
-            val query = "SELECT *" +
-                " FROM ${Catalog.TABLE_NAME} c1" +
-                " WHERE ${Catalog.END_DATE}=(SELECT max(${Catalog.END_DATE})" +
-                " FROM ${Catalog.TABLE_NAME} c2 WHERE" +
-                " c2.${Catalog.TYPE}=c1.${Catalog.TYPE}" +
-                " AND strftime('%s', c2.${Catalog.START_DATE}) <= strftime('%s', 'now') )"
-            Log.d(TAG, query)
-            catalogDb.rawQuery(query, null)
-        } catch (e: Exception) {
-            Log.d(e.javaClass.simpleName, e.message ?: "")
-            null
+    /** All installed editions, including expired ones and those downloaded in advance. */
+    internal fun installedFiles(): List<DatabaseFile> = buildList {
+        catalogDb.query(Catalog.TABLE_NAME, null, null, null, null, null, null).use { cursor ->
+            fun field(column: String) = cursor.getString(cursor.getColumnIndexOrThrow(column))
+            while (cursor.moveToNext()) {
+                val type = DatabaseType.from(field(Catalog.TYPE)) ?: continue
+                val file = catalogFile(
+                    type, field(Catalog.VERSION), field(Catalog.DB_NAME), field(Catalog.DESCRIPTION),
+                    field(Catalog.START_DATE), field(Catalog.END_DATE),
+                )
+                if (file != null) add(file) else Log.w(TAG, "Skipping invalid ${type.code} catalog entry")
+            }
         }
-
-    val allFromCatalog: Cursor
-        get() = catalogDb.rawQuery("SELECT * FROM ${Catalog.TABLE_NAME}", null)
+    }
 
     val aptFavorites: ArrayList<String>
         get() = getFavorites(FAVORITE_APT)
@@ -714,62 +745,98 @@ class DatabaseManager private constructor(private val context: Context) {
         return removed
     }
 
-    /** Returns false if storage is unavailable, distinct from an empty catalog. */
+    /** Null indicates temporary storage loss, distinct from missing databases. */
     @Synchronized
-    fun openDatabases(): Boolean {
-        val directory = databaseDirectory ?: return false
-        if (databases.isNotEmpty()) return true
-        currentFromCatalog?.use { c ->
-            while (c.moveToNext()) {
-                val type = c.getString(c.getColumnIndexOrThrow(Catalog.TYPE))
-                val dbFile = File(directory, c.getString(c.getColumnIndexOrThrow(Catalog.DB_NAME)))
-                Log.i(TAG, "Opening db type=$type, path=${dbFile.path}")
-                try {
-                    databases[type] = SQLiteDatabase.openDatabase(dbFile.path, null,
-                        SQLiteDatabase.OPEN_READONLY)
-                } catch (_: SQLiteException) {
-                    Log.i(TAG, "Unable to open db type=$type")
-                }
-            }
+    internal fun readyForLaunch(): Boolean? {
+        val folder = databaseDirectory ?: return null
+        val files = openDatabases(folder) ?: return false
+        try {
+            deleteExpired(folder, files)
+        } catch (e: Exception) {
+            // A failed cleanup can be retried in Downloads. Keep the working databases available.
+            Log.w(TAG, "Could not remove expired databases", e)
         }
-        return true
+        return readyForHome(databases.keys)
     }
 
-    /**
-     * The open database of this type, opening them all first if none are;
-     * null if it is not installed. Synchronized with opening and closing, as
-     * screens ask from their own threads: unsynchronized, one could find the
-     * map part filled while another thread opened the rest, and miss a type
-     * that is installed.
-     */
+    /** Return the catalog used to select the active databases. Leave unchanged handles open for other screens. */
+    @Synchronized
+    internal fun openDatabases(directory: File): List<DatabaseFile>? {
+        val files = try {
+            installedFiles()
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot read the database catalog", e)
+            return null
+        }
+        val now = Instant.now()
+        nextCycle = files.filter { it.cycle.start > now }.minOfOrNull { it.cycle.start.toEpochMilli() } ?: Long.MAX_VALUE
+        val editions = effectiveEditions(files, now)
+        for (type in DatabaseType.entries) {
+            val old = databases[type]
+            val active = editions[type]?.firstNotNullOfOrNull { entry ->
+                val file = directory.resolve(entry.name)
+                if (old != null && old.isOpen && old.path == file.path && file.isFile) old
+                else openCatalogFile(file, type)
+            }
+            if (active === old) continue
+            databases.remove(type)?.close()
+            if (active != null) databases[type] = active
+        }
+        return files
+    }
+
+    /** Only an active, locally readable edition can retire a previous cycle. */
+    @Synchronized
+    internal fun deleteExpired(directory: File, files: List<DatabaseFile>) {
+        val now = Instant.now()
+        val expiredTypes = files.filter { it.cycle.end <= now }.map { it.type }.toSet()
+        if (expiredTypes.isEmpty()) return
+        val current = files.filter { entry ->
+            if (entry.type !in expiredTypes || now !in entry.cycle) return@filter false
+            val file = directory.resolve(entry.name)
+            if (databases[entry.type]?.path != file.path) return@filter false
+            // A cached SQLite handle may outlive the file it opened. Check the actual replacement.
+            val replacement = openCatalogFile(file, entry.type) ?: return@filter false
+            replacement.close()
+            true
+        }
+        deleteCatalogFiles(directory, expiredReplacements(files, current, now))
+    }
+
+    @Synchronized
+    internal fun deleteCatalogFiles(directory: File, files: List<DatabaseFile>) {
+        var failed = false
+        for (file in files) {
+            val target = directory.resolve(file.name)
+            if (!directory.isDirectory || target.exists() && !target.delete()) {
+                failed = true
+                continue
+            }
+            catalogDb.delete(Catalog.TABLE_NAME, "DB_NAME=?", arrayOf(file.name))
+        }
+        if (failed) throw IOException("Cannot remove database files")
+    }
+
+    /** Switch a preloaded cycle on the first query at or after its effective instant. */
     @Synchronized
     fun getDatabase(type: String): SQLiteDatabase? {
-        if (databases.isEmpty()) {
-            // Open databases if not open already
-            openDatabases()
+        if (databases.isEmpty() || System.currentTimeMillis() >= nextCycle) {
+            openDatabases(databaseDirectory ?: return null) ?: return null
         }
-        return databases[type]
+        return databases[DatabaseType.from(type)]
+    }
+
+    /** An open handle can still refer to the removed file after a repair with the same name. */
+    @Synchronized
+    internal fun fileReplaced(type: DatabaseType, file: File) {
+        if (databases[type]?.path == file.path) databases.remove(type)?.close()
+        nextCycle = 0
     }
 
     @Synchronized
-    fun closeDatabases() {
-        for ((type, db) in databases) {
-            Log.i(TAG, "Closing db for type=$type")
-            db.close()
-        }
+    internal fun closeDatabases() {
+        databases.values.forEach { it.close() }
         databases.clear()
-    }
-
-    fun insertCatalogEntry(values: ContentValues): Int {
-        val db = catalogDbHelper.writableDatabase
-        val id = db.insert(Catalog.TABLE_NAME, null, values)
-        if (id >= 0) {
-            Log.i(TAG, "Inserted catalog entry: _id=$id")
-        } else {
-            Log.i(TAG, "Failed to insert into catalog entry")
-        }
-        db.close()
-        return id.toInt()
     }
 
     private class CatalogDbOpenHelper(context: Context) :

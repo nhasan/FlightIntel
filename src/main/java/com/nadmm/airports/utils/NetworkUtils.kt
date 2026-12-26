@@ -18,9 +18,7 @@
  */
 package com.nadmm.airports.utils
 
-import android.app.AlertDialog
 import android.content.Context
-import android.content.DialogInterface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
@@ -74,28 +72,6 @@ object NetworkUtils {
         ) as ConnectivityManager
         return cm.getNetworkCapabilities(cm.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
-    }
-
-    @JvmStatic
-    fun checkNetworkAndDownload(context: Context, runnable: Runnable) {
-        if (!isNetworkAvailable(context)) {
-            showToast(context, "Please check your internet connection")
-        }
-        if (isConnectedToMeteredNetwork(context)) {
-            val builder = AlertDialog.Builder(context)
-            builder.setMessage(
-                """
-    You are connected to a metered network such as mobile data or tethered to mobile data.
-    Continue download?
-    """.trimIndent()
-            )
-                .setPositiveButton("Yes") { _: DialogInterface?, _: Int -> runnable.run() }
-                .setNegativeButton("No") { _: DialogInterface?, _: Int -> }
-            val alert = builder.create()
-            alert.show()
-        } else {
-            runnable.run()
-        }
     }
 
     fun canDownloadData(activity: ActivityBase): Boolean {

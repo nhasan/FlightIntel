@@ -32,16 +32,6 @@
     <string name="clear_text">Clear text</string>
     <string name="refresh">Refresh</string>
     <string name="clear_recent_searches">Clear recent searches</string>
-    <string name="download_installed">Currently installed</string>
-    <string name="download_available">Available for download</string>
-    <string name="download_all">Download All</string>
-    <string name="delete_all">Delete All</string>
-    <!-- A download's dates, once they have passed -->
-    <string name="download_dates_expired">%1$s (Expired)</string>
-    <string name="download_error">Unable to contact update server</string>
-    <string name="installing">Installing\u2026</string>
-    <string name="install_done">Finished</string>
-    <string name="please_wait">Please wait\u2026</string>
     <string name="delete">Delete</string>
     <string name="communications">Communications</string>
     <string name="scratchpad_draw">Draw</string>

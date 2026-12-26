@@ -82,6 +82,35 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   use `<1 min` in the final minute. Omit expired and unknown countdowns.
   Keep elapsed observation ages and fetch times separate.
 
+## Database downloads
+
+- Keep **Downloads** in `data/` as one Material 3 screen. On first setup,
+  explain why the data is needed and offer **Continue** to the preferred
+  home screen once four distinct database types, including the National
+  Airspace System, can be opened and have taken effect. On regular visits,
+  Back returns to the caller. Keep **Delete all data** in the overflow
+  menu with confirmation. Delete only catalog databases and their records.
+- Show installed files independently of the network. Group each cycle by
+  its exact start and end and distinguish current, upcoming, expired and
+  unreadable files. Show dates in the preferred zone and apply the
+  [time remaining](#time-remaining) rule. Use side-by-side lists when
+  width and font size allow. Keep the last valid manifest on failure.
+  Reuse it for ten minutes. Refresh and pull-to-refresh force a check.
+- **Download all** always asks before using a metered connection, even
+  when **Use mobile data freely** is enabled. Show total and per-file
+  progress in compressed bytes. Track each database by type and version.
+  Keep the screen awake and retain the queue across rotation. Stop or
+  leaving the screen keeps completed files. Retry only outstanding files.
+- Stage downloads beside the final file, verify the transfer, SQLite
+  integrity and expected tables, then register the edition. Never count
+  preloaded data as active until its start. Reopen completed databases
+  after a partial install. On app startup, when opening or refreshing
+  **Downloads** and after a successful install, remove expired files and
+  catalog records only after opening a current replacement of the same
+  type. Run this check offline as well. Keep the fallback if the new
+  file is missing, unreadable or still upcoming. Test deletion, failed
+  downloads and first installation with disposable data.
+
 ## Airport lists and maps
 
 - Open Airports on **List**. Share one **Nearby** / **Favorites** segmented

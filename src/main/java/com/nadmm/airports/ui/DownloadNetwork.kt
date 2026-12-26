@@ -51,10 +51,10 @@ enum class DownloadNetwork { OK, OFFLINE, METERED }
 
 /**
  * Follows whether downloads can happen: the network, and on mobile data,
- * the Use mobile data freely setting, read again by [refresh], as when
- * coming back from Settings. [close] stops it following the network.
+ * the Use mobile data freely setting, read again by [refresh] on return from Settings.
+ * Database downloads always ask before using a metered network. [close] stops monitoring.
  */
-class DownloadNetworkMonitor(context: Context) {
+class DownloadNetworkMonitor(context: Context, private val alwaysConfirmMetered: Boolean = false) {
     private val app = context.applicationContext
     private val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val main = Handler(Looper.getMainLooper())
@@ -62,25 +62,35 @@ class DownloadNetworkMonitor(context: Context) {
     var network by mutableStateOf(DownloadNetwork.OK)
         private set
 
-    // The network changes on another thread
+    private var active: Network? = null
+
+    // Use the capabilities from the callback. Polling during a handover can still return the lost network.
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            main.post { refresh() }
+            active = network
+            update(capabilities)
         }
 
         override fun onLost(network: Network) {
-            main.post { refresh() }
+            if (network == active) {
+                active = null
+                update(null)
+            }
         }
     }
 
     init {
-        connectivity.registerDefaultNetworkCallback(callback)
+        connectivity.registerDefaultNetworkCallback(callback, main)
         refresh()
     }
 
     fun refresh() {
-        val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-        val freely = PreferenceManager.getDefaultSharedPreferences(app)
+        active = connectivity.activeNetwork
+        update(connectivity.getNetworkCapabilities(active))
+    }
+
+    private fun update(capabilities: NetworkCapabilities?) {
+        val freely = !alwaysConfirmMetered && PreferenceManager.getDefaultSharedPreferences(app)
             .getBoolean(PreferencesActivity.KEY_AUTO_DOWNLOAD_ON_3G, false)
         network = when {
             capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true -> DownloadNetwork.OFFLINE
@@ -92,7 +102,6 @@ class DownloadNetworkMonitor(context: Context) {
 
     fun close() {
         connectivity.unregisterNetworkCallback(callback)
-        main.removeCallbacksAndMessages(null)
     }
 }
 
