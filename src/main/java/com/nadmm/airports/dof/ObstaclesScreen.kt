@@ -25,14 +25,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -42,13 +39,14 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -57,11 +55,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FacilityList
+import com.nadmm.airports.ui.FacilitySortMenu
+import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import kotlinx.coroutines.launch
@@ -76,75 +78,107 @@ internal fun ObstaclesScreen(
     map: ObstacleMapState,
     filters: Map<ObstacleField, String>,
     order: ObstacleOrder,
-    onChoose: (ObstacleField, String?) -> Unit,
+    drawer: Boolean,
+    navigate: () -> Unit,
+    onFilters: (Map<ObstacleField, String>) -> Unit,
     onSort: (ObstacleOrder) -> Unit,
     onViewport: (BoundingBox) -> Unit,
 ) {
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
+    val onList = pager.currentPage == 1
+    val airport = placeName?.substringBefore(" - ")?.takeIf(String::isNotBlank)
+    val results = nearby?.results
+    // A change to the viewport keeps the list anchored by row ID. A new sort or filter starts at the top.
+    val scroll = key(results?.selected, nearby?.order) { rememberLazyListState() }
     val status = when {
-        nearby == null -> message ?: "Obstacles appear here once your location is known."
-        nearby.results.inView == 0 -> "No obstacles in view"
-        nearby.obstacles.isEmpty() -> "No obstacles match the filters"
+        results == null && drawer && position == null -> message ?: "Waiting for your location…"
+        results == null -> "Loading obstacles…"
+        results.inView == 0 -> "No obstacles in view"
+        results.filteredEmpty -> "No obstacles match the filters"
         else -> null
     }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.windowInsetsPadding(fragmentSideInsets)) {
-            FilterBar(filters, nearby?.results?.choices.orEmpty(), onChoose)
-        }
-        PrimaryTabRow(selectedTabIndex = pager.currentPage, modifier = Modifier.windowInsetsPadding(fragmentSideInsets)) {
-            for ([index, name] in listOf("Map", "List").withIndex()) {
-                Tab(
-                    selected = pager.currentPage == index,
-                    onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                    text = { Text(name) },
-                )
-            }
-        }
-        HorizontalPager(
-            state = pager,
-            modifier = Modifier.fillMaxSize(),
-            // The map still supplies the list's viewport as the position moves.
-            beyondViewportPageCount = 1,
-            userScrollEnabled = pager.settledPage == 1,
-        ) { page ->
-            if (page == 0) {
-                ObstacleMap(nearby, status, position, placeName, map, pager.settledPage == 0, onViewport)
-            } else if (nearby == null || status != null) {
-                Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(16.dp),
-                    contentAlignment = Alignment.Center) {
-                    Text(status.orEmpty())
+    val clearFilters: (() -> Unit)? = if (results?.filteredEmpty == true) {
+        { onFilters(emptyMap()) }
+    } else null
+    Surface {
+        Column(Modifier.fillMaxSize()) {
+            NoticeToolbar(
+                title = airport?.let { "Obstacles near $it" } ?: "Obstacles",
+                subtitle = results?.countLabel,
+                navigate = navigate,
+                drawer = drawer,
+                lifted = onList && scroll.canScrollBackward,
+            ) {
+                if (onList && status == null) {
+                    FacilitySortMenu(ObstacleOrder.entries, order, ObstacleOrder::title, { true }, onSort) { expand ->
+                        IconButton(
+                            onClick = expand, modifier = Modifier.semantics { stateDescription = order.title },
+                        ) {
+                            Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort obstacles")
+                        }
+                    }
                 }
-            } else {
-                Column(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
-                    SortBar(order, placeName, onSort)
-                    // Reset only for a deliberate change of filters or ordering.
-                    val scroll = key(nearby.results.selected, nearby.order) { rememberLazyListState() }
-                    // At the top show the new leader after a pan or zoom. Elsewhere keep the row by ID.
-                    val firstId = nearby.listRows.first().id
-                    val atTop = remember(scroll, firstId) {
-                        scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0
+            }
+            Box(Modifier.windowInsetsPadding(fragmentSideInsets)) {
+                FilterBar(filters, results?.choices.orEmpty()) { field, value ->
+                    onFilters(if (value == null) filters - field else filters + (field to value))
+                }
+            }
+            PrimaryTabRow(
+                selectedTabIndex = pager.currentPage,
+                modifier = Modifier.windowInsetsPadding(fragmentSideInsets),
+            ) {
+                for ([index, name] in listOf("Map", "List").withIndex()) {
+                    Tab(
+                        selected = pager.currentPage == index,
+                        onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                        text = { Text(name) },
+                    )
+                }
+            }
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                // The map still supplies the list's viewport as the position moves.
+                beyondViewportPageCount = 1,
+                userScrollEnabled = pager.settledPage == 1,
+            ) { page ->
+                if (page == 0) {
+                    ObstacleMap(nearby, status, clearFilters, position, placeName, map, onViewport)
+                } else if (status != null) {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(16.dp),
+                        contentAlignment = Alignment.Center) {
+                        ObstacleStatus(status, clearFilters)
                     }
-                    LaunchedEffect(scroll, firstId) {
-                        if (atTop) scroll.requestScrollToItem(0)
-                    }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
-                        state = scroll,
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(nearby.listRows, key = { it.id }) { row ->
-                            val details = remember(nearby, row) { nearby.describe(row) }
-                            ObstacleCard(details, row in nearby.highlights.near, nearby.order) {
-                                map.select(row)
-                                scope.launch { pager.animateScrollToPage(0) }
+                } else if (nearby != null) {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(horizontal = 12.dp)) {
+                        FacilityList(scroll) {
+                            items(nearby.listRows, key = { it.id }) { row ->
+                                val details = remember(nearby, row) { nearby.describe(row) }
+                                ObstacleCard(details, row in nearby.highlights.near, nearby.order) {
+                                    map.selected = row
+                                    scope.launch { pager.animateScrollToPage(0) }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+    val selected = map.selected
+    if (pager.settledPage == 0 && selected != null && nearby != null) {
+        val details = remember(nearby, selected) { nearby.describe(selected) }
+        ObstacleSheet(details, selected in nearby.highlights.near) { map.selected = null }
+    }
+}
+
+@Composable
+internal fun ObstacleStatus(message: String, clearFilters: (() -> Unit)?) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        if (clearFilters != null) TextButton(onClick = clearFilters) { Text("Clear filters") }
     }
 }
 
@@ -191,40 +225,5 @@ private fun FilterBar(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SortBar(order: ObstacleOrder, placeName: String?, onSort: (ObstacleOrder) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        var expanded by remember { mutableStateOf(false) }
-        Box {
-            TextButton(onClick = { expanded = true }) {
-                Text(order.title)
-                Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), "Sort obstacles")
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                for (choice in ObstacleOrder.entries) {
-                    DropdownMenuItem(
-                        text = { Text(choice.title) },
-                        trailingIcon = if (choice == order) {
-                            { Icon(painterResource(R.drawable.ic_outline_check_24), "Selected") }
-                        } else null,
-                        onClick = {
-                            expanded = false
-                            onSort(choice)
-                        },
-                    )
-                }
-            }
-        }
-        Text(
-            placeName?.let { "From ${it.substringBefore(" - ")}" } ?: "From your location",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

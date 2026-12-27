@@ -21,20 +21,23 @@ package com.nadmm.airports.dof
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.ui.map.MapBottomSheet
 import com.nadmm.airports.utils.FormatUtils
 
 @Composable
@@ -50,49 +55,24 @@ internal fun ObstacleCard(
 ) {
     Card(
         onClick = onMap,
-        modifier = Modifier.fillMaxWidth().semantics { onClick(label = "Show on map", action = null) },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics { onClick(label = "Show on map", action = null) },
+        colors = facilityCardColors(),
     ) {
-        ObstacleDetails(details, highlighted, order)
-    }
-}
-
-/** The map adds FAA accuracy and a close action to the same information as the list. */
-@Composable
-internal fun ObstacleDetails(
-    details: DofListDataModel,
-    highlighted: Boolean,
-    order: ObstacleOrder = ObstacleOrder.TALLEST,
-    compact: Boolean = false,
-    dismiss: (() -> Unit)? = null,
-) {
-    val typography = MaterialTheme.typography
-    if (compact && dismiss != null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
-                ObstacleSummary(details, highlighted, order)
-                Text(details.accuracy, Modifier.padding(top = 4.dp), style = typography.bodySmall)
-            }
-            CloseDetails(dismiss)
-        }
-        return
-    }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = if (dismiss == null) 12.dp else 8.dp)) {
-        ObstacleSummary(details, highlighted, order)
-        if (dismiss != null) {
-            HorizontalDivider(Modifier.padding(top = 8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(details.accuracy, Modifier.weight(1f), style = typography.bodySmall)
-                CloseDetails(dismiss)
-            }
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            ObstacleSummary(details, highlighted, order)
         }
     }
 }
 
 @Composable
-private fun CloseDetails(dismiss: () -> Unit) {
-    IconButton(onClick = dismiss) {
-        Icon(painterResource(R.drawable.ic_cancel_24), "Dismiss obstacle details")
+internal fun ObstacleSheet(details: DofListDataModel, highlighted: Boolean, onDismiss: () -> Unit) {
+    MapBottomSheet(onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
+            ObstacleSummary(details, highlighted, ObstacleOrder.TALLEST)
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Text("FAA accuracy", style = MaterialTheme.typography.labelLarge)
+            Text(details.accuracy, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -101,21 +81,32 @@ private fun ObstacleSummary(details: DofListDataModel, highlighted: Boolean, ord
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(details.obstacleType, style = typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(details.location, style = typography.bodyMedium, color = colors.primary,
-                    fontWeight = if (order == ObstacleOrder.NEAREST) FontWeight.Bold else null)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    FormatUtils.formatFeetAgl(details.aglHeight.toFloat()),
-                    style = typography.titleMedium, fontWeight = FontWeight.Bold,
-                    color = if (highlighted) colors.error else colors.onSurface,
-                )
-                Text(FormatUtils.formatFeetMsl(details.mslHeight.toFloat()),
-                    style = typography.bodyMedium, color = colors.onSurfaceVariant,
-                    fontWeight = if (order == ObstacleOrder.HIGHEST) FontWeight.Bold else null)
+        val heading = @Composable {
+            Text(details.obstacleType, style = typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(details.location, style = typography.bodyMedium, color = colors.onSurfaceVariant,
+                fontWeight = if (order == ObstacleOrder.NEAREST) FontWeight.Bold else null)
+        }
+        val heights = @Composable {
+            Text(
+                FormatUtils.formatFeetAgl(details.aglHeight.toFloat()),
+                style = typography.titleMedium, fontWeight = FontWeight.Bold,
+                color = if (highlighted) colors.error else colors.onSurface,
+            )
+            Text(FormatUtils.formatFeetMsl(details.mslHeight.toFloat()),
+                style = typography.bodyMedium, color = colors.onSurfaceVariant,
+                fontWeight = if (order == ObstacleOrder.HIGHEST) FontWeight.Bold else null)
+        }
+        // At large text sizes give the bearing its own line and wrap between complete heights.
+        if (LocalWindowInfo.current.containerDpSize.width < 56.dp + 250.dp * LocalDensity.current.fontScale) {
+            heading()
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) { heights() }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) { heading() }
+                Column(horizontalAlignment = Alignment.End) { heights() }
             }
         }
         Row(

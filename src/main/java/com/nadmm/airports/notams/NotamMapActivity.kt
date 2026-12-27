@@ -25,23 +25,13 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +53,7 @@ import com.nadmm.airports.ui.NoticePreviewIndicator
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.MapBottomSheet
 import com.nadmm.airports.ui.map.MapCamera
 import com.nadmm.airports.ui.map.MapControls
 import com.nadmm.airports.utils.OsmMaps
@@ -106,7 +97,6 @@ class NotamMapActivity : ActivityBase() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NotamMapScreen(
     request: NotamMapRequest, item: NotamItem, localTime: Boolean,
@@ -133,17 +123,10 @@ private fun NotamMapScreen(
         }
     }
     if (notice) {
-        ModalBottomSheet(
-            onDismissRequest = { notice = false },
-            sheetState = rememberBottomSheetState(
-                initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-            ),
-        ) {
-            Column(Modifier.fillMaxWidth().consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-                request.preview?.let { NoticePreviewIndicator(NotamDisplay.previewLabel(it, zone, live)) }
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    NotamContent(item, request.change, target.location, zone, request.preview ?: live)
-                }
+        MapBottomSheet(onDismiss = { notice = false }) {
+            request.preview?.let { NoticePreviewIndicator(NotamDisplay.previewLabel(it, zone, live)) }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                NotamContent(item, request.change, target.location, zone, request.preview ?: live)
             }
         }
     }

@@ -78,7 +78,6 @@
     <string name="tfr_cached_warning">Couldn\'t refresh. Data from %1$s</string>
     <!-- 1-800-WX-BRIEF is a phone number, not a range -->
     <string name="tfr_warning" tools:ignore="TypographyDashes">Depicted TFR data may not be a complete listing. Pilots should not use the information for flight planning purposes. For the latest information, call your local Flight Service Station at 1-800-WX-BRIEF.</string>
-    <string name="dof_map_hint">Tap an obstacle to see its details.</string>
     <string name="winds_aloft_source">Forecast from the NOAA GFS model, via Open-Meteo.com (CC BY 4.0).</string>
     <string name="select_charts_volume">Select Charts Volume</string>
     <string name="utc_time">UTC Time</string>
@@ -182,5 +181,4 @@
     <string name="combined_atis">Combined ATIS</string>
     <string name="arrival_atis">Arrival ATIS</string>
     <string name="departure_atis">Departure ATIS</string>
-    <string name="back_to_my_location">Back to my location</string>
 </resources>

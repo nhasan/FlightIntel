@@ -93,7 +93,7 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
 }
 
 /** An overlap can include several areas of one notice. Only the areas under
- * the tap contribute to the popup's status and countdown. */
+ * the tap contribute to the sheet's status and countdown. */
 internal class TfrHit(val row: TfrRow, val shapes: List<TfrShape>) {
     val schedules = row.tfr.schedules(shapes)
     fun timingAt(now: Long) = schedules.timingAt(now)

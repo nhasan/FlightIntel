@@ -70,44 +70,43 @@ internal fun TfrCacheWarning(activity: ActivityBase, cachedAt: Long) {
 }
 
 @Composable
-internal fun TfrCard(
-    activity: ActivityBase,
-    row: TfrRow,
-    now: Long,
-    hit: TfrHit? = null,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    onClick: () -> Unit,
+internal fun TfrCard(activity: ActivityBase, row: TfrRow, now: Long, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer, contentColor = colors.onSurface),
+    ) {
+        TfrSummary(activity, row, now, Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+    }
+}
+
+/** On the map only the shapes at the tapped point contribute to altitude and timing. */
+@Composable
+internal fun TfrSummary(
+    activity: ActivityBase, row: TfrRow, now: Long, modifier: Modifier = Modifier, hit: TfrHit? = null,
 ) {
     val tfr = row.tfr
     val schedules = hit?.schedules ?: row.schedules
     val scopedShapes = hit?.shapes ?: row.airportShapes
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = colors.onSurface),
-    ) {
-        Column(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TfrHeader(tfr, schedules.timingAt(now), now, compact = true, change = row.change)
-            row.distance?.let {
-                Text(it, style = typography.titleSmall, color = colors.primary)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TfrHeader(tfr, schedules.timingAt(now), now, compact = true, change = row.change)
+        row.distance?.let {
+            Text(it, style = typography.titleSmall, color = colors.primary)
+        }
+        Column {
+            val only = schedules.singleOrNull()
+            val period = if (only != null && scopedShapes != null) {
+                TfrAreaFormat.period(activity, only.start.takeUnless { it == Long.MIN_VALUE }, only.end)
+            } else tfr.formatTimeRange(activity)
+            Text(period, style = typography.bodyMedium)
+            schedules.label(activity, now)?.let { Text(it, style = typography.bodyMedium) }
+            val altitude = scopedShapes?.singleOrNull()?.let {
+                TfrAreaFormat.formatAltitudeRange(it.minAltitude, it.maxAltitude)
             }
-            Column {
-                val only = schedules.singleOrNull()
-                val period = if (only != null && scopedShapes != null) {
-                    TfrAreaFormat.period(activity, only.start.takeUnless { it == Long.MIN_VALUE }, only.end)
-                } else tfr.formatTimeRange(activity)
-                Text(period, style = typography.bodyMedium)
-                schedules.label(activity, now)?.let { Text(it, style = typography.bodyMedium) }
-                val altitude = scopedShapes?.singleOrNull()?.let {
-                    TfrAreaFormat.formatAltitudeRange(it.minAltitude, it.maxAltitude)
-                }
-                Text(altitude ?: tfr.formatAltitudeRange(), style = typography.bodyMedium)
-            }
+            Text(altitude ?: tfr.formatAltitudeRange(), style = typography.bodyMedium)
         }
     }
 }

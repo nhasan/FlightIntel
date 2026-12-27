@@ -30,7 +30,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.time.Duration.Companion.days
 
-/** Priority for overlapping outlines, popup pages and distance ties. */
+/** Priority for overlapping outlines, sheet pages and distance ties. */
 internal enum class TfrStatus(val label: String) {
     ACTIVE("Active"), CHECK("Check schedule"), UPCOMING("Upcoming"), EXPIRED("Expired"),
 }

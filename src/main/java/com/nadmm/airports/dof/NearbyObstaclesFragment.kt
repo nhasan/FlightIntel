@@ -22,21 +22,14 @@ package com.nadmm.airports.dof
 import android.location.Location
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
-import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.view.MenuProvider
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nadmm.airports.LocationFragmentBase
-import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.ui.composeView
@@ -49,7 +42,6 @@ import kotlinx.coroutines.withContext
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Polygon
-import java.util.Locale
 
 /** Both tabs use the area of the map, even as the search position moves. */
 class NearbyObstaclesFragment : LocationFragmentBase() {
@@ -62,8 +54,6 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
     private var loadingBox: BoundingBox? = null
     private var publishing: Job? = null
 
-    // Keep the viewport the same size on both tabs.
-    override val scrollsAppBar = false
     override val refreshDistanceMeters = 50f
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,9 +69,11 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
         val position by model.position.collectAsStateWithLifecycle()
         ObstaclesScreen(
             nearby, message, position, placeName, model.map, filters, model.order,
-            onChoose = { field, value ->
-                prefs.chooseObstacleFilter(field, value)
-                filters = prefs.obstacleFilters()
+            drawer = isLocationUpdateEnabled,
+            navigate = if (isLocationUpdateEnabled) activityBase::openNavDrawer else activityBase::finish,
+            onFilters = {
+                prefs.saveObstacleFilters(it)
+                filters = it
                 model.map.selected = null
                 update()
             },
@@ -94,22 +86,6 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
                 update()
             },
         )
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        requireActivity().addMenuProvider(object : MenuProvider {
-            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-                menuInflater.inflate(R.menu.dof_menu, menu)
-                placeName?.let { menu.findItem(R.id.menu_dof_recenter).title = "Back to $it" }
-            }
-
-            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                if (menuItem.itemId != R.id.menu_dof_recenter) return false
-                model.map.recenter()
-                return true
-            }
-        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
     }
 
     override fun onDestroyView() {
@@ -165,10 +141,6 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
                 NearbyObstacles(from, ObstacleResults(rows, selected), order)
             }
             model.publish(nearby)
-            val total = nearby.results.inView
-            val count = nearby.obstacles.size
-            setActionBarSubtitle(if (count < total) "%,d of %,d in view".format(Locale.US, count, total)
-                else "%,d in view".format(Locale.US, total))
         }
     }
 
