@@ -1,0 +1,85 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.aeronav
+
+import com.nadmm.airports.utils.downloadedPath
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ProcedureFilesTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val example = "%PDF-1.4\n1 0 obj\nendobj\n%%EOF\n"
+
+    @Test
+    fun refusesTruncatedPdfsAndSuccessfulResponsesThatAreNotCharts() {
+        val paper = folder.newFile("chart.pdf")
+        paper.writeText("%PDF-1.4\ninterrupted")
+        assertNull(downloadedPath(folder.root, paper.name, ::completePdf))
+        val html = downloadedPath(folder.root, paper.name, ::completePdf) {
+            it.writeText("<p>Page not found</p>")
+            true
+        }
+        assertNull(html)
+        assertFalse(folder.root.resolve("chart.pdf.part").exists())
+        val repaired = downloadedPath(folder.root, paper.name, ::completePdf) {
+            it.writeText(example)
+            true
+        }
+        assertEquals(paper.absolutePath, repaired)
+        assertEquals(paper.absolutePath, downloadedPath(folder.root, paper.name, ::completePdf) {
+            error("A valid copy is already saved")
+        })
+    }
+
+    @Test
+    fun aMissingDirectoryNeverDownloadsOrDeletesAndCanBeRetried() = runBlocking {
+        assertNull(withProcedureFiles<String>(null, "2613", "SW-2") { error("No storage") })
+        assertNull(withProcedureFiles<String>(folder.root, "2613", "..") { error("Invalid volume") })
+        assertTrue(withProcedureFiles(folder.root, "2613", "SW-2") { count() } == 0)
+    }
+
+    @Test
+    fun confirmsDeletionOnlyAfterRemovingTheFileAndKeepsSharedLegends() = runBlocking {
+        val cycle = folder.newFolder("2613")
+        val volume = cycle.resolve("SW-2").also { it.mkdir() }
+        val chart = volume.resolve("chart.PDF").apply { writeText(example) }
+        val legends = cycle.resolve(LEGENDS).apply { writeText(example) }
+        val blocked = volume.resolve("directory.PDF").apply { mkdir() }
+        val result = withProcedureFiles(folder.root, "2613", "SW-2") {
+            assertEquals(chart.absolutePath, saved(chart.name))
+            assertEquals(legends.absolutePath, saved(LEGENDS))
+            assertFalse(delete(LEGENDS))
+            assertFalse(delete(blocked.name))
+            assertFalse(delete("../$LEGENDS"))
+            assertTrue(delete(chart.name))
+            assertNull(saved(chart.name))
+            assertTrue(delete(chart.name))
+            assertTrue(legends.isFile)
+            true
+        }
+        assertEquals(true, result)
+    }
+}

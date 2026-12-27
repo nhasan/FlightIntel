@@ -42,14 +42,12 @@ abstract class AeroNavService(name: String) : CoroutineIntentService(name) {
         const val ACTION_GET_AFD = "flightintel.intent.action.GET_AFD"
         const val ACTION_CHECK_AFD = "flightintel.intent.action.CHECK_AFD"
         const val ACTION_GET_CHARTS = "flightintel.intent.action.GET_CHARTS"
-        const val ACTION_CHECK_CHARTS = "flightintel.intent.action.CHECK_CHARTS"
         const val ACTION_DELETE_CHARTS = "flightintel.intent.action.DELETE_CHARTS"
         const val ACTION_COUNT_CHARTS = "flightintel.intent.action.COUNT_CHARTS"
         const val CYCLE_NAME = "CYCLE_NAME"
         const val TPP_VOLUME = "TPP_VOLUME"
         const val PDF_NAME = "PDF_NAME"
         const val PDF_NAMES = "PDF_NAMES"
-        const val DOWNLOAD_IF_MISSING = "DOWNLOAD_IF_MISSING"
     }
 }
 

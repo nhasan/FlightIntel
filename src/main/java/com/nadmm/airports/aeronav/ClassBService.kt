@@ -60,5 +60,5 @@ internal fun classBGraphicPath(
             if (!file.delete() && file.name == name) return null
         }
     }
-    return downloadedPath(directory, name, download)
+    return downloadedPath(directory, name, download = download)
 }

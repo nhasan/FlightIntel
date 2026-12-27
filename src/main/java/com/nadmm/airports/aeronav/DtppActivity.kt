@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,15 +16,54 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.aeronav
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
-import com.nadmm.airports.FragmentActivityBase
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.afd.SearchActivity
+import com.nadmm.airports.data.DownloadActivity
+import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.utils.SystemUtils
 
-class DtppActivity : FragmentActivityBase() {
+class DtppActivity : ActivityBase() {
+    private val model: DtppViewModel by viewModels()
+    private var localTime by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val args = intent.extras
-        addFragment(DtppFragment::class.java, args)
+        setContent {
+            FlightIntelTheme {
+                InstrumentProcedures(
+                    model, localTime, back = ::finish,
+                    airportSearch = { startActivity(Intent(this, SearchActivity::class.java)) },
+                    downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
+                    read = ::openPdf,
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        localTime = prefShowLocalTime
+        model.resume()
+    }
+
+    private fun openPdf(path: String) {
+        try {
+            SystemUtils.startPDFViewer(this, path)
+        } catch (_: ActivityNotFoundException) {
+            model.message("Install a PDF viewer to open charts.")
+        } catch (_: SecurityException) {
+            model.message("Unable to open the chart.")
+        }
     }
 }

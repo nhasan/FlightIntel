@@ -121,6 +121,7 @@
         <activity
             android:label="@string/instrument_procedures"
             android:name=".aeronav.DtppActivity"
+            android:windowSoftInputMode="adjustResize"
             android:parentActivityName=".FlightIntel">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"

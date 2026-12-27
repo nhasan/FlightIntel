@@ -456,6 +456,35 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   intervals, identify unavailable boundaries and show the next known
   change in the preferred zone. Keep NOTAM scheduling independent.
 
+## Instrument Procedures
+
+- Keep the airport's Instrument Procedures screen in `aeronav/` with the
+  shared airport toolbar, pinned airport heading and a single scrolling
+  list. Keep airport Search separate from **Find a procedure**. Show the
+  cycle, volume and validity dates in the preferred zone. Put the saved
+  and total file counts in the label only. Keep the **Download all** and
+  **Retry** buttons free of counts. Put deletion in the overflow menu
+  with confirmation. Show expired and upcoming warnings during search as
+  well, and ask before opening charts outside their effective interval.
+- Group charts by type and keep FAA sequence order within each group.
+  Preserve the published names in `bodyMedium`, procedure codes in
+  `bodySmall` and Added, Changed and Deleted badges. Leave deleted entries
+  visible and disabled. Find immediately matches all terms in any
+  order against names, codes and categories,
+  including short runway identifiers. Ignore case and punctuation.
+  Reveal all matching groups and restore the previous sections and list
+  position when Find closes. Preserve the query and position on rotation
+  and return from the external PDF viewer.
+- Count distinct published PDFs, keeping separate chart entries that
+  share a file. Keep shared legends when deleting airport charts. Use
+  the same chart storage and PDF validation for airports and volumes.
+  Open saved copies offline. A tap during a batch puts the chosen PDF
+  next and opens only the last one requested. Keep Stop visible and the
+  screen awake during a batch. Retain completed files on stop or failure,
+  retry only missing files and verify deletions. Keep single-chart mobile
+  downloads and ask before bulk transfers on metered connections when
+  **Use mobile data** is off.
+
 ## Airport communications
 
 - Keep Communications in `afd/communications/`. Open **Frequencies** from
