@@ -35,19 +35,13 @@ import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import com.nadmm.airports.data.DatabaseManager
 
-abstract class FragmentBase : Fragment(), IRefreshable {
+abstract class FragmentBase : Fragment() {
 
     lateinit var activityBase: ActivityBase
         private set
 
     val applicationContext : Context
         get() = activityBase.applicationContext
-
-    var isRefreshing: Boolean
-        get() = activityBase.isRefreshing
-        set(refreshing) {
-            activityBase.isRefreshing = refreshing
-        }
 
     val dbManager: DatabaseManager
         get() = activityBase.dbManager
@@ -60,39 +54,10 @@ abstract class FragmentBase : Fragment(), IRefreshable {
         activityBase = activity as ActivityBase
     }
 
-    override fun onPause() {
-        isRefreshing = false
-        super.onPause()
-        activityBase.enableDisableSwipeRefresh(false)
-    }
-
     override fun onResume() {
         super.onResume()
-
         activityBase.onFragmentStarted(this)
-        activityBase.enableDisableSwipeRefresh(isRefreshable())
     }
-
-    override fun isRefreshable(): Boolean {
-        return false
-    }
-
-    override fun requestDataRefresh() {}
-
-    /**
-     * Whether the page can scroll up, so a pull down scrolls it rather than
-     * refreshing. A view that scrolls tells the refresh layout itself as the
-     * drag starts; a Compose list does so too late, so its fragment answers here.
-     */
-    open fun canSwipeRefreshChildScrollUp(): Boolean = false
-
-    /**
-     * False for a page, such as a map, that takes every drag itself and so
-     * never scrolls the toolbar away; the toolbar then stays put, and the page
-     * ends at the bottom of the screen rather than below it.
-     */
-    open val scrollsAppBar: Boolean
-        get() = true
 
     fun getDatabase(type: String): SQLiteDatabase {
         return activityBase.getDatabase(type)

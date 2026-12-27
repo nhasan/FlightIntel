@@ -30,7 +30,7 @@ class MeasureUnit(
     private val toBase: (Double) -> Double,
     private val fromBase: (Double) -> Double,
 ) {
-    fun convert(value: Double, to: MeasureUnit) = to.fromBase(toBase(value))
+    fun convert(value: Double, to: MeasureUnit) = if (this == to) value else to.fromBase(toBase(value))
 
     override fun toString() = symbol
 }
@@ -44,7 +44,7 @@ val measureUnits: Map<String, List<MeasureUnit>> = sortedMapOf(
     // Via meters
     "Length" to listOf(
         scaled("mi", 1609.344),
-        scaled("nm", 1852.0),
+        scaled("NM", 1852.0),
         scaled("yd", 0.9144),
         scaled("ft", 0.3048),
         scaled("in", 0.0254),
@@ -68,25 +68,25 @@ val measureUnits: Map<String, List<MeasureUnit>> = sortedMapOf(
     ),
     // Via meters per second
     "Speed" to listOf(
-        scaled("knot", 0.514444),
-        scaled("mi/h", 0.44704),
-        scaled("km/h", 0.277778),
+        scaled("kt", 1852.0 / 3600),
+        scaled("mph", 0.44704),
+        scaled("km/h", 1.0 / 3.6),
         scaled("ft/s", 0.3048),
         scaled("m/s", 1.0),
     ),
-    // Via kelvins
+    // Via degrees Celsius
     "Temperature" to listOf(
-        MeasureUnit("°C", signed = true, { it + 273.15 }, { it - 273.15 }),
-        MeasureUnit("°F", signed = true, { (it + 459.67) * 5.0 / 9.0 }, { it * 9 / 5 - 459.67 }),
-        scaled("°Ra", 5.0 / 9.0, signed = true),
-        scaled("K", 1.0, signed = true),
+        scaled("°C", 1.0, signed = true),
+        MeasureUnit("°F", signed = true, { (it - 32) * 5 / 9 }, { it * 9 / 5 + 32 }),
+        MeasureUnit("°R", signed = true, { it * 5 / 9 - 273.15 }, { (it + 273.15) * 9 / 5 }),
+        MeasureUnit("K", signed = true, { it - 273.15 }, { it + 273.15 }),
     ),
     // Via liters
     "Volume" to listOf(
         scaled("gal", 3.785411784),
         scaled("L", 1.0),
-        scaled("qt", 0.946353),
-        scaled("fl oz", 0.0295735296),
+        scaled("qt", 3.785411784 / 4),
+        scaled("fl oz", 3.785411784 / 128),
         scaled("mL", 0.001),
     ),
 )

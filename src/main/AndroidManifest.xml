@@ -189,6 +189,7 @@
         <activity
             android:label="@string/e6b"
             android:name=".e6b.E6bActivity"
+            android:windowSoftInputMode="adjustResize"
             android:parentActivityName=".afd.AfdMainActivity">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"

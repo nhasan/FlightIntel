@@ -161,9 +161,7 @@ object WxUtils {
     }
 
     @JvmStatic
-    fun kelvinToRankine(tempKelvin: Float): Float {
-        return (celsiusToFahrenheit(kelvinToCelsius(tempKelvin)) + 459.69).toFloat()
-    }
+    fun kelvinToRankine(tempKelvin: Float): Float = tempKelvin * 9 / 5
 
     @JvmStatic
     fun hgToMillibar(altimHg: Float): Float {
@@ -180,10 +178,10 @@ object WxUtils {
         return (tempKelvin / (1 - eMb / pMb * (1 - 0.622))).toFloat()
     }
 
-    private fun getVaporPressure(tempCelsius: Float): Float = // Vapor pressure is in mb or hPa
+    internal fun getVaporPressure(tempCelsius: Float): Float = // Vapor pressure is in mb or hPa
         (6.1094 * exp(17.625 * tempCelsius / (tempCelsius + 243.04))).toFloat()
 
-    private fun getStationPressure(altimHg: Float, elevMeters: Float): Float {
+    internal fun getStationPressure(altimHg: Float, elevMeters: Float): Float {
         // Station pressure is in inHg
         return (altimHg * ((288 - 0.0065 * elevMeters) / 288).pow(5.2561)).toFloat()
     }
@@ -201,30 +199,30 @@ object WxUtils {
 
     @JvmStatic
     fun getPressureAltitude(metar: Metar): Int {
-        return getPressureAltitude(metar.altimeterHg, metar.stationElevationMeters)
+        val pressure = getStationPressure(metar.altimeterHg, metar.stationElevationMeters)
+        return pressureAltitudeFeet(pressure).roundToInt()
     }
 
-    private fun getPressureAltitude(altimHg: Float, elevMeters: Float): Int {
-        val pMb = hgToMillibar(getStationPressure(altimHg, elevMeters))
-        return ((1 - (pMb / 1013.25).pow(0.190284)) * 145366.45).roundToInt()
+    // https://www.weather.gov/media/epz/wxcalc/pressureAltitude.pdf
+    internal fun pressureAltitudeFeet(stationPressureHg: Float): Double {
+        val pMb = hgToMillibar(stationPressureHg)
+        return (1 - (pMb / ISA_PRESSURE_MBAR).pow(0.190284)) * 145366.45
     }
 
     @JvmStatic
     fun getDensityAltitude(metar: Metar): Int {
-        return getDensityAltitude(
-            metar.tempCelsius, metar.dewpointCelsius, metar.altimeterHg,
-            metar.stationElevationMeters
-        )
+        val pressure = getStationPressure(metar.altimeterHg, metar.stationElevationMeters)
+        return densityAltitudeFeet(metar.tempCelsius, metar.dewpointCelsius, pressure).roundToInt()
     }
 
-    private fun getDensityAltitude(
+    // https://www.weather.gov/media/epz/wxcalc/densityAltitude.pdf
+    internal fun densityAltitudeFeet(
         tempCelsius: Float, dewpointCelsius: Float,
-        altimHg: Float, elevMeters: Float
-    ): Int {
-        val stationPressureHg = getStationPressure(altimHg, elevMeters)
+        stationPressureHg: Float,
+    ): Double {
         val tvKelvin = getVirtualTemperature(tempCelsius, dewpointCelsius, stationPressureHg)
         val tvRankine = kelvinToRankine(tvKelvin)
-        return (145366 * (1 - (17.326 * stationPressureHg / tvRankine).pow(0.235))).roundToInt()
+        return 145366 * (1 - (17.326 * stationPressureHg / tvRankine).pow(0.235))
     }
 
     @JvmStatic

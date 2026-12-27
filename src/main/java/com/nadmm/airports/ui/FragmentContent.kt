@@ -19,28 +19,19 @@
 
 package com.nadmm.airports.ui
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -48,8 +39,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import com.nadmm.airports.R
 
@@ -93,34 +82,4 @@ fun FragmentColumn(
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.item_padding)),
         content = content,
     )
-}
-
-/** One choice in a [MenuList] */
-class MenuEntry(
-    val title: String,
-    val summary: String,
-    @param:DrawableRes val icon: Int? = null,
-    val onClick: () -> Unit,
-)
-
-/** A fragment's content as a list of choices, each with a title and what it is for */
-@Composable
-fun MenuList(entries: List<MenuEntry>, modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier
-            .fillMaxSize()
-            .nestedScroll(rememberNestedScrollInteropConnection()),
-        contentPadding = fragmentInsets.asPaddingValues(),
-    ) {
-        items(entries) { entry ->
-            ListItem(
-                headlineContent = { Text(entry.title) },
-                modifier = Modifier.clickable(onClick = entry.onClick),
-                supportingContent = { Text(entry.summary) },
-                leadingContent = entry.icon?.let {
-                    { Icon(painterResource(it), contentDescription = null, Modifier.size(40.dp)) }
-                },
-            )
-        }
-    }
 }

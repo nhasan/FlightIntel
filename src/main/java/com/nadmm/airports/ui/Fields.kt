@@ -22,10 +22,10 @@ package com.nadmm.airports.ui
 import android.text.InputType
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,21 +39,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.InterceptPlatformTextInput
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 
@@ -65,13 +68,10 @@ enum class NumberKeys(val decimal: Boolean, val signed: Boolean) {
     SignedDecimal(decimal = true, signed = true),
 }
 
-/**
- * A field to type a number in, outlined, with [unit] as its label. While it
- * has focus and holds text, a button at its end clears it. [error], when
- * given, marks the field and shows below it.
- */
+/** The unit stays visible even with an empty field. Focusing an existing value selects it. */
 @Composable
-fun NumberField(
+internal fun NumberField(
+    label: String,
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -80,27 +80,49 @@ fun NumberField(
     error: String? = null,
     imeAction: ImeAction = ImeAction.Next,
 ) {
+    val focus = LocalFocusManager.current
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    var selection by remember { mutableStateOf(TextRange.Zero) }
+    LaunchedEffect(focused) {
+        if (focused) selection = TextRange(0, value.length)
+    }
+    val clear = focused && value.isNotEmpty()
     val field = @Composable {
         OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = modifier.padding(top = roomForLabel(unit)),
-            label = unit?.let { { Text(it) } },
-            trailingIcon = if (focused && value.isNotEmpty()) {
+            value = TextFieldValue(value, selection),
+            onValueChange = { edit ->
+                selection = edit.selection
+                // Bound saved text without silently calculating with a truncated paste.
+                if (edit.text != value) onValueChange(if (edit.text.length <= 64) edit.text else edit.text.take(64) + "…")
+            },
+            modifier = modifier,
+            label = { Text(label) },
+            textStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            trailingIcon = if (unit == null && !clear) null else {
                 {
-                    IconButton(onClick = { onValueChange("") }) {
-                        Icon(painterResource(R.drawable.ic_cancel_24), stringResource(R.string.clear_text))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (clear) {
+                            IconButton(
+                                onClick = { onValueChange("") },
+                                modifier = Modifier.focusProperties { canFocus = false },
+                            ) {
+                                Icon(painterResource(R.drawable.ic_cancel_24), stringResource(R.string.clear_text))
+                            }
+                        }
+                        if (unit != null) {
+                            Text(unit, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
+                        }
                     }
                 }
-            } else null,
+            },
             supportingText = error?.let { { Text(it) } },
             isError = error != null,
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (keys.decimal) KeyboardType.Decimal else KeyboardType.Number,
                 imeAction = imeAction,
             ),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
             singleLine = true,
             interactionSource = interactionSource,
         )
@@ -127,30 +149,6 @@ private fun SignedNumberInput(content: @Composable () -> Unit) {
     )
 }
 
-/**
- * An outlined field with a label sets aside the top half of the label's
- * line for it, where the label sits on the outline. One without a label
- * gets the same room here, so fields with and without one line up.
- */
-@Composable
-private fun roomForLabel(label: String?): Dp =
-    if (label != null) 0.dp else with(LocalDensity.current) {
-        (MaterialTheme.typography.bodySmall.lineHeight / 2).toDp()
-    }
-
-/** A computed value, in a field like the ones it is computed from, but not editable */
-@Composable
-fun ResultField(value: String, modifier: Modifier = Modifier, unit: String? = null) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = {},
-        modifier = modifier.padding(top = roomForLabel(unit)),
-        readOnly = true,
-        label = unit?.let { { Text(it) } },
-        singleLine = true,
-    )
-}
-
 /** A field that offers [options] in a menu below it, showing the [selected] one */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,11 +160,15 @@ fun <T> DropdownField(
     label: String? = null,
     text: (T) -> String = { it.toString() },
 ) {
+    val focus = LocalFocusManager.current
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
         expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = modifier.padding(top = roomForLabel(label)),
+        onExpandedChange = {
+            if (it) focus.clearFocus()
+            expanded = it
+        },
+        modifier = modifier,
     ) {
         OutlinedTextField(
             value = selected?.let(text) ?: "",
@@ -192,26 +194,6 @@ fun <T> DropdownField(
             }
         }
     }
-}
-
-/** A field with [label] above it, as the views' screens set a TextMedium over a field */
-@Composable
-fun LabeledField(label: String?, modifier: Modifier = Modifier, field: @Composable () -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.item_spacing) / 2)) {
-        label?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        field()
-    }
-}
-
-/** What a screen, or a part of one, is about, in the primary color */
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.bodyLarge,
-    )
 }
 
 /** A note about the screen, smaller and lighter than its content */

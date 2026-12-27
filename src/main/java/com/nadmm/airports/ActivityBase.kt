@@ -28,7 +28,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnimationUtils
@@ -37,10 +36,8 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.widget.Toolbar
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.get
@@ -49,9 +46,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.size
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.navigation.NavigationView
 import com.nadmm.airports.aeronav.ChartsDownloadActivity
 import com.nadmm.airports.afd.AfdMainActivity
@@ -74,20 +68,15 @@ import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.ExternalStorageActivity
 import com.nadmm.airports.utils.SystemUtils
-import com.nadmm.airports.views.MultiSwipeRefreshLayout
 import com.nadmm.airports.wx.WxMainActivity
 import java.util.Locale
 
-abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanChildScrollUpCallback {
+abstract class ActivityBase : AppCompatActivity() {
 
     lateinit var dbManager: DatabaseManager
         private set
 
-    private var mActionBarToolbar: Toolbar? = null
-    private var mSwipeRefreshLayout: SwipeRefreshLayout? = null
-    private var mAppBar: AppBarLayout? = null
     private var mDrawerLayout: DrawerLayout? = null
-    private var mDrawerToggle: ActionBarDrawerToggle? = null
     private var mNavigationView: NavigationView? = null
 
     private lateinit var mInflater: LayoutInflater
@@ -96,50 +85,10 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
     // Registered for every screen; the home screens ask with it
     protected val notificationPermission = NotificationPermission(this)
 
-    private val mBackStackChangedListener =
-            FragmentManager.OnBackStackChangedListener { this.updateDrawerToggle() }
-
-    protected val actionBarToolbar: Toolbar?
-        get() {
-            if (mActionBarToolbar == null) {
-                mAppBar = findViewById(R.id.appbar)
-                // Where the layout covers the status bar, keep that strip the app
-                // bar's color as it lifts, so a toolbar scrolled under it stays hidden
-                mAppBar?.let { appBar ->
-                    // Tint the layout's drawable rather than set a new one: the app
-                    // bar sizes it only on layout, so a new one would draw nothing
-                    val foreground = appBar.statusBarForeground?.mutate() ?: return@let
-                    appBar.addLiftOnScrollProgressListener(
-                        object : AppBarLayout.LiftOnScrollProgressListener() {
-                            override fun onUpdate(elevation: Float, backgroundColor: Int, progress: Float) {
-                                foreground.setTint(backgroundColor)
-                                appBar.invalidate()
-                            }
-                        })
-                }
-                mActionBarToolbar = findViewById(R.id.toolbar_actionbar)
-                if (mActionBarToolbar != null) {
-                    setSupportActionBar(mActionBarToolbar)
-                    val actionBar = supportActionBar
-                    if (actionBar != null) {
-                        actionBar.setHomeButtonEnabled(true)
-                        actionBar.setDisplayHomeAsUpEnabled(true)
-                    }
-                }
-            }
-            return mActionBarToolbar
-        }
-
     protected open val selfNavDrawerItem: Int = NAVDRAWER_ITEM_INVALID
 
     /** Return true to handle leaving this screen. [View.NO_ID] denotes Back. */
     protected open fun deferExit(destination: Int): Boolean = false
-
-    var isRefreshing: Boolean
-        get() = mSwipeRefreshLayout?.isRefreshing ?: false
-        set(refreshing) {
-                mSwipeRefreshLayout?.isRefreshing = refreshing
-        }
 
     val prefHomeAirport get() = settings.homeAirport
     val prefUseGps get() = settings.useGps
@@ -183,11 +132,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         mHandler = Handler(Looper.getMainLooper())
     }
 
-    override fun onPause() {
-        supportFragmentManager.removeOnBackStackChangedListener(mBackStackChangedListener)
-        super.onPause()
-    }
-
     override fun onResume() {
         super.onResume()
 
@@ -200,41 +144,12 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
                 item.isChecked = item.itemId == selfNavDrawerItem
             }
         }
-
-        // Whenever the fragment back stack changes, we may need to update the
-        // action bar toggle: only top level screens show the hamburger-like icon, inner
-        // screens - either Activities or fragments - show the "Up" icon instead.
-        supportFragmentManager.addOnBackStackChangedListener(mBackStackChangedListener)
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
 
         setupNavDrawer()
-        trySetupSwipeRefresh()
-        enableDisableSwipeRefresh(false)
-
-        // Sync the toggle state after onRestoreInstanceState has occurred.
-        mDrawerToggle?.syncState()
-    }
-
-    override fun setContentView(layoutResID: Int) {
-        super.setContentView(layoutResID)
-        actionBarToolbar
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (mDrawerToggle?.onOptionsItemSelected(item) == true) {
-            return true
-        }
-
-        return when (item.itemId) {
-            android.R.id.home -> {
-                onBackPressedDispatcher.onBackPressed()
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
-        }
     }
 
     private fun setupNavDrawer() {
@@ -251,26 +166,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
             mDrawerLayout = null
             return
         }
-
-        mDrawerToggle = object : ActionBarDrawerToggle(this, mDrawerLayout, actionBarToolbar,
-                R.string.drawer_open, R.string.drawer_close) {
-            override fun onDrawerClosed(view: View) {
-                invalidateOptionsMenu()
-                onNavDrawerStateChanged()
-            }
-
-            override fun onDrawerOpened(drawerView: View) {
-                onNavDrawerStateChanged()
-                invalidateOptionsMenu() // creates call to onPrepareOptionsMenu()
-            }
-        }
-
-        mDrawerToggle?.apply {
-            setToolbarNavigationClickListener { onBackPressedDispatcher.onBackPressed() }
-            isDrawerSlideAnimationEnabled = false
-            mDrawerLayout?.addDrawerListener(this)
-        }
-        updateDrawerToggle()
 
         // Initialize navigation drawer
         mNavigationView!!.setNavigationItemSelectedListener { item ->
@@ -289,24 +184,6 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
 
             mDrawerLayout?.closeDrawer(GravityCompat.START)
             false
-        }
-    }
-
-    private fun updateDrawerToggle() {
-        mDrawerToggle?.apply {
-            val isRoot = supportFragmentManager.backStackEntryCount == 0
-            isDrawerIndicatorEnabled = isRoot
-            mDrawerLayout?.setDrawerLockMode(
-                if (isRoot) DrawerLayout.LOCK_MODE_UNLOCKED
-                else DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
-            supportActionBar?.apply {
-                setDisplayShowHomeEnabled(!isRoot)
-                setDisplayHomeAsUpEnabled(!isRoot)
-                setHomeButtonEnabled(!isRoot)
-            }
-            if (isRoot) {
-                syncState()
-            }
         }
     }
 
@@ -387,72 +264,11 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         }
     }
 
-    /**
-     * Opens the navigation drawer, for a screen that draws its own app bar,
-     * as Compose screens do, rather than using the toolbar's drawer button.
-     */
     fun openNavDrawer() {
         mDrawerLayout?.openDrawer(GravityCompat.START)
     }
 
-    fun setDrawerIndicatorEnabled(enable: Boolean) {
-        mDrawerToggle?.isDrawerIndicatorEnabled = enable
-    }
-
-    private fun trySetupSwipeRefresh() {
-        mSwipeRefreshLayout = findViewById(R.id.swipe_refresh_layout) ?: return
-        mSwipeRefreshLayout?.setColorSchemeResources(
-                R.color.refresh_progress_1,
-                R.color.refresh_progress_2,
-                R.color.refresh_progress_3)
-        mSwipeRefreshLayout?.setOnRefreshListener { this.requestDataRefresh() }
-
-        (mSwipeRefreshLayout as? MultiSwipeRefreshLayout)?.canChildScrollUpCallback = this
-    }
-
-    override fun canSwipeRefreshChildScrollUp(): Boolean {
-        return false
-    }
-
-    fun enableDisableSwipeRefresh(enable: Boolean) {
-        mSwipeRefreshLayout?.isEnabled = enable
-    }
-
-    protected open fun requestDataRefresh() {}
-
-    protected fun showAppBar() {
-        mAppBar?.setExpanded(true, true)
-    }
-
-    open fun onFragmentStarted(fragment: FragmentBase) {
-        showAppBar()
-        setAppBarScrolls(fragment.scrollsAppBar)
-    }
-
-    // Each app bar child's scroll flags as the layout set them
-    private val appBarScrollFlags = HashMap<View, Int>()
-
-    /**
-     * Turns off, or back on, the scroll flags the layout gave the app bar's
-     * children. The page below is sized for the toolbar scrolled away, so a
-     * page that can't scroll it away would end below the screen.
-     */
-    private fun setAppBarScrolls(scrolls: Boolean) {
-        val appBar = mAppBar ?: return
-        for (i in 0 until appBar.childCount) {
-            val child = appBar.getChildAt(i)
-            val params = child.layoutParams as? AppBarLayout.LayoutParams ?: continue
-            val flags = appBarScrollFlags.getOrPut(child) { params.scrollFlags }
-            val wanted = if (scrolls) flags else 0
-            if (params.scrollFlags != wanted) {
-                params.scrollFlags = wanted
-                child.layoutParams = params
-            }
-        }
-    }
-
-    // Subclasses can override this for custom behavior
-    protected fun onNavDrawerStateChanged() {}
+    open fun onFragmentStarted(fragment: FragmentBase) {}
 
     protected open fun externalStorageStatusChanged() {
         if (!SystemUtils.isExternalStorageAvailable) {
