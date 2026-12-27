@@ -63,6 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.map.AirportMap
+import com.nadmm.airports.permissions.LocationPermissionContent
+import com.nadmm.airports.permissions.LocationPermissionState
+import com.nadmm.airports.permissions.NearbyContent
+import com.nadmm.airports.permissions.NotificationPermission
+import com.nadmm.airports.permissions.PermissionCoordinator
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityListControls
 import com.nadmm.airports.ui.FacilityPager
@@ -100,6 +105,8 @@ internal fun AirportLists(
     navigate: () -> Unit,
     search: () -> Unit,
     alwaysNearby: Boolean,
+    permissions: PermissionCoordinator?,
+    onLocationAction: () -> Unit,
     onSourceChanged: (nearby: Boolean, hasFavorites: Boolean) -> Unit,
 ) {
     val favoriteIds by model.favoriteIds.collectAsStateWithLifecycle()
@@ -115,7 +122,9 @@ internal fun AirportLists(
     }
     val page = if (nearby) model.nearby else model.favorites
     val state by key(page) { page.state.collectAsStateWithLifecycle() }
-    val results = state.results
+    val location = permissions?.location?.takeIf { nearby && it != LocationPermissionState.READY }
+    if (permissions != null) NotificationPermission(permissions, nearby, loaded = state.results != null)
+    val results = state.results?.takeIf { location == null }
     val nearbyScroll = rememberLazyListState()
     val favoritesScroll = rememberLazyListState()
     val scroll = if (nearby) nearbyScroll else favoritesScroll
@@ -162,6 +171,7 @@ internal fun AirportLists(
         },
     ) { list, active ->
         when {
+            location != null -> LocationPermissionContent(location, NearbyContent.AIRPORTS, onLocationAction, search)
             results == null || results.total == 0 ->
                 AirportEmptyState(state.message, results == null, nearby, search)
             results.visible.isEmpty() -> Box(

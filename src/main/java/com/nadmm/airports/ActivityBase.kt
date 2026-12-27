@@ -24,8 +24,6 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteQueryBuilder
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -62,10 +60,7 @@ abstract class ActivityBase : AppCompatActivity() {
         private set
 
     private lateinit var mInflater: LayoutInflater
-    private lateinit var mHandler: Handler
     private lateinit var settings: FlightSettings
-    // Registered for every screen; the home screens ask with it
-    protected val notificationPermission = NotificationPermission(this)
 
     /** Return true when this screen handled Back, for example to confirm leaving Clocks. */
     protected open fun deferBack(): Boolean = false
@@ -104,8 +99,6 @@ abstract class ActivityBase : AppCompatActivity() {
 
         dbManager = instance(this)
         mInflater = layoutInflater
-
-        mHandler = Handler(Looper.getMainLooper())
     }
 
     override fun startActivity(intent: Intent?) {
@@ -294,10 +287,6 @@ abstract class ActivityBase : AppCompatActivity() {
         }
         startActivity(intent)
         finish()
-    }
-
-    fun postRunnable(r: Runnable, delayMillis: Long) {
-        mHandler.postDelayed(r, delayMillis)
     }
 
     fun setActionBarTitle(c: Cursor) {

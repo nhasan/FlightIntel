@@ -62,6 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
+import com.nadmm.airports.permissions.LocationPermissionContent
+import com.nadmm.airports.permissions.LocationPermissionState
+import com.nadmm.airports.permissions.NearbyContent
+import com.nadmm.airports.permissions.NotificationPermission
+import com.nadmm.airports.permissions.PermissionCoordinator
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
@@ -80,6 +85,8 @@ internal fun WeatherLists(
     alwaysNearby: Boolean,
     navigate: () -> Unit,
     search: () -> Unit,
+    permissions: PermissionCoordinator?,
+    onLocationAction: () -> Unit,
     onSourceChanged: (nearby: Boolean, hasFavorites: Boolean) -> Unit,
     savedOnly: () -> Boolean,
     open: (String) -> Unit,
@@ -99,7 +106,9 @@ internal fun WeatherLists(
     }
     val page = if (nearby) model.nearby else model.favorites
     val state by key(page) { page.state.collectAsStateWithLifecycle() }
-    val results = state.results?.takeIf { it.ids.isNotEmpty() }
+    val location = permissions?.location?.takeIf { nearby && it != LocationPermissionState.READY }
+    if (permissions != null) NotificationPermission(permissions, nearby, loaded = state.results != null)
+    val results = state.results?.takeIf { location == null && it.ids.isNotEmpty() }
     // The report request belongs to the source. Paging, sorting and map gestures leave it alone.
     if (results != null) {
         LifecycleResumeEffect(page, results.ids) {
@@ -133,8 +142,9 @@ internal fun WeatherLists(
         nearby, choose, scroll, snackbar, startOnMap,
         toolbar = { list, behavior ->
             WeatherToolbar(
-                fixed, weatherSubtitle(state.results?.rows?.size, originId, fixedRadius),
-                navigate, search, refresh, state.refreshing, behavior, results.takeIf { list },
+                fixed, weatherSubtitle(state.results?.rows?.size.takeIf { location == null }, originId, fixedRadius),
+                navigate, search, refresh.takeIf { location == null }, state.refreshing, behavior,
+                results.takeIf { list },
             ) { order ->
                 if (order != results?.order) {
                     page.select(order)
@@ -147,6 +157,7 @@ internal fun WeatherLists(
         },
     ) { list, active ->
         when {
+            location != null -> LocationPermissionContent(location, NearbyContent.WEATHER, onLocationAction, search)
             results == null -> WeatherEmptyState(state, page, search.takeUnless { fixed })
             list -> WeatherList(results, scroll, state.refreshing, refresh) { StationCard(it, popup = false) }
             else -> key(page) {
@@ -162,7 +173,7 @@ internal fun WeatherLists(
 @Composable
 private fun WeatherToolbar(
     fixed: Boolean, subtitle: String, navigate: () -> Unit,
-    search: () -> Unit, refresh: () -> Unit, refreshing: Boolean, behavior: TopAppBarScrollBehavior?,
+    search: () -> Unit, refresh: (() -> Unit)?, refreshing: Boolean, behavior: TopAppBarScrollBehavior?,
     sortable: WeatherResults?, sort: (WeatherOrder) -> Unit,
 ) {
     TopAppBar(
@@ -172,7 +183,9 @@ private fun WeatherToolbar(
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         },
-        subtitle = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        subtitle = {
+            if (subtitle.isNotBlank()) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
         navigationIcon = {
             IconButton(onClick = navigate) {
                 if (fixed) Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
@@ -199,8 +212,10 @@ private fun WeatherToolbar(
                     }
                 }
             }
-            IconButton(onClick = refresh, enabled = !refreshing) {
-                Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
+            if (refresh != null) {
+                IconButton(onClick = refresh, enabled = !refreshing) {
+                    Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
+                }
             }
         },
         scrollBehavior = behavior,

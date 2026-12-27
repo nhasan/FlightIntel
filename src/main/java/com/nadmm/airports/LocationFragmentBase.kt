@@ -19,330 +19,326 @@
 
 package com.nadmm.airports
 
-import android.Manifest.permission
-import android.app.Activity
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.IntentFilter
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.location.Location
+import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock.elapsedRealtimeNanos
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.os.BundleCompat
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.common.api.ResolvableApiException
-import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
-import com.google.android.material.snackbar.Snackbar
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
+import com.nadmm.airports.permissions.LocationPermissionState
+import com.nadmm.airports.permissions.PermissionCoordinator
+import com.nadmm.airports.permissions.locationFailure
+import com.nadmm.airports.permissions.missingLocationPermission
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.utils.GeoUtils
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-/**
- * A screen of things near the device's location, or near a location passed in
- * the arguments: it follows the location while showing, and calls
- * [startLocationTask] when there is one, or it has moved.
- *
- * Asks for location permission the first time the screen needs it. After one
- * denial it explains why and offers to ask again; once Android stops showing
- * the request, it offers the app's settings instead. When location is turned
- * off it shows the system dialog to turn it on. Why there is no location goes
- * to [showLocationMessage], for the screen to show in place of its content.
- */
+/** Nearby screens follow the device while visible, unless opened with a fixed airport or station. */
 abstract class LocationFragmentBase : FragmentBase() {
-
     protected var isLocationUpdateEnabled = false
         private set
     protected var lastLocation: Location? = null
         private set
-
-    // Set once this fragment has shown the request, so onResume does not
-    // show it again by itself
-    private var mPermissionAsked = false
-    private var mSettingsAsked = false
-    private var mSnackbar: Snackbar? = null
-    private lateinit var mFusedLocationClient: FusedLocationProviderClient
-    private lateinit var mLocationCallback: LocationCallback
-    private lateinit var mRequestPermissionLauncher: ActivityResultLauncher<Array<String>>
-    private lateinit var mLocationSettingsLauncher: ActivityResultLauncher<IntentSenderRequest>
-
-    protected val nearbyRadius: Int
-        get() = activityBase.prefNearbyRadius
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        arguments?.let {
-            lastLocation = BundleCompat.getParcelable(
-                it,
-                LocationColumns.LOCATION,
-                Location::class.java
-            )
-        }
-
-        isLocationUpdateEnabled = lastLocation == null
-
-        if (isLocationUpdateEnabled) {
-            setupFusedLocationProvider()
+    protected val nearbyRadius get() = activityBase.prefNearbyRadius
+    private val coordinator by viewModels<PermissionCoordinator>()
+    internal val devicePermissions get() = if (isLocationUpdateEnabled) coordinator else null
+    private val prefs get() = requireContext().flightPreferences
+    private val fused by lazy { LocationServices.getFusedLocationProviderClient(applicationContext) }
+    private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var resolutionLauncher: ActivityResultLauncher<IntentSenderRequest>
+    private var session: DeviceSession? = null
+    private var launching = false
+    private val modeChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (isResumed && !launching && locationUse != LocationUse.INACTIVE) resumeLocation()
         }
     }
 
-    /** Optional pages can use a fix without prompting for permission or device settings. */
+    /** Favorites can use existing access. Empty Favorites and an undecided source need no updates. */
     protected enum class LocationUse { INACTIVE, OPTIONAL, REQUIRED }
 
     protected var locationUse = LocationUse.REQUIRED
         set(value) {
             if (field == value) return
             field = value
-            if (!isResumed || !isLocationUpdateEnabled) return
-            mSnackbar?.dismiss()
-            if (value == LocationUse.INACTIVE) stopLocationUpdates() else resumeLocation()
+            if (isResumed && isLocationUpdateEnabled) resumeLocation()
         }
+
+    protected fun selectLocationSource(nearby: Boolean, hasFavorites: Boolean) {
+        if (!isLocationUpdateEnabled) return
+        locationUse = when {
+            nearby -> LocationUse.REQUIRED
+            hasFavorites -> LocationUse.OPTIONAL
+            else -> LocationUse.INACTIVE
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lastLocation = arguments?.let {
+            BundleCompat.getParcelable(it, LocationColumns.LOCATION, Location::class.java)
+        }
+        isLocationUpdateEnabled = lastLocation == null
+        if (!isLocationUpdateEnabled) return
+
+        permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            if (result.isNotEmpty()) {
+                prefs.edit { putBoolean(KEY_REQUESTED, result.values.none { it }) }
+            }
+            onRequestFinished()
+        }
+        resolutionLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+            onRequestFinished()
+        }
+    }
 
     override fun onResume() {
         super.onResume()
-        if (locationUse != LocationUse.INACTIVE) resumeLocation()
-    }
-
-    private fun resumeLocation() {
         if (!isLocationUpdateEnabled) {
-            // Location was passed to us, so just run the task
             startLocationTask()
             return
         }
-
-        when {
-            isLocationPermissionGranted() -> {
-                activityBase.postRunnable({ startLocationUpdates() }, 0)
-            }
-            locationUse == LocationUse.REQUIRED && !mPermissionAsked && !wasPermissionRequested() -> {
-                // First time: the screen makes the reason clear, so ask right away
-                requestPermission()
-            }
-            else -> {
-                // Answered before: explain, with an action to ask again or
-                // open Settings, so the user is never left without a way on
-                showPermissionNeeded()
-            }
-        }
+        ContextCompat.registerReceiver(
+            requireContext(), modeChanges, IntentFilter(LocationManager.MODE_CHANGED_ACTION).apply {
+                addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        launching = false
+        if (locationUse != LocationUse.INACTIVE) resumeLocation()
     }
 
     override fun onPause() {
-        super.onPause()
-
-        // Always: updates may have been asked for after the flag was last
-        // read, by a settings check that finished as the screen was leaving
         if (isLocationUpdateEnabled) {
-            stopLocationUpdates()
+            requireContext().unregisterReceiver(modeChanges)
+            stopSession()
         }
+        super.onPause()
     }
 
-    private fun isLocationPermissionGranted(): Boolean {
-        val context = requireContext()
-        return ActivityCompat.checkSelfPermission(context, permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED ||
-                ActivityCompat.checkSelfPermission(context, permission.ACCESS_COARSE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
+    private fun onRequestFinished() {
+        launching = false
+        // Activity results can arrive before resume, or synchronously while still resumed.
+        if (isResumed) resumeLocation()
     }
 
-    private fun setupFusedLocationProvider() {
-        mFusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
-        mLocationCallback = object : LocationCallback() {
-            override fun onLocationResult(p0: LocationResult) {
-                updateLocation(p0.locations.lastOrNull())
-            }
+    private fun hasAccess() = requireContext().checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED ||
+        requireContext().checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED
+
+    private fun permissionNeeded() = missingLocationPermission(
+        requested = prefs.getBoolean(KEY_REQUESTED, false),
+        canAskAgain = ActivityCompat.shouldShowRequestPermissionRationale(requireActivity(), ACCESS_COARSE_LOCATION) ||
+            ActivityCompat.shouldShowRequestPermissionRationale(requireActivity(), ACCESS_FINE_LOCATION),
+    )
+
+    private fun locationEnabled() =
+        requireContext().getSystemService(LocationManager::class.java)?.isLocationEnabled == true
+
+    private fun resumeLocation(retry: Boolean = false) {
+        stopSession()
+        if (locationUse == LocationUse.INACTIVE) {
+            clearLocation(LocationPermissionState.FINDING)
+            return
         }
-
-        mRequestPermissionLauncher = registerForActivityResult(
-            ActivityResultContracts.RequestMultiplePermissions()
-        ) { permissions ->
-            isRequestingPermission = false
-            // Approximate location is enough for nearby things
-            if (permissions.values.any { it }) {
-                startLocationUpdates()
-            } else {
-                showPermissionNeeded()
-            }
+        if (!hasAccess()) {
+            clearLocation(permissionNeeded())
+            return
         }
-
-        mLocationSettingsLauncher = registerForActivityResult(
-            ActivityResultContracts.StartIntentSenderForResult()
-        ) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                startLocationUpdates()
-            } else {
-                showLocationOff(null)
-            }
-        }
-    }
-
-    private fun requestPermission() {
-        mPermissionAsked = true
-        isRequestingPermission = true
-        requireContext().flightPreferences.edit {
-            putBoolean(KEY_LOCATION_PERMISSION_REQUESTED, true)
-        }
-        mRequestPermissionLauncher.launch(
-            arrayOf(permission.ACCESS_FINE_LOCATION, permission.ACCESS_COARSE_LOCATION)
-        )
-    }
-
-    private fun wasPermissionRequested() =
-        requireContext().flightPreferences
-            .getBoolean(KEY_LOCATION_PERMISSION_REQUESTED, false)
-
-    /**
-     * Explains why there is nothing to show. While Android still shows the request,
-     * the action asks again; after that, it opens the app's settings.
-     */
-    private fun showPermissionNeeded() {
-        showLocationMessage(PERMISSION_MESSAGE)
-        if (locationUse != LocationUse.REQUIRED) return
-        if (ActivityCompat.shouldShowRequestPermissionRationale(
-                requireActivity(), permission.ACCESS_FINE_LOCATION)
-        ) {
-            showSnackbar("Allow location access to see nearby facilities.", "Allow") {
-                requestPermission()
-            }
+        // A one-time grant can expire. Let Android ask again next time.
+        if (prefs.getBoolean(KEY_REQUESTED, false)) prefs.edit { remove(KEY_REQUESTED) }
+        val next = DeviceSession()
+        session = next
+        if (locationEnabled()) {
+            val hadFix = coordinator.location == LocationPermissionState.READY
+            coordinator.begin(elapsedRealtimeNanos(), retry)
+            if (hadFix && coordinator.location != LocationPermissionState.READY) discardPosition()
+            // Google Play services can still report the previous setting just after a change.
+            // Start listening as soon as Android allows it. Resolve settings only if needed.
+            next.subscribe()
         } else {
-            showSnackbar("Turn on location permission in Settings.", "Settings") {
-                showApplicationSettings()
-            }
+            clearLocation(LocationPermissionState.OFF)
+            next.checkSettings()
         }
     }
 
-    private fun startLocationUpdates() {
-        // A posted request can outlive the fragment during a configuration change.
-        if (!isResumed || locationUse == LocationUse.INACTIVE || view == null) return
-        mSnackbar?.dismiss()
-        // Re-read the accuracy choice when returning from Settings.
-        val request = GeoUtils.buildLocationRequest(5_000, activityBase.prefUseGps)
-        val builder = LocationSettingsRequest.Builder()
-            .addLocationRequest(request)
-        val client = LocationServices.getSettingsClient(requireActivity())
-        client.checkLocationSettings(builder.build())
-            // If location is enabled then register for location updates
-            .addOnSuccessListener(requireActivity()) {
-                // The check finished after the screen was left, as on
-                // switching tabs: updates would go on with no one to stop them
-                if (!isResumed || locationUse == LocationUse.INACTIVE) return@addOnSuccessListener
-                try {
-                    mFusedLocationClient.lastLocation
-                        .addOnSuccessListener(requireActivity()) { updateLocation(it) }
-                    mFusedLocationClient.requestLocationUpdates(
-                        request,
-                        mLocationCallback, Looper.getMainLooper()
-                    )
-                } catch (_: SecurityException) {
-                    // Ignore exception
-                }
-            }
-            // Location is off: show the system dialog to turn it on, once
-            .addOnFailureListener(requireActivity()) { exception ->
-                if (!isResumed || locationUse == LocationUse.INACTIVE) return@addOnFailureListener
-                if (locationUse == LocationUse.REQUIRED && exception is ResolvableApiException && !mSettingsAsked) {
-                    mSettingsAsked = true
-                    launchLocationSettings(exception)
-                } else {
-                    showLocationOff(exception as? ResolvableApiException)
-                }
-            }
-    }
-
-    private fun launchLocationSettings(exception: ResolvableApiException) {
+    /** Only a tap in the inline Nearby state may launch a system prompt. */
+    internal fun handleLocationAction() {
+        if (launching || !isResumed || !isLocationUpdateEnabled || locationUse != LocationUse.REQUIRED) return
+        val state = coordinator.location
+        if (state == LocationPermissionState.FINDING || state == LocationPermissionState.READY) return
+        if (state == LocationPermissionState.UNAVAILABLE || state == LocationPermissionState.TIMED_OUT) {
+            resumeLocation(retry = true)
+            return
+        }
+        coordinator.deferNotifications()
+        launching = true
         try {
-            mLocationSettingsLauncher.launch(
-                IntentSenderRequest.Builder(exception.resolution).build()
+            when (state) {
+                LocationPermissionState.FIRST_USE, LocationPermissionState.DENIED ->
+                    permissionLauncher.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
+                LocationPermissionState.BLOCKED -> startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${requireContext().packageName}".toUri(),
+                    )
+                )
+                LocationPermissionState.OFF, LocationPermissionState.SETTINGS -> {
+                    val resolution = session?.resolution
+                    if (resolution == null) startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    else resolutionLauncher.launch(IntentSenderRequest.Builder(resolution.resolution).build())
+                }
+            }
+        } catch (_: ActivityNotFoundException) {
+            launching = false
+            clearLocation(LocationPermissionState.UNAVAILABLE)
+        } catch (_: SecurityException) {
+            launching = false
+            clearLocation(LocationPermissionState.UNAVAILABLE)
+        }
+    }
+
+    private fun stopSession() {
+        val previous = session
+        session = null
+        previous?.stop()
+    }
+
+    private fun clearLocation(reason: LocationPermissionState) {
+        coordinator.clear(reason)
+        discardPosition()
+    }
+
+    private fun discardPosition() {
+        lastLocation = null
+        onLocationUnavailable()
+    }
+
+    /** Ignore late settings, cache and update callbacks once this session has ended. */
+    private inner class DeviceSession : LocationCallback() {
+        private val request = GeoUtils.buildLocationRequest(5_000, activityBase.prefUseGps)
+        private var timer: Job? = null
+        private var subscribed = false
+        var resolution: ResolvableApiException? = null
+            private set
+
+        fun checkSettings() {
+            val reason = coordinator.location
+            val settings = LocationSettingsRequest.Builder().addLocationRequest(request).build()
+            LocationServices.getSettingsClient(requireContext()).checkLocationSettings(settings)
+                .addOnCompleteListener { task ->
+                    if (session !== this || coordinator.location != reason) return@addOnCompleteListener
+                    val wasEnabled = reason != LocationPermissionState.OFF
+                    if (!hasAccess() || locationEnabled() != wasEnabled) {
+                        resumeLocation()
+                        return@addOnCompleteListener
+                    }
+                    resolution = task.exception as? ResolvableApiException
+                    if (wasEnabled && resolution != null) coordinator.clear(LocationPermissionState.SETTINGS)
+                }
+        }
+
+        fun subscribe() {
+            if (coordinator.location == LocationPermissionState.TIMED_OUT) checkSettings() else watchPosition()
+            try {
+                fused.requestLocationUpdates(request, this, Looper.getMainLooper())
+                    .addOnCompleteListener { task ->
+                        if (session === this && !task.isSuccessful) failed(task.exception)
+                    }
+                subscribed = true
+                fused.lastLocation.addOnSuccessListener { if (it != null) receive(it) }
+            } catch (error: SecurityException) {
+                failed(error)
+            }
+        }
+
+        private fun failed(error: Exception?) {
+            stop()
+            resolution = error as? ResolvableApiException
+            val reason = if (hasAccess()) locationFailure(locationEnabled(), resolution != null) else permissionNeeded()
+            clearLocation(reason)
+        }
+
+        override fun onLocationResult(result: LocationResult) {
+            result.lastLocation?.let(::receive)
+        }
+
+        private fun receive(location: Location) {
+            if (session !== this || !subscribed) return
+            if (!hasAccess() || !locationEnabled()) {
+                resumeLocation()
+                return
+            }
+            val accepted = coordinator.accept(
+                location.latitude, location.longitude, location.elapsedRealtimeNanos, elapsedRealtimeNanos(),
             )
-        } catch (_: Exception) {
-            showLocationOff(null)
-        }
-    }
-
-    private fun showLocationOff(exception: ResolvableApiException?) {
-        showLocationMessage(LOCATION_OFF_MESSAGE)
-        if (locationUse != LocationUse.REQUIRED) return
-        showSnackbar("Location is turned off.", "Turn on") {
-            if (exception != null) launchLocationSettings(exception)
-            else showLocationSettings()
-        }
-    }
-
-    /** Shows why there is no location, such as no permission, in place of the content. */
-    protected abstract fun showLocationMessage(message: String)
-
-    private fun stopLocationUpdates() {
-        mFusedLocationClient.removeLocationUpdates(mLocationCallback)
-    }
-
-    private fun updateLocation(location: Location?) {
-        // A result already on its way when updates were removed, or one after
-        // the view went: its task needs the view (viewLifecycleOwner)
-        if (!isResumed || locationUse == LocationUse.INACTIVE || view == null) return
-        location?.let {
-            onLocationUpdate(it)
-            if (lastLocation == null || it.distanceTo(lastLocation!!) > refreshDistanceMeters) {
-                // Preserve battery: only update once we have moved some way
-                lastLocation = it
+            if (!accepted) return
+            watchPosition()
+            onLocationUpdate(location)
+            val previous = lastLocation
+            if (previous == null || location.distanceTo(previous) > refreshDistanceMeters) {
+                lastLocation = location
                 startLocationTask()
             }
         }
-    }
 
-    private fun showSnackbar(text: String, action: String, listener: () -> Unit) {
-        mSnackbar?.dismiss()
-        mSnackbar = view?.let {
-            Snackbar.make(it, text, Snackbar.LENGTH_INDEFINITE)
-                .setAction(action) { listener() }
-                .apply { show() }
+        private fun watchPosition() {
+            timer?.cancel()
+            timer = viewLifecycleOwner.lifecycleScope.launch {
+                var remaining = coordinator.remaining(elapsedRealtimeNanos())
+                while (remaining.isPositive()) {
+                    delay(remaining)
+                    remaining = coordinator.remaining(elapsedRealtimeNanos())
+                }
+                // Leave the subscription active. A late fix can recover without a manual retry.
+                if (session === this@DeviceSession && coordinator.expire(elapsedRealtimeNanos())) {
+                    discardPosition()
+                    checkSettings()
+                }
+            }
+        }
+
+        fun stop() {
+            timer?.cancel()
+            if (subscribed) {
+                subscribed = false
+                fused.removeLocationUpdates(this)
+            }
         }
     }
 
-    private fun showLocationSettings() {
-        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-    }
-
-    private fun showApplicationSettings() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-        intent.data = "package:${requireContext().packageName}".toUri()
-        startActivity(intent)
-    }
-
     protected abstract fun startLocationTask()
+    protected abstract fun onLocationUnavailable()
 
-    /**
-     * Each location as it comes, every few seconds while following, for a
-     * screen that shows the position live, such as on a map.
-     * [startLocationTask] runs only once it has moved some way.
-     */
+    /** The map can track every fix while the list only updates after significant movement. */
     protected open fun onLocationUpdate(location: Location) {}
-
-    /**
-     * How far the location has to move, in meters, before [startLocationTask]
-     * runs again. This limits how often nearby lists recalculate distances.
-     */
     protected open val refreshDistanceMeters: Float = 500f
 
-    companion object {
-        private const val KEY_LOCATION_PERMISSION_REQUESTED = "location_permission_requested"
-
-        /**
-         * True while the location permission request is showing, so other
-         * prompts can wait for it.
-         */
-        var isRequestingPermission = false
-            private set
-
-        private const val PERMISSION_MESSAGE = "FlightIntel needs location permission to " +
-                "show nearby facilities.\n" +
-                "Your location stays on this device and is not shared with anyone."
-        private const val LOCATION_OFF_MESSAGE = "Turn on location to see nearby facilities."
+    private companion object {
+        const val KEY_REQUESTED = "location_permission_requested"
     }
 }

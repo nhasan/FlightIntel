@@ -39,7 +39,6 @@ import com.nadmm.airports.wx.search.StationSearchActivity
 class NearbyWxFragment : LocationFragmentBase() {
     private val model: WeatherViewModel by viewModels()
     private var lastRadius: Int? = null
-    private var waitingForFix = false
     private val radius: Int
         get() = arguments?.getInt(LocationColumns.RADIUS, nearbyRadius) ?: nearbyRadius
     private val stationId: String?
@@ -60,15 +59,11 @@ class NearbyWxFragment : LocationFragmentBase() {
             model, fixedRadius = radius.takeUnless { isLocationUpdateEnabled }, originId = originId,
             startOnMap = stationId != null,
             alwaysNearby = activityBase.prefAlwaysShowNearby,
+            permissions = devicePermissions,
+            onLocationAction = ::handleLocationAction,
             navigate = navigate,
             search = { startActivity(Intent(requireContext(), StationSearchActivity::class.java)) },
-            onSourceChanged = { nearby, hasFavorites ->
-                locationUse = when {
-                    nearby -> LocationUse.REQUIRED
-                    hasFavorites -> LocationUse.OPTIONAL
-                    else -> LocationUse.INACTIVE
-                }
-            },
+            onSourceChanged = ::selectLocationSource,
             savedOnly = ::savedOnly,
             open = { id ->
                 startActivity(Intent(requireContext(), WxDetailActivity::class.java).apply {
@@ -89,7 +84,7 @@ class NearbyWxFragment : LocationFragmentBase() {
     private fun savedOnly() = !NetworkUtils.canDownloadData(activityBase)
 
     override fun onLocationUpdate(location: Location) {
-        if (lastLocation != null && (waitingForFix || lastRadius != radius)) load(location)
+        if (lastLocation != null && lastRadius != radius) load(location)
     }
 
     override fun startLocationTask() {
@@ -97,13 +92,9 @@ class NearbyWxFragment : LocationFragmentBase() {
     }
 
     private fun load(location: Location) {
-        waitingForFix = false
         lastRadius = radius
         model.locate(location, radius, device = isLocationUpdateEnabled, searchOriginId = stationId)
     }
 
-    override fun showLocationMessage(message: String) {
-        waitingForFix = true
-        model.locationUnavailable(message)
-    }
+    override fun onLocationUnavailable() = model.locationUnavailable()
 }

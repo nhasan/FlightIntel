@@ -61,6 +61,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.permissions.LocationPermissionContent
+import com.nadmm.airports.permissions.LocationPermissionState
+import com.nadmm.airports.permissions.NearbyContent
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.NoticeToolbar
@@ -72,12 +75,13 @@ import org.osmdroid.util.BoundingBox
 @Composable
 internal fun ObstaclesScreen(
     nearby: NearbyObstacles?,
-    message: String?,
     position: Location?,
     placeName: String?,
     map: ObstacleMapState,
     filters: Map<ObstacleField, String>,
     order: ObstacleOrder,
+    location: LocationPermissionState?,
+    onLocationAction: () -> Unit,
     drawer: Boolean,
     navigate: () -> Unit,
     onFilters: (Map<ObstacleField, String>) -> Unit,
@@ -88,11 +92,11 @@ internal fun ObstaclesScreen(
     val scope = rememberCoroutineScope()
     val onList = pager.currentPage == 1
     val airport = placeName?.substringBefore(" - ")?.takeIf(String::isNotBlank)
-    val results = nearby?.results
+    val prompt = location?.takeUnless { it == LocationPermissionState.READY }
+    val results = nearby?.results?.takeIf { prompt == null }
     // A change to the viewport keeps the list anchored by row ID. A new sort or filter starts at the top.
     val scroll = key(results?.selected, nearby?.order) { rememberLazyListState() }
     val status = when {
-        results == null && drawer && position == null -> message ?: "Waiting for your location…"
         results == null -> "Loading obstacles…"
         results.inView == 0 -> "No obstacles in view"
         results.filteredEmpty -> "No obstacles match the filters"
@@ -120,7 +124,7 @@ internal fun ObstaclesScreen(
                     }
                 }
             }
-            Box(Modifier.windowInsetsPadding(fragmentSideInsets)) {
+            if (prompt == null) Box(Modifier.windowInsetsPadding(fragmentSideInsets)) {
                 FilterBar(filters, results?.choices.orEmpty()) { field, value ->
                     onFilters(if (value == null) filters - field else filters + (field to value))
                 }
@@ -144,7 +148,9 @@ internal fun ObstaclesScreen(
                 beyondViewportPageCount = 1,
                 userScrollEnabled = pager.settledPage == 1,
             ) { page ->
-                if (page == 0) {
+                if (prompt != null) {
+                    LocationPermissionContent(prompt, NearbyContent.OBSTACLES, onLocationAction)
+                } else if (page == 0) {
                     ObstacleMap(nearby, status, clearFilters, position, placeName, map, onViewport)
                 } else if (status != null) {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(16.dp),
@@ -168,7 +174,7 @@ internal fun ObstaclesScreen(
         }
     }
     val selected = map.selected
-    if (pager.settledPage == 0 && selected != null && nearby != null) {
+    if (prompt == null && pager.settledPage == 0 && selected != null && nearby != null) {
         val details = remember(nearby, selected) { nearby.describe(selected) }
         ObstacleSheet(details, selected in nearby.highlights.near) { map.selected = null }
     }

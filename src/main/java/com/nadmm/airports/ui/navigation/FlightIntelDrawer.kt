@@ -125,7 +125,7 @@ internal fun FlightIntelDrawer(
             DrawerSheet(current, drawer, menuReady, onClose = { close() }, onSelect = ::close)
         },
     ) {
-        CompositionLocalProvider(LocalDrawerOpen provides drawer.isOpen) {
+        CompositionLocalProvider(LocalDrawerOpen provides (drawer.isOpen || drawer.isAnimationRunning)) {
             Box(if (drawer.isOpen) Modifier.clearAndSetSemantics {} else Modifier) { content(::open) }
         }
     }

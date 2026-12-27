@@ -28,6 +28,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 
 class ObstacleResultsTest {
@@ -88,6 +89,23 @@ class ObstacleResultsTest {
         assertNull(state.selected)
         assertTrue(state.following)
         assertEquals(1, state.recenterRequest)
+    }
+
+    @Test fun losingLocationClearsTheOldViewportAndSelectionButKeepsTheListOrder() {
+        val model = NearbyObstaclesViewModel()
+        model.order = ObstacleOrder.NEAREST
+        model.viewport = BoundingBox(40.4, -74.6, 40.2, -74.8)
+        model.map.center = GeoPoint(40.3, -74.7)
+        model.map.zoom = 11.5
+        model.map.following = false
+        model.map.selected = rows.first()
+        model.clearPosition()
+        assertNull(model.viewport)
+        assertNull(model.map.center)
+        assertEquals(0.0, model.map.zoom, 0.0)
+        assertNull(model.map.selected)
+        assertTrue(model.map.following)
+        assertEquals(ObstacleOrder.NEAREST, model.order)
     }
 
     @Test fun theTallSymbolUsesAboveGroundHeightAtTheThousandFootBoundary() {
