@@ -44,11 +44,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.ParseException
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 
 /** A volume of the Terminal Procedures Publication, such as EC-1, and its charts */
 data class TppVolume(val code: String, val total: Int) {
@@ -163,7 +159,6 @@ class ChartsViewModel(application: Application) : AndroidViewModel(application) 
             DtppService.clearStop(volume.code)
             service(AeroNavService.ACTION_GET_CHARTS, cycle, volume.code) {
                 putStringArrayListExtra(AeroNavService.PDF_NAMES, names)
-                putExtra(AeroNavService.DOWNLOAD_IF_MISSING, true)
             }
             keepWatch()
         }
@@ -299,14 +294,6 @@ class ChartsViewModel(application: Application) : AndroidViewModel(application) 
         private const val STALL_MILLIS = 60_000L
 
         /** A cycle's start or end, as the data gives it: 0901Z 12/24/26 */
-        fun parseDate(text: String?): Date? = try {
-            text?.let {
-                SimpleDateFormat("HHmm'Z' MM/dd/yy", Locale.US)
-                    .apply { timeZone = TimeZone.getTimeZone("UTC") }
-                    .parse(it.trim().replace(Regex("\\s+"), " "))
-            }
-        } catch (_: ParseException) {
-            null
-        }
+        private fun parseDate(text: String?): Date? = procedureDate(text)?.let(Date::from)
     }
 }
