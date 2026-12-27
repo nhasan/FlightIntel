@@ -132,6 +132,9 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
 
     protected open val selfNavDrawerItem: Int = NAVDRAWER_ITEM_INVALID
 
+    /** Return true to handle leaving this screen. [View.NO_ID] denotes Back. */
+    protected open fun deferExit(destination: Int): Boolean = false
+
     var isRefreshing: Boolean
         get() = mSwipeRefreshLayout?.isRefreshing ?: false
         set(refreshing) {
@@ -165,7 +168,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
                 } else if (supportFragmentManager.backStackEntryCount > 0) {
                     // Otherwise, it may return to the previous fragment stack
                     supportFragmentManager.popBackStack()
-                } else {
+                } else if (!deferExit(View.NO_ID)) {
                     // Lastly, it will rely on the system behavior for back
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -271,8 +274,12 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
 
         // Initialize navigation drawer
         mNavigationView!!.setNavigationItemSelectedListener { item ->
-            item.isChecked = true
             val id = item.itemId
+            if (id != selfNavDrawerItem && item.groupId == R.id.main_group && deferExit(id)) {
+                mDrawerLayout?.closeDrawer(GravityCompat.START)
+                return@setNavigationItemSelectedListener false
+            }
+            item.isChecked = true
 
             if (id != selfNavDrawerItem) {
                 // Launch the target Activity after a short delay to allow the drawer close
@@ -312,7 +319,7 @@ abstract class ActivityBase : AppCompatActivity(), MultiSwipeRefreshLayout.CanCh
         startActivity(intent, options.toBundle())
     }
 
-    private fun goToNavDrawerItem(id: Int) {
+    protected fun goToNavDrawerItem(id: Int) {
         val intent: Intent
         when (id) {
             R.id.navdrawer_afd -> {

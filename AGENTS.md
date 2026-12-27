@@ -115,6 +115,34 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and restore legacy ink if Undo follows an autosaved Clear. Follow the
   storage and sharing rules under Reliability and Android vitals.
 
+## Clocks
+
+- Keep **Time**, **Stopwatch** and **Countdown** in one Material 3 pager
+  in `clocks/` with the shared drawer. Open on Time and retain the tab
+  on rotation. Show local and UTC dates and 24-hour times from the same
+  instant, preferred zone first. Resolve the home airport by ICAO or FAA
+  code offline. Combine Home with Local only for matching time zone rules.
+  Refresh the preference and home airport on return from Settings.
+- Time each action with `SystemClock.elapsedRealtime()`. Derive readings
+  from timestamps and saved intervals so both timers can run together
+  across tabs, sleep and background visits. Save timer state in the task.
+  Update the visible timer to tenths and stop display updates in the
+  background. Keep the screen awake from Start through Reset, including
+  while paused and at zero. Confirm before Back or a drawer destination
+  discards a running or paused timer. Allow temporary visits to Settings,
+  Downloads and About without stopping either timer.
+- Record stopwatch legs at the tap. Show the current leg and list completed
+  legs newest first with duration and total. Reveal each new leg even when
+  scrolled to older entries. Keep controls above the list
+  or beside it on wide screens. Reset only while paused and offer Undo
+  when clearing recorded legs. Starting again dismisses Undo.
+- Accept 00–59 for each countdown field. Presets set the duration without
+  starting. Remember the last valid duration. Clear sets zero and Reset
+  restores the original duration. Show the expected end in the preferred
+  zone while running. Round up remaining tenths until the deadline, then
+  show **Time up** across tabs. Keep the countdown silent and the display
+  steady while paused or finished.
+
 ## Settings
 
 - Keep Settings in `settings/` with one scrollable Material 3 screen.

@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,21 +16,43 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.clocks
 
+import android.os.Build
 import android.os.Bundle
-import com.nadmm.airports.FragmentActivityBase
-import com.nadmm.airports.ListMenuFragment
+import android.view.View
+import androidx.activity.viewModels
+import androidx.compose.ui.platform.ComposeView
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FlightIntelTheme
 
-class ClocksActivity : FragmentActivityBase() {
+class ClocksActivity : ActivityBase() {
+    private val model: ClocksViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val args = Bundle()
-        args.putString(FRAGMENT_TAG_EXTRA, R.id.CATEGORY_MAIN.toString())
-        args.putString(ListMenuFragment.SUBTITLE_TEXT, "Clocks for Instrument Flying")
-        addFragment(ClocksMenuFragment::class.java, args)
+        if (savedInstanceState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Reveal restored timers immediately when their first frame is ready.
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
+        setContentView(R.layout.activity_compose_drawer)
+        findViewById<ComposeView>(R.id.compose_view).setContent {
+            FlightIntelTheme {
+                ClocksScreen(model, openDrawer = ::openNavDrawer) { destination ->
+                    if (destination == View.NO_ID) finish() else goToNavDrawerItem(destination)
+                }
+            }
+        }
     }
+
+    override fun onResume() {
+        super.onResume()
+        model.refreshPreferences()
+    }
+
+    override fun deferExit(destination: Int) = model.confirmExit(destination)
 
     override val selfNavDrawerItem: Int
         get() = R.id.navdrawer_clocks
