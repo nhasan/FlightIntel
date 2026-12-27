@@ -357,8 +357,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   key notices and TFR counts every minute without network requests.
   Previewing NOTAMs or TFRs leaves their visit history unchanged.
 - Keep operational remarks visible with the weather preview. Group the
-  Chart Supplement, instrument procedures, sectional VFR, low and high IFR
-  and nearby Class B graphics under **Charts & publications**. Show one
+  Chart Supplement, instrument procedures, **VFR & IFR charts** and nearby
+  Class B graphics under **Charts & publications**. Show one
   graphic per Class B area. Explain unavailable publications without a
   tap target. Keep **Nearby facilities** relative to the selected airport.
 - End **Nearby facilities** with **FSS outlets** below Airports, Navaids
@@ -455,6 +455,23 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   instants across midnight and daylight saving changes. Omit empty
   intervals, identify unavailable boundaries and show the next known
   change in the preferred zone. Keep NOTAM scheduling independent.
+
+## Airport Charts
+
+- Keep one **VFR & IFR charts** entry on Airport Details. Include the
+  published sectional name when present. Explain missing coordinates
+  without a tap target. Open the airport's VFRmap sectional (`sectc`)
+  at zoom 10. Keep the provider's chart selector, including Low IFR and
+  High IFR, and its search, zoom controls and attribution.
+- Keep the Material 3 viewer in `afd/chart/`. Resize one WebView through
+  rotation and full-screen changes. Hide the app bar, airport heading
+  and system bars in full screen. Back exits full screen, then steps
+  through provider pages before returning to Airport Details.
+- Recenter and share links at the selected airport, preserving the current
+  chart type and supported zoom. **Open in browser** uses the viewed area.
+  Never use device location. Keep only HTTPS VFRmap pages in the viewer.
+  Offer **Retry** and **Open in browser** for page failures. Keep a loaded
+  chart visible through a connection loss or individual tile failure.
 
 ## Instrument Procedures
 

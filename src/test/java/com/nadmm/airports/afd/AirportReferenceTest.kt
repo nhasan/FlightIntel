@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd
 
+import com.nadmm.airports.afd.chart.sectionalChart
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.DataUtils
 import org.junit.Assert.assertEquals
@@ -41,15 +42,13 @@ class AirportReferenceTest {
         )
     }
 
-    @Test fun publicationsKeepThePublishedPageAndCenterEachChartOnTheAirport() {
+    @Test fun publicationsKeepThePublishedPageAndOfferOneViewerCenteredOnTheAirport() {
         val links = field.publications("2612", "PAO.pdf", true, "San Francisco", listOf("SFO"))
         assertEquals(AirportDestination.Supplement("2612", "PAO.pdf"), links.first().destination)
         assertEquals(AirportDetailPage.PROCEDURES, links[1].destination)
-        assertEquals("San Francisco Sectional VFR", links[2].title)
-        assertEquals(
-            listOf("vfrc", "ifrlc", "ehc").map { "https://vfrmap.com/?type=$it&lat=37.46&lon=-122.11&zoom=10" },
-            links.mapNotNull { (it.destination as? AirportDestination.Chart)?.url },
-        )
+        assertEquals(4, links.size)
+        assertEquals(AirportLink("VFR & IFR charts", AirportDetailPage.CHARTS, "San Francisco Sectional"), links[2])
+        assertEquals("https://vfrmap.com/?type=sectc&lat=37.46&lon=-122.11&zoom=10", field.sectionalChart()?.url)
         assertEquals(AirportDestination.ClassB("SFO"), links.last().destination)
     }
 
@@ -62,7 +61,7 @@ class AirportReferenceTest {
             ),
             links.filter { it.destination is AirportDestination.ClassB },
         )
-        assertEquals("Sectional VFR", links[2].title)
+        assertEquals(AirportLink("VFR & IFR charts", AirportDetailPage.CHARTS), links[2])
     }
 
     @Test fun unavailablePublicationsExplainWhyTheyCannotBeOpened() {
@@ -71,8 +70,15 @@ class AirportReferenceTest {
         assertEquals(AirportLink("Instrument procedures", null, "None available"), missing[1])
         val noPage = field.copy(longitude = null).publications("2612", "", false, "San Francisco", emptyList())
         assertEquals("No page for this airport", noPage.first().note)
-        assertEquals("San Francisco", noPage.last().note)
+        assertEquals(
+            AirportLink("VFR & IFR charts", null, "San Francisco Sectional · Airport coordinates unavailable"),
+            noPage.last(),
+        )
         assertTrue(noPage.all { it.destination == null })
+        assertNull(field.copy(latitude = 91.0).sectionalChart())
+        assertNull(field.copy(latitude = Double.NaN).sectionalChart())
+        assertNull(field.copy(longitude = -181.0).sectionalChart())
+        assertNull(field.copy(longitude = Double.POSITIVE_INFINITY).sectionalChart())
     }
 
     @Test fun operationsKeepAirspaceHoursAndPreferPublishedVariation() {

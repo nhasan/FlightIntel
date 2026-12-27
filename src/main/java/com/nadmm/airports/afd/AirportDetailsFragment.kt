@@ -46,11 +46,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
-import com.nadmm.airports.WebViewActivity
 import com.nadmm.airports.aeronav.AeroNavService
 import com.nadmm.airports.aeronav.ClassBService
 import com.nadmm.airports.aeronav.DafdService
 import com.nadmm.airports.aeronav.DtppActivity
+import com.nadmm.airports.afd.chart.AirportChartsActivity
 import com.nadmm.airports.afd.communications.CommunicationsFragment
 import com.nadmm.airports.afd.navaid.NavaidDetailsFragment
 import com.nadmm.airports.afd.navaid.NearbyNavaidsFragment
@@ -213,15 +213,15 @@ class AirportDetailsFragment : FragmentBase() {
         when (destination) {
             is AirportDestination.Supplement -> getAfdPage(destination.cycle, destination.page)
             is AirportDestination.ClassB -> getClassBGraphic(destination.faa)
-            is AirportDestination.Chart -> startActivity(
-                WebViewActivity.intent(requireContext(), destination.url, destination.title, airport.code),
-            )
             is AirportDestination.Navaid -> activityBase.replaceFragment(
                 NavaidDetailsFragment::class.java, NavaidDetailsFragment.arguments(airport.siteNumber, destination), true,
             )
             is AirportDetailPage -> when (destination) {
                 AirportDetailPage.PROCEDURES -> startActivity(
                     Intent(requireContext(), DtppActivity::class.java).putExtra(Airports.SITE_NUMBER, airport.siteNumber),
+                )
+                AirportDetailPage.CHARTS -> startActivity(
+                    Intent(requireContext(), AirportChartsActivity::class.java).putExtra(Airports.SITE_NUMBER, airport.siteNumber),
                 )
                 AirportDetailPage.AIRPORTS -> child(NearbyAirportsFragment::class.java)
                 AirportDetailPage.NAVAIDS -> child(NearbyNavaidsFragment::class.java)

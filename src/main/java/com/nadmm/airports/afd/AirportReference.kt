@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd
 
+import com.nadmm.airports.afd.chart.sectionalChart
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.ClassBUtils
 import com.nadmm.airports.utils.DataUtils
@@ -31,13 +32,12 @@ internal data class AirportFact(val label: String, val value: String, val note: 
 
 internal sealed interface AirportDestination {
     data class Supplement(val cycle: String, val page: String) : AirportDestination
-    data class Chart(val title: String, val url: String) : AirportDestination
     data class ClassB(val faa: String) : AirportDestination
     data class Navaid(val rowId: Long, val ident: String, val type: String, val name: String) : AirportDestination
 }
 
 internal enum class AirportDetailPage : AirportDestination {
-    PROCEDURES, AIRPORTS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, SETTINGS,
+    PROCEDURES, CHARTS, AIRPORTS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, SETTINGS,
 }
 
 internal data class AirportLink(val title: String, val destination: AirportDestination?, val note: String = "")
@@ -63,18 +63,12 @@ internal fun AirportListDataModel.publications(
         add(AirportLink("Instrument procedures", null, "None available"))
     }
 
-    if (latitude != null && longitude != null) {
-        fun chart(type: String, title: String, label: String = title) {
-            val url = "https://vfrmap.com/?type=$type&lat=$latitude&lon=$longitude&zoom=10"
-            add(AirportLink(label, AirportDestination.Chart(title, url)))
-        }
-        val name = if (sectional.isBlank()) "Sectional" else "$sectional Sectional"
-        chart("vfrc", name, "$name VFR")
-        chart("ifrlc", "Low-altitude IFR")
-        chart("ehc", "High-altitude IFR")
-    } else {
-        add(AirportLink("Sectional chart", null, sectional.ifBlank { "Not listed" }))
-    }
+    val charts = AirportDetailPage.CHARTS.takeIf { sectionalChart() != null }
+    val note = buildList {
+        if (sectional.isNotBlank()) add("$sectional Sectional")
+        if (charts == null) add("Airport coordinates unavailable")
+    }.joinToString(" · ")
+    add(AirportLink("VFR & IFR charts", charts, note))
 
     // Airports sharing a Class B area point to the same graphic. Keep the closest one.
     val seen = mutableSetOf<String>()

@@ -194,9 +194,13 @@
                 android:value=".afd.AfdMainActivity" />
         </activity>
 
+        <!-- Resize the live chart in place so rotation keeps its current layer, zoom and center. -->
         <activity
-            android:label=""
-            android:name=".WebViewActivity" />
+            android:name=".afd.chart.AirportChartsActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/airport_charts"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:label="@string/about"
