@@ -92,17 +92,23 @@ internal fun mapActionBounds(viewport: Rect): Rect {
 }
 
 @Composable
+internal fun MapActionSurface(modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier,
+        shape = CircleShape, shadowElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        content = content,
+    )
+}
+
+@Composable
 private fun FacilityMapActions(
     recenter: () -> Unit, label: String, bounds: Rect, modifier: Modifier,
     legendLabel: String, showLegend: @Composable (dismiss: () -> Unit) -> Unit,
 ) {
     var legend by rememberSaveable { mutableStateOf(false) }
-    Surface(
-        modifier.absolutePadding(right = ActionMargin, top = bounds.top.dp),
-        shape = CircleShape, shadowElevation = 3.dp,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
+    MapActionSurface(modifier.absolutePadding(right = ActionMargin, top = bounds.top.dp)) {
         @Composable
         fun Buttons() {
             IconButton(onClick = { legend = true }, modifier = Modifier.size(ActionSize)) {
