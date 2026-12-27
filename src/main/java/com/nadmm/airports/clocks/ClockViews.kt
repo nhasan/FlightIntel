@@ -19,95 +19,112 @@
 
 package com.nadmm.airports.clocks
 
-import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
-import java.util.Locale
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 
-/** A timer's time, mm:ss.t, or hh:mm:ss.t once it passes an hour */
-fun formatTimer(millis: Long): String {
-    val hrs = millis / DateUtils.HOUR_IN_MILLIS
-    val mins = millis % DateUtils.HOUR_IN_MILLIS / DateUtils.MINUTE_IN_MILLIS
-    val secs = millis % DateUtils.MINUTE_IN_MILLIS / DateUtils.SECOND_IN_MILLIS
-    val tenths = millis % DateUtils.SECOND_IN_MILLIS / (DateUtils.SECOND_IN_MILLIS / 10)
-    return if (hrs > 0) String.format(Locale.US, "%02d:%02d:%02d.%01d", hrs, mins, secs, tenths)
-    else String.format(Locale.US, "%02d:%02d.%01d", mins, secs, tenths)
-}
-
-/** The shaded panel the clocks and timers show their time in */
 @Composable
-fun ClockPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun ClockCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
-        modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 16.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content,
         )
     }
 }
 
-/**
- * A timer's time, large: its first part bold, its tenths small, as
- * **04**:04.8. While [blinking], as when it's paused or has run out, it
- * fades nearly out and back in.
- */
+/** The width of tabular digits only changes when the format changes. Avoid measuring
+ * several candidate sizes ten times per second. */
+private data class DigitSize(val maximum: TextUnit, val length: Int, val density: Density) : TextAutoSize {
+    private val sizes = TextAutoSize.StepBased(14.sp, maximum, 2.sp)
+    private var bounds: Constraints? = null
+    private var size = TextUnit.Unspecified
+
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        if (constraints != bounds) {
+            size = with(sizes) { getFontSize(constraints, text) }
+            bounds = constraints
+        }
+        return size
+    }
+}
+
+/** Shrink a long time as a unit, including its tenths. */
 @Composable
-fun TimerDigits(time: String, blinking: Boolean, modifier: Modifier = Modifier) {
-    val fade by rememberInfiniteTransition(label = "fade").animateFloat(
-        initialValue = 1f,
-        targetValue = FADED_ALPHA,
-        animationSpec = infiniteRepeatable(tween(FADE_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "fade",
-    )
-    // The sizes the views had: 64 sp, and the tenths 36 sp
-    val digitsSize = with(LocalDensity.current) { dimensionResource(R.dimen.clock_text_size).toSp() }
-    val tenthsSize = with(LocalDensity.current) { dimensionResource(R.dimen.clock_tenths_text_size).toSp() }
-    val colon = time.indexOf(':')
-    val dot = time.lastIndexOf('.')
+internal fun ClockDigits(value: String, timer: Boolean = false, finished: Boolean = false, compact: Boolean = false) {
+    val density = LocalDensity.current
+    val size = remember(timer, compact, value.length, density) {
+        val maximum = when {
+            !timer -> 56.sp
+            compact -> 60.sp
+            else -> 76.sp
+        }
+        DigitSize(maximum, value.length, density)
+    }
+    val digits = buildAnnotatedString {
+        append(value.substringBefore('.'))
+        if (timer) withStyle(SpanStyle(fontSize = 0.65.em)) { append('.').append(value.substringAfter('.')) }
+    }
     Text(
-        buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(time.substring(0, colon)) }
-            append(time.substring(colon, dot))
-            withStyle(SpanStyle(fontSize = tenthsSize)) { append(time.substring(dot)) }
-        },
-        // Read while drawing, so the fade doesn't recompose the text
-        modifier.graphicsLayer { alpha = if (blinking) fade else 1f },
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = digitsSize,
-        textAlign = TextAlign.Center,
+        digits, Modifier.fillMaxWidth(), autoSize = size,
+        style = MaterialTheme.typography.displayLarge.copy(
+            fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium, lineHeight = 1.15.em,
+        ),
+        color = if (finished) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        maxLines = 1, textAlign = TextAlign.Center,
     )
 }
 
-/** How long the time takes to fade out, and again to fade back in */
-private const val FADE_MILLIS = 700
-/** How faint it gets: nearly gone, but still there */
-private const val FADED_ALPHA = 0.1f
+@Composable
+internal fun TimerActions(
+    primary: String, onPrimary: () -> Unit, enabled: Boolean = true,
+    secondary: String? = null, secondaryEnabled: Boolean = true, onSecondary: () -> Unit = {},
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val button = Modifier.weight(1f).heightIn(min = 52.dp)
+        val padding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+        if (secondary != null) {
+            OutlinedButton(onClick = onSecondary, modifier = button, enabled = secondaryEnabled, contentPadding = padding) {
+                Text(secondary, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Button(onClick = onPrimary, modifier = button, contentPadding = padding, enabled = enabled) {
+            Text(primary, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
