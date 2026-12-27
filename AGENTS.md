@@ -890,11 +890,12 @@ section of `docs/airports.md` for the user-facing behavior.
   in the title and the name, navaid type when applicable and fetch age
   below it. Shorten the name first. Keep counts in the filter chips.
   Pull to refresh only on a gesture started at the top.
-- Keep Search before Refresh and share the Material 3 search field with
-  TFRs through `ui/NoticeSearch.kt`. Focus it on opening. Keep it above
-  the filters when they scroll away. Back closes search before leaving
-  the list. Preserve the query, filters, folds, scroll position and card
-  selections on rotation and return from a map.
+- Share the Material 3 toolbar and preview indicator with TFRs through
+  `ui/NoticeToolbar.kt`. Share Search, Refresh and the pull gesture in
+  `ui/NoticeSearch.kt`. Keep Search before Refresh. Focus the search
+  field on opening. Keep it above the filters when they scroll away.
+  Back closes search before leaving the list. Preserve the query, filters,
+  folds, scroll position and card selections on rotation and return from a map.
 - Pin the preview date, time and zone above the scrolling filters and on
   the map and its notice sheet. Use the same fixed instant throughout.
   Measure fetch age from the live clock. **Now** on the list returns to
@@ -1029,6 +1030,21 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## TFR behavior to preserve
 
+- Host both scopes in `tfr/TfrListActivity.kt` with `TfrListScreen`.
+  Pin one Material 3 toolbar above **List** and **Map**. Show **TFRs**
+  with the drawer button nationwide. From Airport Details show Back and
+  include the selected airport ID in the title, such as **TFRs near KTTN**.
+  Keep Search and Refresh available on both tabs. Disable Refresh while
+  loading. Only refresh on a pull that starts at the top of List.
+- Show the result count, total when filtered and nearby radius where
+  applicable. When fewer notices can be drawn, show **3 of 4 mapped**
+  on Map using the same unexpired areas as the renderer. Count notices
+  once regardless of shapes or viewport. Offer **View list** when no
+  matches have mapped areas and **Try again** when no feed could load.
+- Show the original feed age beside the count. Update it from the live
+  clock even during a preview. Keep the preview above the scrolling
+  filters with a **Now** action on both tabs. Use the same indicator
+  without the action in TFR Details. Keep saved-data warnings separate.
 - In the Airport Details header, show **TFRs** and the count only for restrictions
   within 50 NM that are active, upcoming or have uncertain schedules.
   Use `TfrSearch` in `tfr/NearbyTfrs.kt` for both the count and the list. It
@@ -1093,7 +1109,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Preserve the preview across refreshes and rotation. **Now** restores
   live results without clearing filters. A new visit and Airport Details
   always start live. On wide screens put the time and filter rows side
-  by side so the map has room for overlapping TFR cards.
+  by side so the map has room for overlapping TFR cards. On a landscape
+  phone, place Search beside the title. When height is limited, let the
+  filters scroll together horizontally. Keep the keyboard closed when
+  restoring a search.
 - Use `TfrCard` for both lists and map popups. Tapping a card opens details.
   Show distance in NM and magnetic direction using `GeoUtils` at the device
   or selected airport. Keep map geometry and published radials unchanged.
@@ -1106,6 +1125,12 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Draw active areas in red, upcoming ones in purple and uncertain schedules
   in amber. Hide expired areas on overview maps. Keep the airport marker
   and dashed 50 NM ring on nearby maps.
+- Use the shared lower-right **Legend** and **Recenter** controls on both
+  overview maps. Explain the status colors, dots and overlapping cards.
+  Include the airport and ring only for nearby results. Recenter clears
+  selection and fits the current matching areas and any airport ring.
+  Refit when the available map size changes until the user pans or zooms.
+  Keep popups clear of the tap, buttons, scale and attribution.
 - Support swiping left from **List** to **Map** in both TFR lists. On
   **Map**, reserve horizontal gestures for panning and paging through
   overlapping notices. Tap **List** to return to the same scroll position.

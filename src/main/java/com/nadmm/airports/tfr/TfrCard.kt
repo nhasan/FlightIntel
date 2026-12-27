@@ -21,13 +21,11 @@ package com.nadmm.airports.tfr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -47,25 +44,15 @@ import com.nadmm.airports.R
 import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.NoticeChangeBadge
+import com.nadmm.airports.ui.NoticePreviewIndicator
+import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.utils.TimeUtils
 import java.time.ZoneId
 
-/** Keep the preview identifiable even when the filters or the detail title scroll away. */
 @Composable
-internal fun TfrPreviewBanner(activity: ActivityBase, at: Long) {
-    val colors = MaterialTheme.colorScheme
+internal fun TfrPreviewBanner(activity: ActivityBase, at: Long, onNow: (() -> Unit)? = null) {
     val zone = if (activity.prefShowLocalTime) ZoneId.systemDefault() else ZoneId.of("UTC")
-    Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_outline_access_time_24), null, Modifier.size(18.dp))
-            Text(previewLabel(at, zone), style = MaterialTheme.typography.labelLarge)
-        }
-    }
+    NoticePreviewIndicator(previewLabel(at, zone), onNow)
 }
 
 @Composable
@@ -74,7 +61,7 @@ internal fun TfrCacheWarning(activity: ActivityBase, cachedAt: Long) {
     Surface(color = colors.errorContainer, contentColor = colors.onErrorContainer) {
         Text(
             stringResource(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activity, cachedAt)),
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets).padding(horizontal = 12.dp, vertical = 8.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,

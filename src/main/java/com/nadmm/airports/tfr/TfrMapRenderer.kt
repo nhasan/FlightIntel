@@ -18,6 +18,7 @@
  */
 package com.nadmm.airports.tfr
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -34,8 +35,8 @@ import android.text.style.StyleSpan
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import androidx.compose.ui.geometry.Rect
-import androidx.core.graphics.withTranslation
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.withTranslation
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
@@ -56,10 +57,10 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.log2
 
-internal fun MapView.areaColor(status: TfrStatus): Int = when (status) {
-    TfrStatus.ACTIVE -> context.getColor(R.color.red_700)
-    TfrStatus.UPCOMING -> context.getColor(R.color.tfr_upcoming)
-    TfrStatus.CHECK -> context.getColor(R.color.tfr_check_schedule)
+internal fun Context.tfrAreaColor(status: TfrStatus): Int = when (status) {
+    TfrStatus.ACTIVE -> getColor(R.color.red_700)
+    TfrStatus.UPCOMING -> getColor(R.color.tfr_upcoming)
+    TfrStatus.CHECK -> getColor(R.color.tfr_check_schedule)
     TfrStatus.EXPIRED -> Color.GRAY
 }
 
@@ -69,31 +70,47 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
     private val density = metrics.density
     private val blue = ContextCompat.getColor(map.context, R.color.blue_800)
     private var overview: TfrOverviewOverlay? = null
-
+    private var fitRequest = -1
+    private var ring = emptyList<GeoPoint>()
     private var detail: DetailLabels? = null
 
     fun updateDetail(now: Long) {
         detail?.update(now)
     }
 
-    fun updateOverview(selected: TfrHit?, now: Long) {
-        overview?.update(selected, now)
+    fun updateOverview(state: TfrMapState, selected: TfrHit?, now: Long) {
+        val overlay = overview ?: return
+        overlay.update(selected, now)
+        if (fitRequest == state.fitRequest) return
+        fitRequest = state.fitRequest
+        if (map.isLaidOut) position(overlay, state.camera)
     }
 
-    fun drawOverview(
-        rows: List<TfrRow>,
-        airport: String?,
-        center: GeoPoint?,
-        state: TfrMapState,
-        now: Long,
-    ) {
-        val bounds = mutableListOf<GeoPoint>()
-        if (center != null) bounds.addAll(radiusRing(center))
-        for (row in rows) for (shape in row.shapes) {
-            if (row.tfr.schedules(shape).timingAt(now).status != TfrStatus.EXPIRED) {
-                for (i in shape.latitudes.indices) bounds.add(GeoPoint(shape.latitudes[i], shape.longitudes[i]))
-            }
+    private fun position(overlay: TfrOverviewOverlay, camera: TfrCamera?) {
+        if (map.width == 0 || map.height == 0) return
+        // Recenter in place. Only gestures should save a manual camera or clear the selection.
+        map.removeMapListener(overlay)
+        map.minZoomLevel = log2(maxOf(map.width, map.height).toDouble() / TileSystem.getTileSize())
+        if (camera != null) {
+            map.controller.setZoom(camera.zoom)
+            map.controller.setCenter(camera.center)
+        } else {
+            fit(ring + overlay.visiblePoints())
         }
+        map.addMapListener(overlay)
+    }
+
+    private fun fit(bounds: List<GeoPoint>) {
+        if (bounds.isEmpty()) return
+        // A nationwide search can span both sides of the date line.
+        val [west, east] = longitudeBounds(bounds.map { it.longitude })
+        val box = BoundingBox(bounds.maxOf { it.latitude }, east, bounds.minOf { it.latitude }, west)
+        val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
+        map.zoomToBoundingBox(box, false, margin)
+    }
+
+    fun drawOverview(rows: List<TfrRow>, airport: String?, center: GeoPoint?, state: TfrMapState) {
+        if (center != null) ring = radiusRing(center)
         val overlay = TfrOverviewOverlay(map, rows, state)
         overview = overlay
         map.overlays.add(overlay)
@@ -109,22 +126,11 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         map.setVerticalMapRepetitionEnabled(false)
         val tiles = MapView.getTileSystem()
         map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, 0)
-        map.addOnFirstLayoutListener { _, _, _, _, _ ->
-            if (bounds.isEmpty()) return@addOnFirstLayoutListener
-            map.minZoomLevel = log2(maxOf(map.width, map.height).toDouble() / TileSystem.getTileSize())
-            val camera = state.camera
-            if (camera == null) {
-                // A nationwide search can span both sides of the date line.
-                val [west, east] = longitudeBounds(bounds.map { it.longitude })
-                val box = BoundingBox(bounds.maxOf { it.latitude }, east, bounds.minOf { it.latitude }, west)
-                val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
-                map.zoomToBoundingBox(box, false, margin)
-            } else {
-                map.controller.setZoom(camera.zoom)
-                map.controller.setCenter(camera.center)
-            }
-            // Initial fitting and restoring the camera are not user gestures.
-            map.addMapListener(overlay)
+        map.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            // The search, filters and offline strip can resize a restored map after its first layout.
+            val first = oldRight == oldLeft || oldBottom == oldTop
+            val resized = right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
+            if (first || (resized && state.camera == null)) position(overlay, state.camera)
         }
     }
 
@@ -175,7 +181,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         fun update(now: Long) {
             val statuses = schedules.mapValues { it.value.timingAt(now).status }
             for ([group, polygon] in polygons) {
-                val color = map.areaColor(group.minOf { statuses.getValue(it) })
+                val color = map.context.tfrAreaColor(group.minOf { statuses.getValue(it) })
                 polygon.outlinePaint.color = color
                 polygon.fillPaint.color = color
                 polygon.fillPaint.alpha = FILL_ALPHA
@@ -184,7 +190,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
                 val text = areaText(label, statuses) { shape ->
                     formatAreaTimes(shape, tfr, schedules.getValue(shape), now)
                 } ?: return@mapNotNull null
-                val color = map.areaColor(label.shapes.minOf { statuses.getValue(it) })
+                val color = map.context.tfrAreaColor(label.shapes.minOf { statuses.getValue(it) })
                 MapLabel(text, metrics, color, GeoPoint(label.latitude, label.longitude))
             }
             map.invalidate()

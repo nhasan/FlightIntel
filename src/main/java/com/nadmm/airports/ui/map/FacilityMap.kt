@@ -93,7 +93,7 @@ internal fun mapActionBounds(viewport: Rect): Rect {
 
 @Composable
 private fun FacilityMapActions(
-    state: FacilityMapState, label: String, bounds: Rect, modifier: Modifier,
+    recenter: () -> Unit, label: String, bounds: Rect, modifier: Modifier,
     legendLabel: String, showLegend: @Composable (dismiss: () -> Unit) -> Unit,
 ) {
     var legend by rememberSaveable { mutableStateOf(false) }
@@ -108,7 +108,7 @@ private fun FacilityMapActions(
             IconButton(onClick = { legend = true }, modifier = Modifier.size(ActionSize)) {
                 Icon(painterResource(R.drawable.ic_outline_info_24), legendLabel)
             }
-            IconButton(onClick = state::recenter, modifier = Modifier.size(ActionSize)) {
+            IconButton(onClick = recenter, modifier = Modifier.size(ActionSize)) {
                 Icon(painterResource(R.drawable.ic_outline_my_location_24), label)
             }
         }
@@ -120,7 +120,7 @@ private fun FacilityMapActions(
 /** Keep map controls and any floating card inside the usable area, above attribution and scale. */
 @Composable
 internal fun MapControls(
-    state: FacilityMapState,
+    recenter: () -> Unit,
     offlineHeight: Int,
     recenterLabel: String,
     legendLabel: String,
@@ -132,7 +132,7 @@ internal fun MapControls(
             .padding(top = with(LocalDensity.current) { offlineHeight.toDp() }),
     ) {
         val buttons = mapActionBounds(Rect(0f, 0f, maxWidth.value, maxHeight.value))
-        FacilityMapActions(state, recenterLabel, buttons, Modifier.align(AbsoluteAlignment.TopRight), legendLabel, legend)
+        FacilityMapActions(recenter, recenterLabel, buttons, Modifier.align(AbsoluteAlignment.TopRight), legendLabel, legend)
         content(buttons)
     }
 }
@@ -166,7 +166,7 @@ internal fun <M : FacilityMarker> FacilityMap(
             originId != null -> "Recenter on $originId"
             else -> "Recenter on my location"
         }
-        MapControls(state, offlineHeight, label, legendLabel, legend) { buttons ->
+        MapControls(state::recenter, offlineHeight, label, legendLabel, legend) { buttons ->
             if (selected != null && anchor != Offset.Unspecified) key(selected.id) {
                 Box(Modifier.clearOfMarker(anchor, buttons) { cardBounds = it }.verticalScroll(rememberScrollState())) {
                     popup(selected)

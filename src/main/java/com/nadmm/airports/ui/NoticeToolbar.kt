@@ -17,7 +17,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.nadmm.airports.notams
+package com.nadmm.airports.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,18 +48,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import java.time.Instant
-import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NotamToolbar(
-    title: String, name: String?, onBack: () -> Unit,
-    equipment: String? = null, age: String? = null, lifted: Boolean = false,
+internal fun NoticeToolbar(
+    title: String, subtitle: String?, navigate: () -> Unit, drawer: Boolean = false,
+    detail: String? = null, age: String? = null, lifted: Boolean = false,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -68,7 +69,7 @@ internal fun NotamToolbar(
         BoxWithConstraints(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
-            // Leave space for Back, the toolbar actions and their margins. Use the full width
+            // Leave space for navigation, the toolbar actions and their margins. Use the full width
             // for the subtitle on narrow screens or with enlarged text.
             val narrow = maxWidth - 160.dp < 166.dp * LocalDensity.current.fontScale
             Column {
@@ -79,18 +80,22 @@ internal fun NotamToolbar(
                             style = if (narrow) MaterialTheme.typography.titleMedium else LocalTextStyle.current,
                         )
                     },
-                    subtitle = { if (!narrow) NotamSubtitle(name, equipment, age) },
+                    subtitle = { if (!narrow) NoticeSubtitle(subtitle, detail, age) },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
+                        IconButton(onClick = navigate) {
+                            if (drawer) {
+                                Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
+                            } else {
+                                Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
                     actions = actions,
                 )
-                if (narrow && (!name.isNullOrBlank() || !equipment.isNullOrBlank() || age != null)) {
+                if (narrow && (!subtitle.isNullOrBlank() || !detail.isNullOrBlank() || age != null)) {
                     ProvideTextStyle(MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant)) {
-                        NotamSubtitle(name, equipment, age, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+                        NoticeSubtitle(subtitle, detail, age, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
                     }
                 }
             }
@@ -99,15 +104,15 @@ internal fun NotamToolbar(
 }
 
 @Composable
-private fun NotamSubtitle(name: String?, equipment: String?, age: String?, modifier: Modifier = Modifier) {
-    // Reserve the type and freshness before shortening the name.
+private fun NoticeSubtitle(name: String?, detail: String?, age: String?, modifier: Modifier = Modifier) {
+    // Keep the type and data age visible when a long facility name needs shortening.
     Row(modifier.semantics(mergeDescendants = true) {}) {
         if (!name.isNullOrBlank()) {
             Text(name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (!equipment.isNullOrBlank()) Text(equipment, Modifier.padding(start = 4.dp))
+        if (!detail.isNullOrBlank()) Text(detail, Modifier.padding(start = 4.dp))
         if (age != null) {
-            val separator = if (name.isNullOrBlank() && equipment.isNullOrBlank()) "" else NotamDisplay.SEPARATOR
+            val separator = if (name.isNullOrBlank() && detail.isNullOrBlank()) "" else " · "
             Text(separator + age)
         }
     }
@@ -115,9 +120,7 @@ private fun NotamSubtitle(name: String?, equipment: String?, age: String?, modif
 
 /** A preview is a fixed instant. Keep its date and time visible even when the filters have scrolled away. */
 @Composable
-internal fun NotamPreviewIndicator(
-    preview: Instant, zone: ZoneId?, live: Instant, onNow: (() -> Unit)? = null,
-) {
+internal fun NoticePreviewIndicator(label: String, onNow: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.surfaceContainerHigh) {
         Row(
@@ -128,8 +131,9 @@ internal fun NotamPreviewIndicator(
         ) {
             Icon(painterResource(R.drawable.ic_outline_access_time_24), null, Modifier.size(18.dp))
             Text(
-                "Preview · ${NotamDisplay.time(preview, zone, live)}",
-                Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge,
+                label,
+                Modifier.weight(1f).padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.labelLarge,
             )
             if (onNow != null) TextButton(onClick = onNow) { Text("Now") }
         }

@@ -1,0 +1,57 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.tfr
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.R
+import com.nadmm.airports.ui.map.LegendSymbol
+import com.nadmm.airports.ui.map.MapLegend
+
+@Composable
+internal fun TfrLegend(airport: String?, dismiss: () -> Unit) {
+    MapLegend("TFR map legend", dismiss) {
+        val context = LocalContext.current
+        for (status in listOf(TfrStatus.ACTIVE, TfrStatus.UPCOMING, TfrStatus.CHECK)) {
+            val color = Color(context.tfrAreaColor(status))
+            LegendSymbol(status.label) {
+                drawCircle(color.copy(alpha = 0.12f), 10.dp.toPx())
+                drawCircle(color, 10.dp.toPx(), style = Stroke(2.dp.toPx()))
+            }
+        }
+        if (airport != null) {
+            val blue = colorResource(R.color.blue_800)
+            val line = colorResource(R.color.dashed_line)
+            LegendSymbol("Reference airport · $airport") { drawCircle(blue, 6.dp.toPx()) }
+            LegendSymbol("$TFR_RADIUS_NM NM search radius") {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()))
+                drawCircle(line, 10.dp.toPx(), style = Stroke(2.dp.toPx(), pathEffect = dash))
+            }
+        }
+        Text("Small areas appear as dots. Tap an area or dot to see the restriction.")
+        Text("Swipe the card or use the arrows to browse overlapping TFRs.")
+    }
+}

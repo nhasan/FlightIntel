@@ -1,0 +1,348 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.nadmm.airports.tfr
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.notams.NotamChange
+import com.nadmm.airports.settings.flightPreferences
+import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.FilterBarScroll
+import com.nadmm.airports.ui.FlightPreview
+import com.nadmm.airports.ui.FlightTimeChips
+import com.nadmm.airports.ui.NoticeActions
+import com.nadmm.airports.ui.NoticeRefreshBox
+import com.nadmm.airports.ui.NoticeSearchField
+import com.nadmm.airports.ui.NoticeToolbar
+import com.nadmm.airports.ui.filterBarOffset
+import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberFilterBarScroll
+import com.nadmm.airports.ui.rememberNoticeSearchFocus
+import com.nadmm.airports.ui.revealFraction
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
+
+/** Both entry points share the filters, search results and map for the selected time. */
+@Composable
+internal fun TfrListScreen(
+    activity: ActivityBase,
+    model: TfrListViewModel,
+    state: TfrListState,
+    localTime: Boolean,
+    navigate: () -> Unit,
+    open: (Tfr) -> Unit,
+) {
+    // Null closes search. An empty query leaves the field open with all results visible.
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
+    fun search(text: String?) {
+        model.mapState.pick = null
+        query = text
+    }
+    val term = query.orEmpty().trim()
+    val pager = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
+    val scroll = rememberLazyListState()
+    val focus = LocalFocusManager.current
+    LaunchedEffect(pager.currentPage) {
+        if (query != null) focus.clearFocus()
+    }
+    // Hold the map steady while typing. On the list each edit takes effect immediately.
+    var appliedTerm by remember { mutableStateOf(term) }
+    LaunchedEffect(term, pager.currentPage) {
+        if (term == appliedTerm) return@LaunchedEffect
+        if (pager.currentPage == 1 && term.isNotEmpty()) delay(300.milliseconds)
+        model.mapState.reset()
+        scroll.requestScrollToItem(0)
+        appliedTerm = term
+    }
+    (val now, val rows, val preview) = state
+    // A preview can outlast every notice. Always leave a way back to Now.
+    val showControls = !rows.isNullOrEmpty() || preview != null
+    val airport = model.airport
+    val filterState = remember(airport) {
+        if (airport == null) TfrFilterState(activity.applicationContext.flightPreferences)
+        else null
+    }
+    // The next visit has a new baseline, so change filters only live for this visit.
+    var changes by rememberSaveable { mutableStateOf(emptySet<NotamChange>()) }
+    val searched = remember(rows, appliedTerm) { rows.orEmpty().matchingText(appliedTerm) }
+    val filters = remember(searched, now, filterState?.selected, changes) {
+        TfrFilters(searched, now, filterState?.selected.orEmpty(), changes)
+    }
+    val visible = filters.visible
+    // Only resolve mapped areas when the map needs them. The subtitle and renderer share one set.
+    val mapped by remember(visible, now) { lazy { visible.mappedAt(now) } }
+    val onMap = pager.currentPage == 1
+    val hasPick = onMap && model.mapState.pick != null
+    fun dismissOrNavigate() {
+        when {
+            hasPick -> model.mapState.pick = null
+            query != null -> search(null)
+            else -> navigate()
+        }
+    }
+    BackHandler(enabled = hasPick || query != null, onBack = ::dismissOrNavigate)
+
+    fun selectTime(selection: FlightPreview?) {
+        model.selectTime(selection)
+        scroll.requestScrollToItem(0)
+    }
+    fun resetResults() {
+        model.mapState.reset()
+        scroll.requestScrollToItem(0)
+    }
+    val range = "within $TFR_RADIUS_NM NM"
+    val emptyMessage = when {
+        rows.isNullOrEmpty() && state.failed -> "No matching TFRs in the saved data"
+        !rows.isNullOrEmpty() -> when {
+            appliedTerm.isEmpty() -> "No TFRs match the filters"
+            searched.isEmpty() -> "No TFRs match your search"
+            else -> "No TFRs match your search and filters"
+        }
+        preview != null -> "No matching TFRs in this preview. New notices may be published later."
+        airport != null -> "No TFRs $range of $airport"
+        else -> "No TFRs found"
+    }
+    Surface {
+        Column(Modifier.fillMaxSize()) {
+            TfrListHeader(
+                activity, state, airport, query,
+                subtitle = state.subtitle(airport != null, visible.size, if (onMap) mapped.size else null),
+                lifted = !onMap && scroll.canScrollBackward,
+                navigate = if (airport == null) navigate else ::dismissOrNavigate,
+                search = ::search, refresh = model::refresh, now = { selectTime(null) },
+            )
+
+            TfrPages(pager, scroll, showControls, controls = {
+                val zone = if (localTime) ZoneId.systemDefault() else null
+                FlightTimeChips(preview, zone, layout = { chips ->
+                    TfrFilterBar(
+                        filters, nationwide = filterState != null, hasChanges = state.hasChanges,
+                        choose = { field, value ->
+                            filterState?.choose(field, value)
+                            resetResults()
+                        },
+                        onChanges = {
+                            changes = it
+                            resetResults()
+                        },
+                        timeChips = chips,
+                    )
+                }, select = ::selectTime)
+            }) { page, inset, filterScroll, indicator ->
+                when {
+                    rows == null -> Box(
+                        Modifier.fillMaxSize(), contentAlignment = Alignment.Center,
+                    ) {
+                        if (state.loading) CircularProgressIndicator()
+                        else TfrMessage("No saved TFRs are available.", "Try again", model::refresh)
+                    }
+                    page == 1 -> Box(
+                        Modifier.fillMaxSize().padding(top = inset), contentAlignment = Alignment.Center,
+                    ) {
+                        when {
+                            visible.isEmpty() -> Text(
+                                emptyMessage, Modifier.windowInsetsPadding(fragmentInsets).padding(16.dp),
+                            )
+                            mapped.isEmpty() -> TfrMessage("No TFRs with mapped areas", "View list") {
+                                scope.launch { pager.animateScrollToPage(0) }
+                            }
+                            else -> TfrMap(activity, mapped, airport, model.location, model.mapState, now, open)
+                        }
+                        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                    }
+                    else -> NoticeRefreshBox(
+                        scroll, state.loading, model::refresh,
+                        Modifier.windowInsetsPadding(fragmentInsets), indicator,
+                    ) {
+                        LazyColumn(
+                            state = scroll,
+                            modifier = Modifier.fillMaxSize().nestedScroll(filterScroll),
+                            contentPadding = PaddingValues(8.dp, inset + 8.dp, 8.dp, 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (visible.isEmpty()) item {
+                                Text(emptyMessage, Modifier.padding(16.dp))
+                            }
+                            items(visible) { row -> TfrCard(activity, row, now) { open(row.tfr) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TfrListHeader(
+    activity: ActivityBase, state: TfrListState, airport: String?, query: String?,
+    subtitle: String, lifted: Boolean, navigate: () -> Unit,
+    search: (String?) -> Unit, refresh: () -> Unit, now: () -> Unit,
+) {
+    val requester = rememberNoticeSearchFocus(query != null)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // On a landscape phone a separate search row would leave little room for a map card.
+        val compact = maxWidth >= 600.dp && maxHeight < 540.dp
+        val searchWidth = minOf(maxWidth * 0.4f, 400.dp)
+        val field = @Composable {
+            if (query != null) NoticeSearchField("Search TFRs", query, requester, search) { search(null) }
+        }
+        Column {
+            NoticeToolbar(
+                title = airport?.let { "TFRs near $it" } ?: "TFRs",
+                subtitle = subtitle,
+                age = state.age(if (state.preview == null) state.now else liveTimeMillis()),
+                lifted = lifted, drawer = airport == null, navigate = navigate,
+            ) {
+                if (compact && query != null) Box(Modifier.width(searchWidth)) { field() }
+                NoticeActions(
+                    searchOpen = query != null,
+                    toggleSearch = { search(if (query == null) "" else null) },
+                    refreshEnabled = !state.loading,
+                    refresh = refresh,
+                )
+            }
+            if (!compact) field()
+            if (compact && state.preview != null && state.cachedAt != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { TfrPreviewBanner(activity, state.now, now) }
+                    Box(Modifier.weight(1f)) { TfrCacheWarning(activity, state.cachedAt) }
+                }
+            } else {
+                if (state.preview != null) TfrPreviewBanner(activity, state.now, now)
+                state.cachedAt?.let { TfrCacheWarning(activity, it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TfrMessage(message: String, action: String, onClick: () -> Unit) {
+    Column(
+        Modifier.windowInsetsPadding(fragmentInsets).verticalScroll(rememberScrollState()).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(message)
+        Button(onClick = onClick) { Text(action) }
+    }
+}
+
+@Composable
+private fun TfrPages(
+    pager: PagerState,
+    scroll: LazyListState,
+    showControls: Boolean,
+    controls: @Composable () -> Unit,
+    content: @Composable (page: Int, inset: Dp, filterScroll: FilterBarScroll, indicator: Modifier) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val filterScroll = rememberFilterBarScroll(scroll)
+    var filterHeight by remember { mutableIntStateOf(0) }
+    val height = if (showControls) filterHeight else 0
+    val inset = with(LocalDensity.current) { height.toDp() }
+    val reveal by filterScroll.revealFraction(keepVisible = pager.currentPage == 1)
+    // The list scrolls through its top padding. Move the controls together over
+    // that space so neither a reversal nor a tab change resizes the list.
+    fun offset() = scroll.filterBarOffset(height.toFloat(), reveal)
+
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        Column {
+            PrimaryTabRow(
+                selectedTabIndex = pager.currentPage,
+                modifier = Modifier.windowInsetsPadding(fragmentSideInsets)
+                    .zIndex(1f).graphicsLayer { translationY = height + offset() },
+            ) {
+                listOf("List", "Map").forEachIndexed { index, title ->
+                    Tab(
+                        selected = pager.currentPage == index,
+                        onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                        text = { Text(title) },
+                    )
+                }
+            }
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                // Keep horizontal gestures on Map available for panning and paging through overlaps.
+                userScrollEnabled = pager.settledPage == 0,
+            ) { page ->
+                content(page, inset, filterScroll, Modifier.graphicsLayer { translationY = height + offset() })
+            }
+        }
+        if (showControls) {
+            Surface(
+                modifier = Modifier.windowInsetsPadding(fragmentSideInsets).onSizeChanged { filterHeight = it.height }
+                    .graphicsLayer { translationY = offset() },
+                content = controls,
+            )
+        }
+    }
+}

@@ -20,7 +20,6 @@ package com.nadmm.airports.tfr
 
 import android.location.Location
 import android.widget.FrameLayout
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -33,8 +32,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -57,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
@@ -68,7 +66,7 @@ import androidx.lifecycle.compose.rememberLifecycleOwner
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
-import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.map.MapControls
 import com.nadmm.airports.utils.OsmMaps
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
@@ -88,61 +86,96 @@ internal class TfrMapState {
     var fitRequest by mutableIntStateOf(0)
         private set
 
-    fun reset() {
+    fun reset(forceFit: Boolean = false) {
         // A new search can return exactly the same rows after the user panned away.
-        if (camera != null) fitRequest++
+        if (forceFit || camera != null) fitRequest++
         camera = null
         pick = null
     }
 }
 
+/** Count each notice once and use only areas relevant to this search and preview. */
+internal fun List<TfrRow>.mappedAt(now: Long) = filter { row ->
+    row.shapes.any { row.tfr.schedules(it).timingAt(now).status != TfrStatus.EXPIRED }
+}
+
 @Composable
 internal fun TfrMap(
     activity: ActivityBase,
-    rows: List<TfrRow>,
+    mapped: List<TfrRow>,
     airport: String?,
     location: Location?,
     state: TfrMapState,
     now: Long,
     open: (Tfr) -> Unit,
 ) {
-    val mapped = remember(rows, now) {
-        rows.filter { row ->
-            row.shapes.any { row.tfr.schedules(it).timingAt(now).status != TfrStatus.EXPIRED }
-        }
-    }
+    var offlineHeight by remember { mutableIntStateOf(0) }
     val pick = state.pick
     LaunchedEffect(mapped, pick, now) {
         if (pick != null && pick.matches.any { it.row !in mapped || it.timingAt(now).status == TfrStatus.EXPIRED }) {
             state.pick = null
         }
     }
-    if (mapped.isEmpty()) {
-        Text("No TFRs with mapped areas", Modifier.windowInsetsPadding(fragmentInsets).padding(16.dp))
-        return
-    }
-    BackHandler(enabled = pick != null) { state.pick = null }
     Box(Modifier.fillMaxSize()) {
-        key(mapped, state.fitRequest) {
-            TfrMapView(activity, Modifier.fillMaxSize(), update = {
-                updateOverview(pick?.current, now)
+        key(mapped) {
+            TfrMapView(activity, Modifier.fillMaxSize(), onOfflineHeight = { offlineHeight = it }, update = {
+                updateOverview(state, pick?.current, now)
             }) {
-                drawOverview(mapped, airport, location?.let(::GeoPoint), state, now)
+                drawOverview(mapped, airport, location?.let(::GeoPoint), state)
             }
         }
-        AnimatedContent(
-            targetState = pick,
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets),
-            transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) },
-            label = "TFR selection",
-        ) { selected ->
-            if (selected != null) TfrPopup(activity, selected, now, open)
+        MapControls(
+            recenter = { state.reset(forceFit = true) },
+            offlineHeight = offlineHeight,
+            recenterLabel = if (airport == null) "Fit matching TFRs" else "Fit TFRs near $airport",
+            legendLabel = "TFR map legend",
+            legend = { TfrLegend(airport, it) },
+        ) { buttons ->
+            AnimatedContent(
+                targetState = pick,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) },
+                label = "TFR selection",
+            ) { selected ->
+                if (selected != null) TfrPopup(activity, selected, buttons, now, open)
+            }
         }
     }
 }
 
+/** Available card space in dp inside the same safe map area as the controls and tap fractions. */
+internal fun tfrPopupBounds(width: Float, height: Float, buttons: Rect, tapX: Float, tapY: Float): Rect {
+    val gap = 8f
+    val bottom = (height - 38f).coerceAtLeast(gap) // Scale and attribution
+    val beside = buttons.left - gap
+    val y = height * tapY
+    if (width > height && width >= 500f) {
+        // On a short map put the card on the opposite side, clear of the buttons.
+        val right = tapX < 0.5f
+        val end = if (right) beside else width / 2 - gap
+        val start = if (right) maxOf(width / 2 + gap, end - 480f) else gap
+        return Rect(start, gap, minOf(end, start + 480f), bottom)
+    }
+
+    fun space(left: Float, right: Float, limit: Float): Rect {
+        val above = minOf(y - 16f, limit)
+        val below = maxOf(y + 16f, gap)
+        return if (above - gap >= limit - below) Rect(left, gap, right, maxOf(above, gap))
+        else Rect(left, below, right, limit)
+    }
+    val left = maxOf(gap, (width - 480f) / 2)
+    val right = maxOf(left, width - left)
+    if (right <= beside) return space(left, right, bottom)
+    // Prefer a full-width card above the controls. When that leaves too little height,
+    // trade a column of space on the right for more readable, scrollable content.
+    val stacked = space(left, right, buttons.top - gap)
+    if (stacked.height >= 180f || beside <= left) return stacked
+    val narrow = space(left, beside, bottom)
+    return if (narrow.height > stacked.height) narrow else stacked
+}
+
 @Composable
-private fun TfrPopup(activity: ActivityBase, pick: TfrPick, now: Long, open: (Tfr) -> Unit) {
+private fun TfrPopup(activity: ActivityBase, pick: TfrPick, buttons: Rect, now: Long, open: (Tfr) -> Unit) {
     val pager = rememberPagerState(initialPage = pick.page) { pick.matches.size }
     LaunchedEffect(pager.currentPage) { pick.page = pager.currentPage }
     Surface(
@@ -150,26 +183,18 @@ private fun TfrPopup(activity: ActivityBase, pick: TfrPick, now: Long, open: (Tf
             .layout { measurable, constraints ->
                 val height = constraints.maxHeight
                 val width = constraints.maxWidth
-                val gap = 12.dp.roundToPx()
-                val wide = width > height && width >= 640.dp.roundToPx()
-                val bottom = height - 36.dp.roundToPx() // leave scale and attribution visible
+                val room = tfrPopupBounds(width / density, height / density, buttons, pick.tapX, pick.tapY)
                 val card = measurable.measure(constraints.copy(
                     minWidth = 0, minHeight = 0,
-                    maxWidth = ((if (wide) width / 2 else width) - 2 * gap).coerceAtLeast(0),
-                    maxHeight = (bottom - gap).coerceAtLeast(0),
+                    maxWidth = room.width.dp.roundToPx(), maxHeight = room.height.dp.roundToPx(),
                 ))
-                val bottomY = bottom - card.height
-                val coverTap = pick.tapY * height + gap > bottomY
                 layout(width, height) {
-                    if (wide) {
-                        val x = if (pick.tapX < 0.5f) width - gap - card.width else gap
-                        card.place(x, bottomY)
-                    } else {
-                        card.place((width - card.width) / 2, if (coverTap) gap else bottomY)
-                    }
+                    val y = if (room.bottom < pick.tapY * height / density) room.top.dp.roundToPx()
+                        else room.bottom.dp.roundToPx() - card.height
+                    card.place(room.left.dp.roundToPx(), y)
                 }
             }
-            .widthIn(max = 480.dp).fillMaxWidth(),
+            .fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = OsmMaps.POPUP_BACKGROUND_ALPHA),
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -234,6 +259,7 @@ private class MapContainer(activity: ActivityBase) : FrameLayout(activity) {
 internal fun TfrMapView(
     activity: ActivityBase,
     modifier: Modifier,
+    onOfflineHeight: ((Int) -> Unit)? = null,
     update: TfrMapRenderer.() -> Unit = {},
     setup: TfrMapRenderer.() -> Unit,
 ) {
@@ -247,6 +273,9 @@ internal fun TfrMapView(
                 OsmMaps.setUp(map)
                 renderer.setup()
                 OsmMaps.showWhenOffline(map, owner)
+                if (onOfflineHeight != null) {
+                    map.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ -> onOfflineHeight(top) }
+                }
                 owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
                     override fun onResume(owner: LifecycleOwner) = map.onResume()
                     override fun onPause(owner: LifecycleOwner) = map.onPause()

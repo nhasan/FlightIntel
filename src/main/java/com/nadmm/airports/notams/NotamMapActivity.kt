@@ -59,15 +59,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.NoticePreviewIndicator
+import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapCamera
 import com.nadmm.airports.ui.map.MapControls
 import com.nadmm.airports.utils.OsmMaps
-import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.osmdroid.util.GeoPoint
+import java.time.Instant
 
 class NotamMapActivity : ActivityBase() {
     private var localTime by mutableStateOf(false)
@@ -117,16 +119,16 @@ private fun NotamMapScreen(
     val showNotice = { notice = true }
     Surface {
         Column(Modifier.fillMaxSize()) {
-            NotamToolbar(
+            NoticeToolbar(
                 title = "NOTAM ${item.number}",
-                name = item.otherLocation ?: listOf(target.location, target.label)
+                subtitle = item.otherLocation ?: listOf(target.location, target.label)
                     .filter(String::isNotBlank).joinToString(NotamDisplay.SEPARATOR),
                 age = request.savedAt?.let { NotamDisplay.subtitle("Saved", it, live) },
-                onBack = back,
+                navigate = back,
             ) {
                 TextButton(onClick = showNotice) { Text("View notice") }
             }
-            request.preview?.let { NotamPreviewIndicator(it, zone, live) }
+            request.preview?.let { NoticePreviewIndicator(NotamDisplay.previewLabel(it, zone, live)) }
             NotamMap(item, target, lookup, showNotice)
         }
     }
@@ -138,7 +140,7 @@ private fun NotamMapScreen(
             ),
         ) {
             Column(Modifier.fillMaxWidth().consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-                request.preview?.let { NotamPreviewIndicator(it, zone, live) }
+                request.preview?.let { NoticePreviewIndicator(NotamDisplay.previewLabel(it, zone, live)) }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
                     NotamContent(item, request.change, target.location, zone, request.preview ?: live)
                 }
@@ -182,6 +184,6 @@ private fun NotamMap(
             onRelease = NotamMapView::release,
             update = { it.show(map.fitRequest, resolved, named) },
         )
-        MapControls(map, offlineHeight, "Recenter on NOTAM", "NOTAM map legend", { NotamLegend(it) })
+        MapControls(map::recenter, offlineHeight, "Recenter on NOTAM", "NOTAM map legend", { NotamLegend(it) })
     }
 }

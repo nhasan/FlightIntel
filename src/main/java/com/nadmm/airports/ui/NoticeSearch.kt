@@ -19,57 +19,43 @@
 
 package com.nadmm.airports.ui
 
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.core.view.MenuProvider
-import androidx.fragment.app.Fragment
-import androidx.lifecycle.Lifecycle
 import com.nadmm.airports.R
 
 /** Keep Search and Refresh in the same order on the TFR and NOTAM screens. */
-internal fun Fragment.addNoticeMenu(toggleSearch: () -> Unit, refresh: () -> Unit) {
-    requireActivity().addMenuProvider(object : MenuProvider {
-        override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-            menuInflater.inflate(R.menu.notice_menu, menu)
-        }
-
-        override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-            when (menuItem.itemId) {
-                R.id.menu_notice_search -> toggleSearch()
-                R.id.menu_notice_refresh -> refresh()
-                else -> return false
-            }
-            return true
-        }
-    }, viewLifecycleOwner, Lifecycle.State.RESUMED)
-}
-
-/** Compose counterpart to the TFR menu, using the same actions and order. */
 @Composable
 internal fun NoticeActions(
     searchOpen: Boolean, toggleSearch: () -> Unit, refreshEnabled: Boolean, refresh: () -> Unit,
@@ -85,14 +71,27 @@ internal fun NoticeActions(
     }
 }
 
+/** Keep focus independent of where a responsive toolbar places its search field. */
+@Composable
+internal fun rememberNoticeSearchFocus(open: Boolean): FocusRequester {
+    val requester = remember { FocusRequester() }
+    // Open the keyboard only after a tap on Search, never when restoring a query.
+    var wasOpen by remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        if (open && !wasOpen) requester.requestFocus()
+        wasOpen = open
+    }
+    return requester
+}
+
 @Composable
 internal fun NoticeSearchField(
     label: String,
     query: String,
+    requester: FocusRequester,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
 ) {
-    val requester = remember { FocusRequester() }
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -108,12 +107,29 @@ internal fun NoticeSearchField(
         },
         singleLine = true,
     )
-    // Request the keyboard on opening, never when restoring results after rotation or a map visit.
-    var opening by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(requester) {
-        if (opening) {
-            opening = false
-            requester.requestFocus()
-        }
-    }
+}
+
+/** A swipe back up the list must not turn into a refresh when it reaches the top. */
+@Composable
+internal fun NoticeRefreshBox(
+    list: LazyListState, refreshing: Boolean, onRefresh: () -> Unit,
+    modifier: Modifier = Modifier, indicatorModifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit,
+) {
+    var pullFromTop by remember(list) { mutableStateOf(true) }
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = refreshing, onRefresh = onRefresh, enabled = pullFromTop, state = state,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                modifier = indicatorModifier.align(Alignment.TopCenter), isRefreshing = refreshing, state = state,
+            )
+        },
+        modifier = modifier.fillMaxSize().pointerInput(list) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                pullFromTop = !list.canScrollBackward
+            }
+        },
+        content = content,
+    )
 }

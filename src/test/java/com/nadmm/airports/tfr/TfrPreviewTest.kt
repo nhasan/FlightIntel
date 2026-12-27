@@ -72,6 +72,53 @@ class TfrPreviewTest {
         assertEquals(TfrStatus.ACTIVE, requireNotNull(refreshed.rows).single().timingAt(refreshed.now).status)
     }
 
+    @Test fun toolbarCountsMatchingNoticesAndSeparatesUnmappedAndExpiredAreas() {
+        val multi = Tfr().apply { shapes.addAll(listOf(area(0, 2), area(2, 6))) }
+        val noOutline = Tfr().apply {
+            activeTime = at(0)
+            expireTime = at(6)
+        }
+        val firstOnly = Tfr().apply { shapes += area(0, 1) }
+        val data = TfrListData(TfrResults(listOf(multi, noOutline, firstOnly)))
+        val live = TfrListState(data, null, at(0))
+        val rows = requireNotNull(live.rows)
+        val mapped = rows.mappedAt(live.now)
+        assertEquals(listOf(multi, firstOnly), mapped.map { it.tfr })
+        assertEquals("3 TFRs", live.subtitle(false, rows.size, null))
+        assertEquals("2 of 3 TFRs", live.subtitle(false, 2, null))
+        assertEquals("2 of 3 mapped", live.subtitle(false, rows.size, mapped.size))
+        assertEquals("0 of 1 mapped", live.subtitle(false, 1, 0))
+        assertEquals("1 of 3 within 50 NM", live.subtitle(true, 1, null))
+        assertEquals("3 within 50 NM", live.subtitle(true, 3, 3))
+        assertEquals(listOf(multi), rows.mappedAt(at(2)).map { it.tfr })
+        assertTrue(rows.mappedAt(at(6)).isEmpty())
+    }
+
+    @Test fun toolbarUsesLiveFeedAgeEvenWhilePreviewingAndRetryingSavedData() {
+        val saved = TfrListData(TfrResults(emptyList()), loading = true, failed = true, updatedAt = at(0))
+        val preview = TfrListState(saved, FlightPreview.after(6, start), at(1))
+        assertEquals("just now", preview.age(at(0)))
+        assertEquals("3 min ago", preview.age(at(0) + 180_000))
+        assertEquals("1 h ago", preview.age(at(1)))
+        assertEquals(at(6), preview.now)
+        assertEquals("Saved data only", preview.subtitle(false, 0, null))
+        val success = TfrListState(saved.copy(loading = false, failed = false), null, at(1))
+        assertEquals("0 TFRs", success.subtitle(false, 0, null))
+        assertEquals("1 h ago", success.age(at(1)))
+        assertNull(success.cachedAt)
+    }
+
+    @Test fun toolbarDistinguishesAnEmptyResultFromNoFeed() {
+        val loading = TfrListState(TfrListData(loading = true), null, at(0))
+        val failed = TfrListState(TfrListData(failed = true), null, at(0))
+        assertEquals("Loading…", loading.subtitle(false, 0, null))
+        assertEquals("Couldn't load TFRs", failed.subtitle(false, 0, null))
+        assertNull(failed.age(at(1)))
+        val tfr = Tfr().apply { shapes += area(0, 2) }
+        val single = TfrListState(TfrListData(TfrResults(listOf(tfr))), null, at(0))
+        assertEquals("1 TFR", single.subtitle(false, 1, 1))
+    }
+
     @Test fun bannerUsesTheSelectedInstantsDateAndDaylightOffset() {
         val zone = ZoneId.of("America/New_York")
         assertEquals("Preview · Dec 21, 2026 00:00 UTC", previewLabel(at(6), ZoneId.of("UTC")))

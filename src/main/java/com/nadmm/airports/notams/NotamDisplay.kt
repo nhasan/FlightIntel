@@ -503,6 +503,9 @@ object NotamDisplay {
         return format.format(time)
     }
 
+    fun previewLabel(at: Instant, zone: ZoneId?, live: Instant): String =
+        "Preview · ${time(at, zone, live)}"
+
     /** The NOTAM as text to copy or share, its times in UTC or [zone] */
     fun asText(item: NotamItem, location: String, zone: ZoneId?, now: Instant): String = buildString {
         append(item.otherLocation ?: location).append(' ').append(item.number)
