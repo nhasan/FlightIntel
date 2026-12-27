@@ -28,9 +28,4 @@ class WxMainActivity : ActivityBase() {
         setContentView(R.layout.activity_facility_lists)
         addFragment(NearbyWxFragment::class.java, null)
     }
-
-    override fun onResume() {
-        super.onResume()
-        notificationPermission.askOnce()
-    }
 }

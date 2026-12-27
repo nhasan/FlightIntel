@@ -66,10 +66,11 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ) = drawerView(DrawerDestination.OBSTACLES, isLocationUpdateEnabled) { navigate ->
         val nearby by model.nearby.collectAsStateWithLifecycle()
-        val message by model.message.collectAsStateWithLifecycle()
         val position by model.position.collectAsStateWithLifecycle()
         ObstaclesScreen(
-            nearby, message, position, placeName, model.map, filters, model.order,
+            nearby, position, placeName, model.map, filters, model.order,
+            location = devicePermissions?.location,
+            onLocationAction = ::handleLocationAction,
             drawer = isLocationUpdateEnabled,
             navigate = navigate,
             onFilters = {
@@ -83,25 +84,36 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
                 update()
             },
             onViewport = {
-                model.viewport = it
-                update()
+                if (lastLocation != null) {
+                    model.viewport = it
+                    update()
+                }
             },
         )
     }
 
     override fun onDestroyView() {
+        cancelQueries()
+        super.onDestroyView()
+    }
+
+    private fun cancelQueries() {
+        loading?.cancel()
+        publishing?.cancel()
         loading = null
         loadingBox = null
         publishing = null
         area = null
-        super.onDestroyView()
     }
 
     override fun startLocationTask() = update()
 
     override fun onLocationUpdate(location: Location) = model.setPosition(location)
 
-    override fun showLocationMessage(message: String) = model.publishMessage(message)
+    override fun onLocationUnavailable() {
+        cancelQueries()
+        model.clearPosition()
+    }
 
     private fun update() {
         if (view == null) return

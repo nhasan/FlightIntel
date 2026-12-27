@@ -38,7 +38,6 @@ import com.nadmm.airports.ui.navigation.drawerView
 class NearbyAirportsFragment : LocationFragmentBase() {
     private val model: AirportsViewModel by viewModels()
     private var lastRadius by mutableIntStateOf(0)
-    private var waitingForFix = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,19 +60,15 @@ class NearbyAirportsFragment : LocationFragmentBase() {
             navigate = navigate,
             search = { startActivity(Intent(requireContext(), SearchActivity::class.java)) },
             alwaysNearby = activityBase.prefAlwaysShowNearby,
-            onSourceChanged = { nearby, hasFavorites ->
-                locationUse = when {
-                    nearby -> LocationUse.REQUIRED
-                    hasFavorites -> LocationUse.OPTIONAL
-                    else -> LocationUse.INACTIVE
-                }
-            },
+            permissions = devicePermissions,
+            onLocationAction = ::handleLocationAction,
+            onSourceChanged = ::selectLocationSource,
         )
     }
 
     override fun onLocationUpdate(location: Location) {
-        // Also refresh after a radius change or a permission grant with a stationary fix.
-        if (lastLocation != null && (waitingForFix || lastRadius != nearbyRadius)) {
+        // A radius change matters even if the device has not moved.
+        if (lastLocation != null && lastRadius != nearbyRadius) {
             load(location)
         }
     }
@@ -83,16 +78,14 @@ class NearbyAirportsFragment : LocationFragmentBase() {
     }
 
     private fun load(location: Location) {
-        waitingForFix = false
         lastRadius = nearbyRadius
         if (isLocationUpdateEnabled) model.setFavoriteLocation(location)
         model.loadNearby(location, nearbyRadius, arguments?.getString(Airports.SITE_NUMBER))
     }
 
-    override fun showLocationMessage(message: String) {
-        waitingForFix = true
+    override fun onLocationUnavailable() {
         model.setFavoriteLocation(null)
-        model.nearby.reset(message)
+        model.nearby.reset()
     }
 }
 

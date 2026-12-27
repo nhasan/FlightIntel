@@ -66,10 +66,36 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
   controls in `rememberSaveable` where appropriate and key per-card state by
   stable item ID. Keep business logic testable outside Compose.
+
+## Location and notification permissions
+
+- Keep the inline Material 3 location states in `permissions/` on both
+  tabs of Nearby Airports, Nearby Weather and device-relative Obstacles.
+  Request approximate and precise access together only after a tap.
+  Accept either grant. Offer **Allow location** after a retryable denial,
+  **Open settings** when blocked and **Turn on location** when the device
+  setting is off. Offer **Review settings** if additional location settings
+  need attention. Keep Search and Favorites usable without location.
+- Check existing access silently for nonempty Favorites. Skip device
+  requests for an empty Favorites list or a fixed airport or station.
+  Recheck access, device settings and GPS preference on return. Ignore
+  results from an earlier session. Preserve the 500 m query threshold
+  for Airports and Weather and 50 m for Obstacles.
+- Offer **Retry** after 15 seconds without a usable position and keep
+  listening while resumed. Use time since boot and reject invalid,
+  out-of-order and expired fixes (one minute or older). Clear stale
+  nearby rows, map position and selection. Omit distances and courses on
+  Favorites until a fresh fix arrives. Keep saved facilities, filters and
+  sort choices.
+- Offer notifications once on Android 13 and later on a loaded Airports
+  or Weather home screen. Wait for Nearby to have a position. After a
+  location request or a trip to system settings, defer to a later home
+  visit, including across rotation. **Continue** opens the Android
+  request. **Not now**, Back and tapping outside count as skipping.
 - Subscribe to the Firebase `all` topic on launch. Add `test` for the `TEST`
   home airport. Android notification settings control display. Keep the
-  one-time permission prompt on Android 13 and later. Skipping or denying it
-  leaves subscriptions unchanged. Keep the app messages switch out of Settings.
+  existing subscriptions when the prompt is skipped or denied. Keep
+  the app messages switch out of Settings.
 
 ## Navigation drawer
 

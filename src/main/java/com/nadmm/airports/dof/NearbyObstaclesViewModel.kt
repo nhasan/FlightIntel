@@ -54,8 +54,6 @@ internal class NearbyObstacles(
 internal class NearbyObstaclesViewModel : ViewModel() {
     private val _nearby = MutableStateFlow<NearbyObstacles?>(null)
     val nearby = _nearby.asStateFlow()
-    private val _message = MutableStateFlow<String?>(null)
-    val message = _message.asStateFlow()
     private val _position = MutableStateFlow<Location?>(null)
     val position = _position.asStateFlow()
 
@@ -64,15 +62,19 @@ internal class NearbyObstaclesViewModel : ViewModel() {
     var viewport: BoundingBox? = null
 
     fun publish(nearby: NearbyObstacles) {
-        _message.value = null
         _nearby.value = nearby
         map.selected?.let { old ->
             map.selected = nearby.obstacles.firstOrNull { it.id == old.id }
         }
     }
 
-    fun publishMessage(message: String) {
-        _message.value = message
+    fun clearPosition() {
+        _position.value = null
+        _nearby.value = null
+        viewport = null
+        map.center = null
+        map.zoom = 0.0
+        map.recenter()
     }
 
     fun setPosition(location: Location) {

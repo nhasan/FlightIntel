@@ -81,7 +81,10 @@ internal class AirportPage(
         AirportPageState(
             loaded.rows?.let { AirportResults(it, selection) }, loaded.message, loaded.request, loaded.origin,
         )
-    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), AirportPageState())
+    }.flowOn(Dispatchers.Default).stateIn(
+        // A hidden page may have lost its position while it had no subscribers.
+        scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), AirportPageState(),
+    )
 
     // List results are calculated in the background. Consecutive taps must use the latest selection.
     fun toggle(filter: AirportFilter) = options.update { it.toggle(filter) }
@@ -94,9 +97,10 @@ internal class AirportPage(
         return true
     }
 
-    fun reset(message: String? = null) {
+    fun reset() {
         job?.cancel()
-        data.value = Data(message = message)
+        data.value = Data()
+        map.recenter()
     }
 
     fun load(

@@ -83,16 +83,23 @@ internal class WeatherPage(
             results = data.stations?.let { WeatherResults(it, weather, selection) },
             origin = data.origin, message = data.message, retry = data.retry, refreshing = busy, cacheOnly = savedOnly,
         )
-    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), WeatherPageState())
+    }.flowOn(Dispatchers.Default).stateIn(
+        // A hidden page may have lost its position while it had no subscribers.
+        scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), WeatherPageState(),
+    )
 
     fun select(value: WeatherOrder) {
         order.value = value
     }
 
-    fun message(text: String) {
+    fun reset() {
         stationsJob?.cancel()
+        reportJob?.cancel()
         readStations = null
-        query.value = StationQuery(message = text)
+        requested = emptyList()
+        refreshing.value = false
+        query.value = StationQuery()
+        map.recenter()
     }
 
     fun load(origin: MapOrigin? = null, read: () -> List<WeatherStation>?) {
@@ -188,8 +195,8 @@ internal class WeatherViewModel(application: Application) : AndroidViewModel(app
         }
     }
 
-    fun locationUnavailable(message: String) {
+    fun locationUnavailable() {
         favoriteLocation.value = null
-        nearby.message(message)
+        nearby.reset()
     }
 }
