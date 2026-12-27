@@ -21,7 +21,6 @@ package com.nadmm.airports.dof
 import android.os.Bundle
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
-import com.nadmm.airports.data.DatabaseManager.LocationColumns
 
 /**
  * Obstacles near the device's location, or a location passed in, on a map and
@@ -33,12 +32,6 @@ class NearbyObstaclesActivity : ActivityBase() {
         setContentView(R.layout.activity_facility_lists)
         addFragment(NearbyObstaclesFragment::class.java, intent.extras)
     }
-
-    // Opened for a location, such as from an airport's details, it is a
-    // detail screen with a back arrow rather than the drawer's Obstacles screen
-    override val selfNavDrawerItem: Int
-        get() = if (intent.hasExtra(LocationColumns.LOCATION)) NAVDRAWER_ITEM_INVALID
-            else R.id.navdrawer_dof
 
     companion object {
         /** A name for the location passed in, such as an airport's, used in the title and legend. */

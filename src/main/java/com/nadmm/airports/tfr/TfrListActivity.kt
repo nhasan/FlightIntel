@@ -28,12 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class TfrListActivity : ActivityBase() {
     private val model: TfrListViewModel by viewModels()
@@ -41,22 +41,17 @@ class TfrListActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val nearby = intent.hasExtra(LOCATION)
-        val content: @Composable () -> Unit = {
-            FlightIntelTheme {
-                val state by model.state.collectAsStateWithLifecycle()
-                TfrListScreen(
-                    this, model, state, localTime,
-                    navigate = if (nearby) ::finish else ::openNavDrawer,
-                    open = { open(it, state) },
-                )
-            }
+        val content: @Composable (() -> Unit) -> Unit = { navigate ->
+            val state by model.state.collectAsStateWithLifecycle()
+            TfrListScreen(
+                this, model, state, localTime, navigate = navigate,
+                open = { open(it, state) },
+            )
         }
-        if (nearby) {
-            setContent(content = content)
+        if (intent.hasExtra(LOCATION)) {
+            setContent { FlightIntelTheme { content(::finish) } }
         } else {
-            setContentView(R.layout.activity_compose_drawer)
-            findViewById<ComposeView>(R.id.compose_view).setContent(content)
+            setDrawerContent(DrawerDestination.TFRS, content = content)
         }
     }
 
@@ -71,9 +66,6 @@ class TfrListActivity : ActivityBase() {
         state.cachedAt?.let { intent.putExtra(EXTRA_CACHED_AT, it) }
         startActivity(intent)
     }
-
-    override val selfNavDrawerItem: Int
-        get() = if (intent.hasExtra(LOCATION)) NAVDRAWER_ITEM_INVALID else R.id.navdrawer_tfr
 
     companion object {
         const val EXTRA_TFR = "TFR"

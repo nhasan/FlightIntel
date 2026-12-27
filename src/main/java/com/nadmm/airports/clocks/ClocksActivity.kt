@@ -21,12 +21,11 @@ package com.nadmm.airports.clocks
 
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import androidx.activity.viewModels
-import androidx.compose.ui.platform.ComposeView
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
-import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.openDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class ClocksActivity : ActivityBase() {
     private val model: ClocksViewModel by viewModels()
@@ -37,12 +36,9 @@ class ClocksActivity : ActivityBase() {
             // Reveal restored timers immediately when their first frame is ready.
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
-        setContentView(R.layout.activity_compose_drawer)
-        findViewById<ComposeView>(R.id.compose_view).setContent {
-            FlightIntelTheme {
-                ClocksScreen(model, openDrawer = ::openNavDrawer) { destination ->
-                    if (destination == View.NO_ID) finish() else goToNavDrawerItem(destination)
-                }
+        setDrawerContent(DrawerDestination.CLOCKS, confirmExit = model::confirmExit) { openDrawer ->
+            ClocksScreen(model, openDrawer = openDrawer) { destination ->
+                if (destination == null) finish() else openDestination(destination)
             }
         }
     }
@@ -52,8 +48,5 @@ class ClocksActivity : ActivityBase() {
         model.refreshPreferences()
     }
 
-    override fun deferExit(destination: Int) = model.confirmExit(destination)
-
-    override val selfNavDrawerItem: Int
-        get() = R.id.navdrawer_clocks
+    override fun deferBack() = model.confirmExit(null)
 }

@@ -148,7 +148,10 @@
     <string name="desired_alt">Desired altitude</string>
     <string name="distance">Distance</string>
     <string name="range">Range</string>
-    <string name="drawer_open">Open Drawer</string>
+    <string name="drawer_open">Open navigation drawer</string>
+    <string name="drawer_close">Close navigation drawer</string>
+    <string name="drawer_flight_info">Flight information</string>
+    <string name="drawer_pilot_tools">Pilot tools</string>
     <string name="airports">Airports</string>
     <string name="title_navdrawer_afd">Airports</string>
     <string name="title_navdrawer_wx">Weather</string>

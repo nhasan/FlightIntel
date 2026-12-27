@@ -33,6 +33,4 @@ class WxMainActivity : ActivityBase() {
         super.onResume()
         notificationPermission.askOnce()
     }
-
-    override val selfNavDrawerItem = R.id.navdrawer_wx
 }

@@ -58,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlin.math.roundToInt
 import org.osmdroid.util.GeoPoint
 
@@ -161,7 +162,7 @@ internal fun <M : FacilityMarker> FacilityMap(
     var anchor by remember { mutableStateOf(Offset.Unspecified) }
     var cardBounds by remember(selected?.id) { mutableStateOf<Rect?>(null) }
     var offlineHeight by remember { mutableIntStateOf(0) }
-    BackHandler(enabled = active && selected != null) { state.selectedId = null }
+    BackHandler(enabled = active && selected != null && !LocalDrawerOpen.current) { state.selectedId = null }
     Box(Modifier.fillMaxSize()) {
         FacilityMapTiles(
             state, markers, origin, selected?.id, cardBounds, painter, { anchor = it }, { offlineHeight = it },

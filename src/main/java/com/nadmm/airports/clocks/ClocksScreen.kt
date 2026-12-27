@@ -78,6 +78,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.navigation.DrawerDestination
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -87,7 +88,7 @@ private enum class Page(val title: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave: (Int) -> Unit) {
+internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave: (DrawerDestination?) -> Unit) {
     val preferences by model.clocks.collectAsStateWithLifecycle()
     val watch by model.stopwatch.collectAsStateWithLifecycle()
     val countdown by model.countdown.collectAsStateWithLifecycle()
@@ -169,7 +170,7 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
             confirmButton = {
                 TextButton(onClick = {
                     model.cancelExit()
-                    leave(target)
+                    leave(target.destination)
                 }) { Text("Stop and leave") }
             },
             dismissButton = { TextButton(onClick = model::cancelExit) { Text("Stay") } },

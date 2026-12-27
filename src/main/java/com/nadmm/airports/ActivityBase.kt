@@ -39,17 +39,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityOptionsCompat
-import androidx.core.view.GravityCompat
-import androidx.core.view.get
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.core.view.size
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
-import com.google.android.material.navigation.NavigationView
-import com.nadmm.airports.aeronav.ChartsDownloadActivity
-import com.nadmm.airports.afd.AfdMainActivity
-import com.nadmm.airports.clocks.ClocksActivity
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
@@ -57,18 +49,11 @@ import com.nadmm.airports.data.DatabaseManager.States
 import com.nadmm.airports.data.DatabaseManager.Companion.instance
 import com.nadmm.airports.data.DatabaseUnavailableException
 import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.dof.NearbyObstaclesActivity
-import com.nadmm.airports.checklists.ChecklistsActivity
-import com.nadmm.airports.e6b.E6bActivity
-import com.nadmm.airports.library.LibraryActivity
-import com.nadmm.airports.scratchpad.ScratchPadActivity
 import com.nadmm.airports.settings.FlightSettings
 import com.nadmm.airports.settings.flightPreferences
-import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.ExternalStorageActivity
 import com.nadmm.airports.utils.SystemUtils
-import com.nadmm.airports.wx.WxMainActivity
 import java.util.Locale
 
 abstract class ActivityBase : AppCompatActivity() {
@@ -76,19 +61,14 @@ abstract class ActivityBase : AppCompatActivity() {
     lateinit var dbManager: DatabaseManager
         private set
 
-    private var mDrawerLayout: DrawerLayout? = null
-    private var mNavigationView: NavigationView? = null
-
     private lateinit var mInflater: LayoutInflater
     private lateinit var mHandler: Handler
     private lateinit var settings: FlightSettings
     // Registered for every screen; the home screens ask with it
     protected val notificationPermission = NotificationPermission(this)
 
-    protected open val selfNavDrawerItem: Int = NAVDRAWER_ITEM_INVALID
-
-    /** Return true to handle leaving this screen. [View.NO_ID] denotes Back. */
-    protected open fun deferExit(destination: Int): Boolean = false
+    /** Return true when this screen handled Back, for example to confirm leaving Clocks. */
+    protected open fun deferBack(): Boolean = false
 
     val prefHomeAirport get() = settings.homeAirport
     val prefUseGps get() = settings.useGps
@@ -111,13 +91,9 @@ abstract class ActivityBase : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                // If the drawer is open, back will close it
-                if (mDrawerLayout?.isDrawerOpen(GravityCompat.START) == true) {
-                    mDrawerLayout?.closeDrawers()
-                } else if (supportFragmentManager.backStackEntryCount > 0) {
-                    // Otherwise, it may return to the previous fragment stack
+                if (supportFragmentManager.backStackEntryCount > 0) {
                     supportFragmentManager.popBackStack()
-                } else if (!deferExit(View.NO_ID)) {
+                } else if (!deferBack()) {
                     // Lastly, it will rely on the system behavior for back
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -132,61 +108,6 @@ abstract class ActivityBase : AppCompatActivity() {
         mHandler = Handler(Looper.getMainLooper())
     }
 
-    override fun onResume() {
-        super.onResume()
-
-        // Check only this screen's item. Settings, Downloads and About open on
-        // top of the current screen in their own menu group, so without this
-        // the one tapped stays checked alongside this screen's item on return.
-        mNavigationView?.menu?.let { menu ->
-            for (i in 0 until menu.size) {
-                val item = menu[i]
-                item.isChecked = item.itemId == selfNavDrawerItem
-            }
-        }
-    }
-
-    override fun onPostCreate(savedInstanceState: Bundle?) {
-        super.onPostCreate(savedInstanceState)
-
-        setupNavDrawer()
-    }
-
-    private fun setupNavDrawer() {
-        val selfItem = selfNavDrawerItem
-
-        mDrawerLayout = findViewById(R.id.drawer_layout) ?: return
-
-        mNavigationView = mDrawerLayout?.findViewById(R.id.navdrawer)
-        if (selfItem == NAVDRAWER_ITEM_INVALID) {
-            // do not show a nav drawer
-            mNavigationView?.apply {
-                (parent as ViewGroup).removeView(this)
-            }
-            mDrawerLayout = null
-            return
-        }
-
-        // Initialize navigation drawer
-        mNavigationView!!.setNavigationItemSelectedListener { item ->
-            val id = item.itemId
-            if (id != selfNavDrawerItem && item.groupId == R.id.main_group && deferExit(id)) {
-                mDrawerLayout?.closeDrawer(GravityCompat.START)
-                return@setNavigationItemSelectedListener false
-            }
-            item.isChecked = true
-
-            if (id != selfNavDrawerItem) {
-                // Launch the target Activity after a short delay to allow the drawer close
-                // animation to finish without stutter
-                mHandler.postDelayed({ goToNavDrawerItem(id) }, NAVDRAWER_LAUNCH_DELAY.toLong())
-            }
-
-            mDrawerLayout?.closeDrawer(GravityCompat.START)
-            false
-        }
-    }
-
     override fun startActivity(intent: Intent?) {
         val options = ActivityOptionsCompat.makeCustomAnimation(
             this,
@@ -194,78 +115,6 @@ abstract class ActivityBase : AppCompatActivity() {
             R.anim.fade_out  // Animation for the current Activity exiting
         )
         startActivity(intent, options.toBundle())
-    }
-
-    protected fun goToNavDrawerItem(id: Int) {
-        val intent: Intent
-        when (id) {
-            R.id.navdrawer_afd -> {
-                intent = Intent(this, AfdMainActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_wx -> {
-                intent = Intent(this, WxMainActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_dof -> {
-                intent = Intent(this, NearbyObstaclesActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_tfr -> {
-                intent = Intent(this, TfrListActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_library -> {
-                intent = Intent(this, LibraryActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_scratchpad -> {
-                intent = Intent(this, ScratchPadActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_clocks -> {
-                intent = Intent(this, ClocksActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_e6b -> {
-                intent = Intent(this, E6bActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_checklists -> {
-                intent = Intent(this, ChecklistsActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_charts -> {
-                intent = Intent(this, ChartsDownloadActivity::class.java)
-                startActivity(intent)
-                finish()
-            }
-            R.id.navdrawer_download -> {
-                val download = Intent(this, DownloadActivity::class.java)
-                startActivity(download)
-            }
-            R.id.navdrawer_about -> {
-                val about = Intent(this, AboutActivity::class.java)
-                startActivity(about)
-            }
-            R.id.navdrawer_settings -> {
-                intent = Intent(this, PreferencesActivity::class.java)
-                startActivity(intent)
-            }
-        }
-    }
-
-    fun openNavDrawer() {
-        mDrawerLayout?.openDrawer(GravityCompat.START)
     }
 
     open fun onFragmentStarted(fragment: FragmentBase) {}
@@ -498,10 +347,6 @@ abstract class ActivityBase : AppCompatActivity() {
     }
 
     companion object {
-
-        private const val NAVDRAWER_LAUNCH_DELAY = 250
-        protected const val NAVDRAWER_ITEM_INVALID = -1
-
         const val FRAGMENT_TAG_EXTRA = "FRAGMENT_TAG_EXTRA"
     }
 

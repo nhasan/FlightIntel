@@ -32,7 +32,8 @@ import androidx.lifecycle.lifecycleScope
 import com.nadmm.airports.LocationFragmentBase
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.settings.flightPreferences
-import com.nadmm.airports.ui.composeView
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.drawerView
 import com.nadmm.airports.utils.GeoUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,14 +64,14 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
-    ) = composeView {
+    ) = drawerView(DrawerDestination.OBSTACLES, isLocationUpdateEnabled) { navigate ->
         val nearby by model.nearby.collectAsStateWithLifecycle()
         val message by model.message.collectAsStateWithLifecycle()
         val position by model.position.collectAsStateWithLifecycle()
         ObstaclesScreen(
             nearby, message, position, placeName, model.map, filters, model.order,
             drawer = isLocationUpdateEnabled,
-            navigate = if (isLocationUpdateEnabled) activityBase::openNavDrawer else activityBase::finish,
+            navigate = navigate,
             onFilters = {
                 prefs.saveObstacleFilters(it)
                 filters = it

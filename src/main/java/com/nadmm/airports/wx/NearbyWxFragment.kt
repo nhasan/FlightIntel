@@ -29,7 +29,8 @@ import androidx.fragment.app.viewModels
 import com.nadmm.airports.LocationFragmentBase
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
-import com.nadmm.airports.ui.composeView
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.drawerView
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.wx.search.StationSearchActivity
@@ -54,12 +55,12 @@ class NearbyWxFragment : LocationFragmentBase() {
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
-    ) = composeView {
+    ) = drawerView(DrawerDestination.WEATHER, isLocationUpdateEnabled) { navigate ->
         WeatherLists(
             model, fixedRadius = radius.takeUnless { isLocationUpdateEnabled }, originId = originId,
             startOnMap = stationId != null,
             alwaysNearby = activityBase.prefAlwaysShowNearby,
-            navigate = if (isLocationUpdateEnabled) activityBase::openNavDrawer else activityBase::finish,
+            navigate = navigate,
             search = { startActivity(Intent(requireContext(), StationSearchActivity::class.java)) },
             onSourceChanged = { nearby, hasFavorites ->
                 locationUse = when {

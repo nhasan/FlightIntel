@@ -20,12 +20,10 @@
 package com.nadmm.airports.e6b
 
 import android.os.Bundle
-import android.view.View
 import androidx.activity.viewModels
-import androidx.compose.ui.platform.ComposeView
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
-import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class E6bActivity : ActivityBase() {
     private val model: E6bViewModel by viewModels()
@@ -33,17 +31,11 @@ class E6bActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_compose_drawer)
-        findViewById<ComposeView>(R.id.compose_view).setContent {
-            FlightIntelTheme {
-                E6bScreen(model, openDrawer = ::openNavDrawer, onSplitChange = { split = it })
-            }
+        setDrawerContent(DrawerDestination.E6B) { openDrawer ->
+            E6bScreen(model, openDrawer = openDrawer, onSplitChange = { split = it })
         }
     }
 
     // Let the IME and drawer handle Back first, then return to the same catalog or search.
-    override fun deferExit(destination: Int) = destination == View.NO_ID && model.back(split)
-
-    override val selfNavDrawerItem: Int
-        get() = R.id.navdrawer_e6b
+    override fun deferBack() = model.back(split)
 }

@@ -21,21 +21,17 @@ package com.nadmm.airports.scratchpad
 
 import android.os.Bundle
 import androidx.activity.viewModels
-import androidx.compose.ui.platform.ComposeView
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
-import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class ScratchPadActivity : ActivityBase() {
     private val model: ScratchPadViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_compose_drawer)
-        findViewById<ComposeView>(R.id.compose_view).setContent {
-            FlightIntelTheme {
-                ScratchPadScreen(model, openDrawer = ::openNavDrawer, share = { startActivity(it) })
-            }
+        setDrawerContent(DrawerDestination.SCRATCH_PAD) { openDrawer ->
+            ScratchPadScreen(model, openDrawer = openDrawer, share = { startActivity(it) })
         }
     }
 
@@ -43,7 +39,4 @@ class ScratchPadActivity : ActivityBase() {
         model.flush()
         super.onPause()
     }
-
-    override val selfNavDrawerItem: Int
-        get() = R.id.navdrawer_scratchpad
 }

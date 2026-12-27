@@ -34,6 +34,4 @@ class AfdMainActivity : ActivityBase() {
         super.onResume()
         notificationPermission.askOnce()
     }
-
-    override val selfNavDrawerItem = R.id.navdrawer_afd
 }
