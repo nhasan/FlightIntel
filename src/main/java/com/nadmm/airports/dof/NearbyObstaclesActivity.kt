@@ -19,7 +19,7 @@
 package com.nadmm.airports.dof
 
 import android.os.Bundle
-import com.nadmm.airports.FragmentActivityBase
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
 
@@ -27,11 +27,10 @@ import com.nadmm.airports.data.DatabaseManager.LocationColumns
  * Obstacles near the device's location, or a location passed in, on a map and
  * in a list. [NearbyObstaclesFragment] holds both, as tabs.
  */
-class NearbyObstaclesActivity : FragmentActivityBase() {
+class NearbyObstaclesActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The fragment gives the subtitle, as it knows how many are in view
-        setActionBarTitle("Obstacles", null)
+        setContentView(R.layout.activity_facility_lists)
         addFragment(NearbyObstaclesFragment::class.java, intent.extras)
     }
 
@@ -42,7 +41,7 @@ class NearbyObstaclesActivity : FragmentActivityBase() {
             else R.id.navdrawer_dof
 
     companion object {
-        /** A name for the location passed in, such as an airport's, shown on the map. */
+        /** A name for the location passed in, such as an airport's, used in the title and legend. */
         const val EXTRA_PLACE_NAME = "PLACE_NAME"
     }
 }

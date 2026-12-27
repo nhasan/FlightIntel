@@ -23,9 +23,12 @@ import com.nadmm.airports.dof.ObstacleField.HEIGHT
 import com.nadmm.airports.dof.ObstacleField.LIGHTING
 import com.nadmm.airports.dof.ObstacleField.TYPE
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.osmdroid.util.GeoPoint
 
 class ObstacleResultsTest {
     private fun obstacle(id: Long, agl: Int, msl: Int, type: String, lighting: String?) =
@@ -38,6 +41,59 @@ class ObstacleResultsTest {
         obstacle(4, 100, 510, "TOWER", "S"),
         obstacle(5, 50, 150, "TOWER", "N"),
     )
+
+    @Test fun toolbarDistinguishesAnEmptyViewFromNoMatchingObstacles() {
+        val filters = mapOf(HEIGHT to "500", LIGHTING to "unlit")
+        val empty = ObstacleResults(emptyList(), filters)
+        assertEquals("0 in view", empty.countLabel)
+        assertFalse(empty.filteredEmpty)
+        val filtered = ObstacleResults(rows, filters)
+        assertEquals("0 of 5 in view", filtered.countLabel)
+        assertTrue(filtered.filteredEmpty)
+        val cleared = ObstacleResults(rows, emptyMap())
+        assertEquals("5 in view", cleared.countLabel)
+        assertFalse(cleared.filteredEmpty)
+        val many = ObstacleResults(List(1000) { rows.first() } + rows, mapOf(HEIGHT to "500"))
+        assertEquals("1,001 of 1,005 in view", many.countLabel)
+    }
+
+    @Test fun onlyTheTopmostDrawnHeightLabelOwnsATapAndPreviousFramesAreForgotten() {
+        val labels = ObstacleLabels()
+        labels.add(rows[0], 10f, 10f, 120f, 30f)
+        labels.add(rows[1], 90f, 15f, 180f, 40f)
+        assertSame(rows[0], labels.hit(80f, 20f))
+        assertSame(rows[1], labels.hit(100f, 20f))
+        assertNull(labels.hit(121f, 11f))
+        labels.clear()
+        assertNull(labels.hit(100f, 20f))
+        labels.add(rows[2], 10f, 10f, 120f, 30f)
+        assertSame(rows[2], labels.hit(100f, 20f))
+        assertNull(labels.hit(170f, 20f))
+    }
+
+    @Test fun obstacleSheetDismissalLeavesTheCameraAloneAndRecenterResumesFollowing() {
+        val state = ObstacleMapState()
+        val center = GeoPoint(40.3, -74.7)
+        state.center = center
+        state.zoom = 11.5
+        state.following = false
+        state.selected = rows.first()
+        state.selected = null
+        assertSame(center, state.center)
+        assertEquals(11.5, state.zoom, 0.0)
+        assertFalse(state.following)
+        assertEquals(0, state.recenterRequest)
+        state.selected = rows.last()
+        state.recenter()
+        assertNull(state.selected)
+        assertTrue(state.following)
+        assertEquals(1, state.recenterRequest)
+    }
+
+    @Test fun theTallSymbolUsesAboveGroundHeightAtTheThousandFootBoundary() {
+        assertFalse(obstacle(1, 999, 1800, "TOWER", null).tall)
+        assertTrue(obstacle(2, 1000, 1000, "TOWER", null).tall)
+    }
 
     @Test fun menuCountsIncludeOtherFiltersAndThresholdsAreInclusive() {
         val results = ObstacleResults(rows, mapOf(HEIGHT to "200", LIGHTING to "lighted", TYPE to "Tower"))

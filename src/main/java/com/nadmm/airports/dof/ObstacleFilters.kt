@@ -21,6 +21,7 @@ package com.nadmm.airports.dof
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import java.util.Locale
 
 internal enum class ObstacleField(val title: String, val prefKey: String) {
     HEIGHT("Height", "dof_filter_height"),
@@ -41,8 +42,10 @@ internal fun SharedPreferences.obstacleFilters() = ObstacleField.entries.mapNotN
     getString(field.prefKey, null)?.let { field to it }
 }.toMap()
 
-internal fun SharedPreferences.chooseObstacleFilter(field: ObstacleField, value: String?) {
-    edit { putString(field.prefKey, value) }
+internal fun SharedPreferences.saveObstacleFilters(filters: Map<ObstacleField, String>) {
+    edit {
+        for (field in ObstacleField.entries) putString(field.prefKey, filters[field])
+    }
 }
 
 /** Build the map rows and menu counts together off the UI thread. Each menu excludes only its own filter. */
@@ -50,6 +53,8 @@ internal class ObstacleResults(rows: List<ObstacleRow>, val selected: Map<Obstac
     val inView = rows.size
     val visible: List<ObstacleRow>
     val choices: Map<ObstacleField, List<ObstacleChoice>>
+    val countLabel: String
+    val filteredEmpty get() = inView > 0 && visible.isEmpty()
 
     init {
         val matches = ArrayList<ObstacleRow>()
@@ -82,6 +87,8 @@ internal class ObstacleResults(rows: List<ObstacleRow>, val selected: Map<Obstac
             }
         }
         visible = matches
+        countLabel = if (matches.size < inView) "%,d of %,d in view".format(Locale.US, matches.size, inView)
+            else "%,d in view".format(Locale.US, inView)
         fun all(count: Int) = ObstacleChoice(null, "All", count)
         choices = mapOf(
             ObstacleField.HEIGHT to listOf(all(allHeights)) + heights.map { [height, count] ->

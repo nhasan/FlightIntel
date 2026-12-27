@@ -52,6 +52,6 @@ internal fun TfrLegend(airport: String?, dismiss: () -> Unit) {
             }
         }
         Text("Small areas appear as dots. Tap an area or dot to see the restriction.")
-        Text("Swipe the card or use the arrows to browse overlapping TFRs.")
+        Text("Swipe left or right in the sheet or use the arrows to browse overlapping TFRs.")
     }
 }

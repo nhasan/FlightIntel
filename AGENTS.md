@@ -57,9 +57,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   list content, tabs, filters and popups separately. Use
   `OsmMaps.addScaleAndAttribution` after attaching the map to keep its
   scale, attribution and zoom buttons clear of system bars.
-- Keep Airports, Navaids, Obstacles, Weather and TFR map popup backgrounds at 15% transparency
-  using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Use the same value for the
-  Obstacles hint. Keep text and controls opaque.
+- Keep Airports, Navaids and Weather map popup backgrounds at 15% transparency
+  using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Keep text and controls opaque.
+  Use the shared Material 3 `ui/map/MapBottomSheet.kt` for NOTAMs, Obstacles
+  and TFR overview maps. Let short summaries fit their content and scroll
+  longer ones. Back, a downward swipe or a tap outside the sheet dismisses
+  it without moving the map.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
   controls in `rememberSaveable` where appropriate and key per-card state by
   stable item ID. Keep business logic testable outside Compose.
@@ -849,19 +852,32 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Obstacles behavior to preserve
 
-- Use the same map viewport and saved Height, Lighting and Type filters on
-  both tabs. Count each menu choice with the other filters applied. Include
-  unknown lighting under Unlit and identify it as unknown on the card.
+- Open on **Map** with **List** second and no startup hint. Pin the
+  Material 3 toolbar, Height, Lighting and Type filters and tabs. Show
+  **Obstacles** with the drawer. From Airport Details, use Back and include
+  the airport ID in the title, for example **Obstacles near KTTN**.
+  Show the count in view and the total when filtered.
+  Put the checked **Sort** action on List only. Use the shared lower-right
+  **Legend** and **Recenter** controls on Map. Draw legend examples with
+  the same symbols as the map.
+- Use the same map viewport and saved filters on both tabs. Count each menu
+  choice with the other filters applied. Include unknown lighting under
+  Unlit and identify it as unknown on the card. Offer **Clear filters** on
+  both tabs when filters hide every obstacle in a nonempty viewport.
 - Start the list tallest first (AGL). Nearest first uses distance from the
   device or selected airport. Highest elevation uses MSL. Keep map rendering
   and height highlights independent of list order. The ten tallest over
   100 ft AGL get map labels. Reserve red on both tabs for obstacles at least
   100 ft AGL within 1 NM of the device or selected airport.
-- Tapping a card selects that exact obstacle on the map, even in a cluster.
+- Tap a symbol or visible height label to open the obstacle sheet. Tap a
+  list card to open Map with that exact obstacle selected, even in a cluster.
   Draw the selected FAA symbol in blue with a white outline. Hide other
-  height labels that overlap the selection until it is dismissed.
-  Keep the list position across tab switches and location updates. Show the
-  same details on both tabs and add FAA accuracy to the map popup.
+  height labels that overlap the selection until the sheet is dismissed.
+  Share the list summary with the sheet and add FAA accuracy there. Use
+  neutral text for distance and magnetic bearing and keep values with their
+  units on narrow screens. Keep the selection on rotation and the list
+  position across tab switches and location updates. Dismissal clears
+  the selection.
 
 ## NOTAM behavior to preserve
 
@@ -1089,7 +1105,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   rotation and details. Closing search clears only the query. Start each
   new visit without one.
 - Apply the NOTAM **New** and **Modified** rules to TFR list cards and map
-  popups. Store nationwide history and each airport's 50 NM history under
+  sheets. Store nationwide history and each airport's 50 NM history under
   separate keys in `tfrs_seen`. Opening Airport Details only checks the count.
   Compare the published notice, including times, boundaries and altitudes,
   before applying search, filters or a time preview. Ignore clock ticks,
@@ -1109,36 +1125,35 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Preserve the preview across refreshes and rotation. **Now** restores
   live results without clearing filters. A new visit and Airport Details
   always start live. On wide screens put the time and filter rows side
-  by side so the map has room for overlapping TFR cards. On a landscape
+  by side to give the map more room. On a landscape
   phone, place Search beside the title. When height is limited, let the
   filters scroll together horizontally. Keep the keyboard closed when
   restoring a search.
-- Use `TfrCard` for both lists and map popups. Tapping a card opens details.
+- Share `TfrSummary` between list cards and map sheets. Tapping a list card opens details.
   Show distance in NM and magnetic direction using `GeoUtils` at the device
   or selected airport. Keep map geometry and published radials unchanged.
   For a point inside the footprint show **Over your location** or
   **Over airport**. Share
   `TfrHeader` with the detail screen and one minute clock across visible cards.
-- Apply transparency once on the outer TFR popup. Keep the inner card
-  transparent, the chips opaque and the list cards solid.
 - Start both overview maps without a selection, fixed title or selector bar.
   Draw active areas in red, upcoming ones in purple and uncertain schedules
   in amber. Hide expired areas on overview maps. Keep the airport marker
   and dashed 50 NM ring on nearby maps.
 - Use the shared lower-right **Legend** and **Recenter** controls on both
-  overview maps. Explain the status colors, dots and overlapping cards.
+  overview maps. Explain the status colors, dots and overlapping notices.
   Include the airport and ring only for nearby results. Recenter clears
   selection and fits the current matching areas and any airport ring.
   Refit when the available map size changes until the user pans or zooms.
-  Keep popups clear of the tap, buttons, scale and attribution.
 - Support swiping left from **List** to **Map** in both TFR lists. On
   **Map**, reserve horizontal gestures for panning and paging through
   overlapping notices. Tap **List** to return to the same scroll position.
-- Tapping an area highlights it and shows a card clear of the tap without
-  moving the map. Page through overlapping notices with swipes or arrows,
-  active first, once per notice. Clear the card and highlight on pan, zoom,
-  an empty tap, Back or a filter change. Preserve the view and selection
-  when returning from details.
+- Tap an area or dot to open the TFR sheet and highlight the matching
+  footprint. For overlaps, show one page per notice, active first. Include
+  arrows and a page count only for overlaps. Swiping horizontally or using
+  the arrows updates the highlight. Show preview time and saved data warnings
+  when applicable. **View details** opens the current notice. Preserve the
+  camera, sheet and page on rotation and return. Clear the selection on
+  dismissal, filter changes or loss of a matching notice or area.
 - Reuse `TfrMapView` and `TfrMapRenderer` for the individual detail map.
   Keep its title and show each affected area's card label above its altitude
   and schedule, with no popup. Keep separate labels for areas that share
@@ -1170,7 +1185,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   unambiguously matches the published UTC clocks. Show **Check schedule**
   without a countdown for an unresolved window.
 - Base nationwide and detail status on the whole notice, nearby status on
-  intersecting areas and popup status on the areas under the tap. Draw
+  intersecting areas and map sheet status on the areas under the tap. Draw
   identical outlines once, with active areas taking priority.
   Apply the [time remaining](#time-remaining) rule to **Starts in** for
   the next window and **Ends in** for the current uninterrupted interval.
@@ -1234,13 +1249,13 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   directions, sideways chip scrolling, returning to the top and
   pull-to-refresh. See `ui/FilterBarScrollTest.kt`.
 - Preview across a published start and end. Check counts, countdowns,
-  map colors, popups and details at the same instant. Return to **Now**
+  map colors, sheets and details at the same instant. Return to **Now**
   after an empty preview and check that earlier results return.
   Check the shared date and time picker on both NOTAMs and TFRs, including
   invalid input, cancellation and rotation with an edit in progress.
 - For TFR changes, check both nationwide and nearby results. Exercise long
   instructions, exclusions, notices without map data, scrolling and map
-  panning. Check overlapping notices, popup dismissal and rotation. Compare
+  panning. Check overlapping notices, sheet dismissal and rotation. Compare
   the Android Sharesheet preview with the original notice
   without selecting a recipient. Use the tests under
   `src/test/java/com/nadmm/airports/tfr/` for cases absent from the live feed.

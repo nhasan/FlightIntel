@@ -140,15 +140,10 @@ internal fun TfrListScreen(
     // Only resolve mapped areas when the map needs them. The subtitle and renderer share one set.
     val mapped by remember(visible, now) { lazy { visible.mappedAt(now) } }
     val onMap = pager.currentPage == 1
-    val hasPick = onMap && model.mapState.pick != null
     fun dismissOrNavigate() {
-        when {
-            hasPick -> model.mapState.pick = null
-            query != null -> search(null)
-            else -> navigate()
-        }
+        if (query != null) search(null) else navigate()
     }
-    BackHandler(enabled = hasPick || query != null, onBack = ::dismissOrNavigate)
+    BackHandler(enabled = query != null, onBack = ::dismissOrNavigate)
 
     fun selectTime(selection: FlightPreview?) {
         model.selectTime(selection)
@@ -214,7 +209,7 @@ internal fun TfrListScreen(
                             mapped.isEmpty() -> TfrMessage("No TFRs with mapped areas", "View list") {
                                 scope.launch { pager.animateScrollToPage(0) }
                             }
-                            else -> TfrMap(activity, mapped, airport, model.location, model.mapState, now, open)
+                            else -> TfrMap(activity, mapped, airport, model.location, model.mapState, now)
                         }
                         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                     }
@@ -238,6 +233,15 @@ internal fun TfrListScreen(
             }
         }
     }
+    val pick = model.mapState.pick
+    if (onMap && pick != null) {
+        if (pick.validAt(mapped, now)) {
+            TfrMapSheet(activity, pick, state, dismiss = { model.mapState.pick = null }, open)
+        } else {
+            // Also clear the selection when the very last mapped notice expires.
+            LaunchedEffect(pick) { model.mapState.pick = null }
+        }
+    }
 }
 
 @Composable
@@ -248,7 +252,7 @@ private fun TfrListHeader(
 ) {
     val requester = rememberNoticeSearchFocus(query != null)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // On a landscape phone a separate search row would leave little room for a map card.
+        // On a landscape phone a separate search row would leave little room for the map.
         val compact = maxWidth >= 600.dp && maxHeight < 540.dp
         val searchWidth = minOf(maxWidth * 0.4f, 400.dp)
         val field = @Composable {
