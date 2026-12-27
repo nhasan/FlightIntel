@@ -21,6 +21,7 @@ package com.nadmm.airports.clocks
 
 import android.app.Application
 import android.database.sqlite.SQLiteException
+import android.os.Parcelable
 import android.os.SystemClock
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
@@ -30,12 +31,18 @@ import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.settings.FlightSettings
 import com.nadmm.airports.settings.flightPreferences
+import com.nadmm.airports.ui.navigation.DrawerDestination
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.parcelize.Parcelize
+
+/** A pending confirmation may belong to Back (null) or a specific drawer destination. */
+@Parcelize
+internal data class ClockExit(val destination: DrawerDestination?) : Parcelable
 
 private const val LAST_DURATION = "clocks_countdown_seconds"
 
@@ -53,7 +60,7 @@ internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : Andr
         "countdown", Countdown(DurationInput.fromSeconds(preferences.getInt(LAST_DURATION, 0))),
     )
     val countdown = timer.asStateFlow()
-    private val exit = saved.getMutableStateFlow<Int?>("exit", null)
+    private val exit = saved.getMutableStateFlow<ClockExit?>("pendingExit", null)
     val pendingExit = exit.asStateFlow()
 
     private val reset = MutableStateFlow<Stopwatch?>(null)
@@ -132,9 +139,9 @@ internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : Andr
         }
     }
 
-    fun confirmExit(destination: Int): Boolean {
+    fun confirmExit(destination: DrawerDestination?): Boolean {
         if (!watch.value.active && !timer.value.needsConfirmation(SystemClock.elapsedRealtime())) return false
-        exit.value = destination
+        exit.value = ClockExit(destination)
         return true
     }
 

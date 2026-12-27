@@ -6,7 +6,6 @@ activityKtx = "1.13.1"
 fragmentKtx = "1.9.2"
 material = "1.14.0"
 coordinatorlayout = "1.4.0"
-drawerlayout = "1.2.0"
 playServicesLocation = "21.4.0"
 firebaseMessaging = "26.0.3"
 coreKtx = "1.20.0"
@@ -24,7 +23,6 @@ androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref
 androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragmentKtx" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
 androidx-coordinatorlayout = { module = "androidx.coordinatorlayout:coordinatorlayout", version.ref = "coordinatorlayout" }
-androidx-drawerlayout = { module = "androidx.drawerlayout:drawerlayout", version.ref = "drawerlayout" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }

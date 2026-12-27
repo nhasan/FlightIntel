@@ -31,7 +31,8 @@ import androidx.fragment.app.viewModels
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.LocationFragmentBase
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.ui.composeView
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.drawerView
 
 /** Both views use the device location on home and a fixed origin inside Airport Details. */
 class NearbyAirportsFragment : LocationFragmentBase() {
@@ -47,15 +48,17 @@ class NearbyAirportsFragment : LocationFragmentBase() {
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
-    ) = composeView {
+    ) = drawerView(
+        DrawerDestination.AIRPORTS, isLocationUpdateEnabled,
+        back = activityBase.onBackPressedDispatcher::onBackPressed,
+    ) { navigate ->
         val code = arguments?.getString(Airports.ICAO_CODE)?.takeIf { it.isNotBlank() }
             ?: arguments?.getString(Airports.FAA_CODE)
         AirportLists(
             model, ::openAirport,
             originId = code,
             fixedRadius = if (isLocationUpdateEnabled) null else lastRadius.takeIf { it > 0 } ?: nearbyRadius,
-            navigate = if (isLocationUpdateEnabled) activityBase::openNavDrawer
-                else activityBase.onBackPressedDispatcher::onBackPressed,
+            navigate = navigate,
             search = { startActivity(Intent(requireContext(), SearchActivity::class.java)) },
             alwaysNearby = activityBase.prefAlwaysShowNearby,
             onSourceChanged = { nearby, hasFavorites ->

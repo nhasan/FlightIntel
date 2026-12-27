@@ -61,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -73,7 +72,8 @@ import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -99,24 +99,21 @@ class ChecklistsActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_compose_drawer)
-        findViewById<ComposeView>(R.id.compose_view).setContent {
-            FlightIntelTheme {
-                ChecklistListScreen(
-                    model = model,
-                    onOpenDrawer = ::openNavDrawer,
-                    onOpen = { startActivity(ChecklistActivity.newIntent(this, it)) },
-                    onNew = { startActivity(ChecklistEditActivity.newIntent(this)) },
-                    onImport = { importFile.launch(arrayOf("text/*", "application/octet-stream")) },
-                    onEdit = { startActivity(ChecklistEditActivity.editIntent(this, it)) },
-                    onEditImported = { startActivity(ChecklistEditActivity.importIntent(this, it)) },
-                    onSaveToFile = { checklist ->
-                        model.savingId = checklist.id
-                        saveFile.launch(ChecklistFiles.fileName(checklist.name))
-                    },
-                    onShare = { startActivity(it) },
-                )
-            }
+        setDrawerContent(DrawerDestination.CHECKLISTS) { openDrawer ->
+            ChecklistListScreen(
+                model = model,
+                onOpenDrawer = openDrawer,
+                onOpen = { startActivity(ChecklistActivity.newIntent(this, it)) },
+                onNew = { startActivity(ChecklistEditActivity.newIntent(this)) },
+                onImport = { importFile.launch(arrayOf("text/*", "application/octet-stream")) },
+                onEdit = { startActivity(ChecklistEditActivity.editIntent(this, it)) },
+                onEditImported = { startActivity(ChecklistEditActivity.importIntent(this, it)) },
+                onSaveToFile = { checklist ->
+                    model.savingId = checklist.id
+                    saveFile.launch(ChecklistFiles.fileName(checklist.name))
+                },
+                onShare = { startActivity(it) },
+            )
         }
     }
 
@@ -125,9 +122,6 @@ class ChecklistsActivity : ActivityBase() {
         // A checklist may have been added, edited or checked off meanwhile
         model.refresh()
     }
-
-    override val selfNavDrawerItem: Int
-        get() = R.id.navdrawer_checklists
 }
 
 /** What the list screen does that it can't do itself, or says to the pilot. */

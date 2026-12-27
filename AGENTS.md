@@ -71,6 +71,31 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   one-time permission prompt on Android 13 and later. Skipping or denying it
   leaves subscriptions unchanged. Keep the app messages switch out of Settings.
 
+## Navigation drawer
+
+- Share the Material 3 modal drawer in `ui/navigation/` across all ten
+  main destinations. Use `setDrawerContent` for activities and `drawerView`
+  inside the existing location fragments. Keep the Back arrow and omit
+  the drawer for a fixed origin, including nearby results from Airport
+  Details, station search and airport-relative TFRs.
+- Keep the compact FlightIntel logo, title and close button above a
+  scrollable menu. Use **Flight information** for Airports, Weather,
+  Obstacles, TFRs, Library and Charts. Follow with **Pilot tools** for
+  Scratch Pad, Clocks, E6B and Checklists. Place Settings, Downloads
+  and About below a divider. Highlight only the active destination
+  and bring it into view on opening. Fit all rows when they can keep
+  a 48 dp touch target. Allow enlarged labels to wrap and scroll.
+  Cap the width at 320 dp on phones and 360 dp on tablets, leaving room
+  to dismiss the drawer outside it.
+- Back closes the open drawer before clearing any selected map card.
+  Open from the start edge outside system gestures. Let maps, pagers
+  and drawing keep their gestures. Open Scratch Pad's drawer with the
+  menu button. Tapping the active row just closes the drawer. Wait for
+  the close animation before navigating once.
+- A main destination replaces the current activity. Settings, Downloads
+  and About open temporarily and return to the same screen. Preserve
+  the Clocks exit confirmation for Back and switches between main screens.
+
 ## About and Disclaimer
 
 - Keep the two native Material 3 screens and their shared offline notices

@@ -24,12 +24,11 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ComposeView
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.PreferencesActivity
-import com.nadmm.airports.R
 import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class ChartsDownloadActivity : ActivityBase() {
     private val model: ChartsViewModel by viewModels()
@@ -37,15 +36,12 @@ class ChartsDownloadActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_compose_drawer)
-        findViewById<ComposeView>(R.id.compose_view).setContent {
-            FlightIntelTheme {
-                ChartDownloads(
-                    model, localTime, openDrawer = ::openNavDrawer,
-                    settings = { startActivity(Intent(this, PreferencesActivity::class.java)) },
-                    downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
-                )
-            }
+        setDrawerContent(DrawerDestination.CHARTS) { openDrawer ->
+            ChartDownloads(
+                model, localTime, openDrawer = openDrawer,
+                settings = { startActivity(Intent(this, PreferencesActivity::class.java)) },
+                downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
+            )
         }
     }
 
@@ -59,7 +55,4 @@ class ChartsDownloadActivity : ActivityBase() {
         if (!isChangingConfigurations) model.leave()
         super.onStop()
     }
-
-    override val selfNavDrawerItem: Int
-        get() = R.id.navdrawer_charts
 }

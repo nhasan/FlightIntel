@@ -21,11 +21,10 @@ package com.nadmm.airports.library
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
-import androidx.compose.ui.platform.ComposeView
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.PreferencesActivity
-import com.nadmm.airports.R
-import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 import com.nadmm.airports.utils.SystemUtils
 
 /** The library of FAA publications, by category, to download and read */
@@ -34,16 +33,13 @@ class LibraryActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_compose_drawer)
-        findViewById<ComposeView>(R.id.compose_view).setContent {
-            FlightIntelTheme {
-                LibraryScreen(
-                    model = model,
-                    onOpenDrawer = ::openNavDrawer,
-                    onRead = { SystemUtils.startPDFViewer(this, it) },
-                    onSettings = { startActivity(Intent(this, PreferencesActivity::class.java)) },
-                )
-            }
+        setDrawerContent(DrawerDestination.LIBRARY) { openDrawer ->
+            LibraryScreen(
+                model = model,
+                onOpenDrawer = openDrawer,
+                onRead = { SystemUtils.startPDFViewer(this, it) },
+                onSettings = { startActivity(Intent(this, PreferencesActivity::class.java)) },
+            )
         }
     }
 
@@ -52,7 +48,4 @@ class LibraryActivity : ActivityBase() {
         // The mobile data setting may have changed in Settings
         model.refreshNetwork()
     }
-
-    override val selfNavDrawerItem: Int
-        get() = R.id.navdrawer_library
 }

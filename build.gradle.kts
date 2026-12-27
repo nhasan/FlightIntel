@@ -23,7 +23,6 @@ dependencies {
     implementation (libs.androidx.fragment.ktx)
     implementation (libs.material)
     implementation (libs.androidx.coordinatorlayout)
-    implementation (libs.androidx.drawerlayout)
     implementation (libs.play.services.location)
     implementation (libs.firebase.messaging)
     implementation (libs.androidx.core.ktx)
