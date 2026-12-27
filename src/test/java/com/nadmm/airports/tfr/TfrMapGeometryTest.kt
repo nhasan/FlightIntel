@@ -1,9 +1,13 @@
 package com.nadmm.airports.tfr
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.map.mapActionBounds
 import com.nadmm.airports.utils.longitudeBounds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -40,6 +44,34 @@ class TfrMapGeometryTest {
         val fitted = state.fitRequest
         state.reset()
         assertEquals(fitted, state.fitRequest)
+    }
+
+    @Test fun recenterClearsSelectionAndRefitsEvenWithoutAnEarlierPan() {
+        val state = TfrMapState()
+        val row = notice("1")
+        state.pick = TfrPick(listOf(TfrHit(row, listOf(box(row).shape))), 0.3f, 0.7f)
+        val previous = state.fitRequest
+        state.reset(forceFit = true)
+        assertNull(state.camera)
+        assertNull(state.pick)
+        assertNotEquals(previous, state.fitRequest)
+    }
+
+    @Test fun popupSpaceAvoidsTapButtonsAndScaleOnPhonesAndTablets() {
+        val sizes = listOf(320 to 260, 412 to 506, 800 to 1050, 780 to 110, 720 to 196, 1000 to 620)
+        for ([width, height] in sizes) {
+            val viewport = Rect(0f, 0f, width.toFloat(), height.toFloat())
+            val actions = mapActionBounds(viewport)
+            for (x in listOf(0.1f, 0.45f, 0.5f, 0.9f)) for (y in listOf(0.05f, 0.35f, 0.7f, 0.95f)) {
+                val room = tfrPopupBounds(viewport.width, viewport.height, actions, x, y)
+                assertTrue(room.width in 200f..480f)
+                assertTrue(room.height >= 60f)
+                assertTrue(room.left >= 0 && room.right <= width)
+                assertTrue(room.top >= 0 && room.bottom <= height - 36f)
+                assertFalse(actions.overlaps(room))
+                assertFalse(room.contains(Offset(x * width, y * height)))
+            }
+        }
     }
 
     @Test fun collectOverlapsOncePerNoticeWithActiveBeforeUpcoming() {

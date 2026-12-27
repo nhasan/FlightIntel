@@ -21,8 +21,6 @@ package com.nadmm.airports.notams
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,8 +59,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -73,9 +68,13 @@ import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.Note
 import com.nadmm.airports.ui.NoticeActions
 import com.nadmm.airports.ui.NoticeChangeChips
+import com.nadmm.airports.ui.NoticePreviewIndicator
+import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
+import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFilterBarScroll
+import com.nadmm.airports.ui.rememberNoticeSearchFocus
 import com.nadmm.airports.ui.scrollingFilterBar
 import java.time.Instant
 import java.time.ZoneId
@@ -94,19 +93,20 @@ internal fun NotamScreen(
     val live = Instant.ofEpochMilli(liveTimeMillis())
     var preview by rememberSaveable { mutableStateOf<FlightPreview?>(null) }
     var query by rememberSaveable { mutableStateOf<String?>(null) }
+    val requester = rememberNoticeSearchFocus(query != null)
     val list = rememberLazyListState()
     fun closeSearch() { query = null }
     BackHandler(enabled = query != null, onBack = ::closeSearch)
 
     Surface {
         Column(Modifier.fillMaxSize()) {
-            NotamToolbar(
+            NoticeToolbar(
                 title = target?.let { "${it.location} NOTAMs" } ?: "NOTAMs",
-                name = target?.name,
-                equipment = target?.navaidType,
+                subtitle = target?.name,
+                detail = target?.navaidType,
                 age = loaded?.let { NotamDisplay.subtitle(if (it.error != null) "Saved" else null, it.fetchedAt, live) },
                 lifted = list.canScrollBackward,
-                onBack = { if (query != null) closeSearch() else onBack() },
+                navigate = { if (query != null) closeSearch() else onBack() },
             ) {
                 NoticeActions(
                     searchOpen = query != null,
@@ -115,8 +115,8 @@ internal fun NotamScreen(
                     refresh = onRefresh,
                 )
             }
-            query?.let { NoticeSearchField("Search NOTAMs", it, { value -> query = value }, ::closeSearch) }
-            preview?.let { NotamPreviewIndicator(it.instant, zone, live) { preview = null } }
+            query?.let { NoticeSearchField("Search NOTAMs", it, requester, { value -> query = value }, ::closeSearch) }
+            preview?.let { NoticePreviewIndicator(NotamDisplay.previewLabel(it.instant, zone, live)) { preview = null } }
             when (state) {
                 is NotamState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -132,17 +132,7 @@ internal fun NotamScreen(
                     Button(onClick = onRefresh, modifier = Modifier.padding(top = 16.dp)) { Text("Try again") }
                 }
                 is NotamState.Loaded -> {
-                    var pullFromTop by remember { mutableStateOf(true) }
-                    PullToRefreshBox(
-                        isRefreshing = refreshing, onRefresh = onRefresh, enabled = pullFromTop,
-                        modifier = Modifier.fillMaxSize().pointerInput(list) {
-                            // A swipe back up the list must not turn into a refresh when it reaches the top.
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                pullFromTop = !list.canScrollBackward
-                            }
-                        },
-                    ) {
+                    NoticeRefreshBox(list, refreshing, onRefresh) {
                         LoadedNotams(
                             state, list, query.orEmpty(), ::closeSearch, zone, live, preview, { preview = it },
                         ) { item -> state.mapRequest(item, preview?.instant)?.let(onShowMap) }

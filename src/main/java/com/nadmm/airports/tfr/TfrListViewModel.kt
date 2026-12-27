@@ -24,6 +24,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.notams.NotamChange
+import com.nadmm.airports.notams.NotamDisplay
 import com.nadmm.airports.notams.NotamSeenStore
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 internal data class TfrRow(
     val tfr: Tfr,
@@ -90,6 +92,22 @@ internal class TfrListState(data: TfrListData, val preview: FlightPreview?, live
     val loading = data.loading
     val failed = data.failed
     val cachedAt = data.cachedAt
+    private val updatedAt = data.updatedAt?.let(Instant::ofEpochMilli)
+
+    /** A preview moves the restriction clock only. Feed age always uses real elapsed time. */
+    fun age(live: Long): String? = updatedAt?.let { NotamDisplay.age(it, Instant.ofEpochMilli(live)) }
+
+    fun subtitle(nearby: Boolean, visible: Int, mapped: Int?): String {
+        val total = rows?.size ?: return if (failed) "Couldn't load TFRs" else "Loading…"
+        if (total == 0 && failed) return "Saved data only"
+        if (mapped != null && mapped < visible) return "$mapped of $visible mapped"
+        val count = if (visible < total) "$visible of $total" else visible.toString()
+        return when {
+            nearby -> "$count within $TFR_RADIUS_NM NM"
+            total == 1 -> "$count TFR"
+            else -> "$count TFRs"
+        }
+    }
 }
 
 internal class TfrListViewModel(application: Application, saved: SavedStateHandle) :

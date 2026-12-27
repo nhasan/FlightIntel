@@ -159,19 +159,30 @@ internal fun TfrFilterBar(
     timeChips: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // On a landscape phone leave room for the map and its popup.
-        val wide = maxWidth >= 640.dp
-        val controls = @Composable {
-            ChipRow(timeChips)
-            if (nationwide) FilterChoices(filters, choose)
+        // Keep all the controls reachable on short maps, even with preview and saved data.
+        val changeChips = @Composable {
+            Text("Since last visit", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            NoticeChangeChips(filters.changeCounts, filters.changes, onChanges)
         }
-        Column {
-            if (wide) Row { controls() } else controls()
-            // A search or refresh can hide all matches. Leave selected chips available to clear.
-            if (hasChanges || filters.changes.isNotEmpty()) ChipRow {
-                Text("Since last visit", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                NoticeChangeChips(filters.changeCounts, filters.changes, onChanges)
+        val showChanges = hasChanges || filters.changes.isNotEmpty()
+        when {
+            maxHeight < 400.dp -> ChipRow {
+                timeChips()
+                if (nationwide) FilterChoices(filters, choose)
+                if (showChanges) changeChips()
+            }
+            maxWidth >= 640.dp -> Column {
+                Row {
+                    ChipRow(timeChips)
+                    if (nationwide) ChipRow { FilterChoices(filters, choose) }
+                }
+                if (showChanges) ChipRow(changeChips)
+            }
+            else -> Column {
+                ChipRow(timeChips)
+                if (nationwide) ChipRow { FilterChoices(filters, choose) }
+                if (showChanges) ChipRow(changeChips)
             }
         }
     }
@@ -188,40 +199,38 @@ private fun ChipRow(content: @Composable () -> Unit) {
 
 @Composable
 private fun FilterChoices(filters: TfrFilters, choose: (TfrField, String?) -> Unit) {
-    ChipRow {
-        for (field in TfrField.entries) {
-            val value = filters.selected[field]
-            var expanded by remember { mutableStateOf(false) }
-            val chip = remember { BringIntoViewRequester() }
-            LaunchedEffect(value) {
-                if (value != null) chip.bringIntoView()
-            }
-            Box(Modifier.bringIntoViewRequester(chip)) {
-                FilterChip(
-                    selected = value != null,
-                    onClick = { expanded = true },
-                    label = { Text(value?.let { filters.label(field, it) } ?: field.title) },
-                    trailingIcon = {
-                        if (value == null) {
-                            Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24),
-                                "Choose ${field.title.lowercase()}", Modifier.size(18.dp))
-                        } else {
-                            Icon(painterResource(R.drawable.ic_cancel_24),
-                                "Clear ${field.title.lowercase()} filter",
-                                Modifier.size(18.dp).clickable { choose(field, null) })
-                        }
-                    },
-                )
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    for ([value, label, count] in filters.choices(field)) {
-                        DropdownMenuItem(
-                            text = { Text("$label ($count)") },
-                            onClick = {
-                                expanded = false
-                                choose(field, value)
-                            },
-                        )
+    for (field in TfrField.entries) {
+        val value = filters.selected[field]
+        var expanded by remember { mutableStateOf(false) }
+        val chip = remember { BringIntoViewRequester() }
+        LaunchedEffect(value) {
+            if (value != null) chip.bringIntoView()
+        }
+        Box(Modifier.bringIntoViewRequester(chip)) {
+            FilterChip(
+                selected = value != null,
+                onClick = { expanded = true },
+                label = { Text(value?.let { filters.label(field, it) } ?: field.title) },
+                trailingIcon = {
+                    if (value == null) {
+                        Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24),
+                            "Choose ${field.title.lowercase()}", Modifier.size(18.dp))
+                    } else {
+                        Icon(painterResource(R.drawable.ic_cancel_24),
+                            "Clear ${field.title.lowercase()} filter",
+                            Modifier.size(18.dp).clickable { choose(field, null) })
                     }
+                },
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                for ([value, label, count] in filters.choices(field)) {
+                    DropdownMenuItem(
+                        text = { Text("$label ($count)") },
+                        onClick = {
+                            expanded = false
+                            choose(field, value)
+                        },
+                    )
                 }
             }
         }

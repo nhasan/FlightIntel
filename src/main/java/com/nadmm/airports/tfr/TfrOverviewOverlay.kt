@@ -41,7 +41,7 @@ internal class TfrOverviewOverlay(
 ) : Overlay(), MapListener {
     private val density = map.resources.displayMetrics.density
     private val dotRadius = 4 * density
-    private val colors = TfrStatus.entries.associateWith(map::areaColor)
+    private val colors = TfrStatus.entries.associateWith(map.context::tfrAreaColor)
     private val areas = rows.flatMap { row -> row.shapes.map { TfrFootprint(row, it) } }
     private val path = Path().apply { fillType = Path.FillType.EVEN_ODD }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
@@ -66,6 +66,14 @@ internal class TfrOverviewOverlay(
             .distinctBy { it.area.shape.outlineKey }
             .asReversed()
         map.invalidate()
+    }
+
+    /** Fit the same unexpired, deduplicated outlines the pilot sees. */
+    fun visiblePoints(): List<GeoPoint> = buildList {
+        for (outline in outlines) {
+            val shape = outline.area.shape
+            for (i in shape.latitudes.indices) add(GeoPoint(shape.latitudes[i], shape.longitudes[i]))
+        }
     }
 
     override fun draw(canvas: Canvas, projection: Projection) {
