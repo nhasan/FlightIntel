@@ -39,7 +39,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   XML for Material Symbols Outlined from [Google Fonts](https://fonts.google.com/icons).
   In Compose, use Material 3 `Icon` with `painterResource`. Remove unused icon
   dependencies and avoid adding `material-icons-core` or `material-icons-extended`.
-- Reuse `FragmentColumn` or `MenuList` where they fit. For custom lists, preserve
+- Reuse `FragmentColumn` where it fits. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
   Use the shared theme for light and dark colors and tablet typography.
 - Share `ui/FacilityPager.kt` and `ui/map/` across Airports, Weather and Navaids.
@@ -142,6 +142,37 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   zone while running. Round up remaining tenths until the deadline, then
   show **Time up** across tabs. Keep the countdown silent and the display
   steady while paused or finished.
+
+## E6B Computer
+
+- Keep the Material 3 catalog, calculators and converter in `e6b/` with
+  the shared drawer. Open each tool directly from the grouped catalog.
+  Match names, categories and abbreviations in local search. Keep up to
+  three distinct recently used calculators and a separate **Unit conversions**
+  shortcut. Back from a tool restores the query and catalog position.
+- On wide landscape tablets keep the catalog and tool side by side.
+  On landscape phones place inputs beside results when space permits.
+  Pair fields on wide portrait screens. Give the keyboard room and allow
+  the whole form to scroll when the result card would crowd out the inputs.
+- Keep independent input text and choices in the Android task. A fresh
+  visit retains recent tool keys and unit choices only. **Reset** affects
+  the active tool, restores its defaults and offers **Undo** until another
+  edit or navigation. Update results as values change. Clear results for
+  incomplete or invalid inputs and explain invalid values at the field.
+- Validate pasted text as well as keyboard input. Keep signed temperatures,
+  magnetic variation and field elevations. Show crosswind source, headwind
+  or tailwind, the shortest signed wind correction as left or right and
+  descent or climb explicitly. Keep 360° for north. Show hours and minutes
+  alongside total minutes for durations of an hour or more.
+- Use the same station pressure and altitude calculations as METAR for
+  pressure and density altitude. Account for field elevation only once.
+  Estimate true airspeed from pressure altitude and temperature with
+  the instrument, position and compressibility assumptions visible.
+- Accept climb gradients in ft/NM or percent. Changing the unit clears the
+  gradient and keeps ground speed. In the converter, clear the amount when
+  changing categories and keep the last pair for each category. Swap using
+  the original measurement without rounding intermediate results. Keep
+  calculation, validation and presentation rules covered by unit tests.
 
 ## Settings
 

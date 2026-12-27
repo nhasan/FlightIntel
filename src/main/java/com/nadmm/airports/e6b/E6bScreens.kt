@@ -20,197 +20,179 @@
 package com.nadmm.airports.e6b
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.DropdownField
-import com.nadmm.airports.ui.FlightIntelTheme
-import com.nadmm.airports.ui.FragmentColumn
-import com.nadmm.airports.ui.LabeledField
-import com.nadmm.airports.ui.Note
-import com.nadmm.airports.ui.NumberField
-import com.nadmm.airports.ui.NumberKeys
-import com.nadmm.airports.ui.ResultField
-import com.nadmm.airports.ui.SectionTitle
-import java.text.DecimalFormat
 
-private val textsSaver = listSaver<SnapshotStateList<String>, String>(
-    save = { it.toList() },
-    restore = { it.toMutableStateList() },
-)
-
-/**
- * A calculator: its inputs down the left, its results down the right,
- * worked out as the pilot types, and a note below.
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun E6bCalculatorScreen(calculator: E6bCalculator) {
-    val texts = rememberSaveable(calculator.key, saver = textsSaver) {
-        calculator.inputs.map { (it as? NumberInput)?.initial ?: "" }.toMutableStateList()
+internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit, onSplitChange: (Boolean) -> Unit) {
+    val selected by model.selected.collectAsStateWithLifecycle()
+    val query by model.search.collectAsStateWithLifecycle()
+    val recents by model.recents.collectAsStateWithLifecycle()
+    val work by model.work.collectAsStateWithLifecycle()
+    val undo by model.undo.collectAsStateWithLifecycle()
+    val catalog = rememberLazyListState()
+    val matches = key(query) { rememberLazyListState() }
+    val snackbar = remember { SnackbarHostState() }
+    val focus = LocalFocusManager.current
+    val config = LocalConfiguration.current
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val titleSize = remember(titleStyle) { TextAutoSize.StepBased(16.sp, titleStyle.fontSize, 1.sp) }
+
+    LaunchedEffect(undo) {
+        if (undo != null) {
+            val result = snackbar.showSnackbar("Inputs reset", "Undo", duration = SnackbarDuration.Long)
+            model.finishUndo(result == SnackbarResult.ActionPerformed)
+        }
     }
-    val state = calculator.evaluate(texts)
-    val lastNumber = calculator.inputs.indexOfLast { it is NumberInput }
-    val spacing = dimensionResource(R.dimen.item_spacing)
-    FragmentColumn {
-        SectionTitle(calculator.title)
-        Row(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.item_padding))) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing)) {
-                calculator.inputs.forEachIndexed { i, input ->
-                    LabeledField(stringResource(input.label)) {
-                        when (input) {
-                            is NumberInput -> NumberField(
-                                value = texts[i],
-                                onValueChange = { texts[i] = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                unit = input.unit?.let { stringResource(it) },
-                                keys = input.keys,
-                                error = state.errors[i],
-                                imeAction = if (i == lastNumber) ImeAction.Done else ImeAction.Next,
-                            )
-                            is ChoiceInput -> DropdownField(
-                                options = input.choices.map { it.first },
-                                selected = texts[i].ifEmpty { null },
-                                onSelect = { texts[i] = it },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val split = config.smallestScreenWidthDp >= 600 && config.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+            maxWidth >= 840.dp * scale
+        SideEffect { onSplitChange(split) }
+        val catalogWidth = (maxWidth * 0.36f).coerceIn(320.dp, 440.dp)
+        val tool = E6bMenus.find(selected) ?: if (split) {
+            recents.firstOrNull() ?: E6bMenus.groups.first().entries.first()
+        } else null
+        val showCatalog = split || tool == null
+        val menuModifier = if (split) Modifier.width(catalogWidth) else Modifier
+        val back = {
+            focus.clearFocus()
+            model.closeTool()
+        }
+
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            topBar = {
+                Row(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+                    if (showCatalog) {
+                        TopAppBar(
+                            modifier = menuModifier,
+                            title = {
+                                Text(
+                                    stringResource(R.string.e6b), autoSize = titleSize, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = {
+                                    focus.clearFocus()
+                                    openDrawer()
+                                }) {
+                                    Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
+                                }
+                            },
+                            actions = {
+                                if (query == null) {
+                                    IconButton(onClick = { model.searchFor("") }) {
+                                        Icon(painterResource(R.drawable.ic_outline_search_24), stringResource(R.string.search))
+                                    }
+                                }
+                            },
+                        )
                     }
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing)) {
-                calculator.outputs.forEachIndexed { i, output ->
-                    LabeledField(output.label?.let { stringResource(it) }) {
-                        ResultField(
-                            value = state.values[i],
-                            modifier = Modifier.fillMaxWidth(),
-                            unit = output.unit?.let { stringResource(it) },
+                    if (tool != null) {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    tool.title, autoSize = titleSize, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    style = titleStyle,
+                                )
+                            },
+                            navigationIcon = {
+                                if (!split) IconButton(onClick = back) {
+                                    Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
+                                }
+                            },
+                            actions = {
+                                TextButton(
+                                    onClick = {
+                                        focus.clearFocus()
+                                        model.reset(tool)
+                                    },
+                                    enabled = when (tool) {
+                                        is E6bCalculator -> work.texts(tool) != tool.defaults ||
+                                            (tool === E6bMenus.climbRate && work.percent)
+                                        is E6bUnitConverter -> work.conversion.input.isNotEmpty() ||
+                                            work.conversion.pair != UnitPair()
+                                        is E6bMenu -> false
+                                    },
+                                ) { Text(stringResource(R.string.reset)) }
+                            },
                         )
                     }
                 }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                if (showCatalog) {
+                    E6bCatalog(
+                        query, recents, tool, catalog, matches, menuModifier, model::searchFor,
+                    ) { entry ->
+                        focus.clearFocus()
+                        model.open(entry)
+                    }
+                }
+                if (split) VerticalDivider()
+                key(tool?.key) {
+                    when (tool) {
+                        is E6bCalculator -> {
+                            val gradient = tool === E6bMenus.climbRate
+                            val calculator = if (gradient && work.percent) E6bMenus.climbPercent else tool
+                            CalculatorScreen(
+                                calculator, work.texts(tool),
+                                onEnter = { index, value -> model.enter(tool, index, value) },
+                                onGradientUnit = if (gradient) model::usePercent else null,
+                            )
+                        }
+                        is E6bUnitConverter -> UnitConverterScreen(work.conversion, model::convert)
+                        else -> Unit
+                    }
+                }
             }
-        }
-        state.message?.let { Note(it) }
-    }
-}
-
-/** Room for the equals sign between the two values, and under it in the other rows */
-private val equalsWidth = 40.dp
-
-/**
- * Converts a value from one unit to another of the same category: the
- * category first, then the value and its unit on the left, and the unit
- * to convert it to on the right.
- */
-@Composable
-fun UnitConverterScreen() {
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var fromIndex by rememberSaveable { mutableIntStateOf(0) }
-    var toIndex by rememberSaveable { mutableIntStateOf(1) }
-    var value by rememberSaveable { mutableStateOf("") }
-    val units = category?.let(measureUnits::getValue).orEmpty()
-    val from = units.getOrNull(fromIndex)
-    val to = units.getOrNull(toIndex)
-    val format = remember { DecimalFormat("#,##0.###") }
-    val result = if (from != null && to != null) {
-        value.toDoubleOrNull()?.let { format.format(from.convert(it, to)) }.orEmpty()
-    } else ""
-
-    FragmentColumn {
-        Row {
-            DropdownField(
-                options = measureUnits.keys.toList(),
-                selected = category,
-                onSelect = {
-                    category = it
-                    fromIndex = 0
-                    toIndex = 1
-                    value = ""
-                },
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.category),
-            )
-            Spacer(Modifier.width(equalsWidth))
-            Spacer(Modifier.weight(1f))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NumberField(
-                value = value,
-                onValueChange = { value = it },
-                modifier = Modifier.weight(1f),
-                keys = if (from?.signed == true) NumberKeys.SignedDecimal else NumberKeys.Decimal,
-                imeAction = ImeAction.Done,
-            )
-            Text(
-                stringResource(R.string.equal),
-                modifier = Modifier.width(equalsWidth),
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center,
-            )
-            ResultField(result, Modifier.weight(1f))
-        }
-        Row {
-            DropdownField(
-                options = units,
-                selected = from,
-                onSelect = { fromIndex = units.indexOf(it) },
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.from),
-            )
-            Spacer(Modifier.width(equalsWidth))
-            DropdownField(
-                options = units,
-                selected = to,
-                onSelect = { toIndex = units.indexOf(it) },
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.to),
-            )
-        }
-    }
-}
-
-@Preview(name = "Calculator, light")
-@Preview(name = "Calculator, dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun CalculatorPreview() {
-    FlightIntelTheme {
-        Surface {
-            E6bCalculatorScreen(E6bMenus.find("cross_wind") as E6bCalculator)
-        }
-    }
-}
-
-@Preview(name = "Unit converter, light")
-@Preview(name = "Unit converter, dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun UnitConverterPreview() {
-    FlightIntelTheme {
-        Surface {
-            UnitConverterScreen()
         }
     }
 }

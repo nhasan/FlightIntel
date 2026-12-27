@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.e6b
 
+import com.nadmm.airports.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -31,7 +32,11 @@ class E6bCalculatorTest {
         // 20 kt from 270 on runway 31: 40 degrees off the nose, from the left
         val state = calculator("cross_wind").evaluate(listOf("20", "270", "0", "31"))
         assertEquals(listOf("15", "-13"), state.values)
-        assertEquals("Left quartering cross wind with head wind", state.message)
+        val [head, cross] = calculator("cross_wind").readings(state)
+        assertEquals(R.string.hwnd, head.label)
+        assertEquals("13", cross.value)
+        assertEquals("From left", cross.detail)
+        assertNull(state.message)
     }
 
     @Test
@@ -68,8 +73,8 @@ class E6bCalculatorTest {
     }
 
     @Test
-    fun zeroSpeedLeavesTheResultBlank() {
-        // The views' calculators threw on a result that was not a number
+    fun zeroSpeedExplainsWhyThereIsNoResult() {
+        assertEquals("Enter a value greater than zero", calculator("tsd_time").evaluate(listOf("0", "60")).errors[0])
         assertEquals(listOf(""), calculator("tsd_time").evaluate(listOf("0", "0")).values)
         assertEquals(listOf(""), calculator("tsd_time").evaluate(listOf("0", "60")).values)
     }

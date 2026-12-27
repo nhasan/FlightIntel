@@ -5,7 +5,6 @@ kotlin = "2.5.0"
 activityKtx = "1.13.1"
 fragmentKtx = "1.9.2"
 material = "1.14.0"
-swiperefreshlayout = "1.2.0"
 coordinatorlayout = "1.4.0"
 drawerlayout = "1.2.0"
 playServicesLocation = "21.4.0"
@@ -24,7 +23,6 @@ lifecycleCompose = "2.11.1"
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activityKtx" }
 androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragmentKtx" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
-androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
 androidx-coordinatorlayout = { module = "androidx.coordinatorlayout:coordinatorlayout", version.ref = "coordinatorlayout" }
 androidx-drawerlayout = { module = "androidx.drawerlayout:drawerlayout", version.ref = "drawerlayout" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }

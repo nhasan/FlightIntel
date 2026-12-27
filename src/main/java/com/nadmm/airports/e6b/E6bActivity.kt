@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,18 +16,33 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.e6b
 
 import android.os.Bundle
-import androidx.core.os.bundleOf
-import com.nadmm.airports.FragmentActivityBase
+import android.view.View
+import androidx.activity.viewModels
+import androidx.compose.ui.platform.ComposeView
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FlightIntelTheme
 
-class E6bActivity : FragmentActivityBase() {
+class E6bActivity : ActivityBase() {
+    private val model: E6bViewModel by viewModels()
+    private var split = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        addFragment(E6bMenuFragment::class.java, bundleOf(E6B_KEY to E6bMenus.main.key))
+        setContentView(R.layout.activity_compose_drawer)
+        findViewById<ComposeView>(R.id.compose_view).setContent {
+            FlightIntelTheme {
+                E6bScreen(model, openDrawer = ::openNavDrawer, onSplitChange = { split = it })
+            }
+        }
     }
+
+    // Let the IME and drawer handle Back first, then return to the same catalog or search.
+    override fun deferExit(destination: Int) = destination == View.NO_ID && model.back(split)
 
     override val selfNavDrawerItem: Int
         get() = R.id.navdrawer_e6b

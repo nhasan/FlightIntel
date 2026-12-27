@@ -25,8 +25,4 @@
     <declare-styleable name="BaseTheme">
         <attr name="popupItemBackground" format="reference" />
     </declare-styleable>
-
-    <declare-styleable name="MultiSwipeRefreshLayout">
-        <attr name="foreground" format="reference" />
-    </declare-styleable>
 </resources>

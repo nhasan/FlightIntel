@@ -31,7 +31,6 @@ import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -39,7 +38,7 @@ import kotlin.math.sqrt
 object E6bMenus {
 
     private fun checkDirection(value: Double) =
-        if (value == 0.0 || value > 360) "Valid values: 1 to 360" else null
+        if (value !in 1.0..360.0) "Valid values: 1 to 360" else null
 
     private fun checkDeclination(value: Double) =
         if (value < -45 || value > 45) "Valid values: -45 to +45" else null
@@ -47,15 +46,22 @@ object E6bMenus {
     private fun checkAltitude(value: Double) =
         if (value < 0 || value > 65620) "Valid values: 0 to 65,620" else null
 
+    private fun signedAltitude(value: Double) =
+        if (value > 65620) "Enter 65,620 ft or less" else null
+
     private fun checkRunway(value: Double) =
         if (value < 1 || value > 36) "Valid values: 1 to 36" else null
+
+    private fun positive(value: Double) = if (value <= 0) "Enter a value greater than zero" else null
+
+    private fun temperature(value: Double) = if (value <= -273.15) "Enter a temperature above −273.15 °C" else null
 
     // Wind
 
     private val crossWind = E6bCalculator(
         key = "cross_wind",
-        title = "Crosswind and Headwind",
-        summary = "Cross wind and head wind for a runway",
+        title = "Crosswind & headwind",
+        keywords = "cross wind head wind tailwind runway",
         inputs = listOf(
             NumberInput(R.string.ws, R.string.kts, Whole),
             NumberInput(R.string.wdir, R.string.deg, Whole, check = ::checkDirection),
@@ -66,31 +72,21 @@ object E6bMenus {
             E6bOutput(R.string.hwnd, R.string.kts),
             E6bOutput(R.string.xwnd, R.string.kts),
         ),
+        note = "For true wind, enter west variation as positive and east as negative. Use 0 for magnetic wind.",
     ) { [windSpeed, windDirection, declination, runway] ->
         val windDir = GeoUtils.applyDeclination(windDirection, declination)
         val headWind = WxUtils.getHeadWindComponent(windSpeed, windDir, runway * 10)
         val crossWind = WxUtils.getCrossWindComponent(windSpeed, windDir, runway * 10)
-        val message = when {
-            headWind > 0 && crossWind > 0 -> "Right quartering cross wind with head wind"
-            headWind > 0 && crossWind < 0 -> "Left quartering cross wind with head wind"
-            headWind > 0 -> "Head wind only, no cross wind"
-            headWind == 0 && crossWind > 0 -> "Right cross wind only, no head wind"
-            headWind == 0 && crossWind < 0 -> "Left cross wind only, no head wind"
-            headWind < 0 && crossWind < 0 -> "Left quartering cross wind with tail wind"
-            headWind < 0 && crossWind > 0 -> "Right quartering cross wind with tail wind"
-            headWind < 0 -> "Tail wind only, no cross wind"
-            else -> "Winds calm"
-        }
-        E6bAnswer(listOf(headWind.toString(), crossWind.toString()), message)
+        E6bAnswer(listOf(headWind.toString(), crossWind.toString()))
     }
 
     private val windTriangleWind = E6bCalculator(
         key = "wind_triangle_wind",
-        title = "Find Wind Speed and Direction",
-        summary = "WS and WDIR using Wind Triangle",
+        title = "Wind speed & direction",
+        keywords = "WS WDIR wind triangle WCA",
         inputs = listOf(
-            NumberInput(R.string.tas, R.string.kts, Whole),
-            NumberInput(R.string.gs, R.string.kts, Whole),
+            NumberInput(R.string.tas, R.string.kts, Whole, check = ::positive),
+            NumberInput(R.string.gs, R.string.kts, Whole, check = ::positive),
             NumberInput(R.string.hdg, R.string.deg, Whole, check = ::checkDirection),
             NumberInput(R.string.crs, R.string.deg, Whole, check = ::checkDirection),
         ),
@@ -103,16 +99,17 @@ object E6bMenus {
         val hdg = Math.toRadians(hdgDegrees)
         val crs = Math.toRadians(crsDegrees)
         val ws = sqrt((tas - gs).pow(2.0) + 4 * tas * gs * sin((hdg - crs) / 2).pow(2.0))
+        if (ws == 0.0) return@E6bCalculator E6bAnswer(listOf("0", "—", "0"))
         val wdir = crs + atan2(tas * sin(hdg - crs), tas * cos(hdg - crs) - gs)
         E6bAnswer(listOf(whole(ws), direction(wdir), directionOffset(hdg - crs)))
     }
 
     private val windTriangleHeading = E6bCalculator(
         key = "wind_triangle_hdg_gs",
-        title = "Find Heading and Ground Speed",
-        summary = "HDG and GS using Wind Triangle",
+        title = "Heading & ground speed",
+        keywords = "HDG GS groundspeed wind triangle WCA",
         inputs = listOf(
-            NumberInput(R.string.tas, R.string.kts, Whole),
+            NumberInput(R.string.tas, R.string.kts, Whole, check = ::positive),
             NumberInput(R.string.ws, R.string.kts, Whole),
             NumberInput(R.string.wdir, R.string.deg, Whole, check = ::checkDirection),
             NumberInput(R.string.crs, R.string.deg, Whole, check = ::checkDirection),
@@ -126,9 +123,14 @@ object E6bMenus {
         val wdir = Math.toRadians(wdirDegrees)
         val crs = Math.toRadians(crsDegrees)
         val swc = ws / tas * sin(wdir - crs)
+        if (abs(swc) > 1) {
+            return@E6bCalculator E6bAnswer(listOf("", "", ""), "Course cannot be flown, wind is too strong.")
+        }
         val hdg = crs + asin(swc)
         val gs = tas * sqrt(1.0 - swc.pow(2.0)) - ws * cos(wdir - crs)
-        if (gs <= 0 || abs(swc) > 1) {
+        // cos(270°) is slightly negative in floating point. Equal airspeed and
+        // direct crosswind can leave a tiny residual, with no forward progress.
+        if (gs <= 1e-9) {
             E6bAnswer(listOf("", "", ""), "Course cannot be flown, wind is too strong.")
         } else {
             E6bAnswer(listOf(whole(gs), direction(hdg), directionOffset(hdg - crs)))
@@ -137,10 +139,10 @@ object E6bMenus {
 
     private val windTriangleCourse = E6bCalculator(
         key = "wind_triangle_crs_gs",
-        title = "Find Course and Ground Speed",
-        summary = "CRS and GS using Wind Triangle",
+        title = "Course & ground speed",
+        keywords = "CRS GS groundspeed wind triangle WCA",
         inputs = listOf(
-            NumberInput(R.string.tas, R.string.kts, Whole),
+            NumberInput(R.string.tas, R.string.kts, Whole, check = ::positive),
             NumberInput(R.string.ws, R.string.kts, Whole),
             NumberInput(R.string.wdir, R.string.deg, Whole, check = ::checkDirection),
             NumberInput(R.string.hdg, R.string.deg, Whole, check = ::checkDirection),
@@ -154,6 +156,9 @@ object E6bMenus {
         val wdir = Math.toRadians(wdirDegrees)
         val hdg = Math.toRadians(hdgDegrees)
         val gs = sqrt(ws.pow(2.0) + tas.pow(2.0) - 2 * ws * tas * cos(hdg - wdir))
+        if (gs == 0.0) {
+            return@E6bCalculator E6bAnswer(listOf("", "", ""), "No ground movement. Course is undefined.")
+        }
         val wca = atan2(ws * sin(hdg - wdir), tas - ws * cos(hdg - wdir))
         val crs = (hdg + wca) % (2 * Math.PI)
         E6bAnswer(listOf(whole(gs), direction(crs), directionOffset(hdg - crs)))
@@ -163,10 +168,10 @@ object E6bMenus {
 
     private val flightTime = E6bCalculator(
         key = "tsd_time",
-        title = "Find Flight Time",
-        summary = "Find flight time based on speed and distance",
+        title = "Flight time",
+        keywords = "ETE",
         inputs = listOf(
-            NumberInput(R.string.gs, R.string.kts, Decimal),
+            NumberInput(R.string.gs, R.string.kts, Decimal, check = ::positive),
             NumberInput(R.string.distance_flown, R.string.nm, Decimal),
         ),
         outputs = listOf(E6bOutput(R.string.flight_time, R.string.min)),
@@ -176,11 +181,11 @@ object E6bMenus {
 
     private val groundSpeed = E6bCalculator(
         key = "tsd_speed",
-        title = "Find Ground Speed",
-        summary = "Find ground speed based on time and distance",
+        title = "Ground speed",
+        keywords = "GS groundspeed",
         inputs = listOf(
             NumberInput(R.string.distance_flown, R.string.nm, Decimal),
-            NumberInput(R.string.time_flown, R.string.min, Decimal),
+            NumberInput(R.string.time_flown, R.string.min, Decimal, check = ::positive),
         ),
         outputs = listOf(E6bOutput(R.string.gs, R.string.kts)),
     ) { [distance, time] ->
@@ -189,8 +194,7 @@ object E6bMenus {
 
     private val distanceFlown = E6bCalculator(
         key = "tsd_distance",
-        title = "Find Distance Flown",
-        summary = "Find distance flown based on time and speed",
+        title = "Distance flown",
         inputs = listOf(
             NumberInput(R.string.gs, R.string.kts, Decimal),
             NumberInput(R.string.time_flown, R.string.min, Decimal),
@@ -202,61 +206,61 @@ object E6bMenus {
 
     // Fuel
 
-    private const val SUBSTITUTE_POUNDS = "You can directly substitute Gallons with Pounds for Jet fuel"
+    private const val FUEL_NOTE = "For fuel in pounds, use pounds per hour for the burn rate."
 
     private val endurance = E6bCalculator(
         key = "fuel_endurance",
         title = "Endurance",
-        summary = "Find endurance in flight",
+        keywords = "flight time",
         inputs = listOf(
             NumberInput(R.string.total_fuel, R.string.gal, Decimal),
-            NumberInput(R.string.burn_rate, R.string.gph, Decimal),
+            NumberInput(R.string.burn_rate, R.string.gph, Decimal, check = ::positive),
         ),
         outputs = listOf(E6bOutput(R.string.endurance, R.string.min)),
-        note = SUBSTITUTE_POUNDS,
+        note = FUEL_NOTE,
     ) { [fuelTotal, fuelRate] ->
         E6bAnswer(listOf(whole(fuelTotal / (fuelRate / 60))))
     }
 
     private val totalFuelBurned = E6bCalculator(
         key = "fuel_total_burned",
-        title = "Total Fuel Burn",
-        summary = "Find total fuel burned during the flight",
+        title = "Total fuel burn",
+        keywords = "fuel burned",
         inputs = listOf(
             NumberInput(R.string.burn_rate, R.string.gph, Decimal),
             NumberInput(R.string.endurance, R.string.min, Decimal),
         ),
         outputs = listOf(E6bOutput(R.string.total_fuel, R.string.gal)),
-        note = SUBSTITUTE_POUNDS,
+        note = FUEL_NOTE,
     ) { [fuelRate, endurance] ->
-        E6bAnswer(listOf(whole(endurance / 60 * fuelRate)))
+        val gallons = decimal(endurance / 60 * fuelRate, 2).trimEnd('0').trimEnd('.')
+        E6bAnswer(listOf(gallons))
     }
 
     private val fuelBurnRate = E6bCalculator(
         key = "fuel_burn_rate",
-        title = "Fuel Burn Rate",
-        summary = "Find rate of fuel burn during the flight",
+        title = "Fuel burn rate",
+        keywords = "GPH",
         inputs = listOf(
             NumberInput(R.string.total_fuel, R.string.gal, Decimal),
-            NumberInput(R.string.endurance, R.string.min, Decimal),
+            NumberInput(R.string.endurance, R.string.min, Decimal, check = ::positive),
         ),
         outputs = listOf(E6bOutput(R.string.burn_rate, R.string.gph)),
-        note = SUBSTITUTE_POUNDS,
+        note = FUEL_NOTE,
     ) { [fuelTotal, endurance] ->
         E6bAnswer(listOf(decimal(fuelTotal / (endurance / 60))))
     }
 
     private val specificRange = E6bCalculator(
         key = "fuel_specific_range",
-        title = "Specific Range",
-        summary = "Find range based on ground speed and fuel burn",
+        title = "Specific range",
         inputs = listOf(
-            NumberInput(R.string.total_fuel, R.string.gal, Whole),
-            NumberInput(R.string.burn_rate, R.string.gph, Decimal),
+            NumberInput(R.string.total_fuel, R.string.gal, Decimal),
+            NumberInput(R.string.burn_rate, R.string.gph, Decimal, check = ::positive),
             NumberInput(R.string.gs, R.string.kts, Whole),
         ),
         outputs = listOf(E6bOutput(R.string.range, R.string.nm)),
-        note = "$SUBSTITUTE_POUNDS.",
+        note = FUEL_NOTE,
     ) { [fuelTotal, fuelRate, gs] ->
         E6bAnswer(listOf(whole(fuelTotal / fuelRate * gs)))
     }
@@ -273,16 +277,14 @@ object E6bMenus {
 
     private val fuelWeight = E6bCalculator(
         key = "fuel_weight",
-        title = "Fuel Weight",
-        summary = "Find weight in Pounds from Gallons",
+        title = "Fuel weight",
+        keywords = "100LL Jet A",
         inputs = listOf(
             ChoiceInput(R.string.fuel_type, fuelDensities),
-            NumberInput(R.string.total_fuel, R.string.gal, Whole),
+            NumberInput(R.string.total_fuel, R.string.gal, Decimal),
         ),
         outputs = listOf(E6bOutput(R.string.total_weight, R.string.lbs)),
-        note = "Fuel density used is valid at 15°C (59°F) and is an average" +
-                " value. Actual weight varies and depends on the API gravity of the batch" +
-                " and the ambient temperature. Use this calculator for only an estimate.",
+        note = "Estimate based on average fuel density at 15 °C (59 °F). Actual weight varies by batch and temperature.",
     ) { [density, fuelTotal] ->
         E6bAnswer(listOf(decimal(fuelTotal * density)))
     }
@@ -291,8 +293,8 @@ object E6bMenus {
 
     private val isa = E6bCalculator(
         key = "altimetry_isa",
-        title = "Standard Atmosphere",
-        summary = "ISA 1976 model",
+        title = "Standard atmosphere",
+        keywords = "ISA pressure temperature",
         inputs = listOf(NumberInput(R.string.altitude, R.string.ft, Whole, check = ::checkAltitude)),
         outputs = listOf(
             E6bOutput(R.string.temperature, R.string.degC),
@@ -322,13 +324,15 @@ object E6bMenus {
 
     private val altitudes = E6bCalculator(
         key = "altimetry_altitudes",
-        title = "Pressure & Density Altitude",
-        summary = "Altimeter and temperature",
+        title = "Pressure & density altitude",
+        keywords = "PA DA altimeter",
         inputs = listOf(
-            NumberInput(R.string.elevation, R.string.ft, Whole),
-            NumberInput(R.string.altimeter, R.string.inHg, Decimal),
-            NumberInput(R.string.temperature, R.string.degC, SignedDecimal),
-            NumberInput(R.string.dewpoint, R.string.degC, SignedDecimal),
+            NumberInput(R.string.elevation, R.string.ft, SignedWhole, check = ::signedAltitude),
+            NumberInput(R.string.altimeter, R.string.inHg, Decimal, check = ::positive),
+            NumberInput(R.string.temperature, R.string.degC, SignedDecimal, check = ::temperature),
+            NumberInput(R.string.dewpoint, R.string.degC, SignedDecimal) {
+                if (it.toFloat() <= -243.04f) "Outside the vapor pressure formula’s range" else null
+            },
         ),
         outputs = listOf(
             E6bOutput(R.string.pa, R.string.ft),
@@ -337,90 +341,89 @@ object E6bMenus {
         note = "At sea level on a standard day, temperature is 15°C or 59°F" +
                 " and pressure is 29.92126 inHg or 1013.25 mB.",
     ) { [elevation, altimeterHg, temperatureC, dewPointC] ->
-        val altimeterMb = WxUtils.HG_TO_MBAR * altimeterHg
-        val temperatureK = temperatureC + 273.16
-
-        // Source: https://www.weather.gov/media/epz/wxcalc/pressureAltitude.pdf
-        val pa = elevation + (1 - (altimeterMb / WxUtils.ISA_PRESSURE_MBAR).pow(0.190284)) * 145366.45
-
-        // Source: https://www.weather.gov/media/epz/wxcalc/densityAltitude.pdf
-        // Calculate vapor pressure first
-        val e = 6.11 * 10.0.pow(7.5 * dewPointC / (237.7 + dewPointC))
-        // Next, calculate virtual temperature in Kelvin
-        var tv = temperatureK / (1 - (e / altimeterMb) * (1 - 0.622))
-        // Convert Kelvin to Rankin to use in the next step
-        tv = 9 * (tv - 273.16) / 5 + 32 + 459.69
-        val da = elevation + 145366.45 * (1 - (17.326 * altimeterHg / tv).pow(0.235))
+        if (dewPointC > temperatureC) {
+            return@E6bCalculator E6bAnswer(listOf("", ""), "Dew point cannot exceed temperature.")
+        }
+        // Both altitudes depend on pressure at the field. The station pressure
+        // already accounts for elevation, so do not add it to the result.
+        val pressure = WxUtils.getStationPressure(altimeterHg.toFloat(), (elevation * 0.3048).toFloat())
+        val dewPoint = dewPointC.toFloat()
+        if (pressure <= 0 || WxUtils.getVaporPressure(dewPoint) >= WxUtils.hgToMillibar(pressure)) {
+            return@E6bCalculator E6bAnswer(listOf("", ""), "Check the pressure and dew point.")
+        }
+        val pa = WxUtils.pressureAltitudeFeet(pressure)
+        val da = WxUtils.densityAltitudeFeet(temperatureC.toFloat(), dewPoint, pressure)
         E6bAnswer(listOf(whole(pa), whole(da)))
     }
 
     private val trueAirspeed = E6bCalculator(
         key = "altimetry_tas",
-        title = "True Airspeed",
-        summary = "True airspeed at a given altitude and temperature",
+        title = "True airspeed",
+        keywords = "TAS IAS",
         inputs = listOf(
             NumberInput(R.string.ias, R.string.kts, Whole),
-            NumberInput(R.string.altitude, R.string.ft, Whole),
-            NumberInput(R.string.altimeter, R.string.inHg, Decimal),
-            NumberInput(R.string.temperature, R.string.degC, SignedDecimal),
+            NumberInput(R.string.altitude, R.string.ft, SignedWhole, check = ::signedAltitude),
+            NumberInput(R.string.altimeter, R.string.inHg, Decimal, check = ::positive),
+            NumberInput(R.string.temperature, R.string.degC, SignedDecimal, check = ::temperature),
         ),
         outputs = listOf(E6bOutput(R.string.tas, R.string.kts)),
-        note = "True airspeed is affected by density altitude. True airspeed" +
-                " exceeds indicated airspeed as density altitude increases.",
+        note = "Estimate only. Assumes negligible instrument, position and compressibility errors.",
     ) { [ias, altitude, altimeter, temperatureC] ->
-        val delta = 145442.2 * (1 - (altimeter / 29.92126).pow(0.190261))
-        val pa = altitude + delta
-        val stdTempK = 15.0 - 0.0019812 * altitude + 273.15
-        val actTempK = temperatureC + 273.15
-        val da = pa + stdTempK / 0.0019812 * (1 - (stdTempK / actTempK).pow(0.234969))
-        val factor = sqrt(((stdTempK - da * 0.0019812) / stdTempK).pow(1 / 0.234969))
-        val tas = ias / factor
-        E6bAnswer(listOf(if (tas.isFinite()) (tas.roundToInt() - 1).toString() else ""))
+        // Treat indicated speed as equivalent airspeed. TAS = EAS / sqrt(ρ / ρ₀).
+        // Use the ISA pressure at pressure altitude and the actual temperature.
+        val pa = altitude + WxUtils.pressureAltitudeFeet(altimeter.toFloat())
+        if (pa > 65620) {
+            return@E6bCalculator E6bAnswer(listOf(""), "Pressure altitude is above 65,620 ft.")
+        }
+        val pressureRatio = WxUtils.isaPressureInHg(pa) / WxUtils.ISA_PRESSURE_HG
+        val densityRatio = pressureRatio * 288.15 / (temperatureC + 273.15)
+        E6bAnswer(listOf(whole(ias / sqrt(densityRatio))))
     }
 
     private val machNumber = E6bCalculator(
         key = "altimetry_mach",
-        title = "Mach Number",
-        summary = "Supersonic or subsonic",
+        title = "Mach number",
         inputs = listOf(
             NumberInput(R.string.tas, R.string.kts, Whole),
-            NumberInput(R.string.oat, R.string.degC, SignedDecimal),
+            NumberInput(R.string.oat, R.string.degC, SignedDecimal, check = ::temperature),
         ),
         outputs = listOf(E6bOutput(R.string.mach, null)),
-        note = "Speed of sound and hence Mach number varies directly with OAT.",
+        note = "The speed of sound depends on outside air temperature.",
     ) { [tas, oat] ->
         E6bAnswer(listOf(decimal(tas / (38.967854 * sqrt(oat + 273.15)), 2)))
     }
 
     private val outsideAirTemperature = E6bCalculator(
         key = "altimetry_oat",
-        title = "Outside Air Temperature",
-        summary = "Also known as True Air Temperature",
+        title = "Outside air temperature",
+        keywords = "OAT IAT",
         inputs = listOf(
-            NumberInput(R.string.iat, R.string.degC, SignedDecimal),
-            NumberInput(R.string.recovery_factor, null, Decimal, initial = "0.95"),
+            NumberInput(R.string.iat, R.string.degC, SignedDecimal, check = ::temperature),
+            NumberInput(R.string.recovery_factor, null, Decimal, initial = "0.95") {
+                if (it > 1) "Enter a factor between 0 and 1" else null
+            },
             NumberInput(R.string.tas, R.string.kts, Whole),
         ),
         outputs = listOf(E6bOutput(R.string.oat, R.string.degC)),
         note = "The recovery factor depends on installation, and is usually" +
                 " in the range of 0.95 to 1.0, but can be as low as 0.7.",
     ) { [iat, k, tas] ->
-        E6bAnswer(listOf(decimal(iat - k * tas.pow(2.0) / 7592)))
+        val oat = iat - k * tas.pow(2.0) / 7592
+        if (oat <= -273.15) E6bAnswer(listOf(""), "Check the temperature and airspeed.")
+        else E6bAnswer(listOf(decimal(oat)))
     }
 
     private val trueAltitude = E6bCalculator(
         key = "altimetry_ta",
-        title = "True Altitude",
-        summary = "True altitude at a given altitude and temperature",
+        title = "True altitude",
+        keywords = "TA",
         inputs = listOf(
-            NumberInput(R.string.ia, R.string.ft, Whole) {
-                if (it > 65620) "Valid values: 0 to 65,620" else null
-            },
-            NumberInput(R.string.oat, R.string.degC, SignedDecimal),
-            NumberInput(R.string.station_altitude, R.string.ft, Decimal),
+            NumberInput(R.string.ia, R.string.ft, SignedWhole, check = ::signedAltitude),
+            NumberInput(R.string.oat, R.string.degC, SignedDecimal, check = ::temperature),
+            NumberInput(R.string.station_altitude, R.string.ft, SignedDecimal),
         ),
         outputs = listOf(E6bOutput(R.string.ta, R.string.ft)),
-        note = "Use altitude of the wx station whose altimeter setting is being used.",
+        note = "Use the altitude of the station reporting the altimeter setting.",
     ) { [ia, oat, stationAltitude] ->
         val isaTempC = if (ia <= 36089.24) 15.0 - 0.0019812 * ia else -56.5
         E6bAnswer(listOf(whole(ia + (ia - stationAltitude) * (oat - isaTempC) / (273.15 + oat))))
@@ -428,90 +431,90 @@ object E6bMenus {
 
     // Climb and descent
 
-    private val climbRate = E6bCalculator(
+    private const val FEET_PER_NM = 1852.0 / 0.3048
+    val climbRate = climbCalculator(percent = false)
+    val climbPercent = climbCalculator(percent = true)
+
+    private fun climbCalculator(percent: Boolean) = E6bCalculator(
         key = "climb_rate",
-        title = "Required Rate of Climb",
-        summary = "Minimum rate of climb on a departure procedures",
+        title = "Required climb rate",
+        keywords = "gradient rate of climb ROC",
         inputs = listOf(
-            NumberInput(R.string.climb_grad, R.string.ftpnm, Whole),
-            NumberInput(R.string.gs, R.string.kts, Whole),
+            NumberInput(R.string.climb_grad, if (percent) R.string.pct else R.string.ftpnm, Decimal),
+            NumberInput(R.string.gs, R.string.kts, Whole, check = ::positive),
         ),
         outputs = listOf(
             E6bOutput(R.string.climb_rate, R.string.ftpmin),
-            E6bOutput(R.string.climb_grad, R.string.pct),
+            E6bOutput(R.string.climb_grad, if (percent) R.string.ftpnm else R.string.pct),
         ),
-        note = "Find the minimum required climb rate for a departure procedure",
+        note = "Use ground speed and the departure procedure’s climb gradient.",
     ) { [climbGrad, gs] ->
-        E6bAnswer(listOf(whole(climbGrad * gs / 60), decimal(climbGrad / 6076.115 * 100)))
+        val feetPerMile = if (percent) climbGrad / 100 * FEET_PER_NM else climbGrad
+        val equivalent = if (percent) decimal(feetPerMile) else decimal(feetPerMile / FEET_PER_NM * 100, 2)
+        E6bAnswer(listOf(whole(feetPerMile * gs / 60), equivalent))
     }
 
     private val descentRate = E6bCalculator(
         key = "descent_rate",
-        title = "Required Rate of Descent",
-        summary = "Rate of descent or climb to cross a fix",
+        title = "Required descent rate",
+        keywords = "rate of descent ROD",
         inputs = listOf(
-            NumberInput(R.string.initial_alt, R.string.ft, Whole),
-            NumberInput(R.string.crossing_alt, R.string.ft, Whole),
-            NumberInput(R.string.gs, R.string.kts, Whole),
-            NumberInput(R.string.fix_dist, R.string.nm, Decimal),
+            NumberInput(R.string.initial_alt, R.string.ft, SignedWhole),
+            NumberInput(R.string.crossing_alt, R.string.ft, SignedWhole),
+            NumberInput(R.string.gs, R.string.kts, Whole, check = ::positive),
+            NumberInput(R.string.fix_dist, R.string.nm, Decimal, check = ::positive),
         ),
         outputs = listOf(E6bOutput(R.string.descent_rate, R.string.ftpmin)),
-        note = "Find the required rate of descent or climb to arrive at a fix." +
-                " A positive values indicates descent. A negative value indicates" +
-                " a climb to the crossing altitude",
+        note = "Rate needed to reach the crossing altitude at the fix.",
     ) { [initAlt, crossAlt, gs, fixDist] ->
         E6bAnswer(listOf(whole((initAlt - crossAlt) / (fixDist / gs * 60))))
     }
 
     private val topOfDescent = E6bCalculator(
         key = "top_of_descent",
-        title = "Top of Descent",
-        summary = "Calculate how far out to begin the descent",
+        title = "Top of descent",
+        keywords = "TOD",
         inputs = listOf(
-            NumberInput(R.string.initial_alt, R.string.ft, Whole),
-            NumberInput(R.string.desired_alt, R.string.ft, Whole),
-            NumberInput(R.string.gs, R.string.kts, Whole),
-            NumberInput(R.string.descent_rate, R.string.ftpmin, Whole),
+            NumberInput(R.string.initial_alt, R.string.ft, SignedWhole),
+            NumberInput(R.string.desired_alt, R.string.ft, SignedWhole),
+            NumberInput(R.string.gs, R.string.kts, Whole, check = ::positive),
+            NumberInput(R.string.descent_rate, R.string.ftpmin, Whole, check = ::positive),
         ),
         outputs = listOf(E6bOutput(R.string.distance, R.string.nm)),
         note = "Find the distance at which to start the descent to arrive at the" +
                 " destination at the desired altitude.",
     ) { [initAlt, desiredAlt, gs, descentRate] ->
-        E6bAnswer(listOf(decimal(gs * ((initAlt - desiredAlt) / (descentRate * 60)))))
+        if (desiredAlt > initAlt) E6bAnswer(listOf(""), "Desired altitude is above the initial altitude.")
+        else E6bAnswer(listOf(decimal(gs * ((initAlt - desiredAlt) / (descentRate * 60)))))
     }
 
     // Menus
 
     val main = E6bMenu(
         key = "main",
-        title = "E6B",
-        summary = "",
+        title = "E6B Computer",
         entries = listOf(
             E6bMenu(
                 key = "wind",
-                title = "Wind Calculations",
-                summary = "Cross wind, head wind and wind triangle",
+                title = "Wind",
                 icon = R.drawable.ic_outline_air_40,
                 entries = listOf(crossWind, windTriangleWind, windTriangleHeading, windTriangleCourse),
             ),
             E6bMenu(
                 key = "time_speed_distance",
-                title = "Time, Speed and Distance",
-                summary = "Solve for time, speed and distance",
+                title = "Time, speed & distance",
                 icon = R.drawable.ic_outline_access_time_40,
                 entries = listOf(flightTime, groundSpeed, distanceFlown),
             ),
             E6bMenu(
                 key = "fuel",
-                title = "Fuel Calculations",
-                summary = "Find endurance, burn rate and fuel required",
+                title = "Fuel",
                 icon = R.drawable.ic_outline_local_gas_station_40,
                 entries = listOf(endurance, totalFuelBurned, fuelBurnRate, specificRange, fuelWeight),
             ),
             E6bMenu(
                 key = "altimetry",
                 title = "Altimetry",
-                summary = "Altimeter, altitude and the standard atmosphere",
                 icon = R.drawable.ic_outline_speed_40,
                 entries = listOf(
                     isa, altitudes, trueAirspeed, machNumber, outsideAirTemperature, trueAltitude,
@@ -519,19 +522,21 @@ object E6bMenus {
             ),
             E6bMenu(
                 key = "climb_descent",
-                title = "Climb and Descent",
-                summary = "Climb and descent rates",
+                title = "Climb & descent",
                 icon = R.drawable.ic_outline_flight_takeoff_40,
                 entries = listOf(climbRate, descentRate, topOfDescent),
             ),
             E6bUnitConverter(
                 key = "unit_conversions",
-                title = "Unit Conversions",
-                summary = "Convert between units of measurement",
+                title = "Unit conversions",
+                keywords = "length mass pressure speed temperature volume convert knots miles gallons",
                 icon = R.drawable.ic_outline_measure_40,
             ),
         ),
     )
+
+    val groups = main.entries.filterIsInstance<E6bMenu>()
+    val converter = main.entries.filterIsInstance<E6bUnitConverter>().single()
 
     private val byKey = mutableMapOf<String, E6bEntry>()
     private val menuByKey = mutableMapOf<String, E6bMenu>()
@@ -543,6 +548,13 @@ object E6bMenus {
             if (entry is E6bMenu) entry.entries.forEach { add(it, entry) }
         }
         add(main, null)
+    }
+
+    /** Top-level matches include all calculators in a matching category. */
+    fun matches(entry: E6bEntry, query: String): Boolean {
+        if (query.isBlank()) return true
+        val words = listOfNotNull(entry.title, entry.keywords, menuOf(entry.key)?.title).joinToString(" ")
+        return query.trim().split(' ').all { words.contains(it, ignoreCase = true) }
     }
 
     /** The menu or calculator with [key] */

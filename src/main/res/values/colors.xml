@@ -22,7 +22,6 @@
 
 <resources>
     <color name="blue_300">#64b5f6</color>
-    <color name="blue_600">#1e88e5</color>
     <color name="blue_800">#1565c0</color>
 
     <color name="dashed_line">@color/blue_300</color>
@@ -34,10 +33,6 @@
     <color name="red_700">#d32f2f</color>
     <color name="tfr_upcoming">#805295</color>
     <color name="tfr_check_schedule">#B45D08</color>
-
-    <color name="refresh_progress_1">@color/blue_300</color>
-    <color name="refresh_progress_2">@color/blue_600</color>
-    <color name="refresh_progress_3">@color/blue_800</color>
 
     <color name="md_theme_light_primary">#1565c0</color>
     <color name="md_theme_light_onPrimary">#FFFFFF</color>

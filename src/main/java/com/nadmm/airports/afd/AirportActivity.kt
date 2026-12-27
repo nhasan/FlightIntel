@@ -27,19 +27,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.isVisible
-import com.nadmm.airports.FragmentActivityBase
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.navaid.NearbyNavaidsFragment
 import com.nadmm.airports.ui.FlightIntelTheme
 
-class AirportActivity : FragmentActivityBase(R.layout.activity_airport) {
+class AirportActivity : ActivityBase() {
     private var heading by mutableStateOf("Airport Details")
     private var subtitle by mutableStateOf<String?>(null)
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_airport)
         findViewById<ComposeView>(R.id.airport_toolbar).setContent {
             FlightIntelTheme {
                 AirportToolbar(
