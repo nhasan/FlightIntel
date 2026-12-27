@@ -485,6 +485,33 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   downloads and ask before bulk transfers on metered connections when
   **Use mobile data** is off.
 
+## Chart Downloads
+
+- Open **Chart Downloads** from **Charts** in the shared drawer. Keep
+  one scrolling list of terminal procedure volumes in `aeronav/`, with
+  two columns when width and font size allow. Reuse the Instrument
+  Procedures cycle dates, warnings, time preference and PDF storage.
+  Link to Downloads for expired or unavailable data.
+- Put the home airport's volume first with a neutral **Home** badge,
+  then order by volume code. Resolve saved FAA and ICAO identifiers.
+  Use the shared offline airport picker with a three-character minimum.
+  Show the volume beside each suggestion using its FAA code. Selecting
+  an airport scrolls to and highlights its volume without downloading it.
+  Explain missing procedures. Keep the Settings-only TEST option out.
+- Count each distinct, published, valid PDF in its volume once, including
+  charts saved from airport pages. Show saved counts and storage used
+  outside **Download**, **Resume** and **Retry**. Confirm transfers and
+  overflow deletions. Verify deletions and keep shared legends. Directory
+  checks must never evict charts. Retire only earlier editions after
+  opening a current catalog. Preserve upcoming editions.
+- Run one volume at a time. Keep progress and **Stop** above the list
+  and search results and keep the screen awake. Rotation retains the
+  batch. Stop or leaving the screen finishes the current file and keeps
+  completed charts. Queue only missing or damaged files. Check the
+  network before each transfer. Require **Use mobile data** for volumes
+  on metered networks. Distinguish offline, unavailable storage and
+  failed transfers, and offer a way to resume or retry.
+
 ## Airport communications
 
 - Keep Communications in `afd/communications/`. Open **Frequencies** from

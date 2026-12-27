@@ -26,7 +26,14 @@ import java.io.File
 
 abstract class AeroNavService(name: String) : CoroutineIntentService(name) {
 
-    protected fun getCycleDir(cycle: String): File? = chartCycleDirectory(localDataDir, cycle)
+    // Chart Supplement editions have a separate directory and replacement policy.
+    protected fun getCycleDir(cycle: String): File? {
+        val root = localDataDir ?: return null
+        val exists = root.resolve(cycle).isDirectory
+        val dir = chartCycleDirectory(root, cycle) ?: return null
+        if (!exists) root.listFiles()?.filter { it != dir }?.forEach(FileUtils::removeDir)
+        return dir
+    }
 
     protected fun fetch(path: String, file: File): Boolean {
         try {
@@ -41,22 +48,14 @@ abstract class AeroNavService(name: String) : CoroutineIntentService(name) {
         const val AERONAV_HOST = "aeronav.faa.gov"
         const val ACTION_GET_AFD = "flightintel.intent.action.GET_AFD"
         const val ACTION_CHECK_AFD = "flightintel.intent.action.CHECK_AFD"
-        const val ACTION_GET_CHARTS = "flightintel.intent.action.GET_CHARTS"
-        const val ACTION_DELETE_CHARTS = "flightintel.intent.action.DELETE_CHARTS"
-        const val ACTION_COUNT_CHARTS = "flightintel.intent.action.COUNT_CHARTS"
         const val CYCLE_NAME = "CYCLE_NAME"
-        const val TPP_VOLUME = "TPP_VOLUME"
         const val PDF_NAME = "PDF_NAME"
-        const val PDF_NAMES = "PDF_NAMES"
     }
 }
 
 /** Never construct a relative chart path when the external directory is unavailable. */
 internal fun chartCycleDirectory(root: File?, cycle: String): File? {
-    if (root == null || !root.isDirectory) return null
+    if (root == null || !root.isDirectory || !cycle.isFileName()) return null
     val dir = root.resolve(cycle)
-    if (dir.isDirectory) return dir
-    if (!dir.mkdir()) return null
-    root.listFiles()?.filter { it != dir }?.forEach(FileUtils::removeDir)
-    return dir
+    return dir.takeIf { it.isDirectory || it.mkdir() }
 }

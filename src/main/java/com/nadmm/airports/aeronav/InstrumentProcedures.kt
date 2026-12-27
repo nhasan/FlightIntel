@@ -143,7 +143,8 @@ internal fun InstrumentProcedures(
                             change = { query = it; results.requestScrollToItem(0) }, close = { query = null },
                         )
                     }
-                    if (state.downloads.bulk) DownloadProgress(state.downloads, model::stop)
+                    val batch = state.downloads
+                    if (batch.bulk) DownloadProgress(batch.done, batch.total, batch.stopping, model::stop)
                     ProcedureList(
                         page.catalog, state, groups, if (finding) results else list, dates, wide,
                         offline = model.network == DownloadNetwork.OFFLINE, finding = finding, find = find,

@@ -112,6 +112,7 @@ internal fun FacilitySearch(
     openRecent: (String) -> Unit = {},
     onQuery: (term: String?, submitted: Boolean) -> Unit,
     voiceSearch: Boolean = false,
+    pinned: @Composable () -> Unit = {},
     matches: @Composable (term: String, submitted: Boolean, submit: () -> Unit) -> Unit,
 ) {
     val field = rememberTextFieldState()
@@ -146,10 +147,13 @@ internal fun FacilitySearch(
     Scaffold(
         modifier = Modifier.imePadding(),
         topBar = {
-            FacilitySearchField(
-                field, placeholder, back, showKeyboardOnFocus, { showKeyboardOnFocus = it },
-                voice = voice, submit = { submit(field.text.toString()) },
-            )
+            Column {
+                FacilitySearchField(
+                    field, placeholder, back, showKeyboardOnFocus, { showKeyboardOnFocus = it },
+                    voice = voice, submit = { submit(field.text.toString()) },
+                )
+                pinned()
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->

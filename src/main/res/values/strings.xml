@@ -71,7 +71,7 @@
     <string name="database_storage_unavailable">Database storage unavailable</string>
     <string name="database_storage_retry">FlightIntel can’t access the folder for downloaded databases. Check that device storage is available, then try again.</string>
     <string name="try_again">Try again</string>
-    <string name="charts_download">Charts Download</string>
+    <string name="charts_download">Chart Downloads</string>
     <string name="key_notams">Key NOTAMs</string>
     <string name="tfr_text">TFR Text</string>
     <string name="tfr_details">TFR Details</string>
@@ -79,7 +79,6 @@
     <!-- 1-800-WX-BRIEF is a phone number, not a range -->
     <string name="tfr_warning" tools:ignore="TypographyDashes">Depicted TFR data may not be a complete listing. Pilots should not use the information for flight planning purposes. For the latest information, call your local Flight Service Station at 1-800-WX-BRIEF.</string>
     <string name="winds_aloft_source">Forecast from the NOAA GFS model, via Open-Meteo.com (CC BY 4.0).</string>
-    <string name="select_charts_volume">Select Charts Volume</string>
     <string name="utc_time">UTC Time</string>
     <string name="home_time">Home Time</string>
     <string name="local_time">Local Time</string>

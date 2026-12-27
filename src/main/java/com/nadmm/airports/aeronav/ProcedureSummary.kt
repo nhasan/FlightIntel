@@ -46,23 +46,13 @@ internal fun ProcedureSummary(
     catalog: ProcedureCatalog, dates: DownloadDates, wide: Boolean, state: ProcedureState,
     offline: Boolean, download: () -> Unit,
 ) {
-    val publication = @Composable {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Cycle ${catalog.cycle.code}", style = MaterialTheme.typography.titleMedium)
-                Text("Volume ${catalog.volume}", style = MaterialTheme.typography.titleMedium)
-            }
-            CycleDate("Effective", dates.at(catalog.cycle.starts))
-            CycleDate("Expires", dates.at(catalog.cycle.expires))
-        }
-    }
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         if (wide) {
             Row(
                 Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
             ) {
-                Column(Modifier.weight(1f)) { publication() }
+                CycleDetails(catalog.cycle, dates, Modifier.weight(1f), catalog.volume)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     SavedCharts(state, offline, download)
                 }
@@ -72,10 +62,24 @@ internal fun ProcedureSummary(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                publication()
+                CycleDetails(catalog.cycle, dates, volume = catalog.volume)
                 SavedCharts(state, offline, download)
             }
         }
+    }
+}
+
+@Composable
+internal fun CycleDetails(
+    cycle: ProcedureCycle, dates: DownloadDates, modifier: Modifier = Modifier, volume: String? = null,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Cycle ${cycle.code}", style = MaterialTheme.typography.titleMedium)
+            if (volume != null) Text("Volume $volume", style = MaterialTheme.typography.titleMedium)
+        }
+        CycleDate("Effective", dates.at(cycle.starts))
+        CycleDate("Expires", dates.at(cycle.expires))
     }
 }
 
@@ -118,19 +122,27 @@ private fun SavedCharts(state: ProcedureState, offline: Boolean, download: () ->
 }
 
 @Composable
-internal fun DownloadProgress(files: ProcedureDownloads, stop: () -> Unit) {
+internal fun DownloadProgress(
+    done: Int, total: Int, stopping: Boolean, stop: () -> Unit, title: String? = null,
+) {
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleSmall)
             Text(
-                if (files.stopping) "Stopping after this chart…" else "Downloading ${files.done + 1} of ${files.total}",
+                when {
+                    stopping -> "Stopping after this chart…"
+                    total == 0 -> "Checking saved charts…"
+                    else -> "Downloading ${(done + 1).coerceAtMost(total)} of $total"
+                },
                 style = MaterialTheme.typography.bodyMedium,
             )
-            LinearProgressIndicator(progress = { files.done.toFloat() / files.total }, modifier = Modifier.fillMaxWidth())
+            if (total == 0) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth())
         }
-        TextButton(onClick = stop, enabled = !files.stopping) { Text("Stop") }
+        TextButton(onClick = stop, enabled = !stopping) { Text("Stop") }
     }
 }
 
