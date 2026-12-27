@@ -27,6 +27,8 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URI
+import java.time.Instant
+import java.time.ZoneOffset
 import javax.net.ssl.HttpsURLConnection
 
 // Airport and whole-volume downloads share the same PDFs and .part files. Serialize one file at a time.
@@ -34,7 +36,48 @@ private val fileAccess = Mutex()
 
 internal fun String.isSharedLegend() = this == LEGENDS || this == "legendAD.pdf"
 
-private fun String.isFileName() = isNotBlank() && this != "." && this != ".." && '/' !in this
+internal fun String.isFileName() = isNotBlank() && this != "." && this != ".." && '/' !in this && '\u0000' !in this
+
+private val editionCode = Regex("[0-9]{2}(0[1-9]|1[0-4])")
+
+/** Retire only older d-TPP editions after opening a current catalog. An upcoming one may be preloaded. */
+internal suspend fun retireOldProcedures(root: File?, cycle: ProcedureCycle, now: Instant = Instant.now()) {
+    if (root == null || cycle.validity(now) != ProcedureValidity.CURRENT || !editionCode.matches(cycle.code)) return
+    if (cycle.code.take(2).toInt() != cycle.starts.atZone(ZoneOffset.UTC).year % 100) return
+    fileAccess.withLock {
+        try {
+            root.listFiles()?.filter {
+                it.isDirectory && editionCode.matches(it.name) && it.name < cycle.code
+            }?.forEach { it.deleteRecursively() }
+        } catch (_: SecurityException) {
+            // A later visit can retry cleanup when the external directory is available.
+        }
+    }
+}
+
+/** Listing a volume must not create a directory or count unrelated, incomplete or retired PDFs. */
+internal suspend fun savedVolumeFiles(root: File?, cycle: String, volume: ChartVolume): Map<String, Long>? =
+    fileAccess.withLock {
+        if (root == null || !cycle.isFileName() || !volume.code.isFileName()) return@withLock null
+        try {
+            if (!root.isDirectory || !root.canRead()) return@withLock null
+            val parent = root.resolve(cycle)
+            if (!parent.exists()) return@withLock emptyMap()
+            if (!parent.isDirectory || !parent.canRead()) return@withLock null
+            val folder = parent.resolve(volume.code)
+            if (!folder.exists()) return@withLock emptyMap()
+            val names = folder.list() ?: return@withLock null
+            buildMap {
+                for (name in names) {
+                    if (name !in volume.files || name.isSharedLegend()) continue
+                    val pdf = folder.resolve(name)
+                    if (pdf.isFile && completePdf(pdf)) put(name, pdf.length())
+                }
+            }
+        } catch (_: SecurityException) {
+            null
+        }
+    }
 
 /** Resolve storage again for every operation. A missing directory must never produce a relative path. */
 internal suspend fun <T> withProcedureFiles(
@@ -70,8 +113,6 @@ internal class ProcedureFiles(private val folder: File) {
         val file = folder.resolve(name)
         return !file.exists() || (file.isFile && file.delete() && !file.exists())
     }
-
-    fun count() = folder.listFiles()?.count { it.extension.equals("pdf", ignoreCase = true) && it.length() > 0L } ?: 0
 }
 
 // A successful HTTP response can still contain a truncated PDF or an HTML error page.

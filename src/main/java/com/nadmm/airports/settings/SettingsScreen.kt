@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportIdentifier
+import com.nadmm.airports.afd.AirportPicker
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.liveTimeMillis
 import java.time.Instant
@@ -100,9 +101,12 @@ internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
     var removed by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(picking) { picking = false }
     if (picking) {
-        HomeAirportPicker(back = { picking = false }) { code ->
+        fun choose(code: String) {
             model.change { homeAirport = code }
             picking = false
+        }
+        AirportPicker("Choose home airport", back = { picking = false }, onTest = { choose("TEST") }) {
+            choose(it.code)
         }
         return
     }

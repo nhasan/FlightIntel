@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.aeronav
 
+import android.database.sqlite.SQLiteDatabase
 import com.nadmm.airports.afd.AirportOverview
 import com.nadmm.airports.afd.airportSummary
 import com.nadmm.airports.data.DatabaseManager
@@ -62,6 +63,17 @@ internal fun procedureDate(text: String?): Instant? = try {
     text?.let { LocalDateTime.parse(it.trim().replace(spaces, " "), cycleDate).toInstant(ZoneOffset.UTC) }
 } catch (_: DateTimeParseException) {
     null
+}
+
+internal fun SQLiteDatabase.procedureCycle(): ProcedureCycle? = query(
+    DtppCycle.TABLE_NAME, arrayOf(DtppCycle.TPP_CYCLE, DtppCycle.FROM_DATE, DtppCycle.TO_DATE),
+    null, null, null, null, null,
+).use { cursor ->
+    if (!cursor.moveToFirst()) return@use null
+    val code = cursor.getString(0).orEmpty().trim()
+    val start = procedureDate(cursor.getString(1)) ?: return@use null
+    val end = procedureDate(cursor.getString(2)) ?: return@use null
+    if (!code.isFileName() || end <= start) null else ProcedureCycle(code, start, end)
 }
 
 internal data class ProcedureChart(
@@ -133,16 +145,8 @@ internal fun DatabaseManager.procedures(site: String?): ProcedurePage {
     } ?: return ProcedurePage.Unavailable("Airport data is unavailable.")
     val db = getDatabase(DatabaseManager.DB_DTPP)
         ?: return ProcedurePage.Unavailable("The instrument procedures database is unavailable.", airport)
-    val cycle = db.query(
-        DtppCycle.TABLE_NAME, arrayOf(DtppCycle.TPP_CYCLE, DtppCycle.FROM_DATE, DtppCycle.TO_DATE),
-        null, null, null, null, null,
-    ).use { cursor ->
-        if (!cursor.moveToFirst()) return@use null
-        val code = cursor.getString(0).orEmpty().trim()
-        val start = procedureDate(cursor.getString(1)) ?: return@use null
-        val end = procedureDate(cursor.getString(2)) ?: return@use null
-        if (code.isEmpty() || end <= start) null else ProcedureCycle(code, start, end)
-    } ?: return ProcedurePage.Unavailable("The chart cycle is missing or unreadable.", airport)
+    val cycle = db.procedureCycle()
+        ?: return ProcedurePage.Unavailable("The chart cycle is missing or unreadable.", airport)
 
     // The heading can show ICAO, but the FAA code is the key in d-TPP. Preserve source order for ties.
     val charts = mutableListOf<ProcedureChart>()

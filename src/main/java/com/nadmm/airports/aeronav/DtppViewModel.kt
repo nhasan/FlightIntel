@@ -74,7 +74,11 @@ internal class DtppViewModel(application: Application, saved: SavedStateHandle) 
         refresh = viewModelScope.launch {
             val page = withContext(Dispatchers.IO) {
                 try {
-                    DatabaseManager.instance(app).procedures(site)
+                    DatabaseManager.instance(app).procedures(site).also { page ->
+                        if (page is ProcedurePage.Ready) {
+                            retireOldProcedures(SystemUtils.getExternalDir(app, "dtpp"), page.catalog.cycle)
+                        }
+                    }
                 } catch (_: SQLiteException) {
                     ProcedurePage.Unavailable("Unable to read instrument procedures.")
                 }

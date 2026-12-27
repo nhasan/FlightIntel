@@ -17,7 +17,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.nadmm.airports.settings
+package com.nadmm.airports.afd
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,35 +36,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nadmm.airports.afd.AirportSearch
-import com.nadmm.airports.afd.AirportSuggestion
-import com.nadmm.airports.afd.AirportsViewModel
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
 import com.nadmm.airports.ui.SearchMessage
 
 @Composable
-internal fun HomeAirportPicker(back: () -> Unit, choose: (String) -> Unit) {
+internal fun AirportPicker(
+    hint: String, back: () -> Unit, onTest: (() -> Unit)? = null,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    pinned: @Composable () -> Unit = {},
+    trailing: (@Composable (AirportListDataModel) -> Unit)? = null,
+    choose: (AirportListDataModel) -> Unit,
+) {
     val model: AirportsViewModel = viewModel()
     val focus = LocalFocusManager.current
-    fun select(code: String) {
-        focus.clearFocus()
-        choose(code)
-    }
 
     // Even an IME submission stays in the compact, offline picker, with no recent searches.
     FacilitySearch(
         placeholder = "Search airports",
-        hint = "Choose home airport",
+        hint = hint,
         example = "Search by FAA or ICAO identifier, airport name or city.",
-        snackbar = remember { SnackbarHostState() },
+        snackbar = snackbar,
+        pinned = pinned,
         back = back,
         onQuery = { term, _ -> model.searchFor(term, submitted = false) },
     ) { term, _, _ ->
         val state by model.search.state.collectAsStateWithLifecycle()
         val page = state
         val results = page.results
-        val test = term.equals("TEST", ignoreCase = true)
+        val test = onTest != null && term.equals("TEST", ignoreCase = true)
         when {
             page.request != AirportSearch(term, submitted = false) -> Unit
             !test && page.message != null ->
@@ -76,12 +76,15 @@ internal fun HomeAirportPicker(back: () -> Unit, choose: (String) -> Unit) {
                 FacilityList(rememberLazyListState()) {
                     // Keep the existing opt-in code available only for an exact match.
                     if (test) item {
-                        ListItem(onClick = { select("TEST") }, supportingContent = { Text("Test messages") }) {
+                        ListItem(onClick = { focus.clearFocus(); onTest() }, supportingContent = { Text("Test messages") }) {
                             Text("Use TEST")
                         }
                     }
                     items(results?.visible.orEmpty(), key = { it.siteNumber }) { airport ->
-                        AirportSuggestion(airport, { select(airport.code) })
+                        AirportSuggestion(
+                            airport, { focus.clearFocus(); choose(airport) },
+                            trailing = if (trailing == null) null else ({ trailing(airport) }),
+                        )
                     }
                 }
             }

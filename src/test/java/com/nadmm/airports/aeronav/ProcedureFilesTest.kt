@@ -28,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.Instant
 
 class ProcedureFilesTest {
     @get:Rule val folder = TemporaryFolder()
@@ -58,7 +59,45 @@ class ProcedureFilesTest {
     fun aMissingDirectoryNeverDownloadsOrDeletesAndCanBeRetried() = runBlocking {
         assertNull(withProcedureFiles<String>(null, "2613", "SW-2") { error("No storage") })
         assertNull(withProcedureFiles<String>(folder.root, "2613", "..") { error("Invalid volume") })
-        assertTrue(withProcedureFiles(folder.root, "2613", "SW-2") { count() } == 0)
+        assertTrue(withProcedureFiles(folder.root, "2613", "SW-2") { saved("missing.PDF") == null } == true)
+    }
+
+    @Test
+    fun volumeChecksAreReadOnlyAndIgnoreUnpublishedAndIncompleteFiles() = runBlocking {
+        val volume = ChartVolume("SW-2", setOf("chart.PDF", "invalid.PDF", "partial.PDF", "missing.PDF"))
+        assertNull(savedVolumeFiles(null, "2613", volume))
+        assertEquals(emptyMap<String, Long>(), savedVolumeFiles(folder.root, "2613", volume))
+        assertTrue(folder.root.listFiles()!!.isEmpty())
+        val directory = folder.newFolder("2613", "SW-2")
+        val chart = directory.resolve("chart.PDF").apply { writeText(example) }
+        directory.resolve("invalid.PDF").writeText("<html>error</html>")
+        directory.resolve("partial.PDF").writeText("%PDF-1.4\n")
+        directory.resolve("old.PDF").writeText(example)
+        directory.resolve("missing.PDF.part").writeText(example)
+        assertEquals(mapOf(chart.name to chart.length()), savedVolumeFiles(folder.root, "2613", volume))
+        folder.root.resolve("2613/SW-1").writeText("directory unavailable")
+        assertNull(savedVolumeFiles(folder.root, "2613", ChartVolume("SW-1", emptySet())))
+    }
+
+    @Test
+    fun aFutureOrExpiredCatalogCannotEvictCurrentChartsOrPreloadedVolumes() = runBlocking {
+        val cycle = ProcedureCycle(
+            "2613", Instant.parse("2026-12-24T09:01:00Z"), Instant.parse("2027-01-21T09:01:00Z"),
+        )
+        val previous = folder.newFolder("2612", "NE-2")
+        val current = folder.newFolder("2613", "NE-2")
+        val extra = folder.newFolder("other")
+        val upcoming = requireNotNull(chartCycleDirectory(folder.root, "2701"))
+        retireOldProcedures(folder.root, cycle, cycle.starts.minusSeconds(1))
+        retireOldProcedures(folder.root, cycle, cycle.expires)
+        retireOldProcedures(folder.root, cycle.copy(code = "9913"), cycle.starts)
+        assertTrue(previous.exists())
+        assertTrue(current.exists())
+        retireOldProcedures(folder.root, cycle, cycle.starts)
+        assertFalse(previous.exists())
+        assertTrue(current.exists())
+        assertTrue(upcoming.exists())
+        assertTrue(extra.exists())
     }
 
     @Test
