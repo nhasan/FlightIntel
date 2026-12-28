@@ -207,11 +207,9 @@ class AirportDetailsFragment : FragmentBase() {
                     NearbyNavaidsFragment::class.java,
                     Bundle().apply { putString(Airports.SITE_NUMBER, airport.siteNumber) },
                 )
-                AirportDetailPage.OBSTACLES -> startActivity(Intent(requireContext(), NearbyObstaclesActivity::class.java).apply {
-                    putExtra(LocationColumns.LOCATION, data.location)
-                    val name = listOf(airport.code, airport.name).filter(String::isNotBlank).joinToString(" - ")
-                    putExtra(NearbyObstaclesActivity.EXTRA_PLACE_NAME, name)
-                })
+                AirportDetailPage.OBSTACLES -> startActivity(
+                    NearbyObstaclesActivity.nearAirport(requireContext(), airport),
+                )
                 AirportDetailPage.FREQUENCIES, AirportDetailPage.CONTACTS -> {
                     val args = Bundle().apply {
                         putString(Airports.SITE_NUMBER, airport.siteNumber)

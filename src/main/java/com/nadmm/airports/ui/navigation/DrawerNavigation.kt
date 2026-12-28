@@ -23,9 +23,7 @@ import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.ui.FlightIntelTheme
-import com.nadmm.airports.ui.composeView
 
 /** The active row just dismisses the drawer. Only replacing a screen can discard its work. */
 internal fun DrawerDestination.shouldOpenFrom(
@@ -44,25 +42,9 @@ internal fun ActivityBase.setDrawerContent(
     confirmExit: (DrawerDestination) -> Boolean = { false },
     content: @Composable (openDrawer: () -> Unit) -> Unit,
 ) = setContent {
-    FlightIntelTheme { DrawerContent(current, confirmExit, content) }
-}
-
-/** Airport-relative Obstacles uses Back instead of the drawer. */
-internal fun FragmentBase.drawerView(
-    current: DrawerDestination,
-    enabled: Boolean,
-    content: @Composable (navigate: () -> Unit) -> Unit,
-) = composeView {
-    if (enabled) activityBase.DrawerContent(current, content = content) else content(activityBase::finish)
-}
-
-@Composable
-private fun ActivityBase.DrawerContent(
-    current: DrawerDestination,
-    confirmExit: (DrawerDestination) -> Boolean = { false },
-    content: @Composable (openDrawer: () -> Unit) -> Unit,
-) {
-    FlightIntelDrawer(current, onSelect = { destination ->
-        if (destination.shouldOpenFrom(current, confirmExit)) openDestination(destination)
-    }, content = content)
+    FlightIntelTheme {
+        FlightIntelDrawer(current, onSelect = { destination ->
+            if (destination.shouldOpenFrom(current, confirmExit)) openDestination(destination)
+        }, content = content)
+    }
 }

@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.dof
 
-import android.location.Location
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -60,42 +59,42 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
+import com.nadmm.airports.permissions.LocationHost
 import com.nadmm.airports.permissions.LocationPermissionContent
 import com.nadmm.airports.permissions.LocationPermissionState
 import com.nadmm.airports.permissions.NearbyContent
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySortMenu
+import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import kotlinx.coroutines.launch
-import org.osmdroid.util.BoundingBox
 
 @Composable
 internal fun ObstaclesScreen(
-    nearby: NearbyObstacles?,
-    position: Location?,
+    model: NearbyObstaclesViewModel,
     placeName: String?,
-    map: ObstacleMapState,
-    filters: Map<ObstacleField, String>,
-    order: ObstacleOrder,
-    location: LocationPermissionState?,
-    onLocationAction: () -> Unit,
-    drawer: Boolean,
+    host: LocationHost?,
     navigate: () -> Unit,
+    downloads: () -> Unit,
     onFilters: (Map<ObstacleField, String>) -> Unit,
-    onSort: (ObstacleOrder) -> Unit,
-    onViewport: (BoundingBox) -> Unit,
 ) {
+    val nearby = model.nearby.collectAsStateWithLifecycle().value
+    val position by model.position.collectAsStateWithLifecycle()
+    val map = model.map
+    val filters = model.filters
+    val order = model.order
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
     val onList = pager.currentPage == 1
     val airport = placeName?.substringBefore(" - ")?.takeIf(String::isNotBlank)
-    val prompt = location?.takeUnless { it == LocationPermissionState.READY }
-    val results = nearby?.results?.takeIf { prompt == null }
-    // A change to the viewport keeps the list anchored by row ID. A new sort or filter starts at the top.
-    val scroll = key(results?.selected, nearby?.order) { rememberLazyListState() }
+    val prompt = host?.state?.takeUnless { it == LocationPermissionState.READY }
+    val results = nearby?.results?.takeIf { prompt == null && !model.unavailable }
+    // Only a new sort or filter starts at the top. A temporary loss of position can remove all rows.
+    val scroll = key(filters, order) { rememberLazyListState() }
     val status = when {
         results == null -> "Loading obstacles…"
         results.inView == 0 -> "No obstacles in view"
@@ -111,11 +110,11 @@ internal fun ObstaclesScreen(
                 title = airport?.let { "Obstacles near $it" } ?: "Obstacles",
                 subtitle = results?.countLabel,
                 navigate = navigate,
-                drawer = drawer,
+                drawer = host != null,
                 lifted = onList && scroll.canScrollBackward,
             ) {
                 if (onList && status == null) {
-                    FacilitySortMenu(ObstacleOrder.entries, order, ObstacleOrder::title, { true }, onSort) { expand ->
+                    FacilitySortMenu(ObstacleOrder.entries, order, ObstacleOrder::title, { true }, model::sort) { expand ->
                         IconButton(
                             onClick = expand, modifier = Modifier.semantics { stateDescription = order.title },
                         ) {
@@ -149,9 +148,18 @@ internal fun ObstaclesScreen(
                 userScrollEnabled = pager.settledPage == 1,
             ) { page ->
                 if (prompt != null) {
-                    LocationPermissionContent(prompt, NearbyContent.OBSTACLES, onLocationAction)
+                    LocationPermissionContent(prompt, NearbyContent.OBSTACLES, host.onAction)
+                } else if (model.unavailable) {
+                    Column(
+                        Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(16.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        InlineFeedback("Obstacle data is unavailable.", onAction = model::retry)
+                        TextButton(onClick = downloads) { Text("Downloads") }
+                    }
                 } else if (page == 0) {
-                    ObstacleMap(nearby, status, clearFilters, position, placeName, map, onViewport)
+                    ObstacleMap(nearby, status, clearFilters, position, placeName, map, model::onViewportChanged)
                 } else if (status != null) {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(16.dp),
                         contentAlignment = Alignment.Center) {

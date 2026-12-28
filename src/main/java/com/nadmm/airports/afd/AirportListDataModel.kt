@@ -20,6 +20,7 @@
 package com.nadmm.airports.afd
 
 import android.database.Cursor
+import android.location.Location
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
@@ -112,6 +113,17 @@ internal data class AirportListDataModel(
         get() = if (distance != null && bearing != null) {
             FormatUtils.formatDistanceAndCourse(distance, bearing)
         } else null
+
+    /** Android locations use meters. A missing field position must stay missing on nearby screens. */
+    fun referenceLocation(): Location? {
+        val lat = latitude ?: return null
+        val lon = longitude ?: return null
+        return Location("").apply {
+            latitude = lat
+            longitude = lon
+            altitude = (elevation?.takeIf(Float::isFinite) ?: 0f) * 0.3048
+        }
+    }
 }
 
 /** Reading SQLite REAL coordinates as strings rounds them to six significant digits on Android. */

@@ -33,8 +33,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   use `composeView` from `ui/FragmentContent.kt`. It applies the theme and ties
   composition disposal to the fragment view lifecycle. Pass the existing
   `ComposeView` as the host for a Compose section inside an XML layout.
-- Keep View Binding disabled. The two XML layouts host the Obstacles
-  fragment and the Airport Details toolbar and fragment container.
+- Keep View Binding disabled. The only remaining XML layout,
+  `activity_airport.xml`, hosts the Airport Details toolbar and fragment container.
 - When adding or migrating UI, check for icon library imports and dependencies.
   Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
   Reuse an existing drawable first. For a missing icon, download the Android
@@ -111,8 +111,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Use `permissions/LocationHost.kt` for the Compose permission launchers
   and `LocationSession.kt` for provider changes, settings, fixes and timeouts.
-  Use them directly in Airports and Weather. Only the Obstacles fragment
-  uses `LocationFragmentBase`.
+  Use them directly in Airports, Weather and Obstacles.
   Wait for the initial source before listening. Keep one subscription
   when switching between Nearby and nonempty Favorites. Stop the receiver,
   timer and updates on pause, disposal or a switch to empty Favorites.
@@ -149,8 +148,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 ## Navigation drawer
 
 - Share the Material 3 modal drawer in `ui/navigation/` across all ten
-  main destinations. Use `setDrawerContent` for activities and `drawerView`
-  inside the Obstacles fragment. Keep the Back arrow and omit
+  main destinations using `setDrawerContent`. Keep the Back arrow and omit
   the drawer for a fixed origin, including nearby results from Airport
   Details, station search and airport-relative TFRs.
 - Keep the compact FlightIntel logo, title and close button above a
@@ -1141,6 +1139,19 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Obstacles behavior to preserve
 
+- Host both entry points directly in `dof/NearbyObstaclesActivity.kt`.
+  Only the drawer entry listens for device location. For Airport Details
+  use the published coordinates and elevation in meters, with the airport
+  name on the map. A missing or invalid airport position offers Back and
+  never starts a device lookup.
+- Let the actual map bounds drive both tabs, including the first load.
+  Keep the camera, selection, list order, buffered rows and in-flight
+  lookup in the activity ViewModel across rotation. Reuse the area on
+  short pans, filtering and sorting. Include both sides of the date line.
+  Move the device marker with every fresh fix and update the reference
+  after 50 m of movement from the last query. Cancel obsolete reads and
+  clear the area on location loss. For unavailable obstacle data, offer
+  **Retry** and **Downloads** on both tabs and recheck on return.
 - Open on **Map** with **List** second and no startup hint. Pin the
   Material 3 toolbar, Height, Lighting and Type filters and tabs. Show
   **Obstacles** with the drawer. From Airport Details, use Back and include
@@ -1165,8 +1176,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Share the list summary with the sheet and add FAA accuracy there. Use
   neutral text for distance and magnetic bearing and keep values with their
   units on narrow screens. Keep the selection on rotation and the list
-  position across tab switches and location updates. Dismissal clears
-  the selection.
+  position across tab switches, location updates and temporary loss of
+  location. A filter or sort change restarts the list at the top.
+  Dismissal clears the selection.
 
 ## NOTAM behavior to preserve
 
