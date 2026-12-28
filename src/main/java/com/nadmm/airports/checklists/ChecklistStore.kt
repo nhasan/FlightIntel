@@ -21,6 +21,7 @@ package com.nadmm.airports.checklists
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import androidx.core.database.sqlite.transaction
 
 /** A checklist in the list of them, with how far through it the pilot is. */
@@ -128,20 +129,22 @@ class ChecklistStore(private val db: SQLiteDatabase) {
                 put(MODIFIED, System.currentTimeMillis())
             }
             if (id == null) {
-                savedId = insert(CHECKLISTS, null, values)
+                savedId = insertOrThrow(CHECKLISTS, null, values)
             } else {
-                update(CHECKLISTS, values, "$ID=?", arrayOf(id.toString()))
+                if (update(CHECKLISTS, values, "$ID=?", arrayOf(id.toString())) != 1) {
+                    throw SQLiteException("Checklist no longer available")
+                }
                 deleteSections(this, id)
             }
             checklist.sections.forEachIndexed { sectionPos, section ->
-                val sectionId = insert(SECTIONS, null, ContentValues().apply {
+                val sectionId = insertOrThrow(SECTIONS, null, ContentValues().apply {
                     put(CHECKLIST_ID, savedId)
                     put(KIND, section.kind.code)
                     put(POSITION, sectionPos)
                     put(NAME, section.name)
                 })
                 section.items.forEachIndexed { itemPos, item ->
-                    insert(ITEMS, null, ContentValues().apply {
+                    insertOrThrow(ITEMS, null, ContentValues().apply {
                         put(SECTION_ID, sectionId)
                         put(POSITION, itemPos)
                         put(CHALLENGE, item.challenge)

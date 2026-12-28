@@ -54,12 +54,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.UiUtils
-import com.nadmm.airports.wx.StationActions
 import com.nadmm.airports.wx.utils.observationAge
 
 internal class AirportOverviewActions(
@@ -68,7 +68,7 @@ internal class AirportOverviewActions(
     val notams: () -> Unit,
     val tfrs: () -> Unit,
     val retry: (AirportFeed) -> Unit,
-    val stationActions: StationActions,
+    val stationActions: FavoriteActions,
     val station: (String) -> Unit,
     val nearbyWeather: () -> Unit,
     val dial: (String) -> Unit,

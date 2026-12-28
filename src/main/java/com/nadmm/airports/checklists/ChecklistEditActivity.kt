@@ -22,6 +22,7 @@ package com.nadmm.airports.checklists
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -37,11 +38,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -63,7 +63,10 @@ import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.rememberFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -131,6 +134,9 @@ sealed interface EditStatus {
 
     data class Info(override val text: String) : EditStatus
     data class Problems(override val text: String) : EditStatus
+    data object Missing : EditStatus {
+        override val text = "This checklist is no longer available"
+    }
 }
 
 class ChecklistEditViewModel(application: Application, private val saved: SavedStateHandle) :
@@ -165,23 +171,39 @@ class ChecklistEditViewModel(application: Application, private val saved: SavedS
     private val _events = Channel<EditEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
+    var saving by mutableStateOf(false)
+        private set
     private var checking: Job? = null
 
     init {
         if (text == null) {
-            val id = checklistId
-            if (id != null) {
-                viewModelScope.launch {
-                    val stored = withContext(Dispatchers.IO) { store.text(id) } ?: ""
-                    savedText = stored
-                    updateText(stored)
-                    check()
-                }
+            if (checklistId != null) {
+                load()
             } else {
                 updateText(saved.get<String>(ChecklistEditActivity.EXTRA_TEXT) ?: "")
                 check()
             }
         } else {
+            check()
+        }
+    }
+
+    fun load() {
+        val id = checklistId ?: return
+        status = EditStatus.Info("")
+        viewModelScope.launch {
+            val stored = try {
+                withContext(Dispatchers.IO) { store.text(id) }
+            } catch (_: SQLiteException) {
+                status = EditStatus.Problems("Couldn’t read the checklist")
+                return@launch
+            }
+            if (stored == null) {
+                status = EditStatus.Missing
+                return@launch
+            }
+            savedText = stored
+            updateText(stored)
             check()
         }
     }
@@ -222,6 +244,7 @@ class ChecklistEditViewModel(application: Application, private val saved: SavedS
     }
 
     fun save() {
+        if (saving) return
         val text = text ?: return
         checking?.cancel()
         check()
@@ -230,11 +253,19 @@ class ChecklistEditViewModel(application: Application, private val saved: SavedS
             viewModelScope.launch { _events.send(EditEvent.Message("Fix the lines listed below the text first")) }
             return
         }
+        saving = true
         viewModelScope.launch {
             val wasNew = checklistId == null
-            val id = withContext(Dispatchers.IO) { store.save(checklistId, checklist) }
+            val id = try {
+                withContext(Dispatchers.IO) { store.save(checklistId, checklist) }
+            } catch (_: SQLiteException) {
+                saving = false
+                _events.send(EditEvent.SaveFailed)
+                return@launch
+            }
             checklistId = id
             savedText = text
+            saving = false
             _events.send(EditEvent.Saved(id, wasNew))
         }
     }
@@ -250,6 +281,7 @@ class ChecklistEditViewModel(application: Application, private val saved: SavedS
 }
 
 sealed interface EditEvent {
+    data object SaveFailed : EditEvent
     data class Saved(val id: Long, val wasNew: Boolean) : EditEvent
     data class Message(val text: String) : EditEvent
 }
@@ -261,7 +293,7 @@ fun ChecklistEditScreen(
     onSaved: (id: Long, wasNew: Boolean) -> Unit,
     onLeave: () -> Unit,
 ) {
-    val snackbar = remember { SnackbarHostState() }
+    val feedback = rememberFeedback()
     var confirmDiscard by remember { mutableStateOf(false) }
     val close = { if (model.hasChanges) confirmDiscard = true else onLeave() }
 
@@ -269,13 +301,15 @@ fun ChecklistEditScreen(
         model.events.collect { event ->
             when (event) {
                 is EditEvent.Saved -> onSaved(event.id, event.wasNew)
-                is EditEvent.Message -> snackbar.showSnackbar(event.text)
+                is EditEvent.Message -> feedback.show(event.text)
+                EditEvent.SaveFailed -> feedback.offer("Couldn’t save the checklist", "Retry", perform = model::save)
             }
         }
     }
     BackHandler(onBack = close)
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         topBar = {
             TopAppBar(
                 title = { Text(model.title) },
@@ -285,14 +319,14 @@ fun ChecklistEditScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = model::save, enabled = model.text != null) {
+                    IconButton(onClick = model::save, enabled = model.text != null && !model.saving) {
                         Icon(painterResource(R.drawable.ic_outline_check_24),
                             contentDescription = stringResource(R.string.checklist_save))
                     }
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FeedbackHost(feedback) },
     ) { padding ->
         // Above the keyboard while it shows, so the status under the text
         // stays in view as the pilot types
@@ -301,8 +335,20 @@ fun ChecklistEditScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding)
-                .imePadding()
         ) {
+            val status = model.status
+            if (model.text == null) {
+                when (status) {
+                    is EditStatus.Info -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    is EditStatus.Problems -> InlineFeedback(
+                        status.text, Modifier.padding(start = 16.dp, end = 8.dp), onAction = model::load,
+                    )
+                    EditStatus.Missing -> InlineFeedback(
+                        status.text, Modifier.padding(start = 16.dp, end = 8.dp), actionLabel = "Back", onAction = onLeave,
+                    )
+                }
+                return@Column
+            }
             Text(
                 "# name   == Normal or Emergency   ## section   " +
                     "item -- response   ! memory item   // comment",
@@ -311,11 +357,10 @@ fun ChecklistEditScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             val monospace = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-            val status = model.status
             OutlinedTextField(
                 value = model.text ?: "",
                 onValueChange = model::onTextChange,
-                enabled = model.text != null,
+                readOnly = model.saving,
                 textStyle = monospace,
                 placeholder = { Text(stringResource(R.string.checklist_edit_hint), style = monospace) },
                 isError = status is EditStatus.Problems,

@@ -54,7 +54,46 @@ sealed interface BookState {
     data object Queued : BookState
     /** Downloading: [done] of [total] bytes, [total] 0 while unknown */
     data class Downloading(val done: Long, val total: Long) : BookState
-    data class Downloaded(val path: String) : BookState
+    data class Downloaded(val path: String, val deletionError: BookProblem? = null) : BookState
+    data class Failed(val problem: BookProblem) : BookState
+}
+
+enum class BookProblem(val message: String) {
+    OFFLINE("Download needs an internet connection"),
+    METERED("Mobile data is off for downloads"),
+    STORAGE("Library storage unavailable"),
+    TIMEOUT("Download timed out"),
+    DOWNLOAD("Couldn’t download this book"),
+    INVALID("Missing or unreadable PDF"),
+    DELETE("Couldn’t delete this book"),
+}
+
+/** The file can disappear after the catalog check. Only offer a new download for that exact file. */
+internal fun MutableMap<String, BookState>.markMissingBook(path: String): Boolean {
+    val key = entries.firstOrNull { (it.value as? BookState.Downloaded)?.path == path }?.key ?: return false
+    this[key] = BookState.Failed(BookProblem.INVALID)
+    return true
+}
+
+/** A catalog check can finish after a tap. Only the requested transfer may finish that operation. */
+internal fun BookState.after(result: LibraryService.Result): BookState {
+    val path = result.pdfPath
+    return when (result.action) {
+        LibraryService.ACTION_DOWNLOAD_PROGRESS -> BookState.Downloading(result.done, result.total)
+        LibraryService.ACTION_GET_BOOK -> if (path != null) BookState.Downloaded(path)
+            else BookState.Failed(result.problem ?: BookProblem.DOWNLOAD)
+        LibraryService.ACTION_DELETE_BOOK -> when {
+            path != null -> BookState.Downloaded(path, BookProblem.DELETE)
+            result.problem != null && this is BookState.Downloaded -> copy(deletionError = result.problem)
+            else -> BookState.NotDownloaded
+        }
+        else -> when {
+            this is BookState.Queued || this is BookState.Downloading -> this
+            path != null -> BookState.Downloaded(path)
+            this is BookState.Failed -> this
+            else -> BookState.NotDownloaded
+        }
+    }
 }
 
 object LibraryList {

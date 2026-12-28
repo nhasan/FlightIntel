@@ -25,7 +25,6 @@ import android.os.Bundle
 import android.os.ResultReceiver
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.Application
-import com.nadmm.airports.utils.UiUtils.showToast
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -58,12 +57,8 @@ object NetworkUtils {
         val cm = context.getSystemService(
             Context.CONNECTIVITY_SERVICE
         ) as ConnectivityManager
-        val hasInternet = cm.getNetworkCapabilities(cm.activeNetwork)
+        return cm.getNetworkCapabilities(cm.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        if (!hasInternet) {
-            showToast(context, "Please check your internet connection")
-        }
-        return hasInternet
     }
 
     private fun isConnectedToMeteredNetwork(context: Context): Boolean {
@@ -126,6 +121,8 @@ object NetworkUtils {
             val hostnameVerifier =
                 HostnameVerifier { _: String?, _: SSLSession? -> true }
             val conn = url.openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
             if (conn is HttpsURLConnection) {
                 conn.hostnameVerifier = hostnameVerifier
             }
@@ -234,6 +231,8 @@ object NetworkUtils {
             val hostnameVerifier =
                 HostnameVerifier { _: String?, _: SSLSession? -> true }
             val conn = url.openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
             if (conn is HttpsURLConnection) {
                 conn.hostnameVerifier = hostnameVerifier
             }

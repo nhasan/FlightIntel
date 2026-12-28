@@ -22,9 +22,7 @@ package com.nadmm.airports.wx
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -70,9 +68,12 @@ import com.nadmm.airports.permissions.PermissionCoordinator
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
+import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.wx.map.WeatherMap
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,10 +91,9 @@ internal fun WeatherLists(
     onSourceChanged: (nearby: Boolean, hasFavorites: Boolean) -> Unit,
     savedOnly: () -> Boolean,
     open: (String) -> Unit,
-    dial: (String) -> Unit,
 ) {
     val favoriteIds by model.actions.favoriteIds.collectAsStateWithLifecycle()
-    val snackbar = rememberStationSnackbar(model.actions)
+    val feedback = rememberFavoriteFeedback(model.actions)
     val ids = favoriteIds
     if (ids == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -134,12 +134,12 @@ internal fun WeatherLists(
         val id = row.station.id
         WeatherStationCard(
             row, wide && !popup, now, favorite = id in ids,
-            open = { open(id) }, dial = dial, popup = popup, originId = originId,
+            open = { open(id) }, dial = feedback::dial, popup = popup, originId = originId,
         ) { model.actions.setFavorite(id, it) }
     }
 
     FacilityPager(
-        nearby, choose, scroll, snackbar, startOnMap,
+        nearby, choose, scroll, feedback, startOnMap,
         toolbar = { list, behavior ->
             WeatherToolbar(
                 fixed, weatherSubtitle(state.results?.rows?.size.takeIf { location == null }, originId, fixedRadius),
@@ -224,21 +224,16 @@ private fun WeatherToolbar(
 
 @Composable
 private fun WeatherWarning(state: WeatherPageState, results: WeatherResults, refresh: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets)
-            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            when {
-                state.cacheOnly -> "Mobile data is limited. Showing saved weather only."
-                results.hasSaved -> "Refresh failed. Saved reports are marked below."
-                else -> "Couldn’t fetch weather for all stations."
-            },
-            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-        )
-        if (!state.cacheOnly) TextButton(onClick = refresh, enabled = !state.refreshing) { Text("Retry") }
+    val failure = results.failure ?: "Couldn’t fetch weather for all stations."
+    val message = when {
+        state.cacheOnly -> "Mobile data is limited. Showing saved weather only."
+        results.hasSaved -> "$failure Saved reports are marked below."
+        else -> failure
     }
+    InlineFeedback(
+        message, Modifier.windowInsetsPadding(fragmentSideInsets).padding(start = 16.dp, end = 8.dp),
+        enabled = !state.refreshing, onAction = refresh.takeUnless { state.cacheOnly },
+    )
 }
 
 @Composable

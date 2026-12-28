@@ -24,11 +24,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.VectorDrawable
-import android.os.Handler
-import android.os.Looper
 import android.util.TypedValue
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.collection.LruCache
@@ -41,9 +38,8 @@ import java.util.Locale
 
 object UiUtils {
     private val sDrawableCache = LruCache<String, Drawable>(100)
-    private var sHandler: Handler? = null
-    @JvmStatic
 
+    @JvmStatic
     fun getDrawableFromCache(key: String): Drawable? {
         return sDrawableCache[key]
     }
@@ -66,18 +62,6 @@ object UiUtils {
             TypedValue.COMPLEX_UNIT_DIP,
             dp, context.resources.displayMetrics
         ).toInt()
-    }
-
-    @JvmStatic
-    fun showToast(context: Context, msg: String?) {
-        showToast(context, msg, Toast.LENGTH_LONG)
-    }
-
-    @JvmStatic
-    fun showToast(context: Context, msg: String?, duration: Int) {
-        msg?.let {
-            sHandler?.post { Toast.makeText(context.applicationContext, it, duration).show() }
-        }
     }
 
     fun getBitmap(drawable: VectorDrawable): Bitmap {
@@ -182,10 +166,5 @@ object UiUtils {
         length > 3000 -> R.drawable.runway2_24
         length > 2000 -> R.drawable.runway1_24
         else -> R.drawable.runway0_24
-    }
-
-    init {
-        // Make sure to associate with the Looper in the main (Gui) thread
-        sHandler = Handler(Looper.getMainLooper())
     }
 }

@@ -25,12 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -38,12 +36,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
+import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.SearchMessage
+import com.nadmm.airports.ui.rememberFeedback
 
 @Composable
 internal fun AirportPicker(
     hint: String, back: () -> Unit, onTest: (() -> Unit)? = null,
-    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    feedback: Feedback = rememberFeedback(),
     pinned: @Composable () -> Unit = {},
     trailing: (@Composable (AirportListDataModel) -> Unit)? = null,
     choose: (AirportListDataModel) -> Unit,
@@ -56,7 +56,7 @@ internal fun AirportPicker(
         placeholder = "Search airports",
         hint = hint,
         example = "Search by FAA or ICAO identifier, airport name or city.",
-        snackbar = snackbar,
+        feedback = feedback,
         pinned = pinned,
         back = back,
         onQuery = { term, _ -> model.searchFor(term, submitted = false) },

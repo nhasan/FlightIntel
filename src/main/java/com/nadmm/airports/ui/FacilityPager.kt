@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,8 +39,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -48,11 +47,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.map.mapFeedbackBounds
 import kotlinx.coroutines.launch
 
 /** The source and controls apply to both pages. Only List allows horizontal paging gestures. */
@@ -62,7 +63,7 @@ internal fun FacilityPager(
     nearby: Boolean,
     choose: ((Boolean) -> Unit)?,
     scroll: LazyListState,
-    snackbar: SnackbarHostState,
+    feedback: Feedback,
     startOnMap: Boolean = false,
     toolbar: @Composable (list: Boolean, behavior: TopAppBarScrollBehavior?) -> Unit,
     filters: @Composable () -> Unit = {},
@@ -112,13 +113,20 @@ internal fun FacilityPager(
                 status()
             }
         },
-        snackbarHost = { SnackbarHost(snackbar, Modifier.windowInsetsPadding(fragmentInsets)) },
     ) { padding ->
-        HorizontalPager(
-            pager, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
-            userScrollEnabled = pager.settledPage == 0,
-        ) { index ->
-            content(index == 0, pager.settledPage == index)
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            HorizontalPager(
+                pager, Modifier.fillMaxSize(), userScrollEnabled = pager.settledPage == 0,
+            ) { index ->
+                content(index == 0, pager.settledPage == index)
+            }
+            BoxWithConstraints(Modifier.matchParentSize().windowInsetsPadding(fragmentInsets)) {
+                val placement = if (list) Modifier else {
+                    val bounds = mapFeedbackBounds(Rect(0f, 0f, maxWidth.value, maxHeight.value))
+                    Modifier.absolutePadding(right = maxWidth - bounds.right.dp, bottom = maxHeight - bounds.bottom.dp)
+                }
+                FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter).then(placement))
+            }
         }
     }
 }

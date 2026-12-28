@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -37,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.core.net.toUri
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -64,12 +62,15 @@ import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.notams.AirportNotamActivity
 import com.nadmm.airports.tfr.TfrListActivity
+import com.nadmm.airports.ui.FavoriteFeedback
+import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.composeView
+import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.utils.DataUtils
+import com.nadmm.airports.ui.openMap
+import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.wx.NearbyWxActivity
 import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.WxDetailActivity
@@ -101,7 +102,6 @@ class AirportDetailsFragment : FragmentBase() {
         val site = arguments?.getString(Airports.SITE_NUMBER).orEmpty()
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { model.messages.collect { UiUtils.showToast(requireContext(), it) } }
                 localTime = activityBase.prefShowLocalTime
                 val home = activityBase.prefHomeAirport
                 val radius = activityBase.prefNearbyRadius
@@ -136,20 +136,22 @@ class AirportDetailsFragment : FragmentBase() {
         val warning = tfrs?.cachedAt?.let {
             getString(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activityBase, it))
         }
+        val feedback = rememberFavoriteFeedback(model.airportActions)
+        FavoriteFeedback(model.stationActions, feedback)
         PublicationViewer(publications, localTime)
         AirportDetailsScreen(
             data, overview.airport.siteNumber in favoriteIds, tfrs, warning, notams, weather, refreshing,
-            datis, localTime, remember(data) { actions(data) }, publications,
+            datis, localTime, remember(data, feedback) { actions(data, feedback) }, feedback, publications,
             downloads = { startActivity(Intent(requireContext(), DownloadActivity::class.java)) },
         ) { hidden -> setActionBarSubtitle(if (hidden) overview.toolbarSubtitle else "") }
     }
 
-    private fun actions(data: AirportDetailsData): AirportOverviewActions {
+    private fun actions(data: AirportDetailsData, feedback: Feedback): AirportOverviewActions {
         val airport = data.overview.airport
         val site = airport.siteNumber
         return AirportOverviewActions(
-            favorite = { model.setFavorite(site, it) },
-            map = ::openAirportMap,
+            favorite = { model.airportActions.setFavorite(site, it, airport.code) },
+            map = feedback::openMap,
             notams = {
                 startActivity(Intent(requireContext(), AirportNotamActivity::class.java)
                     .putExtra(Airports.SITE_NUMBER, site))
@@ -172,13 +174,7 @@ class AirportDetailsFragment : FragmentBase() {
                     putExtra(Airports.FAA_CODE, airport.faa)
                 })
             },
-            dial = { phone ->
-                try {
-                    startActivity(Intent(Intent.ACTION_DIAL, "tel:${DataUtils.decodePhoneNumber(phone)}".toUri()))
-                } catch (_: ActivityNotFoundException) {
-                    model.stationActions.dialUnavailable()
-                }
-            },
+            dial = feedback::dial,
             open = { open(it, data) },
             toggleDatis = model::toggleDatis,
             runway = { id ->
@@ -230,13 +226,5 @@ class AirportDetailsFragment : FragmentBase() {
                 AirportDetailPage.SETTINGS -> startActivity(Intent(requireContext(), PreferencesActivity::class.java))
             }
         }
-    }
-}
-
-internal fun FragmentBase.openAirportMap(uri: String) {
-    try {
-        startActivity(Intent(Intent.ACTION_VIEW, uri.toUri()))
-    } catch (_: ActivityNotFoundException) {
-        UiUtils.showToast(requireContext(), "No map app available.")
     }
 }

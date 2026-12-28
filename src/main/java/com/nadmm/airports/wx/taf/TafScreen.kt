@@ -68,15 +68,14 @@ import com.nadmm.airports.wx.FlightCategoryBadge
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReport
 import com.nadmm.airports.wx.ReportCard
-import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.flightCategoryTint
 import com.nadmm.airports.wx.staleColor
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.observationAge
-import kotlinx.coroutines.delay
 import java.time.ZoneId
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun TafScreen(
@@ -102,13 +101,13 @@ internal fun TafScreen(
                     state.stationError != null -> RetryMessage(state.stationError, refresh)
                     state.refreshing || station == null || report == null ->
                         CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
-                    report.status == ReportStatus.FAILED -> RetryMessage("Couldn’t fetch the TAF for ${station.id}.", refresh)
+                    report.status.failure != null -> RetryMessage(report.status.failure, refresh)
                     else -> RetryMessage("No TAF available for ${station.id}.", refresh)
                 }
                 return@FragmentColumn
             }
             if (report.saved && !state.refreshing) {
-                val reason = if (report.status == ReportStatus.FAILED) "Refresh failed." else "No newer TAF available."
+                val reason = report.status.failure ?: "No newer TAF available."
                 RetryMessage("$reason Showing a saved TAF.", refresh)
             }
             val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")

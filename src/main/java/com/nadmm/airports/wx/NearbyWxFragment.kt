@@ -18,20 +18,17 @@
  */
 package com.nadmm.airports.wx
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.location.Location
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.core.net.toUri
 import androidx.fragment.app.viewModels
 import com.nadmm.airports.LocationFragmentBase
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.ui.navigation.DrawerDestination
 import com.nadmm.airports.ui.navigation.drawerView
-import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.wx.search.StationSearchActivity
 
@@ -69,14 +66,6 @@ class NearbyWxFragment : LocationFragmentBase() {
                 startActivity(Intent(requireContext(), WxDetailActivity::class.java).apply {
                     putExtra(NoaaService.STATION_ID, id)
                 })
-            },
-            dial = { number ->
-                val uri = "tel:${DataUtils.decodePhoneNumber(number)}".toUri()
-                try {
-                    startActivity(Intent(Intent.ACTION_DIAL, uri))
-                } catch (_: ActivityNotFoundException) {
-                    model.actions.dialUnavailable()
-                }
             },
         )
     }

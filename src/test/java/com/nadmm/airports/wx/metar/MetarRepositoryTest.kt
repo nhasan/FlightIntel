@@ -27,6 +27,8 @@ import com.nadmm.airports.wx.utils.windSummary
 import com.nadmm.airports.wx.withReports
 import java.io.File
 import java.io.IOException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -81,6 +83,22 @@ class MetarRepositoryTest {
         assertEquals(time, file.lastModified())
         val retry = MetarRepository.load(folder.root, ids, false, false, clock) { listOf(newer) }
         assertEquals(newer, retry.getValue("KAAA").metar)
+    }
+
+    @Test fun offlineAndTimeoutRetainTheOriginalAgeAndAllowANewRequest() = runBlocking {
+        val file = writeSaved()
+        val time = file.lastModified()
+        for ([failure, expected] in listOf(
+            NoRouteToHostException() to ReportStatus.OFFLINE, SocketTimeoutException() to ReportStatus.TIMEOUT,
+        )) {
+            val reports = MetarRepository.load(folder.root, ids, true, false, clock) { throw failure }
+            val saved = reports.getValue("KAAA")
+            assertEquals(StationReport(old, expected), saved)
+            assertTrue(saved.saved)
+            assertEquals(time, file.lastModified())
+        }
+        val result = MetarRepository.load(folder.root, ids, true, false, clock) { listOf(newer) }
+        assertEquals(StationReport(newer, ReportStatus.AVAILABLE), result.getValue("KAAA"))
     }
 
     @Test fun cacheOnlyNeverDownloadsOrClearsOldReportsEvenWhenForced() = runBlocking {

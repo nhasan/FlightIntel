@@ -19,12 +19,6 @@
 
 package com.nadmm.airports.notams
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -50,14 +44,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.NoticeChangeBadge
+import com.nadmm.airports.ui.copy
+import com.nadmm.airports.ui.share
 import java.time.Instant
 import java.time.ZoneId
 
@@ -69,13 +65,13 @@ internal fun NotamContent(
     location: String,
     zone: ZoneId?,
     now: Instant,
+    feedback: Feedback,
     onShowMap: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var showRaw by rememberSaveable(item.key) { mutableStateOf(false) }
     var showIcao by rememberSaveable(item.key) { mutableStateOf(false) }
     var showQLine by rememberSaveable(item.key) { mutableStateOf(false) }
-    val context = LocalContext.current
     Column(Modifier.padding(start = 12.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -91,8 +87,8 @@ internal fun NotamContent(
             )
             // Copy and Share give the text as issued, its times as shown
             val asText = { NotamDisplay.asText(item, location, zone, now) }
-            CardAction(R.drawable.ic_outline_content_copy_24, "Copy NOTAM") { context.copyNotam(asText()) }
-            CardAction(R.drawable.ic_outline_share_24, "Share NOTAM") { context.shareNotam(asText()) }
+            CardAction(R.drawable.ic_outline_content_copy_24, "Copy NOTAM") { feedback.copy("NOTAM", asText()) }
+            CardAction(R.drawable.ic_outline_share_24, "Share NOTAM") { feedback.share("NOTAM", asText()) }
         }
         Column(
             Modifier.padding(end = 12.dp),
@@ -214,19 +210,3 @@ private fun Detail(text: String) {
 }
 
 private val facility = Regex("""\b(?:RWY|TWY) [A-Z0-9]+(?:/[A-Z0-9]+)*\b""")
-
-// primaryClip can't be set as a property: its getter is nullable, its setter not
-@Suppress("UsePropertyAccessSyntax")
-private fun Context.copyNotam(text: String) {
-    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("NOTAM", text))
-    // Android 13 shows its own confirmation
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(this, "NOTAM copied", Toast.LENGTH_SHORT).show()
-    }
-}
-
-private fun Context.shareNotam(text: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    startActivity(Intent.createChooser(send, "Share NOTAM"))
-}

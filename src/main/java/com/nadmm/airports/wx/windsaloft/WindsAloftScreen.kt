@@ -82,8 +82,7 @@ internal fun WindsAloftScreen(
     val warning = when {
         state.refreshing -> null
         state.stationUnavailable -> "Station information unavailable for $id."
-        state.report?.status == ReportStatus.FAILED ->
-            if (winds == null) "Couldn’t fetch winds aloft for $id." else "Refresh failed."
+        state.report?.status?.failure != null -> state.report.status.failure
         state.report?.status == ReportStatus.UNAVAILABLE ->
             if (winds == null) "No forecast available for $id." else "No new forecast available."
         else -> null

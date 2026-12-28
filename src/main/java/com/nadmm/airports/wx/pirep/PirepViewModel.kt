@@ -53,7 +53,7 @@ internal class PirepViewModel(application: Application, saved: SavedStateHandle)
     fun load(station: WeatherStation?, force: Boolean) {
         val current = state.value
         if (id.isBlank() || current.refreshing) return
-        val retry = force || current.status == ReportStatus.FAILED
+        val retry = force || current.status.failure != null
         if (!retry && current.reports?.isFresh(System.currentTimeMillis()) == true) return
         mutableState.value = current.copy(refreshing = true)
         viewModelScope.launch(Dispatchers.Default) {

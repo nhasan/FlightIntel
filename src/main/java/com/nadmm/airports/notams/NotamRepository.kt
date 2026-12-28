@@ -25,12 +25,14 @@ import android.util.Log
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.SystemUtils
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -58,23 +60,29 @@ class NotamRepository(private val context: Context) {
         if (!force && file.exists() && age < MAX_AGE) {
             readOrNull(file)?.let { return@withContext it }
         }
+        fun failed(reason: String) = readOrNull(file)?.copy(error = reason) ?: NotamResult.Failed(reason)
+        // Airport Details and the list may be refreshing the same airport at once.
+        val download = try {
+            File.createTempFile("NOTAM_$location-", ".part", dir)
+        } catch (_: IOException) {
+            return@withContext failed("Check available storage and try again.")
+        } catch (_: SecurityException) {
+            return@withContext failed("Check available storage and try again.")
+        }
         try {
-            val download = File(dir, "NOTAM_$location.json.part")
             val url = URL("https://api.flightintel.com/notams/$location")
             if (!NetworkUtils.doHttpGet(context, url, download, null, null, null)) {
-                throw IOException("No network connection")
+                return@withContext failed("No internet connection.")
             }
-            // Keep the last good response available if the new one can't be parsed.
-            val loaded = readOrNull(download) ?: throw IOException("The NOTAMs couldn't be read")
-            if (!download.renameTo(file)) throw IOException("Couldn't keep the NOTAMs")
+            val loaded = readOrNull(download) ?: return@withContext failed("The response couldn’t be read.")
+            if (!download.renameTo(file)) return@withContext failed("Check available storage and try again.")
             loaded
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
-            val reason = when (e) {
-                is UnknownHostException, is ConnectException -> "Check your internet connection and try again."
-                is SocketTimeoutException -> "The NOTAM service took too long to respond."
-                else -> e.message?.takeIf { it.isNotBlank() } ?: "The NOTAM service didn't respond."
-            }
-            readOrNull(file)?.copy(error = reason) ?: NotamResult.Failed(reason)
+            failed(notamFailure(e))
+        } finally {
+            download.delete()
         }
     }
 
@@ -97,4 +105,11 @@ class NotamRepository(private val context: Context) {
         private const val MAX_AGE = 15 * DateUtils.MINUTE_IN_MILLIS
         private const val MAX_KEEP = DateUtils.DAY_IN_MILLIS
     }
+}
+
+internal fun notamFailure(error: Exception) = when (error) {
+    is UnknownHostException, is ConnectException -> "Check your internet connection and try again."
+    is SocketTimeoutException -> "The NOTAM service took too long to respond."
+    is SecurityException, is FileNotFoundException -> "Check available storage and try again."
+    else -> "The NOTAM service is unavailable. Try again later."
 }

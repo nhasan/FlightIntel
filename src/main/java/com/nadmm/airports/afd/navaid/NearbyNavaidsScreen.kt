@@ -34,7 +34,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +64,7 @@ import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.rememberFeedback
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,7 +85,7 @@ internal fun NearbyNavaidsScreen(
         onDispose {}
     }
     FacilityPager(
-        nearby = true, choose = null, scroll = scroll, snackbar = remember { SnackbarHostState() },
+        nearby = true, choose = null, scroll = scroll, feedback = rememberFeedback(),
         toolbar = { list, behavior ->
             AirportToolbar(
                 title = if (compact) "Navaids" else "Nearby Navaids",

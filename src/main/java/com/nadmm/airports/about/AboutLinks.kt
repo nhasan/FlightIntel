@@ -19,23 +19,16 @@
 
 package com.nadmm.airports.about
 
-import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.copy
+import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.tryStart
 
 internal data class AppVersion(val name: String?, val build: Long) {
     val label = if (name.isNullOrBlank()) "Build $build" else "Version $name"
@@ -50,13 +43,12 @@ internal fun openStore(packageName: String, launch: (String) -> Boolean): String
 
 @Composable
 internal fun rememberAboutLinks(): AboutLinks {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    return remember(context, scope) { AboutLinks(context, scope) }
+    val feedback = rememberFeedback()
+    return remember(feedback) { AboutLinks(feedback) }
 }
 
-internal class AboutLinks(private val context: Context, private val scope: CoroutineScope) {
-    val snackbar = SnackbarHostState()
+internal class AboutLinks(val feedback: Feedback) {
+    private val context get() = feedback.context
 
     fun open(url: String) {
         if (!launch(url)) unavailable("No app can open this link.", url)
@@ -73,31 +65,12 @@ internal class AboutLinks(private val context: Context, private val scope: Corou
 
     private fun launch(address: String): Boolean {
         val action = if (address.startsWith("mailto:")) Intent.ACTION_SENDTO else Intent.ACTION_VIEW
-        return try {
-            context.startActivity(Intent(action, address.toUri()))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        } catch (_: SecurityException) {
-            false
-        }
+        return context.tryStart(Intent(action, address.toUri()))
     }
 
     private fun unavailable(message: String, address: String) {
-        snackbar.currentSnackbarData?.dismiss()
-        scope.launch {
-            val result = snackbar.showSnackbar(message, "Copy", duration = SnackbarDuration.Long)
-            if (result == SnackbarResult.ActionPerformed) copy("Address", address)
-        }
+        feedback.offer(message, "Copy", address) { copy("Address", address) }
     }
 
-    @Suppress("UsePropertyAccessSyntax")
-    fun copy(label: String, text: String) {
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
-        // From Android 13 the system already confirms clipboard changes.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            snackbar.currentSnackbarData?.dismiss()
-            scope.launch { snackbar.showSnackbar("$label copied") }
-        }
-    }
+    fun copy(label: String, text: String) = feedback.copy(label, text)
 }

@@ -23,9 +23,10 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.FavoriteActions
+import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.data.searchTerm
-import com.nadmm.airports.wx.StationActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +46,7 @@ internal class StationSearchViewModel(application: Application) : AndroidViewMod
     private val db = DatabaseManager.instance(application)
     private val repository = StationSearchRepository(db)
     val history = RecentSearches(application, RecentSearches.Source.WEATHER)
-    val actions = StationActions(db, viewModelScope)
+    val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
     private val query = MutableStateFlow<String?>(null)
     private val results = MutableStateFlow<StationSearchState>(StationSearchState.Loading)
     val state = results.asStateFlow()

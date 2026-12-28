@@ -19,15 +19,13 @@
 
 package com.nadmm.airports.afd.communications
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.database.sqlite.SQLiteException
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -47,9 +45,11 @@ import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.composeView
+import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.ui.rememberFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -85,9 +85,11 @@ class CommunicationsFragment : FragmentBase() {
     ) = composeView {
         val state by model.state.collectAsStateWithLifecycle()
         when (val page = state) {
-            is Communications -> CommunicationsScreen(
-                page, arguments?.getBoolean(START_CONTACTS) == true, localTime, ::dial,
-            )
+            is Communications -> Box(Modifier.fillMaxSize()) {
+                val feedback = rememberFeedback()
+                CommunicationsScreen(page, arguments?.getBoolean(START_CONTACTS) == true, localTime, feedback::dial)
+                FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(fragmentInsets))
+            }
             else -> Column(
                 Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -121,14 +123,6 @@ class CommunicationsFragment : FragmentBase() {
                 if (site.isBlank()) return@load null
                 getAirportDetails(site)?.use { getDatabase(DB_FADDS).communications(it) }
             }
-        }
-    }
-
-    private fun dial(number: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
-        } catch (_: ActivityNotFoundException) {
-            UiUtils.showToast(requireContext(), "No phone app available.")
         }
     }
 

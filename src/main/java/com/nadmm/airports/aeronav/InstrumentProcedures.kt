@@ -40,8 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,8 +63,10 @@ import com.nadmm.airports.afd.AirportSubscreen
 import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberFeedback
 import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,7 +77,7 @@ internal fun InstrumentProcedures(
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val catalog = state.catalog
-    val snackbar = remember { SnackbarHostState() }
+    val feedback = rememberFeedback()
     val now = liveTimeMillis()
     val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
     var folded by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -95,12 +95,13 @@ internal fun InstrumentProcedures(
     KeepScreenOn(state.downloads.bulk)
     LaunchedEffect(state.message) {
         state.message?.let {
-            snackbar.showSnackbar(it)
+            feedback.show(it)
             model.message(null)
         }
     }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         topBar = {
             AirportToolbar(stringResource(R.string.instrument_procedures), null, navigate, airportSearch) {
                 if (catalog != null && !finding) {
@@ -113,9 +114,9 @@ internal fun InstrumentProcedures(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FeedbackHost(feedback) },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when (val page = state.page) {
                 ProcedurePage.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 is ProcedurePage.Unavailable -> AirportSubscreen(page.airport) {

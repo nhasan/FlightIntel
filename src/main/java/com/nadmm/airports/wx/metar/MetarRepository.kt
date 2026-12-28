@@ -23,6 +23,10 @@ import android.content.Context
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.ReportStatus
+import java.io.File
+import java.io.IOException
+import java.net.NoRouteToHostException
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -31,9 +35,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.IOException
-import kotlin.time.Duration.Companion.minutes
 
 internal data class StationReport(val metar: Metar?, val status: ReportStatus) {
     val saved = metar != null && status != ReportStatus.AVAILABLE
@@ -68,7 +69,7 @@ internal object MetarRepository {
                     val success = NetworkUtils.doHttpsGet(
                         context, NoaaService.AWC_HOST, "/api/data/metar", query, xml, null, null, null,
                     )
-                    if (!success) throw IOException("METAR download failed")
+                    if (!success) throw NoRouteToHostException()
                     MetarParser().parse(xml, missing)
                 } catch (_: NetworkUtils.NoContentException) {
                     emptyList()
@@ -104,14 +105,15 @@ internal object MetarRepository {
                 fetch(batch).associateBy { it.stationId }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                null
+            } catch (e: Exception) {
+                val failure = ReportStatus.failure(e)
+                for (id in batch) reports[id] = StationReport(reports.getValue(id).metar, failure)
+                continue
             }
             for (id in batch) {
                 val previous = reports.getValue(id).metar
-                val report = received?.get(id)
+                val report = received[id]
                 reports[id] = when {
-                    received == null -> StationReport(previous, ReportStatus.FAILED)
                     report == null || !report.isValid || report.rawText.isNullOrBlank() ||
                         report.observationTime <= 0 || report.observationTime < (previous?.observationTime ?: 0) ->
                         StationReport(previous, ReportStatus.UNAVAILABLE)

@@ -30,6 +30,10 @@ import com.nadmm.airports.wx.chart.ChartState
 import com.nadmm.airports.wx.chart.WeatherChartRepository
 import com.nadmm.airports.wx.utils.readJsonOrNull
 import com.nadmm.airports.wx.utils.writeJson
+import java.io.File
+import java.io.IOException
+import java.net.NoRouteToHostException
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -37,9 +41,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.io.IOException
-import kotlin.time.Duration.Companion.minutes
 
 internal object ProgChartRepository {
     private const val SCHEDULE = "schedule.json"
@@ -55,7 +56,9 @@ internal object ProgChartRepository {
             fetchSchedule = { query -> downloadSchedule(context, query) },
             onLoading = { emit(it) },
         ) { path, file ->
-            NetworkUtils.doHttpsGet(context, NoaaService.AWC_HOST, path, file)
+            NetworkUtils.doHttpsGet(context, NoaaService.AWC_HOST, path, file).also {
+                if (!it) throw NoRouteToHostException()
+            }
         }
         emit(latest)
     }.flowOn(Dispatchers.IO)
@@ -66,7 +69,7 @@ internal object ProgChartRepository {
             val success = NetworkUtils.doHttpsGet(
                 context, NoaaService.AWC_HOST, "/api/site/progchart", query, file, null, null, null,
             )
-            if (!success) throw IOException("Unable to fetch forecast times")
+            if (!success) throw NoRouteToHostException()
             file.readText()
         } finally {
             file.delete()
@@ -109,9 +112,9 @@ internal object ProgChartRepository {
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // A saved lead hour may now point to a different valid time on the server.
-            return cached?.copy(status = ReportStatus.FAILED)
+            return cached?.copy(status = ReportStatus.failure(e))
         }
 
         val start = if (latest == schedule && cached != null) cached else request(latest)

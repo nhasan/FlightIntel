@@ -51,7 +51,6 @@ import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReport
 import com.nadmm.airports.wx.ReportCard
-import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.StationDetailState
 import com.nadmm.airports.wx.flightCategoryTint
@@ -79,15 +78,14 @@ internal fun MetarScreen(
                 if (state.refreshing) {
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
                 } else {
-                    val message = if (report?.status == ReportStatus.FAILED) "Couldn’t fetch the METAR for $id."
-                    else "No METAR available for $id."
+                    val message = report?.status?.failure ?: "No METAR available for $id."
                     RetryMessage(message, refresh)
                 }
                 return@FragmentColumn
             }
             if (state.stationUnavailable) RetryMessage("Station information unavailable.", refresh)
             if (report.saved && !state.refreshing) {
-                val reason = if (report.status == ReportStatus.FAILED) "Refresh failed." else "No current report available."
+                val reason = report.status.failure ?: "No current report available."
                 RetryMessage("$reason Showing a saved METAR.", refresh)
             }
             val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")

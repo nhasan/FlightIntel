@@ -63,8 +63,11 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
+import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.Note
 import com.nadmm.airports.ui.NoticeActions
 import com.nadmm.airports.ui.NoticeChangeChips
@@ -72,7 +75,9 @@ import com.nadmm.airports.ui.NoticePreviewIndicator
 import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
+import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
 import com.nadmm.airports.ui.scrollingFilterBar
@@ -133,9 +138,12 @@ internal fun NotamScreen(
                 }
                 is NotamState.Loaded -> {
                     NoticeRefreshBox(list, refreshing, onRefresh) {
+                        val feedback = rememberFeedback()
                         LoadedNotams(
-                            state, list, query.orEmpty(), ::closeSearch, zone, live, preview, { preview = it },
+                            state, list, feedback, onRefresh.takeUnless { refreshing },
+                            query.orEmpty(), ::closeSearch, zone, live, preview, { preview = it },
                         ) { item -> state.mapRequest(item, preview?.instant)?.let(onShowMap) }
+                        FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(fragmentInsets))
                     }
                 }
             }
@@ -147,6 +155,8 @@ internal fun NotamScreen(
 private fun LoadedNotams(
     state: NotamState.Loaded,
     list: LazyListState,
+    feedback: Feedback,
+    retry: (() -> Unit)?,
     query: String,
     onClearSearch: () -> Unit,
     zone: ZoneId?,
@@ -185,7 +195,7 @@ private fun LoadedNotams(
     val seriousCount = timed.count { it.restriction?.serious == true && it.matchesChange() }
 
     NotamList(
-        state, list, zone, groups, current.isEmpty(), folded, { folded = it }, now, onShowMap,
+        state, list, zone, groups, current.isEmpty(), folded, { folded = it }, now, feedback, retry, onShowMap,
     ) {
         ChipRow {
             FlightTimeChips(preview, zone, customLabel = { NotamDisplay.time(it, zone, live) }, select = onPreview)
@@ -247,6 +257,8 @@ private fun NotamList(
     folded: Set<String>,
     onFold: (Set<String>) -> Unit,
     now: Instant,
+    feedback: Feedback,
+    retry: (() -> Unit)?,
     onShowMap: (NotamItem) -> Unit,
     controls: @Composable () -> Unit,
 ) {
@@ -258,9 +270,12 @@ private fun NotamList(
         contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             .asPaddingValues(),
     ) {
-        state.error?.let {
+        state.error?.let { reason ->
             item(key = "error") {
-                Note("Couldn't refresh. $it", Modifier.padding(horizontal = padding, vertical = 8.dp))
+                InlineFeedback(
+                    "Couldn’t refresh. $reason", Modifier.padding(start = padding, end = 6.dp),
+                    enabled = retry != null,
+                ) { retry?.invoke() }
             }
         }
         scrollingFilterBar(listState, filterScroll, controls)
@@ -282,7 +297,7 @@ private fun NotamList(
             if (open) {
                 items(items, key = { it.key }) { item ->
                     OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = padding, vertical = 4.dp)) {
-                        NotamContent(item, state.changes[item.key], state.target.location, zone, now) {
+                        NotamContent(item, state.changes[item.key], state.target.location, zone, now, feedback) {
                             onShowMap(item)
                         }
                     }

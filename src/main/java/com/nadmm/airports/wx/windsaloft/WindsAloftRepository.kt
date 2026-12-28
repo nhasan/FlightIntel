@@ -26,15 +26,16 @@ import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.utils.readJsonOrNull
 import com.nadmm.airports.wx.utils.writeJson
+import java.io.File
+import java.io.IOException
+import java.net.NoRouteToHostException
+import java.util.Locale
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.util.Locale
-import kotlin.time.Duration.Companion.minutes
 
 internal data class WindsAloftReport(val winds: WindsAloft?, val status: ReportStatus)
 
@@ -68,7 +69,7 @@ internal object WindsAloftRepository {
             val success = NetworkUtils.doHttpsGet(
                 context, "api.open-meteo.com", "/v1/gfs", query, json, null, null, null,
             )
-            if (!success) throw IOException("Winds aloft download failed")
+            if (!success) throw NoRouteToHostException()
             WindsAloftBuilder.build(json.readText(), station.id, elevation, System.currentTimeMillis())
         } catch (_: NetworkUtils.NoContentException) {
             null
@@ -93,8 +94,8 @@ internal object WindsAloftRepository {
             fetch()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            return WindsAloftReport(saved, ReportStatus.FAILED)
+        } catch (e: Exception) {
+            return WindsAloftReport(saved, ReportStatus.failure(e))
         }
         if (latest == null || !latest.usableFor(id) || (saved != null && latest.fetchTime < saved.fetchTime)) {
             return WindsAloftReport(saved, ReportStatus.UNAVAILABLE)

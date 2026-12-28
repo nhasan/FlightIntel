@@ -42,7 +42,11 @@ abstract class CoroutineIntentService(protected val serviceName: String) : Servi
         scope.launch {
             for ((intent, startId) in channel) {
                 // Null while shared storage is unavailable; looked up again for each request
-                localDataDir = SystemUtils.getExternalDir(this@CoroutineIntentService, serviceName)
+                localDataDir = try {
+                    SystemUtils.getExternalDir(this@CoroutineIntentService, serviceName)
+                } catch (_: SecurityException) {
+                    null
+                }
                 onHandleIntent(intent)
                 stopSelf(startId)
             }

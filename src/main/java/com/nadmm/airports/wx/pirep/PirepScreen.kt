@@ -54,7 +54,6 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReportContent
-import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.observationAge
@@ -73,7 +72,7 @@ internal fun PirepScreen(
     val wide = booleanResource(R.bool.facility_wide_layout)
     val padding = dimensionResource(R.dimen.item_padding)
     val reports = state.reports
-    val failed = state.status == ReportStatus.FAILED && !state.refreshing
+    val failure = state.status.failure.takeUnless { state.refreshing }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     PullToRefreshBox(
         isRefreshing = state.refreshing && reports != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),
@@ -84,7 +83,7 @@ internal fun PirepScreen(
         ) {
             if (reports == null) {
                 item {
-                    if (failed) RetryMessage("Couldn’t fetch pilot reports for $id.", refresh)
+                    if (failure != null) RetryMessage("$failure No pilot reports loaded for $id.", refresh)
                     else Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
                         CircularProgressIndicator()
                     }
@@ -92,8 +91,8 @@ internal fun PirepScreen(
                 return@LazyColumn
             }
             val fetched = reportTime.format(Instant.ofEpochMilli(reports.fetchTime).atZone(zone))
-            if (failed) item("warning") {
-                RetryMessage("Refresh failed. Showing saved results from $fetched.", refresh)
+            if (failure != null) item("warning") {
+                RetryMessage("$failure Showing saved results from $fetched.", refresh)
             }
             item("summary") {
                 FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -114,7 +113,7 @@ internal fun PirepScreen(
             items(state.items, key = { it.key }) { report ->
                 PirepCard(report, now, zone, wide, copy, share)
             }
-            if (!failed) item("fetched") {
+            if (failure == null) item("fetched") {
                 Text(
                     "Fetched $fetched", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.bodySmall, color = muted,

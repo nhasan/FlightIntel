@@ -19,11 +19,10 @@
 
 package com.nadmm.airports.afd.chart
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.core.net.toUri
+import androidx.compose.runtime.remember
 import androidx.lifecycle.lifecycleScope
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.afd.SearchActivity
@@ -32,7 +31,8 @@ import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkMonitor
 import com.nadmm.airports.ui.FlightIntelTheme
-import com.nadmm.airports.utils.UiUtils
+import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.share
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,53 +44,38 @@ class AirportChartsActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         connection = DownloadNetworkMonitor(this)
-        val site = intent.getStringExtra(Airports.SITE_NUMBER) ?: return finish()
+        val site = intent.getStringExtra(Airports.SITE_NUMBER)
         lifecycleScope.launch {
             val overview = withContext(Dispatchers.IO) {
-                getAirportDetails(site)?.use { it.airportSummary() }
+                site?.let { getAirportDetails(it)?.use { row -> row.airportSummary() } }
             }
             val airport = overview?.airport?.sectionalChart()
-            if (airport == null) {
-                message("Airport coordinates unavailable.")
-                return@launch finish()
-            }
-            val viewer = ChartBrowser(
-                airport, savedInstanceState, offline = { connection.network == DownloadNetwork.OFFLINE },
-                openBrowser = { launchExternal(Intent(Intent.ACTION_VIEW, it.toUri()), "No browser available.") },
-                message = ::message,
-            )
-            browser = viewer
+            val search = { startActivity(Intent(this@AirportChartsActivity, SearchActivity::class.java)) }
             setContent {
                 FlightIntelTheme {
+                    if (airport == null) {
+                        ChartUnavailable(overview, back = ::finish, search = search)
+                        return@FlightIntelTheme
+                    }
+                    val feedback = rememberFeedback()
+                    val viewer = remember(feedback) {
+                        ChartBrowser(
+                            airport, savedInstanceState, offline = { connection.network == DownloadNetwork.OFFLINE },
+                            feedback = feedback,
+                        ).also { browser = it }
+                    }
                     AirportCharts(
-                        overview, viewer, window, offline = connection.network == DownloadNetwork.OFFLINE,
-                        finish = ::finish,
-                        search = { startActivity(Intent(this@AirportChartsActivity, SearchActivity::class.java)) },
-                        share = { share(overview.toolbarSubtitle, it) },
+                        overview, viewer, window, feedback, offline = connection.network == DownloadNetwork.OFFLINE,
+                        finish = ::finish, search = search,
+                        share = { chart ->
+                            val title = "${overview.toolbarSubtitle} · ${chart.layer.title}"
+                            feedback.share("chart link", "$title\n${chart.url}", link = chart.url)
+                        },
                     )
                 }
             }
         }
     }
-
-    private fun share(airport: String, chart: AirportChart) {
-        val title = "$airport · ${chart.layer.title}"
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "$title\n${chart.url}")
-        launchExternal(Intent.createChooser(send, "Share chart link"), "No app available to share the chart.")
-    }
-
-    private fun launchExternal(intent: Intent, unavailable: String) {
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            message(unavailable)
-        } catch (_: SecurityException) {
-            message(unavailable)
-        }
-    }
-
-    private fun message(text: String) = UiUtils.showToast(this, text)
 
     override fun onResume() {
         super.onResume()

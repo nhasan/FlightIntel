@@ -75,8 +75,10 @@ internal class PadSaveState(private val temporary: Boolean) {
         return true
     }
 
-    fun complete(revision: Long, success: Boolean) {
-        if (revision == submitted) failed = !success
+    fun complete(revision: Long, success: Boolean): Boolean {
+        if (revision != submitted) return false
+        failed = !success
+        return true
     }
 }
 

@@ -235,9 +235,11 @@ internal fun ExitFullScreenButton(close: () -> Unit) {
 
 @Composable
 private fun ChartStatus(state: ChartState<Bitmap>, refresh: () -> Unit) {
-    val message = when (state.status) {
-        ReportStatus.FAILED -> if (state.image == null) "Couldn’t fetch chart." else "Refresh failed. Showing saved chart."
-        ReportStatus.UNAVAILABLE -> if (state.image == null) "Chart unavailable." else "No new chart. Showing saved chart."
+    val failure = state.status.failure
+    val message = when {
+        failure != null -> if (state.image == null) failure else "$failure Showing saved chart."
+        state.status == ReportStatus.UNAVAILABLE -> if (state.image == null) "Chart unavailable."
+            else "No new chart. Showing saved chart."
         else -> return
     }
     RetryMessage(message, refresh)

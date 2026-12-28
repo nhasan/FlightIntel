@@ -78,6 +78,33 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   controls in `rememberSaveable` where appropriate and key per-card state by
   stable item ID. Keep business logic testable outside Compose.
 
+## Messages and error feedback
+
+- Use `rememberFeedback` and `FeedbackHost` in `ui/Feedback.kt` for brief
+  Material 3 snackbars. Scope each host to its screen or open sheet, above
+  the keyboard and system bars and clear of map controls. Keep short
+  confirmations quiet, allow more time for actions, suppress duplicates
+  and protect **Undo**. Never replay old messages on return.
+- Use `InlineFeedback` for loading errors beside the affected content.
+  Keep the last readable data, original timestamp and a specific **Retry**
+  action where possible.
+  Keep network checks, services and background jobs free of toasts. Show
+  plain language and keep exception details out of the UI. Use Material 3
+  dialogs for decisions.
+- Retry the original airport site number or weather station ID and desired
+  favorite state. Offer **Undo** after list and map removals. A successful
+  addition only updates the heart.
+- Use `ui/ExternalActions.kt` to copy and share original reports. Only show
+  an app copy confirmation below Android 13. When a dialer, map, browser
+  or text share target is unavailable, offer to copy the number,
+  coordinates, link or text.
+- Share `ui/PdfViewer.kt` across publications, procedures and Library.
+  Preserve validity checks and read-only FileProvider access. Only search
+  the store after **Find a viewer** and fall back to its website. Keep
+  Library progress, download failures and retries with the affected
+  category and book. Keep a readable file available if deletion fails
+  and ask again before retrying deletion.
+
 ## Location and notification permissions
 
 - Keep the inline Material 3 location states in `permissions/` on both
@@ -176,6 +203,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   replace files atomically in order. Preserve the existing stroke format
   and restore legacy ink if Undo follows an autosaved Clear. Follow the
   storage and sharing rules under Reliability and Android vitals.
+- Name the affected template when a save fails, even after a switch.
+  Offer **Retry** while the edits are in memory. If a final write fails,
+  keep a per-template warning for the next visit until acknowledged or
+  saved successfully. Store only the failure flag in preferences.
 
 ## Clocks
 

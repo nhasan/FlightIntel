@@ -51,19 +51,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,8 +77,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportIdentifier
 import com.nadmm.airports.afd.AirportPicker
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberFeedback
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -98,7 +94,6 @@ internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
     val scroll = rememberScrollState()
     val behavior = TopAppBarDefaults.pinnedScrollBehavior()
     var picking by rememberSaveable { mutableStateOf(false) }
-    var removed by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(picking) { picking = false }
     if (picking) {
         fun choose(code: String) {
@@ -111,13 +106,7 @@ internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
         return
     }
 
-    val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(removed) {
-        val code = removed ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar("Home airport cleared", "Undo", duration = SnackbarDuration.Short)
-        if (result == SnackbarResult.ActionPerformed) model.change { homeAirport = code }
-        removed = null
-    }
+    val feedback = rememberFeedback()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -130,7 +119,7 @@ internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
         },
         contentWindowInsets = WindowInsets.safeDrawing,
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FeedbackHost(feedback) },
     ) { padding ->
         val values = state.values
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
@@ -139,11 +128,11 @@ internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
             val spacing = Arrangement.spacedBy(14.dp)
             val personal: @Composable () -> Unit = {
                 HomeAirport(state, open = {
-                    removed = null
                     picking = true
                 }, clear = {
-                    removed = values.homeAirport
+                    val code = values.homeAirport
                     model.change { homeAirport = "" }
+                    feedback.offer("Home airport cleared", "Undo", code) { model.change { homeAirport = code } }
                 })
                 Startup(values, model::change)
                 DisplayTime(values.localTime) { model.change { localTime = it } }

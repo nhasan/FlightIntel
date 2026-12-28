@@ -19,12 +19,6 @@
 
 package com.nadmm.airports.wx
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,14 +46,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.wx.utils.ReportField
 
 @Composable
 internal fun RetryMessage(message: String, refresh: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = refresh) { Text("Retry") }
-    }
+    InlineFeedback(message, Modifier.padding(start = 8.dp), onAction = refresh)
 }
 
 @Composable
@@ -141,18 +132,4 @@ internal fun RawReportContent(
             style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace,
         )
     }
-}
-
-@Suppress("UsePropertyAccessSyntax")
-internal fun Context.copyReport(type: String, text: String) {
-    getSystemService(ClipboardManager::class.java)
-        .setPrimaryClip(ClipData.newPlainText(type, text))
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(this, "$type copied", Toast.LENGTH_SHORT).show()
-    }
-}
-
-internal fun Context.shareReport(type: String, text: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    startActivity(Intent.createChooser(send, "Share $type"))
 }

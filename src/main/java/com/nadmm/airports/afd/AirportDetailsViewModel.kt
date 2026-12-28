@@ -24,6 +24,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.FavoriteActions
+import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.datis.DatisRepository
 import com.nadmm.airports.datis.DatisState
 import com.nadmm.airports.notams.NotamRepository
@@ -32,20 +34,17 @@ import com.nadmm.airports.tfr.TfrFeed
 import com.nadmm.airports.tfr.TfrRepository
 import com.nadmm.airports.tfr.TfrSearch
 import com.nadmm.airports.ui.flightTimeTicks
-import com.nadmm.airports.wx.StationActions
 import com.nadmm.airports.wx.metar.MetarRepository
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.withReports
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -74,9 +73,8 @@ internal class AirportDetailsViewModel(
 ) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val favoriteIds = db.favoriteAirportIds
-    val stationActions = StationActions(db, viewModelScope)
-    private val errors = Channel<String>(Channel.CONFLATED)
-    val messages = errors.receiveAsFlow()
+    val stationActions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
+    val airportActions = FavoriteActions(db, viewModelScope, FavoriteKind.AIRPORT, allowUndo = false)
 
     private val repository = NotamRepository(application)
     private val observations = MutableStateFlow(AirportObservations())
@@ -100,12 +98,6 @@ internal class AirportDetailsViewModel(
     val tfrs = combine(restrictions, flightTimeTicks) { check, now ->
         check?.let { it.feed?.nearby(it.search, now) ?: NearbyTfrSummary(count = null) }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
-
-    fun setFavorite(site: String, favorite: Boolean) {
-        viewModelScope.launch {
-            if (!db.setAirportFavorite(site, favorite)) errors.send("Couldn’t update favorites.")
-        }
-    }
 
     /** A restored runway can be visible before the airport fragment has a view. */
     fun restoreRunwayWeather(station: String) {

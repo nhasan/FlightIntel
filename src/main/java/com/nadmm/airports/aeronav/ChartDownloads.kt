@@ -41,8 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,8 +64,10 @@ import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportPicker
 import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.data.formatBytes
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberFeedback
 import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,7 +77,7 @@ internal fun ChartDownloads(
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val catalog = state.catalog
-    val snackbar = remember { SnackbarHostState() }
+    val feedback = rememberFeedback()
     val grid = rememberLazyGridState()
     val toolbar = TopAppBarDefaults.pinnedScrollBehavior()
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -91,7 +91,7 @@ internal fun ChartDownloads(
     KeepScreenOn(state.progress != null)
     LaunchedEffect(state.message) {
         state.message?.let {
-            snackbar.showSnackbar(it)
+            feedback.show(it)
             model.message(null)
         }
     }
@@ -109,7 +109,7 @@ internal fun ChartDownloads(
     BackHandler(searching) { searching = false }
     if (searching && catalog != null) {
         AirportPicker(
-            hint = "Find a chart volume by airport", back = { searching = false }, snackbar = snackbar,
+            hint = "Find a chart volume by airport", back = { searching = false }, feedback = feedback,
             pinned = progress,
             trailing = { airport ->
                 Text(
@@ -154,7 +154,7 @@ internal fun ChartDownloads(
                 progress()
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FeedbackHost(feedback) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
