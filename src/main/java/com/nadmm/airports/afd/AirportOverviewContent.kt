@@ -54,12 +54,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.afd.runway.LandingAreaIcon
 import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.utils.DataUtils
-import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.wx.utils.observationAge
 
 internal class AirportOverviewActions(
@@ -314,10 +314,7 @@ private fun LandingAreaRow(area: LandingArea, wind: String?, open: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
-            painterResource(UiUtils.runwayDrawable(area.id, area.length)), null,
-            Modifier.size(26.dp).rotate(area.magneticHeading?.toFloat() ?: 0f), tint = secondary,
-        )
+        LandingAreaIcon(area)
         Column(Modifier.weight(1f)) {
             FlowRow(
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,

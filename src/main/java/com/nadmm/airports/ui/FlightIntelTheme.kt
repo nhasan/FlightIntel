@@ -36,23 +36,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.isSpecified
 import com.nadmm.airports.R
 
-/**
- * The app's Material 3 theme for Compose screens, in light and dark.
- *
- * Its colors are the md_theme_* color resources that Theme.FlightIntel
- * also uses, so Compose screens and the screens still built from views
- * share one palette.
- *
- * Its type is Material's, grown on tablets as much as the views' text
- * sizes grow there. The views' text styles map to these roles:
- *
- * | View style   | Compose role                          |
- * |--------------|---------------------------------------|
- * | TextSmaller  | bodySmall                             |
- * | TextSmall    | bodyMedium                            |
- * | TextMedium   | bodyLarge                             |
- * | .Light       | color onSurfaceVariant                |
- */
+/** Share the window's light and dark palettes and scale Material typography for tablets. */
 @Composable
 fun FlightIntelTheme(content: @Composable () -> Unit) {
     val colorScheme = if (isSystemInDarkTheme()) darkColors() else lightColors()

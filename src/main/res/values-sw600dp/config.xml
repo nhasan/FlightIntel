@@ -21,6 +21,5 @@
  -->
 
 <resources>
-    <bool name="IsScreenWide">true</bool>
     <bool name="facility_wide_layout">true</bool>
 </resources>

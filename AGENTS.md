@@ -33,6 +33,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   use `composeView` from `ui/FragmentContent.kt`. It applies the theme and ties
   composition disposal to the fragment view lifecycle. Pass the existing
   `ComposeView` as the host for a Compose section inside an XML layout.
+- Keep View Binding disabled. The two XML layouts host the facility
+  fragments and the Airport Details toolbar and fragment container.
 - When adding or migrating UI, check for icon library imports and dependencies.
   Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
   Reuse an existing drawable first. For a missing icon, download the Android
@@ -443,6 +445,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Show the ICAO identifier with FAA fallback in the list's tower color,
   name, location, facility type for non-airports, use, tower status and
   operational status. Keep favorite and map actions together.
+  Use `AirportToolbarState` in `AirportActivity` for the shared toolbar.
   Keep **Airport Details** as the toolbar title. When the header scrolls
   away, show the identifier and airport name in the subtitle. Clear it
   when the header returns.

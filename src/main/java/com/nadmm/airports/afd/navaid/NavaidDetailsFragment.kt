@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDestination
+import com.nadmm.airports.afd.airportHost
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Nav1
 import com.nadmm.airports.notams.NavaidNotamActivity
@@ -62,7 +63,7 @@ class NavaidDetailsFragment : FragmentBase() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setActionBarTitle(getString(R.string.navaid_details), "")
+        airportHost.toolbar.showPage(getString(R.string.navaid_details))
         if (model.state.value.data == null) load()
     }
 

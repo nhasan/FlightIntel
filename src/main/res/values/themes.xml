@@ -24,11 +24,7 @@
     <style name="Platform.Theme.FlightIntel" parent="Theme.Material3.Light.NoActionBar">
     </style>
 
-    <style name="Base.Theme.FlightIntel" parent="Platform.Theme.FlightIntel">
-        <item name="listview_margin_bottom">0dip</item>
-    </style>
-
-    <style name="Theme.FlightIntel" parent="Base.Theme.FlightIntel">
+    <style name="Theme.FlightIntel" parent="Platform.Theme.FlightIntel">
         <item name="colorPrimary">@color/md_theme_light_primary</item>
         <item name="colorOnPrimary">@color/md_theme_light_onPrimary</item>
         <item name="colorPrimaryContainer">@color/md_theme_light_primaryContainer</item>

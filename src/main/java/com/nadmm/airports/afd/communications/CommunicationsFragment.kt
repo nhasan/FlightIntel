@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
+import com.nadmm.airports.afd.airportHost
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import com.nadmm.airports.ui.FeedbackHost
@@ -107,7 +108,7 @@ class CommunicationsFragment : FragmentBase() {
         super.onViewCreated(view, savedInstanceState)
         val config = resources.configuration
         val compact = config.screenWidthDp - 112 < 170 * config.fontScale
-        setActionBarTitle(if (compact) "Comms" else getString(R.string.communications), "")
+        airportHost.toolbar.showPage(if (compact) "Comms" else getString(R.string.communications))
         requestDetails()
     }
 

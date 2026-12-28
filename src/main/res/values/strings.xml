@@ -54,18 +54,13 @@
     <string name="airport_information">Airport information</string>
     <string name="agree">I Agree</string>
     <string name="disagree">I Disagree</string>
-    <string name="raw_text">Raw Text</string>
     <string name="about">About</string>
     <string name="charts">Charts</string>
     <string name="scratch_pad">Scratch Pad</string>
-    <string name="sky_condition">Sky Condition</string>
-    <string name="winds">Winds</string>
-    <string name="visibility">Visibility</string>
     <string name="weather">Weather</string>
     <string name="temperature">Temperature</string>
     <string name="dewpoint">Dew point</string>
     <string name="pressure">Pressure</string>
-    <string name="precipitation">Precipitation</string>
     <string name="instrument_procedures">Instrument Procedures</string>
     <string name="charts_publications">Charts &amp; publications</string>
     <string name="airport_charts">Airport Charts</string>
@@ -74,7 +69,6 @@
     <string name="try_again">Try again</string>
     <string name="charts_download">Chart Downloads</string>
     <string name="key_notams">Key NOTAMs</string>
-    <string name="tfr_text">TFR Text</string>
     <string name="tfr_details">TFR Details</string>
     <string name="tfr_cached_warning">Couldn\'t refresh. Data from %1$s</string>
     <!-- 1-800-WX-BRIEF is a phone number, not a range -->

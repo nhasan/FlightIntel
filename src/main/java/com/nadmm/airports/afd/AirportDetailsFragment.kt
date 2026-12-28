@@ -98,7 +98,7 @@ class AirportDetailsFragment : FragmentBase() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setActionBarTitle("Airport Details", "")
+        airportHost.toolbar.showDetails()
         val site = arguments?.getString(Airports.SITE_NUMBER).orEmpty()
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -143,7 +143,7 @@ class AirportDetailsFragment : FragmentBase() {
             data, overview.airport.siteNumber in favoriteIds, tfrs, warning, notams, weather, refreshing,
             datis, localTime, remember(data, feedback) { actions(data, feedback) }, feedback, publications,
             downloads = { startActivity(Intent(requireContext(), DownloadActivity::class.java)) },
-        ) { hidden -> setActionBarSubtitle(if (hidden) overview.toolbarSubtitle else "") }
+        ) { hidden -> airportHost.toolbar.showDetails(if (hidden) overview.toolbarSubtitle else null) }
     }
 
     private fun actions(data: AirportDetailsData, feedback: Feedback): AirportOverviewActions {
@@ -182,7 +182,7 @@ class AirportDetailsFragment : FragmentBase() {
                     putString(Airports.SITE_NUMBER, site)
                     putString(Runways.RUNWAY_ID, id)
                 }
-                activityBase.replaceFragment(RunwaysFragment::class.java, args, true)
+                airportHost.openPage(RunwaysFragment::class.java, args)
             },
         )
     }
@@ -195,12 +195,12 @@ class AirportDetailsFragment : FragmentBase() {
                 putString(Airports.FAA_CODE, airport.faa)
                 putParcelable(LocationColumns.LOCATION, data.location)
             }
-            activityBase.replaceFragment(type, args, true)
+            airportHost.openPage(type, args)
         }
 
         when (destination) {
-            is AirportDestination.Navaid -> activityBase.replaceFragment(
-                NavaidDetailsFragment::class.java, NavaidDetailsFragment.arguments(airport.siteNumber, destination), true,
+            is AirportDestination.Navaid -> airportHost.openPage(
+                NavaidDetailsFragment::class.java, NavaidDetailsFragment.arguments(airport.siteNumber, destination),
             )
             is AirportDetailPage -> when (destination) {
                 AirportDetailPage.PROCEDURES -> startActivity(
@@ -221,7 +221,7 @@ class AirportDetailsFragment : FragmentBase() {
                         putString(Airports.SITE_NUMBER, airport.siteNumber)
                         putBoolean(CommunicationsFragment.START_CONTACTS, destination == AirportDetailPage.CONTACTS)
                     }
-                    activityBase.replaceFragment(CommunicationsFragment::class.java, args, true)
+                    airportHost.openPage(CommunicationsFragment::class.java, args)
                 }
                 AirportDetailPage.SETTINGS -> startActivity(Intent(requireContext(), PreferencesActivity::class.java))
             }

@@ -44,6 +44,7 @@ import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.afd.AirportDetailsData
 import com.nadmm.airports.afd.AirportDetailsViewModel
 import com.nadmm.airports.afd.airportField
+import com.nadmm.airports.afd.airportHost
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import com.nadmm.airports.data.DatabaseManager.Ils1
@@ -91,7 +92,7 @@ class IlsFragment : FragmentBase() {
             config.screenWidthDp - 120 < 230 * config.fontScale -> "$end $system"
             else -> "$system · Runway $end"
         }
-        setActionBarTitle(title, "")
+        airportHost.toolbar.showPage(title)
         requestDetails()
     }
 

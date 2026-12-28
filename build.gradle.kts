@@ -22,11 +22,9 @@ dependencies {
     implementation (libs.androidx.activity.ktx)
     implementation (libs.androidx.fragment.ktx)
     implementation (libs.material)
-    implementation (libs.androidx.coordinatorlayout)
     implementation (libs.play.services.location)
     implementation (libs.firebase.messaging)
     implementation (libs.androidx.core.ktx)
-    implementation (libs.androidx.work.runtime.ktx)
     implementation (libs.kotlinx.coroutines.core)
     implementation (libs.kotlinx.coroutines.android)
     implementation (libs.kotlinx.serialization.json)
@@ -41,6 +39,12 @@ dependencies {
     implementation (libs.androidx.lifecycle.viewmodel.compose)
     debugImplementation (libs.androidx.compose.ui.tooling)
     testImplementation (libs.junit)
+
+    constraints {
+        implementation(libs.androidx.coordinatorlayout) {
+            because("Keep CoordinatorLayout at its existing version when brought in by Material Components")
+        }
+    }
 }
 
 // Missing where the release key isn't kept, such as on CI: release builds
@@ -97,7 +101,6 @@ android {
     }
 
     buildFeatures {
-        viewBinding = true
         compose = true
         resValues = true
     }

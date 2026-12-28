@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd.runway
 
+import com.nadmm.airports.R
 import com.nadmm.airports.afd.LandingArea
 import com.nadmm.airports.afd.RunwayWind
 import com.nadmm.airports.utils.DataUtils
@@ -36,6 +37,23 @@ class RunwayDetailsTest {
         runwayEnds(area, declination, emptyMap(), values.toMap()::get)
 
     private fun EndTable.values(label: String) = rows.single { it.label == label }.values
+
+    @Test fun runwaySymbolsChangeOnlyAboveEachPublishedLengthThreshold() {
+        val symbols = listOf(
+            R.drawable.runway0_24, R.drawable.runway1_24, R.drawable.runway2_24, R.drawable.runway3_24,
+            R.drawable.runway4_24, R.drawable.runway5_24, R.drawable.runway6_24, R.drawable.runway7_24,
+            R.drawable.runway8_24, R.drawable.runway9_24,
+        )
+        for ([index, length] in (2000..10000 step 1000).withIndex()) {
+            assertEquals(symbols[index], runway.copy(length = length).symbol())
+            assertEquals(symbols[index + 1], runway.copy(length = length + 1).symbol())
+        }
+    }
+
+    @Test fun helipadSymbolTakesPrecedenceOverRunwayLength() {
+        assertEquals(R.drawable.helipad_24, pad.symbol())
+        assertEquals(R.drawable.helipad_24, pad.copy(id = "h2", length = 3100).symbol())
+    }
 
     @Test fun trentonKeepsBothArrestingDevicesAndLinksTheIlsOnlyTo06() {
         val columns = mapOf(
