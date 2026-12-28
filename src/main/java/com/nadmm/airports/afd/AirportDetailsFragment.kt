@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.fragment.app.activityViewModels
+import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -46,44 +47,39 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
-import com.nadmm.airports.aeronav.AeroNavService
-import com.nadmm.airports.aeronav.ClassBService
-import com.nadmm.airports.aeronav.DafdService
 import com.nadmm.airports.aeronav.DtppActivity
+import com.nadmm.airports.aeronav.PublicationViewModel
+import com.nadmm.airports.aeronav.PublicationViewer
 import com.nadmm.airports.afd.chart.AirportChartsActivity
 import com.nadmm.airports.afd.communications.CommunicationsFragment
 import com.nadmm.airports.afd.navaid.NavaidDetailsFragment
 import com.nadmm.airports.afd.navaid.NearbyNavaidsFragment
 import com.nadmm.airports.afd.runway.RunwaysFragment
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.Companion.DB_DAFD
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_DTPP
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.data.DatabaseManager.Runways
+import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.notams.AirportNotamActivity
 import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.ui.composeView
 import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.NetworkUtils
-import com.nadmm.airports.utils.ServiceStarter
-import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.utils.TimeUtils
 import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.wx.NearbyWxActivity
 import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.WxDetailActivity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AirportDetailsFragment : FragmentBase() {
     private val model: AirportDetailsViewModel by activityViewModels()
+    private val publications: PublicationViewModel by viewModels()
     private var localTime by mutableStateOf(false)
 
     override fun onCreateView(
@@ -106,30 +102,24 @@ class AirportDetailsFragment : FragmentBase() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { model.messages.collect { UiUtils.showToast(requireContext(), it) } }
-                launch {
-                    CoroutineIntentService.Events.events.filterIsInstance<DafdService.Result>()
-                        .filter { it.action == AeroNavService.ACTION_GET_AFD && it.path.isNotEmpty() }
-                        .collect { SystemUtils.startPDFViewer(requireContext(), it.path) }
-                }
-                launch {
-                    CoroutineIntentService.Events.events.filterIsInstance<ClassBService.Result>()
-                        .filter { it.action == ClassBService.ACTION_GET_CLASSB_GRAPHIC }.collect { result ->
-                            result.path?.takeIf(String::isNotEmpty)?.let { SystemUtils.startPDFViewer(requireContext(), it) }
-                        }
-                }
-
                 localTime = activityBase.prefShowLocalTime
                 val home = activityBase.prefHomeAirport
                 val radius = activityBase.prefNearbyRadius
                 val current = model.details.value as? AirportDetailsData
                 val data = current?.takeIf { it.homeCode == home && it.radius == radius } ?: withContext(Dispatchers.IO) {
                     getAirportDetails(site)?.use { row ->
-                        getDatabase(DB_FADDS).airportDetails(row, radius, home, getDatabase(DB_DTPP), getDatabase(DB_DAFD))
+                        getDatabase(DB_FADDS).airportDetails(row, radius, home, dbManager.getDatabase(DB_DTPP))
                     }
                 }
+                if (data != null) publications.resume(data.overview.airport.faa, data.graphics)
                 model.start(data, localTime, savedWeatherOnly())
             }
         }
+    }
+
+    override fun onStop() {
+        if (!requireActivity().isChangingConfigurations) publications.dismiss()
+        super.onStop()
     }
 
     private fun savedWeatherOnly() = !NetworkUtils.canDownloadData(activityBase)
@@ -146,9 +136,11 @@ class AirportDetailsFragment : FragmentBase() {
         val warning = tfrs?.cachedAt?.let {
             getString(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activityBase, it))
         }
+        PublicationViewer(publications, localTime)
         AirportDetailsScreen(
             data, overview.airport.siteNumber in favoriteIds, tfrs, warning, notams, weather, refreshing,
-            datis, localTime, remember(data) { actions(data) },
+            datis, localTime, remember(data) { actions(data) }, publications,
+            downloads = { startActivity(Intent(requireContext(), DownloadActivity::class.java)) },
         ) { hidden -> setActionBarSubtitle(if (hidden) overview.toolbarSubtitle else "") }
     }
 
@@ -211,8 +203,6 @@ class AirportDetailsFragment : FragmentBase() {
         }
 
         when (destination) {
-            is AirportDestination.Supplement -> getAfdPage(destination.cycle, destination.page)
-            is AirportDestination.ClassB -> getClassBGraphic(destination.faa)
             is AirportDestination.Navaid -> activityBase.replaceFragment(
                 NavaidDetailsFragment::class.java, NavaidDetailsFragment.arguments(airport.siteNumber, destination), true,
             )
@@ -240,21 +230,6 @@ class AirportDetailsFragment : FragmentBase() {
                 AirportDetailPage.SETTINGS -> startActivity(Intent(requireContext(), PreferencesActivity::class.java))
             }
         }
-    }
-
-    private fun getAfdPage(afdCycle: String, pdfName: String) {
-        val service = Intent(activity, DafdService::class.java)
-        service.action = AeroNavService.ACTION_GET_AFD
-        service.putExtra(AeroNavService.CYCLE_NAME, afdCycle)
-        service.putExtra(AeroNavService.PDF_NAME, pdfName)
-        ServiceStarter.start(activityBase, service)
-    }
-
-    private fun getClassBGraphic(faaCode: String) {
-        val service = Intent(activity, ClassBService::class.java)
-        service.action = ClassBService.ACTION_GET_CLASSB_GRAPHIC
-        service.putExtra(Airports.FAA_CODE, faaCode)
-        ServiceStarter.start(activityBase, service)
     }
 }
 

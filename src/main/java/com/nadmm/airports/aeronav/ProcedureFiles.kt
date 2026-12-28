@@ -23,20 +23,13 @@ import com.nadmm.airports.utils.downloadedPath
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
-import java.io.IOException
-import java.io.RandomAccessFile
-import java.net.HttpURLConnection
-import java.net.URI
 import java.time.Instant
 import java.time.ZoneOffset
-import javax.net.ssl.HttpsURLConnection
 
 // Airport and whole-volume downloads share the same PDFs and .part files. Serialize one file at a time.
 private val fileAccess = Mutex()
 
 internal fun String.isSharedLegend() = this == LEGENDS || this == "legendAD.pdf"
-
-internal fun String.isFileName() = isNotBlank() && this != "." && this != ".." && '/' !in this && '\u0000' !in this
 
 private val editionCode = Regex("[0-9]{2}(0[1-9]|1[0-4])")
 
@@ -100,7 +93,7 @@ internal class ProcedureFiles(private val folder: File) {
 
     fun saved(name: String): String? = path(name, null)
 
-    fun download(name: String): String? = path(name) { temp -> fetchChart(cycle.name, name, temp) }
+    fun download(name: String): String? = path(name) { temp -> fetchPdf("/d-tpp/${cycle.name}/$name", temp) == null }
 
     private fun path(name: String, fetch: ((File) -> Boolean)?): String? {
         if (!name.isFileName()) return null
@@ -113,42 +106,4 @@ internal class ProcedureFiles(private val folder: File) {
         val file = folder.resolve(name)
         return !file.exists() || (file.isFile && file.delete() && !file.exists())
     }
-}
-
-// A successful HTTP response can still contain a truncated PDF or an HTML error page.
-// Check existing files as well, so an interrupted save from an older version can be repaired.
-internal fun completePdf(file: File): Boolean = try {
-    RandomAccessFile(file, "r").use { pdf ->
-        if (pdf.length() < 10) return false
-        val header = ByteArray(5)
-        pdf.readFully(header)
-        if (header.toString(Charsets.US_ASCII) != "%PDF-") return false
-        val tail = ByteArray(minOf(1024L, pdf.length()).toInt())
-        pdf.seek(pdf.length() - tail.size)
-        pdf.readFully(tail)
-        "%%EOF" in tail.toString(Charsets.ISO_8859_1)
-    }
-} catch (_: IOException) {
-    false
-} catch (_: SecurityException) {
-    false
-}
-
-private fun fetchChart(cycle: String, name: String, temp: File): Boolean = try {
-    val url = URI("https", AeroNavService.AERONAV_HOST, "/d-tpp/$cycle/$name", null).toURL()
-    val connection = url.openConnection() as HttpsURLConnection
-    try {
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 20_000
-        connection.useCaches = false
-        connection.setRequestProperty("Accept-Encoding", "identity")
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) return false
-        val expected = connection.contentLengthLong
-        val bytes = connection.inputStream.use { input -> temp.outputStream().use { input.copyTo(it) } }
-        expected < 0 || bytes == expected
-    } finally {
-        connection.disconnect()
-    }
-} catch (_: IOException) {
-    false
 }

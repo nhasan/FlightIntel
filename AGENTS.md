@@ -583,6 +583,33 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Offer **Retry** and **Open in browser** for page failures. Keep a loaded
   chart visible through a connection loss or individual tile failure.
 
+## Chart Supplement and Class B graphics
+
+- Keep the publication rows inline in **Charts & publications** on Airport
+  Details. Put the Chart Supplement and any **Supplement notices** first,
+  then Instrument procedures, VFR & IFR charts and nearby Class B graphics.
+  Match the offline Supplement index by FAA code. A missing index offers
+  **Downloads** without blocking Airport Details. Distinguish an airport
+  with no published page. Show the region and page when identifiable.
+- Keep the existing `dafd` schema. In `tool/load_dafd_metadata.pl` retain each
+  distinct PDF per listing in published order, main page first. Preserve
+  shared pages and multiple regional listings. Read older indexes too.
+  Show notices only for indexed PDFs and keep them separate from NOTAMs.
+  Run `prove tool/t/chart_supplement.t` after importer changes.
+- Use the Supplement's own published times, preferred time zone and
+  [time remaining](#time-remaining) rule. Warn before opening an expired
+  or upcoming edition. Offer **Downloads** for expired data. Retire only
+  earlier edition directories after verifying a PDF from a current edition.
+  Keep Class B graphics within 50 NM of the airport, nearest area first.
+  Show one per area and the saved age. Require a fresh copy after 24 hours.
+- Keep publication handling in `aeronav/`. The whole row downloads and
+  opens one PDF or opens a saved copy offline. Allow individual requests
+  on mobile data. Show progress or **Retry** on that row, retain transfers
+  through rotation and open only the last requested file on the originating
+  screen. Preserve scroll position on return. Offer to find a PDF viewer
+  if none is installed. Share HTTPS transfer and PDF checks with Instrument
+  Procedures and follow the storage rules under Reliability and Android vitals.
+
 ## Instrument Procedures
 
 - Keep the airport's Instrument Procedures screen in `aeronav/` with the
