@@ -3,11 +3,11 @@ agp = "9.5.3"
 googleServices = "4.6.0"
 kotlin = "2.5.0"
 activityKtx = "1.13.1"
-material = "1.14.0"
-coordinatorlayout = "1.4.0"
 playServicesLocation = "21.4.0"
 firebaseMessaging = "26.0.3"
 coreKtx = "1.20.0"
+coreSplashScreen = "1.2.0"
+fragment = "1.9.2"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerializationJson = "1.13.0"
 gson = "2.15.0"
@@ -19,11 +19,11 @@ navigation3 = "1.2.2"
 
 [libraries]
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activityKtx" }
-material = { module = "com.google.android.material:material", version.ref = "material" }
-androidx-coordinatorlayout = { module = "androidx.coordinatorlayout:coordinatorlayout", version.ref = "coordinatorlayout" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashScreen" }
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }

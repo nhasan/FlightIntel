@@ -21,15 +21,15 @@ package com.nadmm.airports
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import com.nadmm.airports.about.DisclaimerScreen
 import com.nadmm.airports.settings.FlightSettings
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.ui.FlightIntelTheme
 
-class DisclaimerActivity : AppCompatActivity() {
+class DisclaimerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

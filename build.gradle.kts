@@ -20,10 +20,10 @@ allprojects {
 dependencies {
     implementation (fileTree(mapOf("include" to "*.jar", "dir" to "libs")))
     implementation (libs.androidx.activity.ktx)
-    implementation (libs.material)
     implementation (libs.play.services.location)
     implementation (libs.firebase.messaging)
     implementation (libs.androidx.core.ktx)
+    implementation (libs.androidx.core.splashscreen)
     implementation (libs.kotlinx.coroutines.core)
     implementation (libs.kotlinx.coroutines.android)
     implementation (libs.kotlinx.serialization.json)
@@ -43,8 +43,8 @@ dependencies {
     testImplementation (libs.junit)
 
     constraints {
-        implementation(libs.androidx.coordinatorlayout) {
-            because("Keep CoordinatorLayout at its existing version when brought in by Material Components")
+        implementation(libs.androidx.fragment) {
+            because("Play services requests Fragment 1.1.0, which predates the Activity Result API used by Checklists")
         }
     }
 }

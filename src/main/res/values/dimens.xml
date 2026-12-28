@@ -26,6 +26,4 @@
     <dimen name="item_padding">16dip</dimen>
 
     <dimen name="small_text_size">14sp</dimen>
-
-    <dimen name="product_logo_bottom">16dp</dimen>
 </resources>
