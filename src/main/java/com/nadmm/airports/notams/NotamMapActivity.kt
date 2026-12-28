@@ -23,7 +23,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -35,32 +34,25 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.IntentCompat
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.NoticePreviewIndicator
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.liveTimeMillis
-import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapBottomSheet
-import com.nadmm.airports.ui.map.MapCamera
 import com.nadmm.airports.ui.map.MapControls
-import com.nadmm.airports.utils.OsmMaps
+import com.nadmm.airports.ui.map.rememberDetailMapState
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.osmdroid.util.GeoPoint
-import java.time.Instant
 
 class NotamMapActivity : ActivityBase() {
     private var localTime by mutableStateOf(false)
@@ -73,7 +65,6 @@ class NotamMapActivity : ActivityBase() {
             finish()
             return
         }
-        OsmMaps.configure(this)
         setContent {
             FlightIntelTheme {
                 NotamMapScreen(request, item, localTime, ::finish) { stated ->
@@ -132,22 +123,12 @@ private fun NotamMapScreen(
     }
 }
 
-/** Save the user's camera only. An untouched or recentered map fits the new window on rotation. */
-private val mapSaver = Saver<FacilityMapState, DoubleArray>(
-    save = { it.camera?.let { camera -> doubleArrayOf(camera.center.latitude, camera.center.longitude, camera.zoom) } },
-    restore = { values ->
-        FacilityMapState().apply { camera = MapCamera(GeoPoint(values[0], values[1]), values[2]) }
-    },
-)
-
 @Composable
 private fun NotamMap(
     item: NotamItem, target: NotamTarget, lookup: suspend (StatedReference) -> NotamReference?,
     showNotice: () -> Unit,
 ) {
-    val owner = LocalLifecycleOwner.current
-    val map = rememberSaveable(saver = mapSaver) { FacilityMapState() }
-    var offlineHeight by remember { mutableIntStateOf(0) }
+    val map = rememberDetailMapState()
     val stated = remember(item) { NotamGeometry.statedReference(item.text) }
     var named by rememberSaveable { mutableStateOf<NotamReference?>(null) }
     var resolved by rememberSaveable { mutableStateOf(stated == null) }
@@ -157,16 +138,13 @@ private fun NotamMap(
             resolved = true
         }
     }
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { context ->
-                val airport = target.airport?.let { NotamReference(target.location, it, airport = true) }
-                NotamMapView(context, owner, map, item, airport, stated, showNotice) { offlineHeight = it }
-            },
-            modifier = Modifier.fillMaxSize(),
-            onRelease = NotamMapView::release,
-            update = { it.show(map.fitRequest, resolved, named) },
-        )
-        MapControls(map::recenter, offlineHeight, "Recenter on NOTAM", "NOTAM map legend", { NotamLegend(it) })
-    }
+    MapControls(
+        recenter = map::recenter, recenterLabel = "Fit NOTAM and references",
+        legendLabel = "NOTAM map legend", legend = { NotamLegend(it) },
+        factory = { context ->
+            val airport = target.airport?.let { NotamReference(target.location, it, airport = true) }
+            NotamMapView(context, map, item, airport, stated, showNotice)
+        },
+        update = { it.show(resolved, named) },
+    )
 }

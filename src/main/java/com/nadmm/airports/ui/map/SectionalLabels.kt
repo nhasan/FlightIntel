@@ -55,7 +55,7 @@ internal fun layoutSectionalLabels(
     measure: (List<String>) -> Float, card: Rect? = null,
 ) {
     val popup = card?.inflate(4f)
-    val actions = mapActionBounds(viewport)
+    val actions = mapActionBounds(viewport, popup = selected != null)
     val location = origin?.let { Rect(it, 8f) }
     for (marker in visible) {
         marker.bounds = Rect.Zero

@@ -22,42 +22,22 @@ package com.nadmm.airports.ui.map
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.absolutePadding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlin.math.roundToInt
 import org.osmdroid.util.GeoPoint
@@ -78,71 +58,16 @@ internal class FacilityMapState {
     }
 }
 
-private val ActionSize = 48.dp
-private val ActionMargin = 12.dp
-private val ScaleClearance = 38.dp
-
-/** Shared by the buttons, marker labels and popups, in dp inside the safe map area. */
-internal fun mapActionBounds(viewport: Rect): Rect {
-    val horizontal = viewport.height < (ScaleClearance + ActionSize * 2).value
-    val width = if (horizontal) 2 * ActionSize.value else ActionSize.value
-    val height = if (horizontal) ActionSize.value else 2 * ActionSize.value
-    val right = viewport.right - ActionMargin.value
-    val top = maxOf(viewport.top, viewport.bottom - ScaleClearance.value - height)
-    return Rect(right - width, top, right, top + height)
-}
+/** An untouched map fits the current window. Save only a manual camera across recreation. */
+private val cameraSaver = Saver<FacilityMapState, DoubleArray>(
+    save = { it.camera?.let { camera -> doubleArrayOf(camera.center.latitude, camera.center.longitude, camera.zoom) } },
+    restore = { values ->
+        FacilityMapState().apply { camera = MapCamera(GeoPoint(values[0], values[1]), values[2]) }
+    },
+)
 
 @Composable
-internal fun MapActionSurface(modifier: Modifier, content: @Composable () -> Unit) {
-    Surface(
-        modifier,
-        shape = CircleShape, shadowElevation = 3.dp,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        content = content,
-    )
-}
-
-@Composable
-private fun FacilityMapActions(
-    recenter: () -> Unit, label: String, bounds: Rect, modifier: Modifier,
-    legendLabel: String, showLegend: @Composable (dismiss: () -> Unit) -> Unit,
-) {
-    var legend by rememberSaveable { mutableStateOf(false) }
-    MapActionSurface(modifier.absolutePadding(right = ActionMargin, top = bounds.top.dp)) {
-        @Composable
-        fun Buttons() {
-            IconButton(onClick = { legend = true }, modifier = Modifier.size(ActionSize)) {
-                Icon(painterResource(R.drawable.ic_outline_info_24), legendLabel)
-            }
-            IconButton(onClick = recenter, modifier = Modifier.size(ActionSize)) {
-                Icon(painterResource(R.drawable.ic_outline_my_location_24), label)
-            }
-        }
-        if (bounds.width > bounds.height) Row { Buttons() } else Column { Buttons() }
-    }
-    if (legend) showLegend { legend = false }
-}
-
-/** Keep map controls and any floating card inside the usable area, above attribution and scale. */
-@Composable
-internal fun MapControls(
-    recenter: () -> Unit,
-    offlineHeight: Int,
-    recenterLabel: String,
-    legendLabel: String,
-    legend: @Composable (dismiss: () -> Unit) -> Unit,
-    content: @Composable BoxScope.(Rect) -> Unit = {},
-) {
-    BoxWithConstraints(
-        Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)
-            .padding(top = with(LocalDensity.current) { offlineHeight.toDp() }),
-    ) {
-        val buttons = mapActionBounds(Rect(0f, 0f, maxWidth.value, maxHeight.value))
-        FacilityMapActions(recenter, recenterLabel, buttons, Modifier.align(AbsoluteAlignment.TopRight), legendLabel, legend)
-        content(buttons)
-    }
-}
+internal fun rememberDetailMapState() = rememberSaveable(saver = cameraSaver) { FacilityMapState() }
 
 @Composable
 internal fun <M : FacilityMarker> FacilityMap(
@@ -161,23 +86,21 @@ internal fun <M : FacilityMarker> FacilityMap(
     val selected = markers.firstOrNull { it.marker.id == state.selectedId }?.marker
     var anchor by remember { mutableStateOf(Offset.Unspecified) }
     var cardBounds by remember(selected?.id) { mutableStateOf<Rect?>(null) }
-    var offlineHeight by remember { mutableIntStateOf(0) }
     BackHandler(enabled = active && selected != null && !LocalDrawerOpen.current) { state.selectedId = null }
-    Box(Modifier.fillMaxSize()) {
-        FacilityMapTiles(
-            state, markers, origin, selected?.id, cardBounds, painter, { anchor = it }, { offlineHeight = it },
-        )
-        if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        val label = when {
-            origin == null -> fitFavorites
-            originId != null -> "Recenter on $originId"
-            else -> "Recenter on my location"
-        }
-        MapControls(state::recenter, offlineHeight, label, legendLabel, legend) { buttons ->
-            if (selected != null && anchor != Offset.Unspecified) key(selected.id) {
-                Box(Modifier.clearOfMarker(anchor, buttons) { cardBounds = it }.verticalScroll(rememberScrollState())) {
-                    popup(selected)
-                }
+    val label = when {
+        origin == null -> fitFavorites
+        originId != null -> "Fit area around $originId"
+        else -> "Recenter on my location"
+    }
+    MapControls(
+        recenter = state::recenter, recenterLabel = label, legendLabel = legendLabel, legend = legend,
+        useLocation = origin != null && originId == null, popup = selected != null, refreshing = refreshing,
+        factory = { context -> FacilityMapView(context, state, painter(context)) { anchor = it } },
+        update = { it.show(markers, origin, selected?.id, cardBounds) },
+    ) { buttons ->
+        if (selected != null && anchor != Offset.Unspecified) key(selected.id) {
+            Box(Modifier.clearOfMarker(anchor, buttons) { cardBounds = it }.verticalScroll(rememberScrollState())) {
+                popup(selected)
             }
         }
     }
@@ -204,7 +127,7 @@ private fun Modifier.clearOfMarker(
     val bottom = when {
         stacked -> buttons.top.dp.roundToPx() - gap
         wide -> height - clearance
-        else -> height - ScaleClearance.roundToPx()
+        else -> height - MAP_SCALE_CLEARANCE.dp.roundToPx()
     }
     val above = minOf(bottom, anchor.y.roundToInt() - clearance) - gap
     val below = bottom - anchor.y.roundToInt() - clearance

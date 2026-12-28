@@ -73,7 +73,7 @@ object TfrMapLabels {
      * order. Return null when the usual placement is preferable or space runs out.
      */
     internal fun sideLabels(
-        desired: List<Rect>, title: Rect?, available: Rect, gap: Float,
+        desired: List<Rect>, title: Rect?, available: Rect, gap: Float, buttons: Rect? = null,
     ): List<Rect>? {
         if (desired.size < 2 || desired.any { it.center !in available }) return null
         val crowded = desired.indices.any { i ->
@@ -84,16 +84,31 @@ object TfrMapLabels {
         val order = desired.indices.sortedBy { desired[it].center.x }
         val split = (order.size + 1) / 2
         val result = desired.toMutableList()
-        fun column(indices: List<Int>, edge: Float, left: Boolean): Boolean {
+        fun column(indices: List<Int>, preferred: Float, left: Boolean): Boolean {
             val rows = indices.sortedBy { desired[it].center.y }
             val width = rows.maxOf { desired[it].width }
+            val height = rows.fold(-gap) { sum, i -> sum + desired[i].height + gap }
+            // If a stack cannot fit below the title or above the controls, move it
+            // inward just enough to sit beside them. Keep the other column's anchors clear.
+            val edge = when {
+                left && title != null && preferred > title.left && title.bottom + height > available.bottom ->
+                    max(preferred, title.right + width)
+                !left && buttons != null && preferred < buttons.right && buttons.top - gap - height < available.top ->
+                    min(preferred, buttons.left - width)
+                else -> preferred
+            }
+            if (left && edge > desired[order[split]].center.x) return false
+            if (!left && edge < desired[order[split - 1]].center.x) return false
+            if (!left && edge < result[order.first()].right + gap) return false
             val start = if (left) edge - width else edge
             if (start < available.left || start + width > available.right) return false
             val top = if (title != null && start < title.right && start + width > title.left) {
                 max(available.top, title.bottom)
             } else available.top
-            val height = rows.fold(-gap) { sum, i -> sum + desired[i].height + gap }
-            val lastTop = available.bottom - height
+            val bottom = if (buttons != null && start < buttons.right && start + width > buttons.left) {
+                min(available.bottom, buttons.top - gap)
+            } else available.bottom
+            val lastTop = bottom - height
             if (lastTop < top) return false
             val center = (desired[rows.first()].center.y + desired[rows.last()].center.y) / 2
             var y = (center - height / 2).coerceIn(top, lastTop)
@@ -101,6 +116,7 @@ object TfrMapLabels {
                 val label = desired[i]
                 val x = if (left) edge - label.width else edge
                 val box = Rect(x, y, x + label.width, y + label.height)
+                if (buttons != null && buttons.overlaps(leaderBounds(label.center, box, gap))) return false
                 result[i] = box
                 y = box.bottom + gap
             }
@@ -111,13 +127,39 @@ object TfrMapLabels {
         return result
     }
 
+    /** Keep the space for a long schedule before filling a short map with smaller labels. */
+    internal fun layout(
+        desired: List<Rect>, viewport: Rect, available: Rect, title: Rect?, buttons: Rect,
+        gap: Float, columnGap: Float,
+    ): List<Rect> {
+        if (viewport.width > viewport.height) {
+            sideLabels(desired, title, available, columnGap, buttons)?.let { return it }
+        }
+        val occupied = mutableListOf(buttons)
+        title?.let(occupied::add)
+        val result = desired.toMutableList()
+        val order = if (desired.any { it.height > available.height / 2 }) {
+            desired.indices.sortedByDescending { desired[it].height }
+        } else desired.indices
+        for (index in order) {
+            val anchor = desired[index].center
+            if (anchor !in viewport) continue
+            val box = placeLabel(desired[index], occupied, available, gap, viewport)
+            result[index] = box
+            occupied.add(box.inflate(gap))
+            if (anchor !in box) occupied.add(leaderBounds(anchor, box, gap))
+        }
+        return result
+    }
+
     /** In screen pixels, try the gaps between earlier labels before moving past a whole stack. */
     internal fun placeLabel(
-        desired: Rect, occupied: List<Rect>, available: Rect, gap: Float,
+        desired: Rect, occupied: List<Rect>, available: Rect, gap: Float, viewport: Rect = available,
     ): Rect {
         val anchor = desired.center
-        // A label on a visible area can straddle the cutout or navigation bar. Keep panned-away areas offscreen.
-        val home = if (anchor in available && available.width >= desired.width && available.height >= desired.height) {
+        // A visible point can be inside the margin reserved for the scale or attribution.
+        if (anchor !in viewport) return desired
+        val home = if (available.width >= desired.width && available.height >= desired.height) {
             val x = desired.left.coerceIn(available.left, available.right - desired.width)
             val y = desired.top.coerceIn(available.top, available.bottom - desired.height)
             Rect(x, y, x + desired.width, y + desired.height)

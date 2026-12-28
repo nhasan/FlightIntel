@@ -30,21 +30,18 @@ import android.graphics.Typeface
 import android.location.Location
 import android.util.TypedValue
 import android.view.MotionEvent
-import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
-import androidx.core.view.doOnLayout
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.map.FacilityMapState
-import com.nadmm.airports.ui.map.MapCamera
+import com.nadmm.airports.ui.map.MapCameraController
+import com.nadmm.airports.ui.map.MapContainer
+import com.nadmm.airports.ui.map.actionBounds
+import com.nadmm.airports.ui.map.mapLabelLeft
+import com.nadmm.airports.ui.map.obstacleLabelLeft
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
 import java.util.Locale
 import kotlin.math.cos
-import org.osmdroid.events.MapListener
-import org.osmdroid.events.ScrollEvent
-import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -54,84 +51,35 @@ import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
 
 /** The map owns its overlays. Recomposition, opening a sheet and the live clock leave them alone. */
-@SuppressLint("ViewConstructor") // AndroidView supplies the selected notice, lifecycle and camera.
+@SuppressLint("ViewConstructor") // AndroidView supplies the selected notice and camera.
 internal class NotamMapView(
     context: Context,
-    private val owner: LifecycleOwner,
-    private val state: FacilityMapState,
+    state: FacilityMapState,
     private val item: NotamItem,
     private val airport: NotamReference?,
     private val stated: StatedReference?,
     private val showNotice: () -> Unit,
-    onOfflineHeight: (Int) -> Unit,
-) : FrameLayout(context), DefaultLifecycleObserver, MapListener {
-    private val map = MapView(context)
+) : MapContainer(context) {
     private val notamColor = ContextCompat.getColor(context, R.color.red_700)
     private val fit = ArrayList<GeoPoint>()
     private val referencesAt: Int
     private var referencesDrawn = false
-    private var positioning = false
-    private var request = -1
+    private val camera = MapCameraController(map, state) { zoomTo(map, fit) }
 
     init {
-        addView(map)
-        OsmMaps.setUp(map)
         map.setVerticalMapRepetitionEnabled(false)
         drawNotice()
         referencesAt = map.overlays.size
-        OsmMaps.addScaleAndAttribution(map)
-        OsmMaps.showWhenOffline(map, owner)
-        map.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ -> onOfflineHeight(top) }
-        owner.lifecycle.addObserver(this)
     }
 
-    override fun onResume(owner: LifecycleOwner) = map.onResume()
-    override fun onPause(owner: LifecycleOwner) = map.onPause()
-
-    fun release() {
-        owner.lifecycle.removeObserver(this)
-        map.removeMapListener(this)
-        map.onDetach()
-    }
-
-    fun show(fitRequest: Int, resolved: Boolean, named: NotamReference?) {
-        val first = request == -1
+    fun show(resolved: Boolean, named: NotamReference?) {
         val addReferences = resolved && !referencesDrawn
         if (addReferences) {
             referencesDrawn = true
             fit += drawReferences(map, referencesAt, item.shapes, airport, named, stated)
             map.invalidate()
         }
-        if (fitRequest == request && (!addReferences || state.camera != null)) return
-        request = fitRequest
-        map.doOnLayout {
-            position()
-            if (first) map.addMapListener(this)
-        }
-    }
-
-    private fun position() {
-        if (map.width == 0 || map.height == 0) return
-        positioning = true
-        try {
-            val camera = state.camera
-            if (camera == null) zoomTo(map, fit) else {
-                map.controller.setZoom(camera.zoom)
-                map.controller.setCenter(camera.center)
-            }
-        } finally {
-            positioning = false
-        }
-    }
-
-    override fun onScroll(event: ScrollEvent?) = moved()
-    override fun onZoom(event: ZoomEvent?) = moved()
-
-    private fun moved(): Boolean {
-        if (!positioning && map.width > 0 && map.height > 0) {
-            state.camera = MapCamera(GeoPoint(map.mapCenter), map.zoomLevelDouble)
-        }
-        return false
+        camera.update(boundsChanged = addReferences)
     }
 
     private fun drawNotice() {
@@ -172,9 +120,9 @@ internal class NotamMapView(
             is NotamShape.Point -> {
                 val point = shape.position.geoPoint()
                 map.overlays.add(
-                    if (obstacle) ObstacleSymbolOverlay(point, notamColor, heights, tall, density,
+                    if (obstacle) ObstacleSymbolOverlay(map, point, notamColor, heights, tall, density,
                         metrics.scaledDensity(), showNotice)
-                    else PointOverlay(point, notamColor, null, density, metrics.scaledDensity(), showNotice)
+                    else PointOverlay(map, point, notamColor, null, density, metrics.scaledDensity(), showNotice)
                 )
                 fit += point
             }
@@ -221,13 +169,14 @@ internal class NotamMapView(
                 index++
                 val halfway = GeoPoint((from.position.latitude + target.latitude) / 2,
                     NotamGeometry.meanLongitude(listOf(from.position.longitude, target.longitude)))
-                map.overlays.add(index++, TextOverlay(halfway, short, referenceColor, density, metrics.scaledDensity()))
+                map.overlays.add(index++, TextOverlay(map, halfway, short, referenceColor, density, metrics.scaledDensity()))
             }
         }
         // The navaid or other airport it's measured from, and the airport asked about
         for (reference in listOfNotNull(from, nearAirport).distinctBy { it.position }) {
-            map.overlays.add(index++, PointOverlay(reference.position.geoPoint(), referenceColor, reference.name, density,
-                metrics.scaledDensity()))
+            map.overlays.add(index++, PointOverlay(
+                map, reference.position.geoPoint(), referenceColor, reference.name, density, metrics.scaledDensity(),
+            ))
             drawn += reference.position.geoPoint()
         }
         return drawn
@@ -264,6 +213,7 @@ internal class NotamMapView(
 
     /** [text] centered on [position], with a halo for contrast with the tiles */
     private class TextOverlay(
+        private val map: MapView,
         private val position: GeoPoint,
         private val text: String,
         color: Int,
@@ -287,8 +237,9 @@ internal class NotamMapView(
         override fun draw(canvas: Canvas, projection: Projection) {
             projection.toPixels(position, point)
             val baseline = point.y - (fill.ascent() + fill.descent()) / 2
-            canvas.drawText(text, point.x.toFloat(), baseline, halo)
-            canvas.drawText(text, point.x.toFloat(), baseline, fill)
+            val x = map.referenceX(text, fill, point.x.toFloat(), baseline) ?: return
+            canvas.drawText(text, x, baseline, halo)
+            canvas.drawText(text, x, baseline, fill)
         }
 
         private companion object {
@@ -299,6 +250,7 @@ internal class NotamMapView(
 
     /** A dot at [position], with [label] above it when given */
     private class PointOverlay(
+        private val map: MapView,
         private val position: GeoPoint,
         color: Int,
         private val label: String?,
@@ -338,8 +290,9 @@ internal class NotamMapView(
             canvas.drawCircle(x, y, radius, ring)
             label?.let {
                 val baseline = y - radius - LABEL_GAP_DP * density
-                canvas.drawText(it, x, baseline, halo)
-                canvas.drawText(it, x, baseline, text)
+                val labelX = map.referenceX(it, text, x, baseline) ?: return@let
+                canvas.drawText(it, labelX, baseline, halo)
+                canvas.drawText(it, labelX, baseline, text)
             }
         }
 
@@ -362,6 +315,7 @@ internal class NotamMapView(
      * No rays for lights: obstacle NOTAMs are mostly about lights that are out.
      */
     private class ObstacleSymbolOverlay(
+        private val map: MapView,
         private val position: GeoPoint,
         // Not "color": in a Paint().apply { }, that would be the paint's own
         private val symbolColor: Int,
@@ -419,13 +373,16 @@ internal class NotamMapView(
             if (heights == null) {
                 target.place(x, middle)
             } else {
-                // To the right, or the left when it wouldn't fit there
                 val gap = LABEL_GAP_DP * density
                 val width = text.measureText(heights)
-                val right = x + half + gap
-                val left = if (right + width + gap <= projection.width) right else x - half - gap - width
-                target.place(x, middle, left, width)
                 val baseline = middle - (text.ascent() + text.descent()) / 2
+                val left = obstacleLabelLeft(x, half + gap, width, baseline + text.ascent(), baseline + text.descent(),
+                    OsmMaps.safeArea(map), map.actionBounds().inflate(gap))
+                if (left == null) {
+                    target.place(x, middle)
+                    return
+                }
+                target.place(x, middle, left, width)
                 canvas.drawText(heights, left, baseline, textHalo)
                 canvas.drawText(heights, left, baseline, text)
             }
@@ -463,6 +420,14 @@ internal class NotamMapView(
         const val OUTLINE_WIDTH_DP = 2f
         const val LINE_WIDTH_DP = 4f
         const val ZOOM_PADDING_DP = 48f
+
+        fun MapView.referenceX(text: String, paint: Paint, x: Float, baseline: Float): Float? {
+            val width = paint.measureText(text)
+            val gap = 3 * resources.displayMetrics.density
+            val left = mapLabelLeft(x, width, baseline + paint.ascent(), baseline + paint.descent(),
+                OsmMaps.safeArea(this), actionBounds().inflate(gap)) ?: return null
+            return left + width / 2
+        }
 
         fun NotamPosition.geoPoint() = GeoPoint(latitude, longitude)
 

@@ -27,61 +27,28 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Point
 import android.view.MotionEvent
-import android.widget.FrameLayout
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.withScale
-import androidx.core.view.doOnLayout
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.compose.rememberLifecycleOwner
 import com.nadmm.airports.R
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
-import com.nadmm.airports.utils.longitudeBounds
 import kotlin.math.log2
-import org.osmdroid.events.MapListener
-import org.osmdroid.events.ScrollEvent
-import org.osmdroid.events.ZoomEvent
-import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.TileSystem
-import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
 
-@Composable
-internal fun <M : FacilityMarker> FacilityMapTiles(
-    state: FacilityMapState, markers: List<MappedFacility<M>>, origin: MapOrigin?, selected: String?,
-    cardBounds: Rect?, painter: (Context) -> FacilityPainter<M>,
-    onAnchor: (Offset) -> Unit, onOfflineHeight: (Int) -> Unit,
-) {
-    val owner = rememberLifecycleOwner()
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { context ->
-            OsmMaps.configure(context)
-            FacilityMapView(context, owner, state, painter(context), onAnchor, onOfflineHeight)
-        },
-        update = { it.show(markers, origin, selected, state.fitRequest, cardBounds) },
-    )
-}
-
 /** The view owns its tiles and drawables. Each source retains only its camera and selected ID. */
-@SuppressLint("ViewConstructor") // Created exclusively by AndroidView with the page's lifecycle and camera.
-private class FacilityMapView<M : FacilityMarker>(
-    context: Context, owner: LifecycleOwner, private val state: FacilityMapState,
-    painter: FacilityPainter<M>, onAnchor: (Offset) -> Unit, onOfflineHeight: (Int) -> Unit,
-) : FrameLayout(context), MapListener {
+@SuppressLint("ViewConstructor") // Created exclusively by AndroidView with a painter and camera.
+internal class FacilityMapView<M : FacilityMarker>(
+    context: Context, state: FacilityMapState,
+    painter: FacilityPainter<M>, onAnchor: (Offset) -> Unit,
+) : MapContainer(context) {
     private val density = resources.displayMetrics.density
-    private val map = MapView(context)
     private val overlay = FacilityOverlay(map, state, painter) { onAnchor(it.copy(x = it.x - paddingLeft)) }
     private val ring = Polyline(map).apply {
         outlinePaint.color = ContextCompat.getColor(context, R.color.dashed_line)
@@ -91,34 +58,31 @@ private class FacilityMapView<M : FacilityMarker>(
     }
     private var radiusPoints = emptyList<GeoPoint>()
     private var origin: MapOrigin? = null
-    private var request = -1
-    private var positioning = false
+    private val camera: MapCameraController
 
     init {
-        addView(map)
-        OsmMaps.setUp(map)
         map.setVerticalMapRepetitionEnabled(false)
         val tiles = MapView.getTileSystem()
         map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, 0)
         map.overlays.add(ring)
         map.overlays.add(overlay)
-        OsmMaps.addScaleAndAttribution(map)
-        OsmMaps.showWhenOffline(map, owner)
-        map.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ -> onOfflineHeight(top) }
-        owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onResume(owner: LifecycleOwner) = map.onResume()
-            override fun onPause(owner: LifecycleOwner) = map.onPause()
-            override fun onDestroy(owner: LifecycleOwner) {
-                map.removeMapListener(this@FacilityMapView)
-                map.onDetach()
-            }
-        })
+        map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val size = maxOf(map.width, map.height)
+            if (size > 0) map.minZoomLevel = log2(size.toDouble() / TileSystem.getTileSize())
+        }
+        camera = MapCameraController(map, state, selectedPoint = { id ->
+            overlay.markers.firstOrNull { it.marker.id == id }?.point
+        }) {
+            val points = radiusPoints.ifEmpty { overlay.markers.map { it.point } }
+            val box = mapBounds(points) ?: return@MapCameraController
+            val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
+            map.zoomToBoundingBox(box, false, margin, 11.0, null)
+        }
     }
 
     fun show(
-        markers: List<MappedFacility<M>>, area: MapOrigin?, selected: String?, fitRequest: Int, cardBounds: Rect?,
+        markers: List<MappedFacility<M>>, area: MapOrigin?, selected: String?, cardBounds: Rect?,
     ) {
-        val first = request == -1
         val changed = origin != area
         if (changed) {
             origin = area
@@ -130,60 +94,12 @@ private class FacilityMapView<M : FacilityMarker>(
             }
             ring.setPoints(radiusPoints)
         }
-        if (selected != overlay.selected) {
-            // Keep the temporary zoom buttons out from under a translucent popup card.
-            val visibility = if (selected == null) {
-                CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT
-            } else CustomZoomButtonsController.Visibility.NEVER
-            map.zoomController.setVisibility(visibility)
-        }
-        val refit = state.camera == null && (changed || (area == null && !markers.sameLocationsAs(overlay.markers)))
+        val refit = changed || (area == null && !markers.sameLocationsAs(overlay.markers))
         overlay.markers = markers
         overlay.selected = selected
         overlay.cardBounds = cardBounds
-        if (request != fitRequest || refit) {
-            request = fitRequest
-            map.doOnLayout {
-                position()
-                if (first) map.addMapListener(this)
-            }
-        }
+        camera.update(boundsChanged = refit)
         map.invalidate()
-    }
-
-    private fun position() {
-        if (map.width <= 0 || map.height <= 0) return
-        positioning = true
-        try {
-            map.minZoomLevel = log2(maxOf(map.width, map.height).toDouble() / TileSystem.getTileSize())
-            val camera = state.camera
-            if (camera == null) {
-                val points = radiusPoints.ifEmpty { overlay.markers.map { it.point } }
-                val [west, east] = longitudeBounds(points.map { it.longitude })
-                val box = BoundingBox(points.maxOf { it.latitude }, east, points.minOf { it.latitude }, west)
-                val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
-                map.zoomToBoundingBox(box, false, margin, 11.0, null)
-            } else {
-                map.controller.setZoom(camera.zoom)
-                map.controller.setCenter(camera.center)
-            }
-            // Rotation can leave a selected marker off the short side of the map.
-            val point = overlay.markers.firstOrNull { it.marker.id == overlay.selected }?.point
-            if (point != null && !map.boundingBox.contains(point)) map.controller.setCenter(point)
-        } finally {
-            positioning = false
-        }
-    }
-
-    override fun onScroll(event: ScrollEvent?) = moved()
-    override fun onZoom(event: ZoomEvent?) = moved()
-
-    private fun moved(): Boolean {
-        if (!positioning && map.width > 0 && map.height > 0) {
-            state.selectedId = null
-            state.camera = MapCamera(GeoPoint(map.mapCenter), map.zoomLevelDouble)
-        }
-        return false
     }
 }
 

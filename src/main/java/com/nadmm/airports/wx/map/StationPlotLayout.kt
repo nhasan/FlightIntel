@@ -87,19 +87,23 @@ internal class PlotMarker(val plot: StationPlot) : FacilityMarker {
 }
 
 /** Reserve all visible station locations before expanding any marker into the space between them. */
-internal fun layoutPlots(visible: List<PlotMarker>, viewport: Rect, zoom: Double) {
+internal fun layoutPlots(
+    visible: List<PlotMarker>, viewport: Rect, zoom: Double, popup: Boolean = false, card: Rect? = null,
+) {
     for (marker in visible) {
         marker.detail = PlotDetail.SYMBOL
         marker.bounds = marker.footprint(PlotDetail.SYMBOL)
     }
     if (zoom < 7) return
-    val actions = mapActionBounds(viewport)
+    val actions = mapActionBounds(viewport, popup)
+    val panel = card?.inflate(4f)
     for (marker in visible) {
         for (level in expandedLevels) {
             if (level == PlotDetail.FULL && (zoom < 9.5 || marker.plot.sky == null)) continue
             val rect = marker.footprint(level)
             if (rect.left < viewport.left || rect.right > viewport.right ||
-                rect.top < viewport.top || rect.bottom > viewport.bottom || rect.overlaps(actions)) continue
+                rect.top < viewport.top || rect.bottom > viewport.bottom - 26f ||
+                rect.overlaps(actions) || panel?.overlaps(rect) == true) continue
             if (visible.any { other -> other !== marker && rect.overlaps(other.bounds) }) continue
             marker.detail = level
             marker.bounds = rect

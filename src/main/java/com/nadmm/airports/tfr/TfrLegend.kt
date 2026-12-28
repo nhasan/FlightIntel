@@ -34,14 +34,7 @@ import com.nadmm.airports.ui.map.MapLegend
 @Composable
 internal fun TfrLegend(airport: String?, dismiss: () -> Unit) {
     MapLegend("TFR map legend", dismiss) {
-        val context = LocalContext.current
-        for (status in listOf(TfrStatus.ACTIVE, TfrStatus.UPCOMING, TfrStatus.CHECK)) {
-            val color = Color(context.tfrAreaColor(status))
-            LegendSymbol(status.label) {
-                drawCircle(color.copy(alpha = 0.12f), 10.dp.toPx())
-                drawCircle(color, 10.dp.toPx(), style = Stroke(2.dp.toPx()))
-            }
-        }
+        TfrStatusSymbols(includeExpired = false)
         if (airport != null) {
             val blue = colorResource(R.color.blue_800)
             val line = colorResource(R.color.dashed_line)
@@ -53,5 +46,27 @@ internal fun TfrLegend(airport: String?, dismiss: () -> Unit) {
         }
         Text("Small areas appear as dots. Tap an area or dot to see the restriction.")
         Text("Swipe left or right in the sheet or use the arrows to browse overlapping TFRs.")
+    }
+}
+
+@Composable
+internal fun TfrDetailLegend(dismiss: () -> Unit) {
+    MapLegend("TFR area legend", dismiss) {
+        TfrStatusSymbols(includeExpired = true)
+        Text("A thicker outline marks a surface area inside another area.")
+        Text("Areas with the same outline list their limits and times together. A line connects a moved label to its area.")
+    }
+}
+
+@Composable
+private fun TfrStatusSymbols(includeExpired: Boolean) {
+    val context = LocalContext.current
+    val statuses = listOf(TfrStatus.ACTIVE, TfrStatus.UPCOMING, TfrStatus.CHECK)
+    for (status in if (includeExpired) statuses + TfrStatus.EXPIRED else statuses) {
+        val color = Color(context.tfrAreaColor(status))
+        LegendSymbol(status.label) {
+            drawCircle(color.copy(alpha = 0.12f), 10.dp.toPx())
+            drawCircle(color, 10.dp.toPx(), style = Stroke(2.dp.toPx()))
+        }
     }
 }

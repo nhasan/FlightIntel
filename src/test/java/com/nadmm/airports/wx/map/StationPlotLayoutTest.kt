@@ -101,20 +101,32 @@ class StationPlotLayoutTest {
     @Test fun mapButtonsLeaveRoomForTheScaleAndPreventLabelsFromExpandingUnderThem() {
         val station = marker("KAAA", 300f, 510f)
         val actions = mapActionBounds(viewport)
-        assertEquals(Rect(340f, 466f, 388f, 562f), actions)
+        assertEquals(Rect(340f, 362f, 388f, 562f), actions)
         layoutPlots(listOf(station), viewport, 11.0)
         assertEquals(PlotDetail.IDENTIFIED, station.detail)
         assertFalse(station.bounds.overlaps(actions))
         station.center = Offset(300f, 400f)
         layoutPlots(listOf(station), viewport, 11.0)
+        assertEquals(PlotDetail.IDENTIFIED, station.detail)
+        assertFalse(station.bounds.overlaps(actions))
+        layoutPlots(listOf(station), viewport, 11.0, popup = true)
+        assertEquals(PlotDetail.FULL, station.detail)
+        assertFalse(station.bounds.overlaps(mapActionBounds(viewport, popup = true)))
+        station.center = Offset(300f, 300f)
+        layoutPlots(listOf(station), viewport, 11.0)
         assertEquals(PlotDetail.FULL, station.detail)
     }
 
-    @Test fun shortLandscapeMapsKeepBothButtonsAtFullSizeInsideTheSafeArea() {
-        val short = Rect(36f, 0f, 700f, 80f)
-        assertEquals(Rect(592f, 0f, 688f, 48f), mapActionBounds(short))
-        assertEquals(Rect(592f, 34f, 688f, 82f), mapActionBounds(short.copy(bottom = 120f)))
-        assertEquals(Rect(640f, 0f, 688f, 96f), mapActionBounds(short.copy(bottom = 134f)))
+    @Test fun weatherCardAndScaleLeaveTheSkySymbolAtItsOriginalSize() {
+        val station = marker("KAAA", 200f, 200f)
+        val card = Rect(217f, 100f, 390f, 320f)
+        layoutPlots(listOf(station), viewport, 11.0, popup = true, card = card)
+        assertEquals(PlotDetail.SYMBOL, station.detail)
+        assertEquals(Rect(189.5f, 189.5f, 210.5f, 210.5f), station.bounds)
+        station.center = Offset(200f, 570f)
+        layoutPlots(listOf(station), viewport, 11.0)
+        assertEquals(PlotDetail.SYMBOL, station.detail)
+        assertEquals(Rect(189.5f, 559.5f, 210.5f, 580.5f), station.bounds)
     }
 
     @Test fun coincidentStationsCanAllBeReachedEvenWhenSelectionChangesTheirDrawOrder() {

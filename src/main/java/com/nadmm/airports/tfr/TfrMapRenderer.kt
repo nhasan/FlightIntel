@@ -41,10 +41,16 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.MapCameraController
+import com.nadmm.airports.ui.map.actionBounds
+import com.nadmm.airports.ui.map.mapBounds
+import com.nadmm.airports.ui.map.mapLabelLeft
 import com.nadmm.airports.utils.OsmMaps
 import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.utils.longitudeBounds
-import org.osmdroid.util.BoundingBox
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.log2
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.TileSystem
 import org.osmdroid.util.constants.GeoConstants
@@ -53,9 +59,6 @@ import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
-import java.util.Locale
-import kotlin.math.ceil
-import kotlin.math.log2
 
 internal fun Context.tfrAreaColor(status: TfrStatus): Int = when (status) {
     TfrStatus.ACTIVE -> getColor(R.color.red_700)
@@ -73,9 +76,11 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
     private var fitRequest = -1
     private var ring = emptyList<GeoPoint>()
     private var detail: DetailLabels? = null
+    private var detailCamera: MapCameraController? = null
 
     fun updateDetail(now: Long) {
         detail?.update(now)
+        detailCamera?.update()
     }
 
     fun updateOverview(state: TfrMapState, selected: TfrHit?, now: Long) {
@@ -101,10 +106,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
     }
 
     private fun fit(bounds: List<GeoPoint>) {
-        if (bounds.isEmpty()) return
-        // A nationwide search can span both sides of the date line.
-        val [west, east] = longitudeBounds(bounds.map { it.longitude })
-        val box = BoundingBox(bounds.maxOf { it.latitude }, east, bounds.minOf { it.latitude }, west)
+        val box = mapBounds(bounds) ?: return
         val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
         map.zoomToBoundingBox(box, false, margin)
     }
@@ -122,7 +124,6 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
                 }
             })
         }
-        OsmMaps.addScaleAndAttribution(map)
         map.setVerticalMapRepetitionEnabled(false)
         val tiles = MapView.getTileSystem()
         map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, 0)
@@ -134,7 +135,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         }
     }
 
-    fun drawDetail(selected: TfrRow) {
+    fun drawDetail(selected: TfrRow, state: FacilityMapState) {
         val bounds = mutableListOf<GeoPoint>()
         val shapes = selected.shapes
         val surface = shapes.filter { it.minAltitude?.feet == 0 }
@@ -156,10 +157,8 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         val title = titleText(tfr, tfr.formatTimeRange(activityBase))
             ?.let { MapLabel(it, metrics, TITLE_COLOR) }
         detail = DetailLabels(tfr, polygons, title).also { map.overlays.add(it) }
-        OsmMaps.addScaleAndAttribution(map)
-        if (bounds.isEmpty()) return
-        val box = BoundingBox.fromGeoPointsSafe(bounds)
-        map.addOnFirstLayoutListener { _, _, _, _, _ ->
+        val box = mapBounds(bounds) ?: return
+        detailCamera = MapCameraController(map, state) {
             val titleHeight = (title?.height ?: 0) + 2 * TITLE_MARGIN_DP * density
             val margin = maxOf(ZOOM_PADDING_DP * density, titleHeight)
             val padding = minOf(margin.toInt(), minOf(map.width, map.height) / 3)
@@ -175,10 +174,12 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
     ) : Overlay() {
         private val schedules = polygons.keys.flatten().associateWith { tfr.schedules(it) }
         private val positions = TfrMapLabels.place(schedules.keys.toList())
-        private val occupied = mutableListOf<Rect>()
         private var labels = emptyList<MapLabel>()
+        private var displayedTime: Long? = null
 
         fun update(now: Long) {
+            if (displayedTime == now) return
+            displayedTime = now
             val statuses = schedules.mapValues { it.value.timingAt(now).status }
             for ([group, polygon] in polygons) {
                 val color = map.context.tfrAreaColor(group.minOf { statuses.getValue(it) })
@@ -197,25 +198,24 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         }
 
         override fun draw(canvas: Canvas, projection: Projection) {
-            occupied.clear()
             val safe = OsmMaps.safeArea(map)
             val wide = safe.width > safe.height
             val margin = TITLE_MARGIN_DP * density
+            val halo = LABEL_HALO_DP * density
+            val buttons = map.actionBounds().inflate(halo)
             title?.let {
                 val x = safe.left + if (wide && it.width + 2 * margin <= safe.width / 2) margin
                     else (safe.width - it.width) / 2
                 it.bounds = Rect(x, margin, x + it.width, margin + it.height)
-                occupied.add(it.bounds)
             }
             for (label in labels) label.project(projection)
-            val halo = LABEL_HALO_DP * density
             val available = Rect(safe.left + margin, margin, safe.right - margin,
                 safe.bottom - SCALE_MARGIN_DP * density - halo)
-            val columns = if (wide && labels.size > 1) {
-                TfrMapLabels.sideLabels(labels.map { it.bounds }, title?.bounds?.inflate(halo), available, margin)
-            } else null
+            val boxes = TfrMapLabels.layout(
+                labels.map { it.bounds }, safe, available, title?.bounds?.inflate(halo), buttons, halo, margin,
+            )
             labels.forEachIndexed { index, label ->
-                if (columns != null) label.bounds = columns[index] else label.place(available, occupied)
+                label.bounds = boxes[index]
                 label.drawLeader(canvas)
             }
             title?.draw(canvas)
@@ -252,13 +252,19 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             canvas.drawCircle(x, y, 8 * density, paint)
             paint.color = blue
             canvas.drawCircle(x, y, 6 * density, paint)
+            val baseline = y + 23 * density
+            val width = paint.measureText(airport)
+            val left = mapLabelLeft(
+                x, width, baseline + paint.ascent(), baseline + paint.descent(),
+                OsmMaps.safeArea(map), map.actionBounds().inflate(3 * density),
+            ) ?: return
             paint.color = Color.WHITE
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 3 * density
-            canvas.drawText(airport, x, y + 23 * density, paint)
+            canvas.drawText(airport, left + width / 2, baseline, paint)
             paint.style = Paint.Style.FILL
             paint.color = blue
-            canvas.drawText(airport, x, y + 23 * density, paint)
+            canvas.drawText(airport, left + width / 2, baseline, paint)
         }
     }
 
@@ -380,7 +386,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             // As wide as the screen allows inside the zoom padding, so text
             // wraps only when it must
             val maxWidth = metrics.widthPixels - (2 * ZOOM_PADDING_DP * metrics.density).toInt()
-            val width = minOf(maxWidth, ceil(Layout.getDesiredWidth(text, fill)).toInt())
+            val width = minOf(maxWidth, ceil(Layout.getDesiredWidth(text, fill)).toInt()).coerceAtLeast(1)
             fillLayout = layout(text, fill, width)
             haloLayout = layout(text, halo, width)
         }
@@ -395,16 +401,6 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             val x = point.x - width / 2f
             val y = point.y - height / 2f
             bounds = Rect(x, y, x + width, y + height)
-        }
-
-        fun place(available: Rect, occupied: MutableList<Rect>) {
-            val gap = LABEL_HALO_DP * metrics.density
-            val desired = bounds
-            bounds = TfrMapLabels.placeLabel(desired, occupied, available, gap)
-            occupied.add(bounds)
-            if (desired.center !in bounds) {
-                occupied.add(TfrMapLabels.leaderBounds(desired.center, bounds, gap))
-            }
         }
 
         // A displaced label can land over a different area. Point back to its own outline.

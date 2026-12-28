@@ -19,35 +19,30 @@
 
 package com.nadmm.airports.dof
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.view.MotionEvent
 import android.view.ViewConfiguration
-import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
 import androidx.core.view.isInvisible
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.compose.rememberLifecycleOwner
-import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.ui.map.MapControls
-import com.nadmm.airports.utils.OsmMaps
+import kotlin.math.hypot
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -55,7 +50,6 @@ import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
-import kotlin.math.hypot
 
 /** Retain the view and selection across rotation without retaining an Android View. */
 internal class ObstacleMapState {
@@ -83,56 +77,41 @@ internal fun ObstacleMap(
     state: ObstacleMapState,
     onViewport: (BoundingBox) -> Unit,
 ) {
-    val owner = rememberLifecycleOwner()
-    val selected = state.selected
-    var offlineHeight by remember { mutableIntStateOf(0) }
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                OsmMaps.configure(context)
-                ObstacleMapView(context, owner, state, placeName, onViewport) { offlineHeight = it }
-            },
-            update = { it.show(nearby, position, selected, state.recenterRequest) },
-        )
-        if (nearby != null) {
-            val reference = placeName?.substringBefore(" - ") ?: "my location"
-            MapControls(
-                recenter = state::recenter,
-                offlineHeight = offlineHeight,
-                recenterLabel = "Recenter on $reference",
-                legendLabel = "Obstacle map legend",
-                legend = { dismiss -> ObstacleLegend(reference, dismiss) },
-            ) { buttons ->
-                if (status != null) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopCenter)
-                            .padding(horizontal = (buttons.width + 16).dp).padding(top = 8.dp),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                    ) {
-                        ObstacleStatus(status, clearFilters)
-                    }
+    val reference = placeName?.substringBefore(" - ") ?: "my location"
+    MapControls(
+        recenter = state::recenter,
+        recenterLabel = "Recenter on $reference",
+        useLocation = placeName == null,
+        legendLabel = "Obstacle map legend",
+        legend = { ObstacleLegend(reference, it) },
+        showControls = nearby != null,
+        factory = { ObstacleMapView(it, state, placeName, onViewport) },
+        update = { it.show(nearby, position, state.selected, state.recenterRequest) },
+    ) { buttons ->
+        if (status != null) {
+            if (nearby == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ObstacleStatus(status, null) }
+            } else {
+                val right = if (buttons.top < 96f) (buttons.width + 24).dp else 12.dp
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .absolutePadding(left = 12.dp, right = right, top = 8.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    ObstacleStatus(status, clearFilters)
                 }
-            }
-        } else if (status != null) {
-            Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets), contentAlignment = Alignment.Center) {
-                ObstacleStatus(status, null)
             }
         }
     }
 }
 
+@SuppressLint("ViewConstructor")
 private class ObstacleMapView(
-    context: Context,
-    owner: LifecycleOwner,
-    private val state: ObstacleMapState,
-    placeName: String?,
+    context: Context, private val state: ObstacleMapState, placeName: String?,
     private val onViewport: (BoundingBox) -> Unit,
-    onOfflineHeight: (Int) -> Unit,
-) : FrameLayout(context) {
-    private val map = MapView(context)
-    private val overlay = ObstacleOverlay(context) { state.selected = it }
+) : MapContainer(context) {
+    private val overlay = ObstacleOverlay(map) { state.selected = it }
     private var positioned = false
     private var request = state.recenterRequest
     private var lastPosition: Location? = null
@@ -146,31 +125,23 @@ private class ObstacleMapView(
     }
 
     init {
-        addView(map)
-        OsmMaps.setUp(map)
         map.minZoomLevel = 9.0
         overlay.centerLabel = placeName
         map.overlays.add(overlay)
         map.overlays.add(DragWatcher(ViewConfiguration.get(context).scaledTouchSlop) { state.following = false })
-        OsmMaps.addScaleAndAttribution(map)
-        OsmMaps.showWhenOffline(map, owner)
         map.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = changed()
             override fun onZoom(event: ZoomEvent?) = changed()
         })
-        map.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
-            onOfflineHeight(top)
-            changed()
-        }
-        owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onResume(owner: LifecycleOwner) = map.onResume()
-            override fun onPause(owner: LifecycleOwner) = map.onPause()
-            override fun onDestroy(owner: LifecycleOwner) {
-                positioned = false
-                removeCallbacks(settled)
-                map.onDetach()
-            }
-        })
+        map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> changed() }
+    }
+
+    override val zoomCenter get() = overlay.center?.takeIf { state.following } ?: super.zoomCenter
+
+    override fun release() {
+        positioned = false
+        removeCallbacks(settled)
+        super.release()
     }
 
     private fun changed(): Boolean {

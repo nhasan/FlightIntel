@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -55,6 +56,7 @@ import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.map.rememberDetailMapState
 import kotlinx.coroutines.launch
 
 class TfrDetailActivity : ActivityBase() {
@@ -77,6 +79,7 @@ class TfrDetailActivity : ActivityBase() {
     private fun Details(tfr: Tfr, cachedAt: Long?, previewAt: Long?) {
         val now = previewAt ?: liveTimeMillis()
         val hasMap = tfr.shapes.isNotEmpty()
+        val map = rememberDetailMapState()
         val pager = rememberPagerState { if (hasMap) 2 else 1 }
         val scope = rememberCoroutineScope()
         val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
@@ -119,9 +122,9 @@ class TfrDetailActivity : ActivityBase() {
             ) { page ->
                 if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
                     TfrDetailScreen(this@TfrDetailActivity, tfr, now, ::copyText, ::shareText)
-                } else TfrMapView(this@TfrDetailActivity, Modifier.fillMaxSize(), update = {
-                    updateDetail(now)
-                }) { drawDetail(TfrRow(tfr)) }
+                } else {
+                    TfrDetailMap(this@TfrDetailActivity, remember(tfr) { TfrRow(tfr) }, now, map)
+                }
             }
         }
     }
