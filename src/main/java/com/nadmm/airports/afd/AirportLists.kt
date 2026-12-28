@@ -68,6 +68,7 @@ import com.nadmm.airports.ui.FacilityListControls
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySort
 import com.nadmm.airports.ui.FacilitySortMenu
+import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.rememberFavoriteFeedback
@@ -79,7 +80,6 @@ internal fun AirportLists(
     model: AirportsViewModel,
     open: (AirportListDataModel) -> Unit,
     originId: String?,
-    fixedRadius: Int?,
     navigate: () -> Unit,
     search: () -> Unit,
     alwaysNearby: Boolean,
@@ -91,7 +91,7 @@ internal fun AirportLists(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val home = fixedRadius == null
+    val home = originId == null
     var nearby by rememberSaveable { mutableStateOf(!home || alwaysNearby || ids.isEmpty()) }
     val page = if (nearby) model.nearby else model.favorites
     val state by key(page) { page.state.collectAsStateWithLifecycle() }
@@ -117,9 +117,10 @@ internal fun AirportLists(
         nearby, choose, scroll, rememberFavoriteFeedback(model.actions),
         toolbar = { list, behavior ->
             AirportToolbar(
-                title = if (home) stringResource(R.string.airports) else "Nearby Airports",
-                subtitle = listOfNotNull(results?.countLabel, originId, fixedRadius?.let { "$it NM" })
-                    .joinToString(" · "),
+                title = stringResource(if (home) R.string.airports else R.string.nearby_airports),
+                subtitle = listOfNotNull(
+                    results?.countLabel, originId, if (home) null else state.origin?.let { "${it.radiusNm} NM" },
+                ).joinToString(" · "),
                 home = home, navigate = navigate, search = search, behavior = behavior,
             ) {
                 if (list && results != null && results.total > 0) {
@@ -146,7 +147,7 @@ internal fun AirportLists(
         when {
             location != null -> LocationPermissionContent(location, NearbyContent.AIRPORTS, locationHost.onAction, search)
             results == null || results.total == 0 ->
-                AirportEmptyState(state.message, results == null, nearby, search)
+                AirportEmptyState(state, page::retry, nearby, search)
             results.visible.isEmpty() -> Box(
                 Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets), contentAlignment = Alignment.Center,
             ) { NoMatchingAirports(page, scroll) }
@@ -165,15 +166,15 @@ internal fun AirportLists(
 }
 
 @Composable
-private fun AirportEmptyState(message: String?, loading: Boolean, nearby: Boolean, search: () -> Unit) {
+private fun AirportEmptyState(state: AirportPageState, retry: () -> Unit, nearby: Boolean, search: () -> Unit) {
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         when {
-            message != null -> Text(message, textAlign = TextAlign.Center)
-            loading -> CircularProgressIndicator()
+            state.message != null -> InlineFeedback(state.message, onAction = retry)
+            state.results == null -> CircularProgressIndicator()
             nearby -> Text("No airports found nearby.")
             else -> {
                 Icon(painterResource(R.drawable.ic_outline_favorite_border_24), null,
@@ -183,7 +184,9 @@ private fun AirportEmptyState(message: String?, loading: Boolean, nearby: Boolea
                 Text("Tap the heart on an airport to add it here.", textAlign = TextAlign.Center)
             }
         }
-        if (!loading) TextButton(onClick = search) { Text(stringResource(R.string.search_hint)) }
+        if (state.results != null || state.message != null) {
+            TextButton(onClick = search) { Text(stringResource(R.string.search_hint)) }
+        }
     }
 }
 

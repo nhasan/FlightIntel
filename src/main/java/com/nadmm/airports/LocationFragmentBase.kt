@@ -24,18 +24,16 @@ import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.core.os.BundleCompat
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
-import com.nadmm.airports.permissions.FACILITY_REFRESH_METERS
 import com.nadmm.airports.permissions.LocationHost
 import com.nadmm.airports.permissions.NearbyQuery
 import com.nadmm.airports.permissions.rememberLocationHost
 
-/** Bridge for Airports and Obstacles while they still own their content in a fragment. */
+/** Bridges the Obstacles fragment to the shared location host. */
 abstract class LocationFragmentBase : FragmentBase() {
     private var fixedLocation: Location? = null
     private val query by lazy { NearbyQuery(refreshDistanceMeters, Location::distanceTo) }
     protected val isLocationUpdateEnabled get() = fixedLocation == null
     protected val lastLocation get() = fixedLocation ?: query.origin
-    protected val nearbyRadius get() = activityBase.prefNearbyRadius
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,7 +53,7 @@ abstract class LocationFragmentBase : FragmentBase() {
         return activityBase.rememberLocationHost(
             onPosition = { location ->
                 onLocationUpdate(location)
-                if (query.update(location, queryRadius)) startLocationTask()
+                if (query.update(location)) startLocationTask()
             },
             onUnavailable = {
                 query.clear()
@@ -68,7 +66,6 @@ abstract class LocationFragmentBase : FragmentBase() {
     protected abstract fun onLocationUnavailable()
 
     /** Obstacles follow every fix on the map but only reload after significant movement. */
-    protected open fun onLocationUpdate(location: Location) {}
-    protected open val refreshDistanceMeters: Float = FACILITY_REFRESH_METERS
-    protected open val queryRadius: Int? get() = nearbyRadius
+    protected abstract fun onLocationUpdate(location: Location)
+    protected abstract val refreshDistanceMeters: Float
 }

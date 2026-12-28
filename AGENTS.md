@@ -33,8 +33,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   use `composeView` from `ui/FragmentContent.kt`. It applies the theme and ties
   composition disposal to the fragment view lifecycle. Pass the existing
   `ComposeView` as the host for a Compose section inside an XML layout.
-- Keep View Binding disabled. The two XML layouts host the Airports and
-  Obstacles fragments and the Airport Details toolbar and fragment container.
+- Keep View Binding disabled. The two XML layouts host the Obstacles
+  fragment and the Airport Details toolbar and fragment container.
 - When adding or migrating UI, check for icon library imports and dependencies.
   Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
   Reuse an existing drawable first. For a missing icon, download the Android
@@ -111,7 +111,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Use `permissions/LocationHost.kt` for the Compose permission launchers
   and `LocationSession.kt` for provider changes, settings, fixes and timeouts.
-  Share them with Airports and Obstacles through `LocationFragmentBase`.
+  Use them directly in Airports and Weather. Only the Obstacles fragment
+  uses `LocationFragmentBase`.
   Wait for the initial source before listening. Keep one subscription
   when switching between Nearby and nonempty Favorites. Stop the receiver,
   timer and updates on pause, disposal or a switch to empty Favorites.
@@ -149,7 +150,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Share the Material 3 modal drawer in `ui/navigation/` across all ten
   main destinations. Use `setDrawerContent` for activities and `drawerView`
-  inside the Airports and Obstacles fragments. Keep the Back arrow and omit
+  inside the Obstacles fragment. Keep the Back arrow and omit
   the drawer for a fixed origin, including nearby results from Airport
   Details, station search and airport-relative TFRs.
 - Keep the compact FlightIntel logo, title and close button above a
@@ -341,6 +342,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Airport lists and maps
 
+- Host Airports directly in Compose. Share `afd/AirportsScreen.kt`
+  between `AfdMainActivity` for the device and `NearbyAirportsActivity`
+  for a fixed airport. Keep the pages and query in the activity's
+  ViewModel. Reuse a pending or completed lookup across rotation and
+  return. Reread the radius on resume and allow retry after a failed
+  lookup without clearing filters or sorting.
 - Open Airports on **List**. Share one **Nearby** / **Favorites** segmented
   button across **List** and **Map**. Center it below the toolbar or inside
   it when space allows. Honor the startup preference, using Nearby when
@@ -353,7 +360,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Open **Nearby Airports** from Airport Details with the same filters
   and tabs, without a source selector. Include the reference airport
   and radius beside the count. Measure from that airport and exclude
-  it from results. Keep the shared Compose toolbar for Airport Details
+  only its site number. Keep other facilities at the same coordinates.
+  Use the published coordinates and convert field elevation to meters
+  for magnetic variation. If the reference is missing or invalid, offer
+  Back and Search. Never fall back to the device or ask for permissions.
+  Keep the shared Compose toolbar for Airport Details
   and child screens with title, Back and Search.
 - Keep airport symbols in `afd/map/`. Match the card's tower colors.
   Show the longest runway's published true orientation as a white bar

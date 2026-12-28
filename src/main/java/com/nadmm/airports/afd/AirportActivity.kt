@@ -54,9 +54,8 @@ class AirportActivity : ActivityBase() {
 
     override fun onFragmentStarted(fragment: FragmentBase) {
         super.onFragmentStarted(fragment)
-        // Nearby pagers own their toolbar so sorting and counts follow the selected tab.
-        findViewById<ComposeView>(R.id.airport_toolbar).isVisible =
-            fragment !is NearbyAirportsFragment && fragment !is NearbyNavaidsFragment
+        // Nearby Navaids owns its toolbar so sorting and counts follow the selected tab.
+        findViewById<ComposeView>(R.id.airport_toolbar).isVisible = fragment !is NearbyNavaidsFragment
     }
 
     internal fun openPage(type: Class<out FragmentBase>, args: Bundle) {
