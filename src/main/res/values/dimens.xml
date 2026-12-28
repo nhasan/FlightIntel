@@ -22,13 +22,10 @@
 
 <resources>
     <dimen name="padding_left">16dip</dimen>
-    <dimen name="padding_top">8dip</dimen>
     <dimen name="padding_right">16dip</dimen>
-    <dimen name="padding_bottom">12dip</dimen>
     <dimen name="item_padding">16dip</dimen>
 
     <dimen name="small_text_size">14sp</dimen>
-    <dimen name="medium_text_size">16sp</dimen>
 
     <dimen name="product_logo_bottom">16dp</dimen>
 </resources>

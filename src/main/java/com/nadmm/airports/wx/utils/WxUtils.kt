@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,17 +16,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.wx.utils
 
-import android.content.res.ColorStateList
 import android.graphics.Color
-import android.widget.TextView
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
-import androidx.appcompat.content.res.AppCompatResources
 import com.nadmm.airports.R
 import com.nadmm.airports.utils.GeoUtils
-import com.nadmm.airports.utils.UiUtils
 import com.nadmm.airports.wx.SkyCondition
 import com.nadmm.airports.wx.metar.Metar
 import kotlin.math.cos
@@ -71,37 +68,6 @@ object WxUtils {
             FLIGHT_CATEGORY_LIFR -> 0xFFC800A0.toInt()
             else -> Color.GRAY
         }
-    }
-
-    @JvmStatic
-    fun showColorizedDrawable(tv: TextView?, flightCategory: String, resid: Int) {
-        tv?.let {
-            val color = getFlightCategoryColor(flightCategory)
-            UiUtils.setTintedTextViewDrawable(it, resid, ColorStateList.valueOf(color))
-        }
-    }
-
-    @JvmStatic
-    fun setFlightCategoryDrawable(tv: TextView, flightCategory: String) {
-        var d = UiUtils.getDrawableFromCache(flightCategory)
-        if (d == null) {
-            d = when (flightCategory) {
-                FLIGHT_CATEGORY_VFR -> AppCompatResources.getDrawable(tv.context, R.drawable.wx_vfr_32)
-                FLIGHT_CATEGORY_MVFR -> AppCompatResources.getDrawable(tv.context, R.drawable.wx_mvfr_32)
-                FLIGHT_CATEGORY_IFR -> AppCompatResources.getDrawable(tv.context, R.drawable.wx_ifr_32)
-                FLIGHT_CATEGORY_LIFR -> AppCompatResources.getDrawable(tv.context, R.drawable.wx_lifr_32)
-                else -> null
-            }
-        }
-        d?.let {
-            UiUtils.putDrawableIntoCache(flightCategory, it)
-            UiUtils.setTextViewDrawable(tv, it)
-        }
-    }
-
-    fun setColorizedCeilingDrawable(tv: TextView?, metar: Metar) {
-        val sky = metar.skyConditions[metar.skyConditions.size - 1]
-        showColorizedDrawable(tv, metar.flightCategory, sky.drawable)
     }
 
     internal fun windBarbResource(speed: Int) = when {

@@ -22,20 +22,20 @@ package com.nadmm.airports.afd
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.isVisible
+import androidx.fragment.app.commit
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.navaid.NearbyNavaidsFragment
 import com.nadmm.airports.ui.FlightIntelTheme
 
+/** Only pages opened inside Airport Details use its toolbar and child back stack. */
+internal val FragmentBase.airportHost: AirportActivity get() = activityBase as AirportActivity
+
 class AirportActivity : ActivityBase() {
-    private var heading by mutableStateOf("Airport Details")
-    private var subtitle by mutableStateOf<String?>(null)
+    internal val toolbar = AirportToolbarState()
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +44,7 @@ class AirportActivity : ActivityBase() {
         findViewById<ComposeView>(R.id.airport_toolbar).setContent {
             FlightIntelTheme {
                 AirportToolbar(
-                    heading, subtitle, onBackPressedDispatcher::onBackPressed,
+                    toolbar.title, toolbar.subtitle, onBackPressedDispatcher::onBackPressed,
                     search = { startActivity(Intent(this, SearchActivity::class.java)) },
                 )
             }
@@ -59,12 +59,11 @@ class AirportActivity : ActivityBase() {
             fragment !is NearbyAirportsFragment && fragment !is NearbyNavaidsFragment
     }
 
-    override fun setActionBarTitle(title: String, subtitle: String?) {
-        heading = title
-        this.subtitle = subtitle
-    }
-
-    override fun setActionBarSubtitle(subtitle: String) {
-        this.subtitle = subtitle
+    internal fun openPage(type: Class<out FragmentBase>, args: Bundle) {
+        val tag = type.simpleName
+        supportFragmentManager.commit {
+            replace(R.id.fragment_container, type, args, tag)
+            addToBackStack(tag)
+        }
     }
 }

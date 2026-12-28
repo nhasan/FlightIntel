@@ -46,6 +46,7 @@ import com.nadmm.airports.FragmentBase
 import com.nadmm.airports.afd.AirportDetailsData
 import com.nadmm.airports.afd.AirportDetailsViewModel
 import com.nadmm.airports.afd.airportField
+import com.nadmm.airports.afd.airportHost
 import com.nadmm.airports.afd.ils.IlsFragment
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
@@ -83,7 +84,7 @@ class RunwaysFragment : FragmentBase() {
         super.onViewCreated(view, savedInstanceState)
         val id = arguments?.getString(Runways.RUNWAY_ID).orEmpty()
         val title = if (id.startsWith('H', ignoreCase = true)) "Helipad $id" else "Runway $id"
-        setActionBarTitle(title, "")
+        airportHost.toolbar.showPage(title)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 localTime = activityBase.prefShowLocalTime
@@ -129,7 +130,7 @@ class RunwaysFragment : FragmentBase() {
                     putString(Ils1.ILS_TYPE, end.aids.ils)
                     putString(Airports.ICAO_CODE, field.icao)
                 }
-                activityBase.replaceFragment(IlsFragment::class.java, args, true)
+                airportHost.openPage(IlsFragment::class.java, args)
             },
         )
     }

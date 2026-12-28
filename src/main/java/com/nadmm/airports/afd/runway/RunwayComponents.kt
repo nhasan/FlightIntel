@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd.runway
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,15 +29,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -47,10 +52,36 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nadmm.airports.R
 import com.nadmm.airports.afd.Chevron
+import com.nadmm.airports.afd.LandingArea
 import com.nadmm.airports.ui.facilityCardColors
 
 private const val LabelWeight = 1.3f
+
+@DrawableRes
+internal fun LandingArea.symbol() = when {
+    helipad -> R.drawable.helipad_24
+    length > 10000 -> R.drawable.runway9_24
+    length > 9000 -> R.drawable.runway8_24
+    length > 8000 -> R.drawable.runway7_24
+    length > 7000 -> R.drawable.runway6_24
+    length > 6000 -> R.drawable.runway5_24
+    length > 5000 -> R.drawable.runway4_24
+    length > 4000 -> R.drawable.runway3_24
+    length > 3000 -> R.drawable.runway2_24
+    length > 2000 -> R.drawable.runway1_24
+    else -> R.drawable.runway0_24
+}
+
+@Composable
+internal fun LandingAreaIcon(area: LandingArea) {
+    Icon(
+        painterResource(area.symbol()), null,
+        Modifier.size(26.dp).rotate(area.magneticHeading?.toFloat() ?: 0f),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
 
 @Composable
 internal fun comparisonWidth() = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toDp() * 16 }
