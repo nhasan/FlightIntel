@@ -1056,11 +1056,23 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Share the period strip and arrow controls between Icing and Prog Charts.
   Swiping a scrollable strip moves its chips. Swiping the inline chart
   changes tabs. Share the bottom sheet between Icing and GFA.
-- Share the chart viewer across GFA, SIGMETs, Prog Charts and Icing. Tap the
-  chart or its Material Symbols Outlined full-screen icon to enlarge it. Keep the
-  controls available in full screen and preserve each tab's selection on
-  rotation and tab switches. Keep zoom and pan when comparing charts of
-  the same region and dimensions. Fit the chart when changing regions.
+- Share the Compose viewer in `wx/chart/` across GFA, SIGMETs, Prog Charts
+  and Icing. Tap the inline chart or its Material Symbols Outlined
+  full-screen icon to enlarge it. Preserve each tab's selection on
+  rotation and tab switches. Keep selectors accessible in full screen.
+  Place **Zoom out**, **Fit chart** and
+  **Zoom in** beside the footer or in the landscape side panel. Keep
+  controls clear of the chart and its legend. Use 48 dp targets and
+  disable unavailable actions.
+- Reserve pan and pinch for full screen. Zoom from fit to 8× around the
+  fingers, double-tap for 3× or fit, and stop a fling on touch. Center
+  any axis that fits and bound the other at the chart edges. Keep each
+  tab's zoom and relative center across rotation, reopening full screen
+  and comparisons of the same region and image dimensions. Fit a new
+  region or image size. Keep the inline preview fitted.
+- During refresh show a progress line with the matching chart. For a
+  different selection, clear the previous image and center the loading
+  indicator until the matching chart arrives.
 - Fetch only the selected chart when opening the tab. Pull down to
   refresh it right away. Share the cache across stations. Keep the
   30-minute cache and Aviation Weather Center filenames for GFA, SIGMETs and Icing.
