@@ -20,7 +20,6 @@
 package com.nadmm.airports.afd
 
 import android.content.Intent
-import android.location.Location
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -39,12 +38,6 @@ class NearbyAirportsFragment : LocationFragmentBase() {
     private val model: AirportsViewModel by viewModels()
     private var lastRadius by mutableIntStateOf(0)
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        // On the home screen wait for the initial source before requesting location.
-        if (isLocationUpdateEnabled) locationUse = LocationUse.INACTIVE
-    }
-
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ) = drawerView(
@@ -60,27 +53,15 @@ class NearbyAirportsFragment : LocationFragmentBase() {
             navigate = navigate,
             search = { startActivity(Intent(requireContext(), SearchActivity::class.java)) },
             alwaysNearby = activityBase.prefAlwaysShowNearby,
-            permissions = devicePermissions,
-            onLocationAction = ::handleLocationAction,
-            onSourceChanged = ::selectLocationSource,
+            locationHost = rememberDeviceLocation(),
         )
     }
 
-    override fun onLocationUpdate(location: Location) {
-        // A radius change matters even if the device has not moved.
-        if (lastLocation != null && lastRadius != nearbyRadius) {
-            load(location)
-        }
-    }
-
     override fun startLocationTask() {
-        lastLocation?.let(::load)
-    }
-
-    private fun load(location: Location) {
+        val location = lastLocation ?: return
         lastRadius = nearbyRadius
         if (isLocationUpdateEnabled) model.setFavoriteLocation(location)
-        model.loadNearby(location, nearbyRadius, arguments?.getString(Airports.SITE_NUMBER))
+        model.loadNearby(location, lastRadius, arguments?.getString(Airports.SITE_NUMBER))
     }
 
     override fun onLocationUnavailable() {

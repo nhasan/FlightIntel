@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.permissions
 
+import android.location.Location
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,8 +29,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 
 /**
- * One visit to a device-relative screen. Rotation keeps the wait and the most recent
- * measurement time. Only the notification deferral survives process recreation.
+ * One visit to a device-relative screen. Rotation keeps the wait and latest fix in memory.
+ * Only the notification deferral survives process recreation.
  */
 internal class PermissionCoordinator(private val saved: SavedStateHandle) : ViewModel() {
     var location by mutableStateOf(LocationPermissionState.FINDING)
@@ -37,6 +38,8 @@ internal class PermissionCoordinator(private val saved: SavedStateHandle) : View
     private var deferred by mutableStateOf(saved[DEFERRED] ?: false)
     private var waitingSince: Long? = null
     private var lastFix: Long? = null
+    var position: Location? = null
+        private set
 
     fun deferNotifications() {
         deferred = true
@@ -52,7 +55,14 @@ internal class PermissionCoordinator(private val saved: SavedStateHandle) : View
         if (location == LocationPermissionState.TIMED_OUT && !retry) return
         if (waitingSince == null || retry) waitingSince = now
         lastFix = null
+        position = null
         location = LocationPermissionState.FINDING
+    }
+
+    fun accept(fix: Location, now: Long): Boolean {
+        if (!accept(fix.latitude, fix.longitude, fix.elapsedRealtimeNanos, now)) return false
+        position = Location(fix)
+        return true
     }
 
     fun accept(latitude: Double, longitude: Double, measured: Long, now: Long): Boolean {
@@ -82,6 +92,7 @@ internal class PermissionCoordinator(private val saved: SavedStateHandle) : View
 
     fun clear(reason: LocationPermissionState) {
         lastFix = null
+        position = null
         waitingSince = null
         location = reason
     }

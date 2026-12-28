@@ -35,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -57,14 +58,15 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
+import com.nadmm.airports.permissions.LocationHost
 import com.nadmm.airports.permissions.LocationPermissionContent
 import com.nadmm.airports.permissions.LocationPermissionState
 import com.nadmm.airports.permissions.NearbyContent
-import com.nadmm.airports.permissions.NotificationPermission
-import com.nadmm.airports.permissions.PermissionCoordinator
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
@@ -80,15 +82,11 @@ import com.nadmm.airports.wx.map.WeatherMap
 @Composable
 internal fun WeatherLists(
     model: WeatherViewModel,
-    fixedRadius: Int?,
-    originId: String?,
-    startOnMap: Boolean,
+    fixedOrigin: WeatherOrigin.Fixed?,
+    locationHost: LocationHost?,
     alwaysNearby: Boolean,
     navigate: () -> Unit,
     search: () -> Unit,
-    permissions: PermissionCoordinator?,
-    onLocationAction: () -> Unit,
-    onSourceChanged: (nearby: Boolean, hasFavorites: Boolean) -> Unit,
     savedOnly: () -> Boolean,
     open: (String) -> Unit,
 ) {
@@ -99,21 +97,20 @@ internal fun WeatherLists(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val fixed = fixedRadius != null
+    val fixed = fixedOrigin != null
+    val originId = fixedOrigin?.id
+    val fixedRadius = fixedOrigin?.area?.radiusNm
     var nearby by rememberSaveable { mutableStateOf(fixed || alwaysNearby || ids.isEmpty()) }
-    LaunchedEffect(nearby, ids.isNotEmpty()) {
-        onSourceChanged(nearby, ids.isNotEmpty())
-    }
     val page = if (nearby) model.nearby else model.favorites
     val state by key(page) { page.state.collectAsStateWithLifecycle() }
-    val location = permissions?.location?.takeIf { nearby && it != LocationPermissionState.READY }
-    if (permissions != null) NotificationPermission(permissions, nearby, loaded = state.results != null)
+    locationHost?.ObserveSource(nearby, ids.isNotEmpty(), loaded = state.results != null)
+    val location = locationHost?.state?.takeIf { nearby && it != LocationPermissionState.READY }
     val results = state.results?.takeIf { location == null && it.ids.isNotEmpty() }
-    // The report request belongs to the source. Paging, sorting and map gestures leave it alone.
-    if (results != null) {
-        LifecycleResumeEffect(page, results.ids) {
-            page.loadReports(results.ids, force = false, savedOnly())
-            onPauseOrDispose { /* The ViewModel owns in-flight refreshes across rotation. */ }
+    // Observe only the visible source. In-flight refreshes stay in the ViewModel through rotation.
+    if (location == null) {
+        val owner = LocalLifecycleOwner.current
+        LaunchedEffect(owner, page) {
+            owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { page.observeReports(savedOnly) }
         }
     }
     val nearbyScroll = rememberLazyListState()
@@ -139,7 +136,7 @@ internal fun WeatherLists(
     }
 
     FacilityPager(
-        nearby, choose, scroll, feedback, startOnMap,
+        nearby, choose, scroll, feedback, startOnMap = fixedOrigin?.isStation == true,
         toolbar = { list, behavior ->
             WeatherToolbar(
                 fixed, weatherSubtitle(state.results?.rows?.size.takeIf { location == null }, originId, fixedRadius),
@@ -157,7 +154,7 @@ internal fun WeatherLists(
         },
     ) { list, active ->
         when {
-            location != null -> LocationPermissionContent(location, NearbyContent.WEATHER, onLocationAction, search)
+            location != null -> LocationPermissionContent(location, NearbyContent.WEATHER, locationHost.onAction, search)
             results == null -> WeatherEmptyState(state, page, search.takeUnless { fixed })
             list -> WeatherList(results, scroll, state.refreshing, refresh) { StationCard(it, popup = false) }
             else -> key(page) {
@@ -166,6 +163,26 @@ internal fun WeatherLists(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MissingWeatherOrigin(back: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nearby_wx)) },
+                navigationIcon = {
+                    IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
+                },
+            )
+        },
+    ) { padding ->
+        InlineFeedback(
+            "The selected airport or station location is unavailable.",
+            Modifier.padding(padding).padding(horizontal = 16.dp), actionLabel = "Go back", onAction = back,
+        )
     }
 }
 
