@@ -48,8 +48,7 @@ fun FlightIntelTheme(content: @Composable () -> Unit) {
         Typography().scaled(TypedValue.complexToFloat(size.data) / 14f)
     }
     MaterialTheme(colorScheme = colorScheme, typography = typography) {
-        // Content placed straight on the window, as in a fragment, has no
-        // Surface to color its text, which would then be black
+        // Content placed directly on the window has no Surface to supply a text color.
         CompositionLocalProvider(LocalContentColor provides colorScheme.onBackground, content = content)
     }
 }

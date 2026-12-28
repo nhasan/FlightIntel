@@ -46,9 +46,9 @@ import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.navigation.DrawerDestination
 import com.nadmm.airports.ui.navigation.setDrawerContent
+import com.nadmm.airports.ui.screenInsets
 
 class NearbyObstaclesActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -126,7 +126,7 @@ private fun MissingObstacleOrigin(back: () -> Unit) {
             NoticeToolbar("Obstacles", null, back) {}
             InlineFeedback(
                 "The selected airport’s location is unavailable.",
-                Modifier.windowInsetsPadding(fragmentInsets).padding(horizontal = 16.dp),
+                Modifier.windowInsetsPadding(screenInsets).padding(horizontal = 16.dp),
                 actionLabel = "Go back", onAction = back,
             )
         }

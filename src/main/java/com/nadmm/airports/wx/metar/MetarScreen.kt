@@ -46,7 +46,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.FragmentColumn
+import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReport
@@ -72,7 +72,7 @@ internal fun MetarScreen(
         onRefresh = refresh,
         modifier = Modifier.fillMaxSize(),
     ) {
-        FragmentColumn {
+        ScreenColumn {
             header()
             if (metar == null) {
                 if (state.refreshing) {
@@ -81,7 +81,7 @@ internal fun MetarScreen(
                     val message = report?.status?.failure ?: "No METAR available for $id."
                     RetryMessage(message, refresh)
                 }
-                return@FragmentColumn
+                return@ScreenColumn
             }
             if (state.stationUnavailable) RetryMessage("Station information unavailable.", refresh)
             if (report.saved && !state.refreshing) {

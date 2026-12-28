@@ -20,21 +20,15 @@
 package com.nadmm.airports
 
 import android.content.Intent
-import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteQueryBuilder
 import android.os.Bundle
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityOptionsCompat
-import androidx.fragment.app.commit
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import com.nadmm.airports.data.DatabaseManager.Companion.instance
-import com.nadmm.airports.data.DatabaseManager.States
 import com.nadmm.airports.data.DatabaseUnavailableException
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.settings.FlightSettings
@@ -48,8 +42,18 @@ abstract class ActivityBase : AppCompatActivity() {
 
     private lateinit var settings: FlightSettings
 
-    /** Return true when this screen handled Back, for example to confirm leaving Clocks. */
-    protected open fun deferBack(): Boolean = false
+    /** Only screens with an exit condition need to intercept the system's default Back gesture. */
+    protected fun interceptBack(handle: () -> Boolean) {
+        onBackPressedDispatcher.addCallback(this) {
+            if (handle()) return@addCallback
+            isEnabled = false
+            try {
+                onBackPressedDispatcher.onBackPressed()
+            } finally {
+                isEnabled = true
+            }
+        }
+    }
 
     val prefHomeAirport get() = settings.homeAirport
     val prefUseGps get() = settings.useGps
@@ -70,19 +74,6 @@ abstract class ActivityBase : AppCompatActivity() {
 
         super.onCreate(savedInstanceState)
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (supportFragmentManager.backStackEntryCount > 0) {
-                    supportFragmentManager.popBackStack()
-                } else if (!deferBack()) {
-                    // Lastly, it will rely on the system behavior for back
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                    isEnabled = true
-                }
-            }
-        })
-
         dbManager = instance(this)
     }
 
@@ -93,31 +84,6 @@ abstract class ActivityBase : AppCompatActivity() {
             R.anim.fade_out  // Animation for the current Activity exiting
         )
         startActivity(intent, options.toBundle())
-    }
-
-    open fun onFragmentStarted(fragment: FragmentBase) {}
-
-    /** Leave the restored root and any open child pages in the fragment manager on recreation. */
-    protected fun addFragment(type: Class<out FragmentBase>, args: Bundle?) {
-        val tag = type.simpleName
-        if (supportFragmentManager.findFragmentByTag(tag) == null) {
-            supportFragmentManager.commit { add(R.id.fragment_container, type, args, tag) }
-        }
-    }
-
-    fun getAirportDetails(siteNumber: String): Cursor? {
-        val db = getDatabase(DB_FADDS)
-        val builder = SQLiteQueryBuilder()
-        builder.tables = "${Airports.TABLE_NAME} a LEFT OUTER JOIN ${States.TABLE_NAME} s " +
-                "ON a.${Airports.ASSOC_STATE} = s.${States.STATE_CODE}"
-        var c = builder.query(db, arrayOf("*"), "${Airports.SITE_NUMBER} = ?",
-                arrayOf(siteNumber), null, null, null, null)
-        if (!c.moveToFirst()) {
-            c.close()
-            c = null
-        }
-
-        return c
     }
 
     /**
@@ -132,7 +98,7 @@ abstract class ActivityBase : AppCompatActivity() {
             throw DatabaseUnavailableException(type)
         }
 
-    private fun showDatabaseUnavailable() {
+    internal fun showDatabaseUnavailable() {
         // Several queries can fail together; the first one redirects
         if (isFinishing || isDestroyed) return
         val intent = if (dbManager.databaseDirectory == null) {

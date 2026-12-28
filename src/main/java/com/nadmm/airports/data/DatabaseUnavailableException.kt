@@ -22,10 +22,9 @@ package com.nadmm.airports.data
 import kotlinx.coroutines.CancellationException
 
 /**
- * A database a screen asked for can't be opened, as while shared storage
- * is unavailable or after a file was damaged. The screen has already sent
- * the user to fix it, so the query that asked is cancelled without crashing
- * the app: thrown in a coroutine, it ends that coroutine quietly.
+ * An unavailable database cancels its query. ActivityBase redirects immediately.
+ * Airport lookups signal the failure to the foreground page so a background
+ * read or cancelled Back preview cannot launch recovery.
  */
 class DatabaseUnavailableException(type: String) :
     CancellationException("The $type database can't be opened")

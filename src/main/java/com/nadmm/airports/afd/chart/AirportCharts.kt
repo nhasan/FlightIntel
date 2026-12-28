@@ -80,8 +80,8 @@ import com.nadmm.airports.afd.AirportSubscreenHeader
 import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.map.MapActionSurface
+import com.nadmm.airports.ui.screenInsets
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +92,7 @@ internal fun ChartUnavailable(overview: AirportOverview?, back: () -> Unit, sear
             AirportToolbar(stringResource(R.string.airport_charts), null, back, search)
             if (overview != null) AirportSubscreenHeader(overview)
             Column(
-                Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).verticalScroll(rememberScrollState()).padding(24.dp),
+                Modifier.fillMaxSize().windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
@@ -181,7 +181,7 @@ internal fun AirportCharts(
                 }
                 val end = if (fullScreen || recenter) 60.dp else 0.dp
                 FeedbackHost(
-                    feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(fragmentInsets)
+                    feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(screenInsets)
                         .padding(end = end, bottom = if (failure == null) 38.dp else 0.dp),
                 )
             }
@@ -267,7 +267,7 @@ private fun ChartError(failure: ChartFailure, retry: () -> Unit, open: () -> Uni
         ChartFailure.WEBVIEW -> "Android System WebView is unavailable. Open the chart in a browser."
     }
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {

@@ -140,7 +140,7 @@ internal fun stackFeedbackAction(width: Dp, fontScale: Float, action: String?): 
     return width < minimum * fontScale.coerceAtLeast(1f)
 }
 
-/** The Scaffold or fragment supplies safe insets. Keep Material's accessibility-aware timeout. */
+/** The host supplies safe insets. Keep Material's accessibility-aware timeout. */
 @Composable
 internal fun FeedbackHost(feedback: Feedback, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {

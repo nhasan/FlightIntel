@@ -45,7 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.screenSideInsets
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -105,7 +105,7 @@ internal fun MapOfflineBanner() {
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets)
+            Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)
                 .padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,

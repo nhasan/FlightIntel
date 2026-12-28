@@ -45,7 +45,7 @@ internal class Communications(
     val remarks: List<String>,
     val contacts: Map<ContactSection, List<Contact>>,
     val clearance: List<ClearanceInstruction>,
-) : CommunicationsState {
+) {
     val hasFrequencies = frequencies.isNotEmpty() || hours.isNotEmpty() || remarks.isNotEmpty()
     val hasContacts = contacts.isNotEmpty() || clearance.isNotEmpty()
 }

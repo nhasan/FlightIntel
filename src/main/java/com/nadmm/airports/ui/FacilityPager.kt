@@ -95,13 +95,13 @@ internal fun FacilityPager(
                             }
                         }
                         if (choose != null && !inline) {
-                            Box(Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets),
+                            Box(Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets),
                                 contentAlignment = Alignment.Center) { FacilitySources(nearby, choose) }
                         }
                     }
                 }
                 filters()
-                PrimaryTabRow(pager.currentPage, Modifier.windowInsetsPadding(fragmentSideInsets)) {
+                PrimaryTabRow(pager.currentPage, Modifier.windowInsetsPadding(screenSideInsets)) {
                     for ([index, title] in listOf("List", "Map").withIndex()) {
                         Tab(
                             selected = pager.currentPage == index,
@@ -120,7 +120,7 @@ internal fun FacilityPager(
             ) { index ->
                 content(index == 0, pager.settledPage == index)
             }
-            BoxWithConstraints(Modifier.matchParentSize().windowInsetsPadding(fragmentInsets)) {
+            BoxWithConstraints(Modifier.matchParentSize().windowInsetsPadding(screenInsets)) {
                 val placement = if (list) Modifier else {
                     val bounds = mapFeedbackBounds(Rect(0f, 0f, maxWidth.value, maxHeight.value))
                     Modifier.absolutePadding(right = maxWidth - bounds.right.dp, bottom = maxHeight - bounds.bottom.dp)

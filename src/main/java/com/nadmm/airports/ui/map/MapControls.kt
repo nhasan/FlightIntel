@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.utils.OsmMaps
 
 /** The tiles run behind system bars. Controls and popup cards share the inset viewport. */
@@ -98,7 +98,7 @@ internal fun <T : MapContainer> MapControls(
                 )
             }
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
                 val layout = mapControlLayout(Rect(0f, 0f, maxWidth.value, maxHeight.value), popup)
                 content(layout.bounds)
                 if (showControls) {

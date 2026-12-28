@@ -51,11 +51,11 @@ import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.copy
-import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.map.rememberDetailMapState
 import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.ui.share
 import kotlinx.coroutines.launch
 
@@ -98,7 +98,7 @@ class TfrDetailActivity : ActivityBase() {
                 )
                 if (hasMap) {
                     PrimaryTabRow(selectedTabIndex = pager.currentPage,
-                        modifier = Modifier.windowInsetsPadding(fragmentSideInsets)) {
+                        modifier = Modifier.windowInsetsPadding(screenSideInsets)) {
                         listOf("Text", "Map").forEachIndexed { index, title ->
                             Tab(
                                 selected = pager.currentPage == index,
@@ -108,7 +108,7 @@ class TfrDetailActivity : ActivityBase() {
                         }
                     }
                 }
-                Column(Modifier.windowInsetsPadding(fragmentSideInsets)) {
+                Column(Modifier.windowInsetsPadding(screenSideInsets)) {
                     previewAt?.let { TfrPreviewBanner(this@TfrDetailActivity, it) }
                     cachedAt?.let { TfrCacheWarning(this@TfrDetailActivity, it) }
                 }
@@ -120,7 +120,7 @@ class TfrDetailActivity : ActivityBase() {
                 // On the map, every horizontal drag belongs to the map.
                 userScrollEnabled = pager.settledPage == 0,
             ) { page ->
-                if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+                if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
                     val feedback = rememberFeedback()
                     TfrDetailScreen(
                         this@TfrDetailActivity, tfr, now,

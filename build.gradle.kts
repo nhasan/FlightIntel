@@ -20,7 +20,6 @@ allprojects {
 dependencies {
     implementation (fileTree(mapOf("include" to "*.jar", "dir" to "libs")))
     implementation (libs.androidx.activity.ktx)
-    implementation (libs.androidx.fragment.ktx)
     implementation (libs.material)
     implementation (libs.play.services.location)
     implementation (libs.firebase.messaging)
@@ -37,6 +36,9 @@ dependencies {
     implementation (libs.androidx.lifecycle.runtime.compose)
     implementation (libs.androidx.lifecycle.process)
     implementation (libs.androidx.lifecycle.viewmodel.compose)
+    implementation (libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation (libs.androidx.navigation3.runtime)
+    implementation (libs.androidx.navigation3.ui)
     debugImplementation (libs.androidx.compose.ui.tooling)
     testImplementation (libs.junit)
 

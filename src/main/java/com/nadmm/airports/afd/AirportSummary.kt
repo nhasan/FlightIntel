@@ -40,9 +40,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.utils.DataUtils
 
 @Composable
@@ -61,7 +61,7 @@ internal fun AirportName(airport: AirportListDataModel, modifier: Modifier = Mod
 /** One fixed airport heading, outside the pager and the scrolling detail pages. */
 @Composable
 internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable ColumnScope.(Dp) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
             overview?.let { AirportSubscreenHeader(it) }
@@ -74,7 +74,7 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 internal fun AirportSubscreenHeader(overview: AirportOverview) {
     val warning = overview.headerWarning(liveTimeMillis())
     Column(
-        Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets).padding(
+        Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets).padding(
             start = dimensionResource(R.dimen.padding_left), end = dimensionResource(R.dimen.padding_right),
             top = 4.dp, bottom = 8.dp,
         ),

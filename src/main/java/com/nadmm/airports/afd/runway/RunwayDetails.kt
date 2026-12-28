@@ -36,7 +36,7 @@ internal class RunwayDetails(
     val edgeLights: String?,
     val ends: List<RunwayEnd>,
     val remarks: Map<String, List<String>>,
-) : RunwayState {
+) {
     fun wind(report: StationReport?, now: Long): RunwayWind? {
         val airport = field.overview.airport
         if (area.helipad || !airport.operational || airport.latitude == null || airport.longitude == null ||

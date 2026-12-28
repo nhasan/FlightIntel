@@ -62,7 +62,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.FragmentColumn
+import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.wx.FlightCategoryBadge
 import com.nadmm.airports.wx.Measurement
@@ -91,7 +91,7 @@ internal fun TafScreen(
     PullToRefreshBox(
         isRefreshing = state.refreshing && taf != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),
     ) {
-        FragmentColumn(scrollState = scroll) {
+        ScreenColumn(scrollState = scroll) {
             // Include the issuer's full header height in jumps from the timeline.
             if (station != null) {
                 Box(Modifier.onPlaced { positions.origin = it }) { header(station) }
@@ -104,7 +104,7 @@ internal fun TafScreen(
                     report.status.failure != null -> RetryMessage(report.status.failure, refresh)
                     else -> RetryMessage("No TAF available for ${station.id}.", refresh)
                 }
-                return@FragmentColumn
+                return@ScreenColumn
             }
             if (report.saved && !state.refreshing) {
                 val reason = report.status.failure ?: "No newer TAF available."

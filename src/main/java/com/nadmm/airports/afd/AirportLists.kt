@@ -69,10 +69,10 @@ import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySort
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.InlineFeedback
-import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
+import com.nadmm.airports.ui.screenSideInsets
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,7 +138,7 @@ internal fun AirportLists(
         },
         filters = {
             if (results != null && results.total > 0) {
-                Box(Modifier.windowInsetsPadding(fragmentSideInsets)) {
+                Box(Modifier.windowInsetsPadding(screenSideInsets)) {
                     AirportFilters(results, page, scroll)
                 }
             }
@@ -149,9 +149,9 @@ internal fun AirportLists(
             results == null || results.total == 0 ->
                 AirportEmptyState(state, page::retry, nearby, search)
             results.visible.isEmpty() -> Box(
-                Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets), contentAlignment = Alignment.Center,
+                Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center,
             ) { NoMatchingAirports(page, scroll) }
-            list -> Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+            list -> Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
                 AirportList(results, scroll, ids, open, model::setFavorite)
             }
             else -> key(page) {
@@ -168,7 +168,7 @@ internal fun AirportLists(
 @Composable
 private fun AirportEmptyState(state: AirportPageState, retry: () -> Unit, nearby: Boolean, search: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(24.dp),
+        Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

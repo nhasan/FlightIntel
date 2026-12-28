@@ -27,7 +27,9 @@ import androidx.lifecycle.lifecycleScope
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.afd.SearchActivity
 import com.nadmm.airports.afd.airportSummary
+import com.nadmm.airports.afd.withAirport
 import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkMonitor
 import com.nadmm.airports.ui.FlightIntelTheme
@@ -47,7 +49,7 @@ class AirportChartsActivity : ActivityBase() {
         val site = intent.getStringExtra(Airports.SITE_NUMBER)
         lifecycleScope.launch {
             val overview = withContext(Dispatchers.IO) {
-                site?.let { getAirportDetails(it)?.use { row -> row.airportSummary() } }
+                site?.let { getDatabase(DB_FADDS).withAirport(it) { row -> row.airportSummary() } }
             }
             val airport = overview?.airport?.sectionalChart()
             val search = { startActivity(Intent(this@AirportChartsActivity, SearchActivity::class.java)) }

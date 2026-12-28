@@ -36,7 +36,7 @@ internal class IlsDetails(
     val dme: Dme?,
     val markers: List<Marker>,
     remarks: List<String>,
-) : IlsState {
+) {
     // A facility class can add information to the category. Keep both when the two differ,
     // for example KJFK 04R lists CAT IIIB and facility class IIIE.
     val classification = remarks.mapNotNull(::classificationCode).distinct().singleOrNull()

@@ -36,9 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.heading
@@ -65,7 +63,7 @@ internal fun IlsDetailsScreen(data: IlsDetails, localTime: Boolean, notams: () -
         val wide = booleanResource(R.bool.facility_wide_layout) &&
             maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         LazyColumn(
-            Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
+            Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = start, end = end, top = 12.dp, bottom = 16.dp),
         ) {
             item("overview") { Overview(data, wide) }

@@ -74,9 +74,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
-import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.navigation.DrawerDestination
 import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.screenSideInsets
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -203,7 +203,7 @@ private fun ClockTabs(current: Page, running: Boolean, phase: CountdownPhase, se
             )
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)) {
         if (maxWidth < 336.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
             PrimaryScrollableTabRow(current.ordinal, edgePadding = 4.dp, tabs = tabs)
         } else {

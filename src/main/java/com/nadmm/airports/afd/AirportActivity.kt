@@ -21,48 +21,84 @@ package com.nadmm.airports.afd
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.platform.ComposeView
-import androidx.core.view.isVisible
-import androidx.fragment.app.commit
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.FragmentBase
-import com.nadmm.airports.R
-import com.nadmm.airports.afd.navaid.NearbyNavaidsFragment
 import com.nadmm.airports.ui.FlightIntelTheme
 
-/** Only pages opened inside Airport Details use its toolbar and child back stack. */
-internal val FragmentBase.airportHost: AirportActivity get() = activityBase as AirportActivity
-
 class AirportActivity : ActivityBase() {
-    internal val toolbar = AirportToolbarState()
+    private val airport: AirportDetailsViewModel by viewModels()
 
-    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_airport)
-        findViewById<ComposeView>(R.id.airport_toolbar).setContent {
-            FlightIntelTheme {
-                AirportToolbar(
-                    toolbar.title, toolbar.subtitle, onBackPressedDispatcher::onBackPressed,
-                    search = { startActivity(Intent(this, SearchActivity::class.java)) },
-                )
+        // AppCompat's setContentView omits the navigation event owner needed by NavDisplay.
+        initializeViewTreeOwners()
+        setContent {
+            FlightIntelTheme { AirportHost(airport) }
+        }
+    }
+}
+
+@Composable
+private fun ActivityBase.AirportHost(airport: AirportDetailsViewModel) {
+    // A sealed key serializer also works after minification without looking up classes by name.
+    val stack = rememberSerializable(serializer = NavBackStackSerializer<AirportRoute>()) {
+        NavBackStack<AirportRoute>(AirportRoute.Details(airport.catalog.site))
+    }
+    NavDisplay(
+        backStack = stack,
+        modifier = Modifier.fillMaxSize(),
+        onBack = stack::popPage,
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        transitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
+        popTransitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
+        entryProvider = { route ->
+            NavEntry(route) { page ->
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
+                val navigate: () -> Unit = { if (active()) onBackPressedDispatcher.onBackPressed() }
+                val search: () -> Unit = { if (active()) startActivity(Intent(this, SearchActivity::class.java)) }
+                val open: (AirportRoute) -> Unit = { if (active()) stack.openFrom(page, it) }
+                Surface(Modifier.fillMaxSize()) {
+                    AirportPage(airport, page, navigate, search, open)
+                }
             }
-        }
-        addFragment(AirportDetailsFragment::class.java, intent.extras)
-    }
+        },
+    )
+}
 
-    override fun onFragmentStarted(fragment: FragmentBase) {
-        super.onFragmentStarted(fragment)
-        // Nearby Navaids owns its toolbar so sorting and counts follow the selected tab.
-        findViewById<ComposeView>(R.id.airport_toolbar).isVisible = fragment !is NearbyNavaidsFragment
-    }
-
-    internal fun openPage(type: Class<out FragmentBase>, args: Bundle) {
-        val tag = type.simpleName
-        supportFragmentManager.commit {
-            replace(R.id.fragment_container, type, args, tag)
-            addToBackStack(tag)
-        }
+/** A page and its toolbar enter and leave together, including during a cancelled Back preview. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AirportPageLayout(
+    title: String, navigate: () -> Unit, search: () -> Unit,
+    subtitle: String? = null, content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        AirportToolbar(title, subtitle, navigate, search)
+        Box(Modifier.weight(1f)) { content() }
     }
 }

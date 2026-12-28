@@ -47,7 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.fragmentInsets
+import com.nadmm.airports.ui.screenInsets
 
 internal enum class NearbyContent(val nameInSentence: String, val searchLabel: String? = null) {
     AIRPORTS("airports", "Search airports"),
@@ -92,7 +92,7 @@ internal fun LocationPermissionContent(
         LocationPermissionState.READY -> return
     }
     BoxWithConstraints(
-        Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets),
+        Modifier.fillMaxSize().windowInsetsPadding(screenInsets),
         contentAlignment = Alignment.Center,
     ) {
         val compact = maxHeight < 300.dp

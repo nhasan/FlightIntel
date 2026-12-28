@@ -67,7 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.FragmentColumn
+import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.WeatherStation
@@ -91,7 +91,7 @@ internal fun WindsAloftScreen(
         isRefreshing = state.refreshing && winds != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),
     ) {
         if (winds == null) {
-            FragmentColumn {
+            ScreenColumn {
                 WindsStation(id, station)
                 if (warning != null) RetryMessage(warning, refresh)
                 else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))

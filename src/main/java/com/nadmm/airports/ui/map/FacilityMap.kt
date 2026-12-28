@@ -30,7 +30,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -58,16 +58,24 @@ internal class FacilityMapState {
     }
 }
 
-/** An untouched map fits the current window. Save only a manual camera across recreation. */
-private val cameraSaver = Saver<FacilityMapState, DoubleArray>(
-    save = { it.camera?.let { camera -> doubleArrayOf(camera.center.latitude, camera.center.longitude, camera.zoom) } },
+/** An untouched map fits the current window. Retain an open marker even without a manual camera. */
+private val detailMapSaver = mapSaver(
+    save = { state: FacilityMapState ->
+        buildMap {
+            state.camera?.let { put("camera", doubleArrayOf(it.center.latitude, it.center.longitude, it.zoom)) }
+            state.selectedId?.let { put("selected", it) }
+        }
+    },
     restore = { values ->
-        FacilityMapState().apply { camera = MapCamera(GeoPoint(values[0], values[1]), values[2]) }
+        FacilityMapState().apply {
+            (values["camera"] as? DoubleArray)?.let { camera = MapCamera(GeoPoint(it[0], it[1]), it[2]) }
+            selectedId = values["selected"] as? String
+        }
     },
 )
 
 @Composable
-internal fun rememberDetailMapState() = rememberSaveable(saver = cameraSaver) { FacilityMapState() }
+internal fun rememberDetailMapState() = rememberSaveable(saver = detailMapSaver) { FacilityMapState() }
 
 @Composable
 internal fun <M : FacilityMarker> FacilityMap(
