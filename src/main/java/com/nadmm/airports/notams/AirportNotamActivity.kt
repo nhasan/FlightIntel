@@ -20,17 +20,18 @@
 package com.nadmm.airports.notams
 
 import android.database.Cursor
+import com.nadmm.airports.afd.withAirport
 import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import java.time.DateTimeException
 import java.time.ZoneId
 
 class AirportNotamActivity : NotamListActivity() {
     internal override fun resolveTarget(): NotamTarget? {
         val site = intent.getStringExtra(Airports.SITE_NUMBER) ?: return null
-        return getAirportDetails(site)?.use { c ->
-            if (!c.moveToFirst()) return@use null
+        return getDatabase(DB_FADDS).withAirport(site) { c ->
             val id = c.getString(c.getColumnIndexOrThrow(Airports.FAA_CODE))?.takeIf { it.isNotBlank() }
-                ?: return@use null
+                ?: return@withAirport null
             val zone = c.getString(c.getColumnIndexOrThrow(Airports.TIMEZONE_ID))?.takeIf { it.isNotBlank() }?.let {
                 try { ZoneId.of(it) } catch (_: DateTimeException) { null }
             }

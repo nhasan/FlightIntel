@@ -31,11 +31,10 @@ class E6bActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Let the IME and drawer handle Back first, then return to the same catalog or search.
+        interceptBack { model.back(split) }
         setDrawerContent(DrawerDestination.E6B) { openDrawer ->
             E6bScreen(model, openDrawer = openDrawer, onSplitChange = { split = it })
         }
     }
-
-    // Let the IME and drawer handle Back first, then return to the same catalog or search.
-    override fun deferBack() = model.back(split)
 }

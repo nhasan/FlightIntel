@@ -39,9 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.dp
@@ -94,7 +92,7 @@ private fun Page(
     val start = dimensionResource(R.dimen.padding_left)
     val end = dimensionResource(R.dimen.padding_right)
     LazyColumn(
-        Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()), state = scroll,
+        Modifier.fillMaxSize(), state = scroll,
         contentPadding = PaddingValues(start = start, end = end, bottom = 16.dp),
     ) {
         when {

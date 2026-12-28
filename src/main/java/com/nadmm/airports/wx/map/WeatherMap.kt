@@ -27,12 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.map.FacilityMap
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
 import com.nadmm.airports.ui.map.MappedFacility
 import com.nadmm.airports.ui.map.mapPoint
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.wx.WeatherRow
 
 internal fun stationPlots(rows: List<WeatherRow>, now: Long) = rows.mapNotNull { row ->
@@ -50,7 +50,7 @@ internal fun WeatherMap(
 ) {
     val stations = remember(rows, now) { stationPlots(rows, now) }
     if (stations.isEmpty()) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center) {
             Text("No station coordinates available.")
         }
         return

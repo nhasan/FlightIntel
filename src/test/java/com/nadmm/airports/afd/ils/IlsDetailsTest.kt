@@ -21,6 +21,8 @@ package com.nadmm.airports.afd.ils
 
 import com.nadmm.airports.afd.AirportListDataModel
 import com.nadmm.airports.afd.AirportOverview
+import com.nadmm.airports.afd.AirportRecord
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -197,13 +199,14 @@ class IlsDetailsTest {
     }
 
     @Test fun unavailableDetailsCanRetryAndLoadedDetailsSurviveViewRecreation() = runBlocking {
-        val model = IlsDetailsViewModel()
-        assertSame(IlsState.Loading, model.state.value)
-        model.load { null }
-        assertSame(IlsState.Unavailable, model.state.value)
+        val model = AirportRecord<Unit, IlsDetails>(this)
+        assertTrue(model.state.value.loading)
+        model.load(Unit) { null }
+        assertNull(model.state.first { !it.loading }.data)
         val data = IlsDetails(overview, "I-SYR", "II", "280°\u00a0M", null, null, null, emptyList(), emptyList())
-        model.load { data }
-        model.load { error("Returning to the same system should reuse the loaded details") }
-        assertSame(data, model.state.value)
+        model.load(Unit) { data }
+        assertSame(data, model.state.first { !it.loading }.data)
+        model.load(Unit) { error("Returning to the same system should reuse the loaded details") }
+        assertSame(data, model.state.value.data)
     }
 }

@@ -69,8 +69,8 @@ import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
-import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.screenInsets
+import com.nadmm.airports.ui.screenSideInsets
 import kotlinx.coroutines.launch
 
 @Composable
@@ -123,14 +123,14 @@ internal fun ObstaclesScreen(
                     }
                 }
             }
-            if (prompt == null) Box(Modifier.windowInsetsPadding(fragmentSideInsets)) {
+            if (prompt == null) Box(Modifier.windowInsetsPadding(screenSideInsets)) {
                 FilterBar(filters, results?.choices.orEmpty()) { field, value ->
                     onFilters(if (value == null) filters - field else filters + (field to value))
                 }
             }
             PrimaryTabRow(
                 selectedTabIndex = pager.currentPage,
-                modifier = Modifier.windowInsetsPadding(fragmentSideInsets),
+                modifier = Modifier.windowInsetsPadding(screenSideInsets),
             ) {
                 for ([index, name] in listOf("Map", "List").withIndex()) {
                     Tab(
@@ -151,7 +151,7 @@ internal fun ObstaclesScreen(
                     LocationPermissionContent(prompt, NearbyContent.OBSTACLES, host.onAction)
                 } else if (model.unavailable) {
                     Column(
-                        Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(16.dp),
+                        Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(16.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -161,12 +161,12 @@ internal fun ObstaclesScreen(
                 } else if (page == 0) {
                     ObstacleMap(nearby, status, clearFilters, position, placeName, map, model::onViewportChanged)
                 } else if (status != null) {
-                    Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(16.dp),
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(16.dp),
                         contentAlignment = Alignment.Center) {
                         ObstacleStatus(status, clearFilters)
                     }
                 } else if (nearby != null) {
-                    Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(horizontal = 12.dp)) {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(horizontal = 12.dp)) {
                         FacilityList(scroll) {
                             items(nearby.listRows, key = { it.id }) { row ->
                                 val details = remember(nearby, row) { nearby.describe(row) }

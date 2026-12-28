@@ -27,7 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.ui.FragmentColumn
+import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.chart.WeatherChartScreen
 
@@ -40,7 +40,7 @@ internal fun ProgChartScreen(
         WeatherChartScreen(chart, localTime, select = { select(it as ProgChart) }, refresh = refresh)
     } else {
         PullToRefreshBox(isRefreshing = false, onRefresh = refresh, modifier = Modifier.fillMaxSize()) {
-            FragmentColumn {
+            ScreenColumn {
                 if (state.loading) {
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
                 } else {

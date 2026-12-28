@@ -44,10 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
 import com.nadmm.airports.afd.AirportListDataModel
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.map.FacilityMap
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
+import com.nadmm.airports.ui.screenInsets
 
 @Composable
 internal fun AirportMap(
@@ -56,7 +56,7 @@ internal fun AirportMap(
 ) {
     val markers = remember(rows) { airportMarkers(rows) }
     if (markers.isEmpty()) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center) {
             Text("No airport coordinates available.")
         }
         return

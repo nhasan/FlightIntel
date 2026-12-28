@@ -47,8 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -88,7 +86,7 @@ internal fun RunwayDetailsScreen(
             maxWidth - start - end >= (comparisonWidth() + 32.dp) * 2 + 16.dp
         val paired = wide && wind != null
         LazyColumn(
-            Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection()),
+            Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = start, end = end, top = if (paired) 0.dp else 12.dp, bottom = 16.dp),
         ) {
             item("overview") {

@@ -83,7 +83,7 @@ internal data class PublicationState(
 // Different airports can share both a Supplement page and a graphic, including the staging path.
 private val fileAccess = Mutex()
 
-/** One airport fragment owns its requests. The files survive navigation and the requests survive rotation. */
+/** The Airport Details entry owns its requests. Keep transfers through rotation and files on disk. */
 internal class PublicationViewModel(application: Application) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     private val monitor = DownloadNetworkMonitor(application)

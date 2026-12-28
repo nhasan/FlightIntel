@@ -45,7 +45,7 @@ import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.NoticeChangeBadge
 import com.nadmm.airports.ui.NoticePreviewIndicator
-import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.utils.TimeUtils
 import java.time.ZoneId
 
@@ -61,7 +61,7 @@ internal fun TfrCacheWarning(activity: ActivityBase, cachedAt: Long) {
     Surface(color = colors.errorContainer, contentColor = colors.onErrorContainer) {
         Text(
             stringResource(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activity, cachedAt)),
-            Modifier.fillMaxWidth().windowInsetsPadding(fragmentSideInsets).padding(horizontal = 12.dp, vertical = 8.dp)
+            Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets).padding(horizontal = 12.dp, vertical = 8.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,

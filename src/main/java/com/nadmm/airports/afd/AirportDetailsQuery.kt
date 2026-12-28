@@ -54,11 +54,6 @@ internal class AirportWeather(stations: List<WeatherStation>) {
     val hasMore = stations.size > preview.size
 }
 
-internal sealed interface AirportDetailsState {
-    data object Loading : AirportDetailsState
-    data object Unavailable : AirportDetailsState
-}
-
 internal class AirportField(
     val overview: AirportOverview,
     val location: Location,
@@ -81,7 +76,7 @@ internal class AirportDetailsData(
     val attendance: AirportAttendance,
     val services: AirportServices,
     val ownership: AirportOwnership,
-) : AirportDetailsState {
+) {
     val overview get() = field.overview
     val location get() = field.location
     val declination get() = field.declination

@@ -26,10 +26,12 @@ import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.GeoUtils
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
 
 internal data class AirportFact(val label: String, val value: String, val note: String = "")
 
 internal sealed interface AirportDestination {
+    @Serializable
     data class Navaid(val rowId: Long, val ident: String, val type: String, val name: String) : AirportDestination
 }
 

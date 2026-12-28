@@ -55,12 +55,12 @@ import com.nadmm.airports.afd.navaid.map.NavaidIcon
 import com.nadmm.airports.afd.navaid.map.NavaidSymbol
 import com.nadmm.airports.afd.runway.RunwayFact
 import com.nadmm.airports.ui.facilityCardColors
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenInsets
 
 @Composable
 internal fun NavaidDetailsScreen(data: NavaidDetails, localTime: Boolean, notams: () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
         val wide = booleanResource(R.bool.facility_wide_layout) &&
             maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         val station = data.navaid

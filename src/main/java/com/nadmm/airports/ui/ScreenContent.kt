@@ -34,40 +34,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.dimensionResource
-import androidx.fragment.app.Fragment
 import com.nadmm.airports.R
 
-/**
- * Create a view for a fragment's onCreateView or fill an existing [host] in
- * its layout. The composition lasts as long as the fragment's view.
- */
-fun Fragment.composeView(
-    host: ComposeView = ComposeView(requireContext()), content: @Composable () -> Unit,
-) = host.apply {
-    setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-    setContent { FlightIntelTheme(content) }
-}
-
-/** The insets a fragment's content keeps clear of: the app bar takes care of the top */
-internal val fragmentInsets
+/** The app bar handles the top inset. Keep content clear of side cutouts, navigation and the keyboard. */
+internal val screenInsets
     @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
 
 /** Controls above a map avoid side bars and cutouts without reserving space for the navigation bar. */
-internal val fragmentSideInsets
+internal val screenSideInsets
     @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
 
-/**
- * A fragment's content as a column that scrolls, padded like the views'
- * screens. Its scrolling lifts and hides the activity's app bar as a view
- * would, and it keeps clear of the navigation bar and the keyboard.
- */
+/** A scrolling column with the shared page padding and spacing. */
 @Composable
-fun FragmentColumn(
+fun ScreenColumn(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
@@ -75,8 +55,7 @@ fun FragmentColumn(
     Column(
         modifier
             .fillMaxSize()
-            .nestedScroll(rememberNestedScrollInteropConnection())
-            .windowInsetsPadding(fragmentInsets)
+            .windowInsetsPadding(screenInsets)
             .verticalScroll(scrollState)
             .padding(dimensionResource(R.dimen.item_padding)),
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.item_padding)),

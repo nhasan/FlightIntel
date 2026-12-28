@@ -29,19 +29,17 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - The app module is at the repository root. Kotlin sources live under
   `src/main/java/com/nadmm/airports/`. Paths below are relative to that package
   unless they start at the repository root.
-- In activities, use `setContent { FlightIntelTheme { … } }`. In fragments,
-  use `composeView` from `ui/FragmentContent.kt`. It applies the theme and ties
-  composition disposal to the fragment view lifecycle. Pass the existing
-  `ComposeView` as the host for a Compose section inside an XML layout.
-- Keep View Binding disabled. The only remaining XML layout,
-  `activity_airport.xml`, hosts the Airport Details toolbar and fragment container.
+- Use `setContent { FlightIntelTheme { … } }` directly in activities. Keep
+  View Binding disabled. The app has no fragment hosts or XML screen layouts.
+  Let Android handle Back at the root unless a screen has an exit condition.
 - When adding or migrating UI, check for icon library imports and dependencies.
   Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
   Reuse an existing drawable first. For a missing icon, download the Android
   XML for Material Symbols Outlined from [Google Fonts](https://fonts.google.com/icons).
   In Compose, use Material 3 `Icon` with `painterResource`. Remove unused icon
   dependencies and avoid adding `material-icons-core` or `material-icons-extended`.
-- Reuse `FragmentColumn` where it fits. For custom lists, preserve
+- Reuse `ScreenColumn`, `screenInsets` and `screenSideInsets` from
+  `ui/ScreenContent.kt` where they fit. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
   Use the shared theme for light and dark colors and tablet typography.
 - Share `ui/FacilityPager.kt` and `ui/map/` across Airports, Weather and Navaids.
@@ -455,6 +453,16 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Airport Details
 
+- Keep one airport per `afd/AirportActivity.kt`, opened by site number.
+  Use Navigation 3 with the typed keys in `afd/AirportRoute.kt` for Details,
+  Communications, runway or helipad, ILS, Nearby Navaids and Navaid Details.
+  Keep external screens as activities. Open an FSS outlet's navaid directly.
+  Back returns to the actual caller, including the selected navaid map card.
+- Save only destination keys and small UI state. Share the airport and
+  weather across the activity and keep child reads in each entry's ViewModel.
+  Restore a child directly from the catalog after process death. Keep the
+  toolbar with its destination during transitions. Refresh feeds and handle
+  database recovery on resume, never from a cancelled Back preview.
 - Keep Airport Details in one scrolling Material 3 Compose list. Pair
   related sections side by side on wide screens when the text fits.
   Preserve scroll position and expanded groups on rotation and return
@@ -462,7 +470,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Show the ICAO identifier with FAA fallback in the list's tower color,
   name, location, facility type for non-airports, use, tower status and
   operational status. Keep favorite and map actions together.
-  Use `AirportToolbarState` in `AirportActivity` for the shared toolbar.
+  Use the shared `AirportToolbar` and derive its subtitle from the visible list.
   Keep **Airport Details** as the toolbar title. When the header scrolls
   away, show the identifier and airport name in the subtitle. Clear it
   when the header returns.
@@ -1123,9 +1131,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Show plain language by default. Use the shared NOTAM contractions and
   decode complete weather groups in context. Preserve identifiers, runway
   pairs, frequencies and unrecognized groups. Give each report its own
-  **Raw** toggle. Keep its selection across collapse, rotation and return
-  from child screens. **Copy** and **Share** always use the original report
-  with its line breaks, in either view.
+  **Raw** toggle. Save its selection with the airport page so it survives
+  collapse, rotation and return from child screens, including process
+  restoration while the report is offscreen. **Copy** and **Share** always
+  use the original report with its line breaks, in either view.
 - In decoded D-ATIS, spell a standalone letter after **INFO** or
   **INFORMATION** using the header's phonetic alphabet, including in the
   closing acknowledgment. Decode **PK WND** as peak wind, **CIG** as

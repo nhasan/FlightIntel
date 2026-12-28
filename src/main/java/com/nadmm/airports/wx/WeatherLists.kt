@@ -72,10 +72,10 @@ import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.dial
-import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFavoriteFeedback
+import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.wx.map.WeatherMap
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -248,7 +248,7 @@ private fun WeatherWarning(state: WeatherPageState, results: WeatherResults, ref
         else -> failure
     }
     InlineFeedback(
-        message, Modifier.windowInsetsPadding(fragmentSideInsets).padding(start = 16.dp, end = 8.dp),
+        message, Modifier.windowInsetsPadding(screenSideInsets).padding(start = 16.dp, end = 8.dp),
         enabled = !state.refreshing, onAction = refresh.takeUnless { state.cacheOnly },
     )
 }
@@ -258,7 +258,7 @@ private fun WeatherList(
     results: WeatherResults, scroll: LazyListState,
     refreshing: Boolean, refresh: () -> Unit, card: @Composable (WeatherRow) -> Unit,
 ) {
-    PullToRefreshBox(refreshing, refresh, Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
+    PullToRefreshBox(refreshing, refresh, Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
         FacilityList(scroll) {
             items(results.rows, key = { it.station.id }) { row ->
                 Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) { card(row) }
@@ -270,7 +270,7 @@ private fun WeatherList(
 @Composable
 private fun WeatherEmptyState(state: WeatherPageState, page: WeatherPage, search: (() -> Unit)?) {
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).padding(24.dp),
+        Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {

@@ -24,6 +24,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.datis.DatisRepository
@@ -72,6 +73,9 @@ internal class AirportDetailsViewModel(
     application: Application, private val saved: SavedStateHandle,
 ) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
+    val catalog = AirportCatalog(db, saved.get<String>(Airports.SITE_NUMBER).orEmpty())
+    val details = AirportRecord<AirportDetailsOptions, AirportDetailsData>(viewModelScope)
+    val current get() = details.state.value.data
     val favoriteIds = db.favoriteAirportIds
     val stationActions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
     val airportActions = FavoriteActions(db, viewModelScope, FavoriteKind.AIRPORT, allowUndo = false)
@@ -87,8 +91,6 @@ internal class AirportDetailsViewModel(
     private val loading = mutableSetOf<AirportFeed>()
     private val manual = MutableStateFlow(false)
     val refreshing = manual.asStateFlow()
-    private val page = MutableStateFlow<AirportDetailsState>(AirportDetailsState.Loading)
-    val details = page.asStateFlow()
 
     // Re-evaluate schedules while visible. Neither the clock nor the preview touches visit history.
     val notams = combine(notices, zone, flightTimeTicks) { feed, zone, now ->
@@ -99,9 +101,9 @@ internal class AirportDetailsViewModel(
         check?.let { it.feed?.nearby(it.search, now) ?: NearbyTfrSummary(count = null) }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
-    /** A restored runway can be visible before the airport fragment has a view. */
+    /** Android may restore a runway before the airport overview is visible. */
     fun restoreRunwayWeather(station: String) {
-        if (page.value != AirportDetailsState.Loading || station in observations.value.reports) return
+        if (current != null || station in observations.value.reports) return
         viewModelScope.launch {
             val cached = MetarRepository.load(getApplication(), listOf(station), force = false, cacheOnly = true)
             observations.update { it.copy(reports = cached + it.reports) }
@@ -109,15 +111,13 @@ internal class AirportDetailsViewModel(
     }
 
     /** Re-read the shared caches on return, including refreshes made in a detail screen. */
-    fun start(data: AirportDetailsData?, showLocalTime: Boolean, cacheOnly: Boolean) {
-        page.value = data ?: AirportDetailsState.Unavailable
-        if (data == null) return
+    fun start(data: AirportDetailsData, showLocalTime: Boolean, cacheOnly: Boolean) {
         zone.value = if (showLocalTime) data.zone ?: ZoneId.systemDefault() else null
         load(data, cacheOnly, force = false)
     }
 
     fun toggleDatis() {
-        val data = details.value as? AirportDetailsData ?: return
+        val data = current ?: return
         if (data.overview.datis == null) return
         val expanded = !datis.value.expanded
         saved[DATIS_EXPANDED] = expanded
@@ -126,7 +126,7 @@ internal class AirportDetailsViewModel(
     }
 
     fun refresh(cacheOnly: Boolean, only: AirportFeed? = null) {
-        (details.value as? AirportDetailsData)?.let { load(it, cacheOnly, force = true, only) }
+        current?.let { load(it, cacheOnly, force = true, only) }
     }
 
     private fun load(data: AirportDetailsData, cacheOnly: Boolean, force: Boolean, only: AirportFeed? = null) {

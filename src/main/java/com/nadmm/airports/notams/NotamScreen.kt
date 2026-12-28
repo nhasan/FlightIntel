@@ -75,11 +75,11 @@ import com.nadmm.airports.ui.NoticePreviewIndicator
 import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.scrollingFilterBar
 import java.time.Instant
 import java.time.ZoneId
@@ -143,7 +143,7 @@ internal fun NotamScreen(
                             state, list, feedback, onRefresh.takeUnless { refreshing },
                             query.orEmpty(), ::closeSearch, zone, live, preview, { preview = it },
                         ) { item -> state.mapRequest(item, preview?.instant)?.let(onShowMap) }
-                        FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(fragmentInsets))
+                        FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(screenInsets))
                     }
                 }
             }

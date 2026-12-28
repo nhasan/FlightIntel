@@ -31,34 +31,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.aeronav.PublicationRows
 import com.nadmm.airports.aeronav.PublicationViewModel
@@ -69,8 +66,8 @@ import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.ExpandableSection
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
-import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.utils.TimeUtils
 import kotlinx.coroutines.launch
 
@@ -82,9 +79,17 @@ internal fun AirportDetailsScreen(
     data: AirportDetailsData, favorite: Boolean, tfrs: NearbyTfrSummary?, tfrWarning: String?,
     notams: KeyNotams?, weather: AirportObservations, refreshing: Boolean,
     datis: DatisState, localTime: Boolean, actions: AirportOverviewActions, feedback: Feedback,
-    publications: PublicationViewModel, downloads: () -> Unit, onHeaderHidden: (Boolean) -> Unit,
+    publications: PublicationViewModel, downloads: () -> Unit, list: LazyListState,
 ) {
-    val list = rememberLazyListState()
+    // After process death the short placeholder can clamp the saved offset inside this item.
+    // Wait for its local file scan only when restoring here. A fresh visit never waits for it.
+    if (remember(list) { list.firstVisibleItemIndex == Section.CHARTS.ordinal }) {
+        val files by publications.state.collectAsStateWithLifecycle()
+        if (!files.loaded) {
+            AirportProgress()
+            return
+        }
+    }
     val scope = rememberCoroutineScope()
     val now = liveTimeMillis()
     val overview = data.overview
@@ -102,18 +107,15 @@ internal fun AirportDetailsScreen(
         if (heading != null) scope.launch { list.animateScrollToItem(heading.index) }
     }
     var fssExpanded by rememberSaveable(site) { mutableStateOf(false) }
-    // Communications changes list sections on wider devices. Keep the open service with the airport.
+    // Lazy items that are offscreen when Android saves the page can lose their local state.
+    var rawReports by rememberSaveable(site) { mutableStateOf(emptySet<DatisType>()) }
     var radio by rememberSaveable(site) { mutableStateOf<String?>(null) }
     val selectRadio = { service: String? -> radio = service }
     var pullFromTop by remember { mutableStateOf(true) }
-    LaunchedEffect(list) {
-        snapshotFlow { list.firstVisibleItemIndex > 0 }.collect(onHeaderHidden)
-    }
 
     PullToRefreshBox(
         isRefreshing = refreshing, onRefresh = actions.refresh, enabled = pullFromTop,
-        modifier = Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)
-            .nestedScroll(rememberNestedScrollInteropConnection())
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(screenInsets)
             .pointerInput(list) {
                 // Scrolling back to the top must never turn into a refresh in the same gesture.
                 awaitEachGesture {
@@ -145,7 +147,11 @@ internal fun AirportDetailsScreen(
                         Section.COMMUNICATIONS -> if (!pairedRadios) {
                             AirportCommunications(overview, actions, radio, selectRadio) {
                                 overview.datis?.let { code ->
-                                    DatisSection(code, datis, localTime, wide, list.canScrollBackward, actions, feedback)
+                                    DatisSection(
+                                        code, datis, localTime, wide, list.canScrollBackward, actions, feedback, rawReports,
+                                    ) { type ->
+                                        rawReports = if (type in rawReports) rawReports - type else rawReports + type
+                                    }
                                 }
                             }
                         }
@@ -211,9 +217,8 @@ internal fun AirportDataFooter(overview: AirportOverview, localTime: Boolean) {
 @Composable
 private fun DatisSection(
     code: String, state: DatisState, localTime: Boolean, wide: Boolean, scrolled: Boolean,
-    actions: AirportOverviewActions, feedback: Feedback,
+    actions: AirportOverviewActions, feedback: Feedback, raw: Set<DatisType>, toggleRaw: (DatisType) -> Unit,
 ) {
-    var raw by rememberSaveable(code) { mutableStateOf(emptySet<DatisType>()) }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     ExpandableSection(
         stringResource(R.string.datis), state.expanded, actions.toggleDatis,
@@ -221,8 +226,7 @@ private fun DatisSection(
         revealOnExpand = scrolled,
     ) {
         DatisReports(
-            code, state, localTime, wide, raw, feedback,
-            toggleRaw = { type -> raw = if (type in raw) raw - type else raw + type },
+            code, state, localTime, wide, raw, feedback, toggleRaw,
             refresh = { actions.retry(AirportFeed.DATIS) },
         )
     }

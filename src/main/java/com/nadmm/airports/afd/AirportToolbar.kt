@@ -26,35 +26,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.nadmm.airports.R
-
-/** Each page supplies its title when its view is created, including after Back or rotation. */
-internal class AirportToolbarState {
-    var title by mutableStateOf(DETAILS)
-        private set
-    var subtitle by mutableStateOf<String?>(null)
-        private set
-
-    fun showDetails(airport: String? = null) {
-        title = DETAILS
-        subtitle = airport
-    }
-
-    fun showPage(title: String) {
-        this.title = title
-        subtitle = null
-    }
-
-    private companion object {
-        const val DETAILS = "Airport Details"
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

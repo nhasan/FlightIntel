@@ -32,6 +32,7 @@ class ClocksActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        interceptBack { model.confirmExit(null) }
         if (savedInstanceState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Reveal restored timers immediately when their first frame is ready.
             splashScreen.setOnExitAnimationListener { it.remove() }
@@ -47,6 +48,4 @@ class ClocksActivity : ActivityBase() {
         super.onResume()
         model.refreshPreferences()
     }
-
-    override fun deferBack() = model.confirmExit(null)
 }

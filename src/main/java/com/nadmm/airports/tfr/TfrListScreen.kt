@@ -78,12 +78,12 @@ import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.filterBarOffset
-import com.nadmm.airports.ui.fragmentInsets
-import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
 import com.nadmm.airports.ui.revealFraction
+import com.nadmm.airports.ui.screenSideInsets
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -204,7 +204,7 @@ internal fun TfrListScreen(
                     ) {
                         when {
                             visible.isEmpty() -> Text(
-                                emptyMessage, Modifier.windowInsetsPadding(fragmentInsets).padding(16.dp),
+                                emptyMessage, Modifier.windowInsetsPadding(screenInsets).padding(16.dp),
                             )
                             mapped.isEmpty() -> TfrMessage("No TFRs with mapped areas", "View list") {
                                 scope.launch { pager.animateScrollToPage(0) }
@@ -215,7 +215,7 @@ internal fun TfrListScreen(
                     }
                     else -> NoticeRefreshBox(
                         scroll, state.loading, model::refresh,
-                        Modifier.windowInsetsPadding(fragmentInsets), indicator,
+                        Modifier.windowInsetsPadding(screenInsets), indicator,
                     ) {
                         LazyColumn(
                             state = scroll,
@@ -290,7 +290,7 @@ private fun TfrListHeader(
 @Composable
 private fun TfrMessage(message: String, action: String, onClick: () -> Unit) {
     Column(
-        Modifier.windowInsetsPadding(fragmentInsets).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -321,7 +321,7 @@ private fun TfrPages(
         Column {
             PrimaryTabRow(
                 selectedTabIndex = pager.currentPage,
-                modifier = Modifier.windowInsetsPadding(fragmentSideInsets)
+                modifier = Modifier.windowInsetsPadding(screenSideInsets)
                     .zIndex(1f).graphicsLayer { translationY = height + offset() },
             ) {
                 listOf("List", "Map").forEachIndexed { index, title ->
@@ -343,7 +343,7 @@ private fun TfrPages(
         }
         if (showControls) {
             Surface(
-                modifier = Modifier.windowInsetsPadding(fragmentSideInsets).onSizeChanged { filterHeight = it.height }
+                modifier = Modifier.windowInsetsPadding(screenSideInsets).onSizeChanged { filterHeight = it.height }
                     .graphicsLayer { translationY = offset() },
                 content = controls,
             )
