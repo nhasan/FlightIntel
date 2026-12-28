@@ -189,15 +189,6 @@ class AirportDetailsFragment : FragmentBase() {
 
     private fun open(destination: AirportDestination, data: AirportDetailsData) {
         val airport = data.overview.airport
-        fun child(type: Class<out FragmentBase>) {
-            val args = Bundle(requireArguments()).apply {
-                putString(Airports.ICAO_CODE, airport.icao)
-                putString(Airports.FAA_CODE, airport.faa)
-                putParcelable(LocationColumns.LOCATION, data.location)
-            }
-            airportHost.openPage(type, args)
-        }
-
         when (destination) {
             is AirportDestination.Navaid -> airportHost.openPage(
                 NavaidDetailsFragment::class.java, NavaidDetailsFragment.arguments(airport.siteNumber, destination),
@@ -209,8 +200,13 @@ class AirportDetailsFragment : FragmentBase() {
                 AirportDetailPage.CHARTS -> startActivity(
                     Intent(requireContext(), AirportChartsActivity::class.java).putExtra(Airports.SITE_NUMBER, airport.siteNumber),
                 )
-                AirportDetailPage.AIRPORTS -> child(NearbyAirportsFragment::class.java)
-                AirportDetailPage.NAVAIDS -> child(NearbyNavaidsFragment::class.java)
+                AirportDetailPage.AIRPORTS -> startActivity(
+                    NearbyAirportsActivity.nearAirport(requireContext(), airport),
+                )
+                AirportDetailPage.NAVAIDS -> airportHost.openPage(
+                    NearbyNavaidsFragment::class.java,
+                    Bundle().apply { putString(Airports.SITE_NUMBER, airport.siteNumber) },
+                )
                 AirportDetailPage.OBSTACLES -> startActivity(Intent(requireContext(), NearbyObstaclesActivity::class.java).apply {
                     putExtra(LocationColumns.LOCATION, data.location)
                     val name = listOf(airport.code, airport.name).filter(String::isNotBlank).joinToString(" - ")

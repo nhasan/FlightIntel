@@ -21,12 +21,14 @@ package com.nadmm.airports.afd
 
 import android.os.Bundle
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class AfdMainActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_facility_lists)
-        addFragment(NearbyAirportsFragment::class.java, null)
+        setDrawerContent(DrawerDestination.AIRPORTS) { openDrawer ->
+            AirportsScreen(AirportListOrigin.Device, openDrawer)
+        }
     }
 }

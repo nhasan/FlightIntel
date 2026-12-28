@@ -30,6 +30,7 @@ import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.data.searchTerm
+import com.nadmm.airports.permissions.NearbyQuery
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
 import com.nadmm.airports.utils.DbUtils
@@ -52,6 +53,12 @@ internal data class AirportPageState(
     val request: AirportSearch? = null,
     val origin: MapOrigin? = null,
 )
+
+/** Exclude only the reference site. Other facilities can share its coordinates or identifier. */
+internal data class AirportArea(val origin: MapOrigin, val excludeSite: String? = null) {
+    fun includes(airport: AirportListDataModel) = airport.siteNumber != excludeSite &&
+        airport.distance != null && airport.distance <= origin.radiusNm
+}
 
 /** Each source owns its controls, map selection and camera across List and Map. */
 internal class AirportPage(
@@ -76,6 +83,8 @@ internal class AirportPage(
     private val options = MutableStateFlow(initial)
     private val data = MutableStateFlow(Data())
     private var job: Job? = null
+    private var requestedArea: AirportArea? = null
+    private var retryLoad: (() -> Unit)? = null
 
     val state = combine(data, options) { loaded, selection ->
         AirportPageState(
@@ -99,18 +108,29 @@ internal class AirportPage(
 
     fun reset() {
         job?.cancel()
+        requestedArea = null
+        retryLoad = null
         data.value = Data()
         map.recenter()
     }
 
+    fun retry() {
+        retryLoad?.invoke()
+    }
+
     fun load(
-        request: AirportSearch? = null, origin: MapOrigin? = null, read: () -> List<AirportListDataModel>?,
+        request: AirportSearch? = null, area: AirportArea? = null, read: () -> List<AirportListDataModel>?,
     ) {
-        // Keep filters, scroll position and any in-flight lookup on rotation.
-        if (request != null && request == data.value.request && data.value.message == null) return
+        // Reuse a completed or in-flight query on return. Favorites can change without a change of area.
+        if (data.value.message == null) {
+            if (request != null && request == data.value.request) return
+            if (area != null && area == requestedArea) return
+        }
         job?.cancel()
+        requestedArea = area
+        retryLoad = null
         if (request != data.value.request) options.value = initial
-        if (request != null || data.value.message != null) data.value = Data(request)
+        if (request != null || data.value.rows == null) data.value = Data(request, origin = area?.origin)
         job = scope.launch {
             val airports = withContext(Dispatchers.IO) {
                 try {
@@ -119,8 +139,10 @@ internal class AirportPage(
                     null
                 }
             }
-            data.value = if (airports == null) Data(request, message = "Airport data is unavailable.")
-                else Data(request, airports, origin = origin)
+            data.value = if (airports == null) {
+                retryLoad = { load(request, area, read) }
+                Data(request, message = "Airport data is unavailable.", origin = area?.origin)
+            } else Data(request, airports, origin = area?.origin)
         }
     }
 }
@@ -133,6 +155,7 @@ internal class AirportsViewModel(application: Application) : AndroidViewModel(ap
 
     val nearby = AirportPage(viewModelScope, AirportOrder.DISTANCE)
     val search = AirportPage(viewModelScope, AirportOrder.RELEVANCE)
+    private val deviceQuery = NearbyQuery(distanceMeters = Location::distanceTo)
     private val favoriteLocation = MutableStateFlow<Location?>(null)
     val favorites by lazy {
         val page = AirportPage(viewModelScope)
@@ -143,8 +166,26 @@ internal class AirportsViewModel(application: Application) : AndroidViewModel(ap
         page
     }
 
-    fun setFavoriteLocation(location: Location?) {
-        favoriteLocation.value = location?.let(::Location)
+    fun locate(position: Location, radius: Int) {
+        if (!deviceQuery.update(position, radius)) return
+        val location = Location(position)
+        favoriteLocation.value = location
+        loadNearby(location, radius, excludeSite = null)
+    }
+
+    fun locationUnavailable() {
+        deviceQuery.clear()
+        favoriteLocation.value = null
+        nearby.reset()
+    }
+
+    fun loadFixed(origin: AirportListOrigin.Fixed, radius: Int) {
+        val location = Location("").apply {
+            latitude = origin.latitude
+            longitude = origin.longitude
+            altitude = origin.altitudeMeters
+        }
+        loadNearby(location, radius, origin.siteNumber)
     }
 
     private fun favoriteRows(sites: Set<String>, location: Location?): List<AirportListDataModel>? {
@@ -157,15 +198,16 @@ internal class AirportsViewModel(application: Application) : AndroidViewModel(ap
         }.withCardDetails(database, includeMapData = true)
     }
 
-    fun loadNearby(reference: Location, radius: Int, excludeSite: String?) {
-        val location = Location(reference)
-        nearby.load(origin = MapOrigin(location.latitude, location.longitude, radius)) {
+    private fun loadNearby(location: Location, radius: Int, excludeSite: String?) {
+        val area = AirportArea(MapOrigin(location.latitude, location.longitude, radius), excludeSite)
+        nearby.load(area = area) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
+            // As for nearby Navaids, allow for ellipsoidal distances at the edge of the spherical box.
             val box = DbUtils.getBoundingBoxSelection(
-                Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES, location, radius,
+                Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES, location, radius + 1,
             )
             AirportsCursorHelper.query(database, box.first, box.second).airportRows(AirportOrigin(location))
-                .filter { it.siteNumber != excludeSite && it.distance != null && it.distance <= radius }
+                .filter(area::includes)
                 .withCardDetails(database, includeMapData = true)
         }
     }

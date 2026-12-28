@@ -47,14 +47,13 @@ internal fun ActivityBase.setDrawerContent(
     FlightIntelTheme { DrawerContent(current, confirmExit, content) }
 }
 
-/** A fixed origin makes the same facility list a child screen with its own Back action. */
+/** Airport-relative Obstacles uses Back instead of the drawer. */
 internal fun FragmentBase.drawerView(
     current: DrawerDestination,
     enabled: Boolean,
-    back: () -> Unit = activityBase::finish,
     content: @Composable (navigate: () -> Unit) -> Unit,
 ) = composeView {
-    if (enabled) activityBase.DrawerContent(current, content = content) else content(back)
+    if (enabled) activityBase.DrawerContent(current, content = content) else content(activityBase::finish)
 }
 
 @Composable

@@ -56,7 +56,6 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
     private var publishing: Job? = null
 
     override val refreshDistanceMeters = 50f
-    override val queryRadius: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

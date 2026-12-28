@@ -60,6 +60,12 @@
             android:name=".afd.AfdMainActivity" />
 
         <activity
+            android:name=".afd.NearbyAirportsActivity"
+            android:label="@string/nearby_airports"
+            android:exported="false"
+            android:parentActivityName=".afd.AirportActivity" />
+
+        <activity
             android:name=".afd.AirportActivity"
             android:parentActivityName=".afd.AfdMainActivity">
             <meta-data
