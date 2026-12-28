@@ -27,10 +27,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import kotlin.time.Duration.Companion.days
 
 class ChartFilesTest {
     @get:Rule val folder = TemporaryFolder()
+    private val example = "%PDF-1.4\n1 0 obj\nendobj\n%%EOF\n"
+    private val sfo = classBGraphics(listOf("SFO")).single()
 
     @Test
     fun unavailableStorageNeverProducesARelativePathOrStartsADownload() {
@@ -38,7 +43,7 @@ class ChartFilesTest {
             val cycle = chartCycleDirectory(root, "2612")
             assertNull(cycle)
             assertNull(downloadedPath(cycle, "page.pdf") { error("No storage") })
-            assertNull(classBGraphicPath(root, "SFO.pdf") { error("No storage") })
+            assertEquals(PublicationError.STORAGE, publicationFile(root, sfo, 0) { error("No storage") })
         }
     }
 
@@ -61,22 +66,46 @@ class ChartFilesTest {
     fun classBExpiresOnlyAfterOneDayAndCleansOtherGraphicsOnTheSameRequest() {
         val now = 1_800_000_000_000L
         val cutoff = now - 1.days.inWholeMilliseconds
-        val graphic = folder.newFile("SFO.pdf").apply {
-            writeText("saved")
+        val graphic = folder.newFile(sfo.name).apply {
+            writeText(example)
             assertTrue(setLastModified(cutoff))
         }
         val other = folder.newFile("BOS.pdf").apply { assertTrue(setLastModified(cutoff - 1000)) }
-        assertEquals(graphic.absolutePath, classBGraphicPath(folder.root, graphic.name, now) {
-            error("Exactly one day old")
-        })
+        val saved = PublicationFile.Saved(graphic.absolutePath, cutoff)
+        assertEquals(saved, publicationFile(folder.root, sfo, now) { error("Exactly one day old") })
         assertFalse(other.exists())
-
-        val path = classBGraphicPath(folder.root, graphic.name, now + 1000) {
+        assertEquals(PublicationFile.Stale, sfo.displayFile(saved, now + 1))
+        assertEquals(PublicationFile.Stale, publicationFile(folder.root, sfo, now + 1))
+        assertTrue(graphic.exists())
+        val result = publicationFile(folder.root, sfo, now + 1000) {
             assertFalse(graphic.exists())
-            it.writeText("updated")
-            true
+            it.writeText(example)
+            null
         }
-        assertEquals(graphic.absolutePath, path)
-        assertEquals("updated", graphic.readText())
+        assertEquals(graphic.absolutePath, (result as PublicationFile.Saved).path)
+        assertEquals(example, graphic.readText())
+    }
+
+    @Test fun transfersCheckLengthsAndReportProgressOnlyWithAKnownTotal() {
+        val input = ByteArray(32 * 1024) { it.toByte() }
+        val events = mutableListOf<Int>()
+        fun copy(length: Long): PublicationError? {
+            events.clear()
+            val output = ByteArrayOutputStream()
+            val result = copyPdf(input.inputStream(), output, length) { events += it }
+            assertTrue(input.contentEquals(output.toByteArray()))
+            return result
+        }
+        assertNull(copy(input.size.toLong()))
+        assertEquals(listOf(25, 50, 75, 99), events)
+        assertNull(copy(-1))
+        assertTrue(events.isEmpty())
+        assertEquals(PublicationError.INCOMPLETE, copy(input.size - 1L))
+        assertEquals(PublicationError.INCOMPLETE, copy(input.size + 1L))
+        assertEquals(PublicationError.INCOMPLETE, copyPdf("".byteInputStream(), ByteArrayOutputStream(), -1) {})
+        val broken = object : InputStream() {
+            override fun read(): Int = throw IOException("Interrupted")
+        }
+        assertEquals(PublicationError.TRANSFER, copyPdf(broken, ByteArrayOutputStream(), 1024) {})
     }
 }

@@ -282,8 +282,6 @@
         </provider>
 
         <service android:name=".library.LibraryService" />
-        <service android:name=".aeronav.DafdService" />
-        <service android:name=".aeronav.ClassBService" />
 
     </application>
     <queries>

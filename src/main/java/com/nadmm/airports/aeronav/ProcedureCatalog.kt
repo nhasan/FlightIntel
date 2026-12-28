@@ -65,15 +65,20 @@ internal fun procedureDate(text: String?): Instant? = try {
     null
 }
 
+/** Both FAA indexes use the same UTC timestamps, with independent edition identifiers and dates. */
+internal fun chartCycle(identifier: String?, from: String?, to: String?): ProcedureCycle? {
+    val code = identifier.orEmpty().trim()
+    val start = procedureDate(from) ?: return null
+    val end = procedureDate(to) ?: return null
+    return if (!code.isFileName() || end <= start) null else ProcedureCycle(code, start, end)
+}
+
 internal fun SQLiteDatabase.procedureCycle(): ProcedureCycle? = query(
     DtppCycle.TABLE_NAME, arrayOf(DtppCycle.TPP_CYCLE, DtppCycle.FROM_DATE, DtppCycle.TO_DATE),
     null, null, null, null, null,
 ).use { cursor ->
     if (!cursor.moveToFirst()) return@use null
-    val code = cursor.getString(0).orEmpty().trim()
-    val start = procedureDate(cursor.getString(1)) ?: return@use null
-    val end = procedureDate(cursor.getString(2)) ?: return@use null
-    if (!code.isFileName() || end <= start) null else ProcedureCycle(code, start, end)
+    chartCycle(cursor.getString(0), cursor.getString(1), cursor.getString(2))
 }
 
 internal data class ProcedureChart(

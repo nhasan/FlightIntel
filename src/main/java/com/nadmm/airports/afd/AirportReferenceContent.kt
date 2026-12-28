@@ -87,18 +87,14 @@ internal fun RemarkRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun AirportLinks(
-    title: String, links: List<AirportLink>, open: (AirportDestination) -> Unit,
-    footer: @Composable (() -> Unit)? = null,
-) {
+internal fun AirportLinkCard(title: String, content: @Composable () -> Unit) {
     SectionHeading(title)
-    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-        DetailRows(links, wide = false, dividers = true) { LinkRow(it, open) }
-        if (footer != null) {
-            Divider()
-            footer()
-        }
-    }
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) { content() }
+}
+
+@Composable
+internal fun LinkRows(links: List<AirportLink>, open: (AirportDestination) -> Unit) {
+    DetailRows(links, wide = false, dividers = true) { LinkRow(it, open) }
 }
 
 /** Keep labels beside their values and keep the reading order the same on rotation. */

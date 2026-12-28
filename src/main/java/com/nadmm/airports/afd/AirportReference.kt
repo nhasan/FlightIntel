@@ -21,7 +21,6 @@ package com.nadmm.airports.afd
 
 import com.nadmm.airports.afd.chart.sectionalChart
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.utils.ClassBUtils
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.utils.GeoUtils
@@ -31,8 +30,6 @@ import kotlin.math.roundToInt
 internal data class AirportFact(val label: String, val value: String, val note: String = "")
 
 internal sealed interface AirportDestination {
-    data class Supplement(val cycle: String, val page: String) : AirportDestination
-    data class ClassB(val faa: String) : AirportDestination
     data class Navaid(val rowId: Long, val ident: String, val type: String, val name: String) : AirportDestination
 }
 
@@ -49,14 +46,7 @@ internal val nearbyFacilities = listOf(
 )
 
 /** Keep unavailable publications visible, without a misleading tap target. */
-internal fun AirportListDataModel.publications(
-    cycle: String?, page: String?, hasProcedures: Boolean, sectional: String, classBAirports: List<String>,
-): List<AirportLink> = buildList {
-    add(when {
-        cycle.isNullOrBlank() -> AirportLink("Chart Supplement", null, "Data not installed")
-        page.isNullOrBlank() -> AirportLink("Chart Supplement", null, "No page for this airport")
-        else -> AirportLink("Chart Supplement", AirportDestination.Supplement(cycle, page))
-    })
+internal fun AirportListDataModel.chartLinks(hasProcedures: Boolean, sectional: String): List<AirportLink> = buildList {
     if (hasProcedures) {
         add(AirportLink("Instrument procedures", AirportDetailPage.PROCEDURES))
     } else {
@@ -69,13 +59,6 @@ internal fun AirportListDataModel.publications(
         if (charts == null) add("Airport coordinates unavailable")
     }.joinToString(" · ")
     add(AirportLink("VFR & IFR charts", charts, note))
-
-    // Airports sharing a Class B area point to the same graphic. Keep the closest one.
-    val seen = mutableSetOf<String>()
-    for (faa in classBAirports) {
-        val name = ClassBUtils.getClassBName(faa) ?: continue
-        if (seen.add(name)) add(AirportLink("$name Class B airspace", AirportDestination.ClassB(faa)))
-    }
 }
 
 internal fun AirportListDataModel.operationFacts(

@@ -61,6 +61,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.aeronav.PublicationRows
+import com.nadmm.airports.aeronav.PublicationViewModel
 import com.nadmm.airports.datis.DatisReports
 import com.nadmm.airports.datis.DatisState
 import com.nadmm.airports.datis.DatisType
@@ -79,7 +81,8 @@ private enum class Section { HEADER, COMMUNICATIONS, OVERVIEW, CHARTS }
 internal fun AirportDetailsScreen(
     data: AirportDetailsData, favorite: Boolean, tfrs: NearbyTfrSummary?, tfrWarning: String?,
     notams: KeyNotams?, weather: AirportObservations, refreshing: Boolean,
-    datis: DatisState, localTime: Boolean, actions: AirportOverviewActions, onHeaderHidden: (Boolean) -> Unit,
+    datis: DatisState, localTime: Boolean, actions: AirportOverviewActions,
+    publications: PublicationViewModel, downloads: () -> Unit, onHeaderHidden: (Boolean) -> Unit,
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -155,9 +158,15 @@ internal fun AirportDetailsScreen(
                             AirportRemarks(data.remarks)
                         }
                         Section.CHARTS -> SectionPair(wide, first = {
-                            AirportLinks(stringResource(R.string.charts_publications), data.publications, actions.open)
+                            AirportLinkCard(stringResource(R.string.charts_publications)) {
+                                PublicationRows(publications, now, localTime, downloads) {
+                                    LinkRows(data.chartLinks, actions.open)
+                                }
+                            }
                         }) {
-                            AirportLinks(stringResource(R.string.nearby_facilities), nearbyFacilities, actions.open) {
+                            AirportLinkCard(stringResource(R.string.nearby_facilities)) {
+                                LinkRows(nearbyFacilities, actions.open)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 FssOutletsSection(
                                     data.fssOutlets, data.radius, fssExpanded, { fssExpanded = !fssExpanded }, actions.open,
                                 )

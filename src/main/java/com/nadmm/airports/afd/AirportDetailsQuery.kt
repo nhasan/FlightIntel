@@ -23,11 +23,13 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.location.Location
+import com.nadmm.airports.aeronav.Publication
+import com.nadmm.airports.aeronav.classBFacilityList
+import com.nadmm.airports.aeronav.classBGraphics
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Attendance
-import com.nadmm.airports.data.DatabaseManager.Dafd
-import com.nadmm.airports.data.DatabaseManager.DafdCycle
 import com.nadmm.airports.data.DatabaseManager.Dtpp
+import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.data.DatabaseManager.Remarks
 import com.nadmm.airports.data.DatabaseManager.Runways
 import com.nadmm.airports.data.DatabaseManager.Tower1
@@ -36,7 +38,6 @@ import com.nadmm.airports.data.DatabaseManager.Tower5
 import com.nadmm.airports.data.DatabaseManager.Tower6
 import com.nadmm.airports.data.DatabaseManager.Tower7
 import com.nadmm.airports.data.DatabaseManager.Tower8
-import com.nadmm.airports.utils.ClassBUtils
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.TimeUtils
@@ -73,7 +74,8 @@ internal class AirportDetailsData(
     val radius: Int,
     val homeCode: String,
     val home: AirportHome,
-    val publications: List<AirportLink>,
+    val chartLinks: List<AirportLink>,
+    val graphics: List<Publication>,
     val fssOutlets: List<FssOutlet>?,
     val operations: List<AirportFact>,
     val attendance: AirportAttendance,
@@ -110,7 +112,7 @@ internal fun SQLiteDatabase.airportField(row: Cursor): AirportField {
 
 /** Read all reference information before the airport cursor leaves the IO dispatcher. */
 internal fun SQLiteDatabase.airportDetails(
-    row: Cursor, radius: Int, home: String, procedures: SQLiteDatabase, supplement: SQLiteDatabase,
+    row: Cursor, radius: Int, home: String, procedures: SQLiteDatabase?,
 ): AirportDetailsData {
     val field = airportField(row)
     (val overview, val location, val declination) = field
@@ -130,10 +132,8 @@ internal fun SQLiteDatabase.airportDetails(
         radius = radius,
         homeCode = home,
         home = homeAirport(home, airport, declination),
-        publications = airport.publications(
-            supplement.supplementCycle(), supplement.supplementPage(faa), procedures.hasProcedures(faa),
-            row.text(Airports.SECTIONAL_CHART), nearbyClassB(location),
-        ),
+        chartLinks = airport.chartLinks(procedures?.hasProcedures(faa) == true, row.text(Airports.SECTIONAL_CHART)),
+        graphics = nearbyClassB(location),
         fssOutlets = nearbyFssOutlets(field, radius),
         operations = airport.operationFacts(
             zone?.let { TimeUtils.getTimeZoneAsString(TimeZone.getTimeZone(it)) },
@@ -167,22 +167,17 @@ private fun SQLiteDatabase.towerRadar(faa: String) = query(
     else (0..3).mapNotNull { cursor.getString(it) }.filter(String::isNotBlank).distinct().joinToString()
 }
 
-private fun SQLiteDatabase.nearbyClassB(location: Location): List<String> {
-    val selection = " AND ${Airports.FAA_CODE} IN (${ClassBUtils.classBFacilityList})"
+private fun SQLiteDatabase.nearbyClassB(location: Location): List<Publication> {
+    val selection = " AND ${Airports.FAA_CODE} IN ($classBFacilityList)"
     return NearbyAirportsCursor(this, location, 50, selection).use { cursor ->
-        buildList {
-            while (cursor.moveToNext()) add(cursor.text(Airports.FAA_CODE))
-        }
+        val distance = cursor.getColumnIndexOrThrow(LocationColumns.DISTANCE)
+        classBGraphics(buildList {
+            while (cursor.moveToNext()) {
+                if (cursor.getFloat(distance) <= 50f) add(cursor.text(Airports.FAA_CODE))
+            }
+        })
     }
 }
-
-private fun SQLiteDatabase.supplementCycle() = query(
-    DafdCycle.TABLE_NAME, arrayOf(DafdCycle.AFD_CYCLE), null, null, null, null, null,
-).use { if (it.moveToFirst()) it.getString(0) else null }
-
-private fun SQLiteDatabase.supplementPage(faa: String) = query(
-    Dafd.TABLE_NAME, arrayOf(Dafd.PDF_NAME), "${Dafd.FAA_CODE} = ?", arrayOf(faa), null, null, null,
-).use { if (it.moveToFirst()) it.getString(0) else null }
 
 private fun SQLiteDatabase.hasProcedures(faa: String) = query(
     Dtpp.TABLE_NAME, arrayOf(Dtpp.FAA_CODE), "${Dtpp.FAA_CODE} = ?", arrayOf(faa), null, null, null,

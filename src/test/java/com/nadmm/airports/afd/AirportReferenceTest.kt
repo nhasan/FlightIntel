@@ -42,39 +42,22 @@ class AirportReferenceTest {
         )
     }
 
-    @Test fun publicationsKeepThePublishedPageAndOfferOneViewerCenteredOnTheAirport() {
-        val links = field.publications("2612", "PAO.pdf", true, "San Francisco", listOf("SFO"))
-        assertEquals(AirportDestination.Supplement("2612", "PAO.pdf"), links.first().destination)
-        assertEquals(AirportDetailPage.PROCEDURES, links[1].destination)
-        assertEquals(4, links.size)
-        assertEquals(AirportLink("VFR & IFR charts", AirportDetailPage.CHARTS, "San Francisco Sectional"), links[2])
+    @Test fun chartLinksKeepProceduresAndOneViewerCenteredOnTheAirport() {
+        val links = field.chartLinks(true, "San Francisco")
+        assertEquals(AirportDetailPage.PROCEDURES, links.first().destination)
+        assertEquals(2, links.size)
+        assertEquals(AirportLink("VFR & IFR charts", AirportDetailPage.CHARTS, "San Francisco Sectional"), links.last())
         assertEquals("https://vfrmap.com/?type=sectc&lat=37.46&lon=-122.11&zoom=10", field.sectionalChart()?.url)
-        assertEquals(AirportDestination.ClassB("SFO"), links.last().destination)
-    }
-
-    @Test fun airportsInTheSameClassBShowOneGraphicUsingTheClosestFacility() {
-        val links = field.publications(null, null, false, "", listOf("EWR", "JFK", "LGA", "XYZ", "MDW", "ORD"))
-        assertEquals(
-            listOf(
-                AirportLink("New York Class B airspace", AirportDestination.ClassB("EWR")),
-                AirportLink("Chicago Class B airspace", AirportDestination.ClassB("MDW")),
-            ),
-            links.filter { it.destination is AirportDestination.ClassB },
-        )
-        assertEquals(AirportLink("VFR & IFR charts", AirportDetailPage.CHARTS), links[2])
     }
 
     @Test fun unavailablePublicationsExplainWhyTheyCannotBeOpened() {
-        val missing = field.publications(" ", "PAO.pdf", false, "", emptyList())
-        assertEquals(AirportLink("Chart Supplement", null, "Data not installed"), missing.first())
-        assertEquals(AirportLink("Instrument procedures", null, "None available"), missing[1])
-        val noPage = field.copy(longitude = null).publications("2612", "", false, "San Francisco", emptyList())
-        assertEquals("No page for this airport", noPage.first().note)
+        val links = field.copy(longitude = null).chartLinks(false, "San Francisco")
+        assertEquals(AirportLink("Instrument procedures", null, "None available"), links.first())
         assertEquals(
             AirportLink("VFR & IFR charts", null, "San Francisco Sectional · Airport coordinates unavailable"),
-            noPage.last(),
+            links.last(),
         )
-        assertTrue(noPage.all { it.destination == null })
+        assertTrue(links.all { it.destination == null })
         assertNull(field.copy(latitude = 91.0).sectionalChart())
         assertNull(field.copy(latitude = Double.NaN).sectionalChart())
         assertNull(field.copy(longitude = -181.0).sectionalChart())
