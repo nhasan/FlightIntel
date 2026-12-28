@@ -63,6 +63,61 @@ class TfrMapLabelsTest {
     }
 
     @Test
+    fun landscapeColumnsFitAboveTheButtonRowOrFallBackToIndividualPlacement() {
+        val available = Rect(12f, 12f, 788f, 262f)
+        val buttons = Rect(588f, 214f, 788f, 262f)
+        val areas = listOf(area(415, 208, 180, 66), area(458, 199, 190, 80))
+        val boxes = requireNotNull(TfrMapLabels.sideLabels(areas, null, available, 12f, buttons))
+        assertTrue(boxes[1].bottom <= buttons.top - 12f)
+        for ([index, box] in boxes.withIndex()) {
+            assertFalse(box.overlaps(buttons))
+            assertFalse(TfrMapLabels.leaderBounds(areas[index].center, box, 3f).overlaps(buttons))
+        }
+        val tall = buttons.copy(top = 75f)
+        assertNull(TfrMapLabels.sideLabels(areas, null, available, 12f, tall))
+        val desired = area(550, 199, 190, 80)
+        assertTrue(desired.overlaps(tall))
+        val placed = TfrMapLabels.placeLabel(desired, listOf(tall), available, 3f)
+        assertFalse(placed.overlaps(tall))
+        assertFalse(TfrMapLabels.leaderBounds(desired.center, placed, 3f).overlaps(tall))
+    }
+
+    @Test
+    fun shortLandscapeKeepsAStackedScheduleAboveTheScaleWithLargeText() {
+        val viewport = Rect(141f, 0f, 2424f, 464f)
+        val available = Rect(173f, 32f, 2392f, 362f)
+        val title = Rect(165f, 24f, 804f, 277f)
+        val buttons = Rect(1859f, 232f, 2400f, 374f)
+        val labels = listOf(area(1160, 231, 368, 118), area(1212, 262, 310, 118), area(1260, 303, 680, 291))
+        val boxes = TfrMapLabels.layout(labels, viewport, available, title, buttons, 8f, 32f)
+        for ([i, box] in boxes.withIndex()) {
+            assertEquals(labels[i].size, box.size)
+            assertEquals(box, box.intersect(available))
+            assertFalse(box.overlaps(title) || box.overlaps(buttons))
+            assertTrue(boxes.indices.none { j -> i != j && box.overlaps(boxes[j]) })
+        }
+    }
+
+    @Test
+    fun columnsMoveInwardWhenTheirFullHeightIsNeededBesideTheTitleAndControls() {
+        val viewport = Rect(141f, 0f, 2424f, 464f)
+        val available = Rect(173f, 32f, 2392f, 362f)
+        val title = Rect(165f, 24f, 804f, 277f)
+        val buttons = Rect(1859f, 232f, 2400f, 374f)
+        val labels = listOf(area(1167, 226, 361, 116), area(1212, 262, 334, 116), area(1260, 303, 625, 287))
+        val boxes = TfrMapLabels.layout(labels, viewport, available, title, buttons, 8f, 32f)
+        val [outer, inner, shared] = boxes
+        assertTrue(outer.bottom + 32f <= inner.top)
+        assertTrue(inner.right + 32f <= shared.left)
+        for ([i, box] in boxes.withIndex()) {
+            assertEquals(box, box.intersect(available))
+            val route = TfrMapLabels.leaderBounds(labels[i].center, box, 8f)
+            assertFalse(box.overlaps(title) || box.overlaps(buttons))
+            assertTrue(boxes.indices.none { j -> i != j && route.overlaps(boxes[j]) })
+        }
+    }
+
+    @Test
     fun skipColumnsForSeparatedOrPannedAreas() {
         val left = area(200, 300, 100)
         val right = area(900, 300, 100)
@@ -119,6 +174,10 @@ class TfrMapLabelsTest {
         val nearEdge = Rect(60f, 455f, 220f, 555f)
         val placed = TfrMapLabels.placeLabel(nearEdge, emptyList(), safe, 8f)
         assertEquals(Rect(100f, 425f, 260f, 525f), placed)
+        val viewport = Rect(88f, 0f, 862f, 564f)
+        val nearScale = Rect(600f, 516f, 760f, 588f)
+        val aboveScale = TfrMapLabels.placeLabel(nearScale, emptyList(), safe, 8f, viewport)
+        assertEquals(Rect(600f, 453f, 760f, 525f), aboveScale)
         val away = Rect(-200f, 10f, -40f, 110f)
         assertEquals(away, TfrMapLabels.placeLabel(away, emptyList(), safe, 8f))
     }

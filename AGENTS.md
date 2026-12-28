@@ -54,9 +54,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Run every map edge to edge below its toolbar and tabs, including
   Airports, Weather, Navaids, Obstacles, NOTAMs, the TFR lists and TFR Details. Let the
   tiles extend behind the navigation bar and side cutouts. Apply insets to
-  list content, tabs, filters and popups separately. Use
-  `OsmMaps.addScaleAndAttribution` after attaching the map to keep its
-  scale, attribution and zoom buttons clear of system bars.
+  list content, tabs, filters and popups separately.
+- Use `ui/map/MapControls.kt` and `MapContainer` for osmdroid maps.
+  Add the nautical-mile scale and attribution once, after the map's
+  own overlays. Keep osmdroid's zoom buttons off. Use two Material 3
+  groups at the lower right, zoom above legend and recenter. Keep
+  48 dp targets, opaque icons and 80% opaque backgrounds. Arrange the
+  groups horizontally on short maps. Disable zoom at each limit.
+  Show the location icon for the device and the fit icon for other
+  targets. Name the target in the tooltip and accessibility label.
+- Use the same safe bounds from `MapControlLayout.kt` for controls,
+  cards, map labels and hit testing. Hide the zoom pair while a
+  facility card needs that space. Keep pinch and double-tap zoom.
+  Put the offline banner above the map, keep cached tiles available
+  and resume tile requests on reconnect without resetting a manual view.
 - Keep Airports, Navaids and Weather map popup backgrounds at 15% transparency
   using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Keep text and controls opaque.
   Use the shared Material 3 `ui/map/MapBottomSheet.kt` for NOTAMs, Obstacles
@@ -870,11 +881,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   hours **Stale** in amber.
 - Keep station plots in `wx/map/`. Fit Nearby to the device or airport
   and its dashed radius ring. Fit Favorites to all station locations.
-  Stack the legend and recenter buttons inside the lower-right corner
-  of both Weather maps, above the scale and clear of the station card.
-  Place them side by side when the map is too short for two 48 dp targets.
-  Use 80% opacity for the button container background and keep both
-  icons fully opaque.
+  Keep the shared map controls clear of the station card and scale.
   Let the user swipe from List to Map and reserve map gestures for panning
   and zooming. Tapping a station opens a card clear of the symbol. Tapping
   the card opens station details. Preserve selection on return. Clear it
@@ -1365,6 +1372,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   camera, sheet and page on rotation and return. Clear the selection on
   dismissal, filter changes or loss of a matching notice or area.
 - Reuse `TfrMapView` and `TfrMapRenderer` for the individual detail map.
+  Use an area legend for all four status colors, the thicker inner
+  surface outline, shared outlines and leader lines. **Fit all TFR areas**
+  restores the complete footprint. Preserve manual zoom and center
+  across time updates, tab changes and rotation. Share the saved camera
+  and automatic fitting behavior with the NOTAM map.
   Keep its title and show each affected area's card label above its altitude
   and schedule, with no popup. Keep separate labels for areas that share
   an outline. Connect displaced labels to their area with a leader line.
@@ -1372,7 +1384,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   later labels clear of earlier leader lines. On wide detail maps, use
   the space to the left for the title when it fits. When area labels
   overlap, place them in geographic order on either side of the areas
-  if both columns fit clear of the title, scale and attribution.
+  if both columns fit clear of the title, controls, scale and attribution.
   Use schedule links before filtering geometry. Without links,
   use feed order only for matching area and outline counts. Leave area
   names off the nationwide and nearby overview maps.

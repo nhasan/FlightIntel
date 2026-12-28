@@ -18,14 +18,12 @@
  */
 package com.nadmm.airports.tfr
 
+import android.annotation.SuppressLint
 import android.location.Location
-import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -41,10 +39,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,19 +48,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.compose.rememberLifecycleOwner
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapBottomSheet
+import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.ui.map.MapControls
-import com.nadmm.airports.utils.OsmMaps
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
 
 internal class TfrCamera(val center: GeoPoint, val zoom: Double)
 
@@ -105,23 +97,29 @@ internal fun TfrMap(
     state: TfrMapState,
     now: Long,
 ) {
-    var offlineHeight by remember { mutableIntStateOf(0) }
-    Box(Modifier.fillMaxSize()) {
-        key(mapped) {
-            TfrMapView(activity, Modifier.fillMaxSize(), onOfflineHeight = { offlineHeight = it }, update = {
-                updateOverview(state, state.pick?.current, now)
-            }) {
-                drawOverview(mapped, airport, location?.let(::GeoPoint), state)
+    MapControls(
+        recenter = { state.reset(forceFit = true) },
+        recenterLabel = if (airport == null) "Fit matching TFRs" else "Fit TFRs near $airport",
+        legendLabel = "TFR map legend",
+        legend = { TfrLegend(airport, it) },
+        mapKey = mapped,
+        factory = {
+            TfrMapView(activity).apply {
+                renderer.drawOverview(mapped, airport, location?.let(::GeoPoint), state)
             }
-        }
-        MapControls(
-            recenter = { state.reset(forceFit = true) },
-            offlineHeight = offlineHeight,
-            recenterLabel = if (airport == null) "Fit matching TFRs" else "Fit TFRs near $airport",
-            legendLabel = "TFR map legend",
-            legend = { TfrLegend(airport, it) },
-        )
-    }
+        },
+        update = { it.renderer.updateOverview(state, state.pick?.current, now) },
+    )
+}
+
+@Composable
+internal fun TfrDetailMap(activity: ActivityBase, row: TfrRow, now: Long, state: FacilityMapState) {
+    MapControls(
+        recenter = state::recenter, recenterLabel = "Fit all TFR areas",
+        legendLabel = "TFR area legend", legend = { TfrDetailLegend(it) },
+        factory = { TfrMapView(activity).apply { renderer.drawDetail(row, state) } },
+        update = { it.renderer.updateDetail(now) },
+    )
 }
 
 @Composable
@@ -175,40 +173,7 @@ private fun OverlapControls(pager: PagerState) {
     }
 }
 
-private class MapContainer(activity: ActivityBase) : FrameLayout(activity) {
-    val map = MapView(activity)
+@SuppressLint("ViewConstructor")
+private class TfrMapView(activity: ActivityBase) : MapContainer(activity) {
     val renderer = TfrMapRenderer(map, activity)
-}
-
-/** Keep the same osmdroid instance through taps, paging and clock changes. */
-@Composable
-internal fun TfrMapView(
-    activity: ActivityBase,
-    modifier: Modifier,
-    onOfflineHeight: ((Int) -> Unit)? = null,
-    update: TfrMapRenderer.() -> Unit = {},
-    setup: TfrMapRenderer.() -> Unit,
-) {
-    val owner = rememberLifecycleOwner()
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            OsmMaps.configure(context)
-            MapContainer(activity).apply {
-                addView(map)
-                OsmMaps.setUp(map)
-                renderer.setup()
-                OsmMaps.showWhenOffline(map, owner)
-                if (onOfflineHeight != null) {
-                    map.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ -> onOfflineHeight(top) }
-                }
-                owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
-                    override fun onResume(owner: LifecycleOwner) = map.onResume()
-                    override fun onPause(owner: LifecycleOwner) = map.onPause()
-                    override fun onDestroy(owner: LifecycleOwner) = map.onDetach()
-                })
-            }
-        },
-        update = { it.renderer.update() },
-    )
 }

@@ -130,18 +130,20 @@ class AirportMarkerTest {
         val markers = List(30) { index ->
             marker(index, 176f + index % 6 * 33f, 300f + index / 6 * 36f)
         }
-        layoutSectionalLabels(markers, viewport, origin, markers.first().id, 11.0, measure)
-        val labeled = markers.filterNot { it.bounds.isEmpty }
-        assertTrue(labeled.size in 1..<markers.size)
-        for (marker in labeled) {
-            val label = marker.bounds
-            assertTrue(label.left >= 0 && label.right <= viewport.right)
-            assertTrue(label.top >= 0 && label.bottom < viewport.bottom - 25f)
-            assertFalse(label.overlaps(Rect(origin, 8f)))
-            assertFalse(label.overlaps(mapActionBounds(viewport)))
-            assertFalse(markers.any { label.overlaps(it.symbol) })
-            assertFalse(labeled.any { it !== marker && label.overlaps(it.bounds) })
-            assertEquals(marker.id, pickFacility(markers, label.center, null))
+        for (selected in listOf(null, markers.first().id)) {
+            layoutSectionalLabels(markers, viewport, origin, selected, 11.0, measure)
+            val labeled = markers.filterNot { it.bounds.isEmpty }
+            assertTrue(labeled.size in 1..<markers.size)
+            for (marker in labeled) {
+                val label = marker.bounds
+                assertTrue(label.left >= 0 && label.right <= viewport.right)
+                assertTrue(label.top >= 0 && label.bottom < viewport.bottom - 25f)
+                assertFalse(label.overlaps(Rect(origin, 8f)))
+                assertFalse(label.overlaps(mapActionBounds(viewport, popup = selected != null)))
+                assertFalse(markers.any { label.overlaps(it.symbol) })
+                assertFalse(labeled.any { it !== marker && label.overlaps(it.bounds) })
+                assertEquals(marker.id, pickFacility(markers, label.center, null))
+            }
         }
     }
 

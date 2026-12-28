@@ -50,7 +50,7 @@ internal class StationPlotPainter(private val context: Context) : FacilityPainte
 
     override fun layout(
         visible: List<PlotMarker>, viewport: Rect, zoom: Double, origin: Offset?, selected: String?, card: Rect?,
-    ) = layoutPlots(visible, viewport, zoom)
+    ) = layoutPlots(visible, viewport, zoom, popup = selected != null, card = card)
 
     override fun draw(canvas: Canvas, marker: PlotMarker, selected: Boolean) = canvas.withTranslation(
         marker.center.x, marker.center.y,
