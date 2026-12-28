@@ -42,6 +42,8 @@ import androidx.core.view.doOnLayout
 import androidx.core.view.isInvisible
 import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.ui.map.MapControls
+import com.nadmm.airports.ui.map.mapBounds
+import com.nadmm.airports.utils.GeoUtils
 import kotlin.math.hypot
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -50,9 +52,16 @@ import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
+import org.osmdroid.views.overlay.Polygon
+
+private fun startBox(position: GeoPoint): BoundingBox {
+    val meters = 5 * GeoUtils.METERS_PER_NAUTICAL_MILE.toDouble()
+    return checkNotNull(mapBounds(Polygon.pointsAsCircle(position, meters)))
+}
 
 /** Retain the view and selection across rotation without retaining an Android View. */
 internal class ObstacleMapState {
+    var viewport: BoundingBox? = null
     var center: GeoPoint? = null
     var zoom = 0.0
     var following = true
@@ -64,6 +73,13 @@ internal class ObstacleMapState {
         selected = null
         following = true
         recenterRequest++
+    }
+
+    fun reset() {
+        viewport = null
+        center = null
+        zoom = 0.0
+        recenter()
     }
 }
 
@@ -120,7 +136,7 @@ private class ObstacleMapView(
         if (positioned && map.width > 0 && map.height > 0) {
             state.center = GeoPoint(map.mapCenter)
             state.zoom = map.zoomLevelDouble
-            onViewport(map.boundingBox)
+            onViewport(map.boundingBox.clone())
         }
     }
 
@@ -154,11 +170,11 @@ private class ObstacleMapView(
 
     fun show(nearby: NearbyObstacles?, position: Location?, selected: ObstacleRow?, recenter: Int) {
         map.isInvisible = nearby == null
-        if (nearby == null) return
-        val here = position ?: nearby.location
-        val point = GeoPoint(here.latitude, here.longitude)
+        // Measure the real map before the first lookup, including when List is the restored tab.
+        if (position == null) return
+        val point = GeoPoint(position.latitude, position.longitude)
         overlay.center = point
-        overlay.setObstacles(nearby.obstacles, nearby.highlights, selected)
+        if (nearby != null) overlay.setObstacles(nearby.obstacles, nearby.highlights, selected)
         when {
             !positioned -> {
                 positioned = true
@@ -173,16 +189,16 @@ private class ObstacleMapView(
                             if (!map.boundingBox.contains(target)) map.controller.setCenter(target)
                         }
                     } else {
-                        map.zoomToBoundingBox(NearbyObstaclesFragment.startBox(here), false, padding)
+                        map.zoomToBoundingBox(startBox(point), false, padding)
                     }
                     changed()
                 }
             }
             request != recenter -> {
                 request = recenter
-                map.zoomToBoundingBox(NearbyObstaclesFragment.startBox(here), true, padding)
+                map.zoomToBoundingBox(startBox(point), true, padding)
             }
-            state.following && position != null &&
+            state.following &&
                 (position.latitude != lastPosition?.latitude || position.longitude != lastPosition?.longitude) ->
                 map.controller.animateTo(point)
         }

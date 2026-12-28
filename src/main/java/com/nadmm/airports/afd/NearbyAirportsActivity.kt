@@ -54,14 +54,7 @@ class NearbyAirportsActivity : ActivityBase() {
                 putExtra(Airports.SITE_NUMBER, airport.siteNumber)
                 putExtra(Airports.ICAO_CODE, airport.icao)
                 putExtra(Airports.FAA_CODE, airport.faa)
-                // Use the published coordinates. Airport Details also has a fallback point for missing data.
-                if (airport.latitude != null && airport.longitude != null) {
-                    putExtra(LocationColumns.LOCATION, Location("").apply {
-                        latitude = airport.latitude
-                        longitude = airport.longitude
-                        altitude = (airport.elevation ?: 0f) * 0.3048
-                    })
-                }
+                putExtra(LocationColumns.LOCATION, airport.referenceLocation())
             }
     }
 }
