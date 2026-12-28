@@ -25,7 +25,7 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.ui.navigation.DrawerDestination
 import com.nadmm.airports.ui.navigation.setDrawerContent
-import com.nadmm.airports.utils.SystemUtils
+import com.nadmm.airports.ui.rememberPdfViewer
 
 /** The library of FAA publications, by category, to download and read */
 class LibraryActivity : ActivityBase() {
@@ -37,10 +37,15 @@ class LibraryActivity : ActivityBase() {
             LibraryScreen(
                 model = model,
                 onOpenDrawer = openDrawer,
-                onRead = { SystemUtils.startPDFViewer(this, it) },
+                onRead = rememberPdfViewer(onMissing = model::missingBook),
                 onSettings = { startActivity(Intent(this, PreferencesActivity::class.java)) },
             )
         }
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) model.dismissViewer()
+        super.onStop()
     }
 
     override fun onResume() {

@@ -26,6 +26,9 @@ import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.ReportStatus
+import java.io.File
+import java.io.IOException
+import java.net.NoRouteToHostException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,15 +36,15 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.io.IOException
 
 internal object WeatherChartRepository {
     fun charts(context: Context, request: ChartState<Bitmap>, force: Boolean): Flow<ChartState<Bitmap>> = flow {
         val product = request.chart.product
         val directory = SystemUtils.getCacheDir(context, product.cacheDirectory)
         val latest = load(directory, request, force, decode = { decode(it, product) }, onCached = { emit(it) }) { file ->
-            NetworkUtils.doHttpsGet(context, NoaaService.AWC_HOST, request.chart.path, file)
+            NetworkUtils.doHttpsGet(context, NoaaService.AWC_HOST, request.chart.path, file).also {
+                if (!it) throw NoRouteToHostException()
+            }
         }
         emit(latest)
     }.flowOn(Dispatchers.IO)
@@ -101,8 +104,8 @@ internal object WeatherChartRepository {
             throw cancelled
         } catch (_: NetworkUtils.NoContentException) {
             previous.copy(status = ReportStatus.UNAVAILABLE)
-        } catch (_: Exception) {
-            failed
+        } catch (e: Exception) {
+            previous.copy(status = ReportStatus.failure(e))
         }
     }
 }

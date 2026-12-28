@@ -18,8 +18,6 @@
  */
 package com.nadmm.airports.wx
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -58,7 +56,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -66,10 +63,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FavoriteFeedback
+import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.copy
+import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.flightTimeTicks
-import com.nadmm.airports.utils.DataUtils
-import com.nadmm.airports.utils.UiUtils.showToast
+import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.share
 import com.nadmm.airports.wx.chart.WeatherChart
 import com.nadmm.airports.wx.chart.WeatherChartScreen
 import com.nadmm.airports.wx.chart.WeatherChartViewModel
@@ -118,7 +120,8 @@ class WxDetailActivity : ActivityBase() {
         val pager = rememberPagerState { tabs.size }
         val scope = rememberCoroutineScope()
         val toolbar = TopAppBarDefaults.enterAlwaysScrollBehavior()
-        Scaffold(Modifier.nestedScroll(toolbar.nestedScrollConnection), topBar = {
+        val feedback = rememberFeedback()
+        Scaffold(Modifier.nestedScroll(toolbar.nestedScrollConnection), snackbarHost = { FeedbackHost(feedback) }, topBar = {
             Column {
                 TopAppBar(
                     title = { Text(stringResource(R.string.weather)) },
@@ -154,7 +157,7 @@ class WxDetailActivity : ActivityBase() {
                 state = pager, key = { tabs[it].name },
                 modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
             ) { page ->
-                Page(id, tabs[page], pager.settledPage == page) {
+                Page(id, tabs[page], pager.settledPage == page, feedback) {
                     toolbar.state.heightOffset = toolbar.state.heightOffsetLimit
                 }
             }
@@ -162,15 +165,15 @@ class WxDetailActivity : ActivityBase() {
     }
 
     @Composable
-    private fun Page(id: String, tab: WeatherTab, selected: Boolean, hideToolbar: () -> Unit) {
+    private fun Page(id: String, tab: WeatherTab, selected: Boolean, feedback: Feedback, hideToolbar: () -> Unit) {
         when (tab) {
             WeatherTab.METAR -> {
                 val station = stationModel(id)
                 val observation by station.state.collectAsStateWithLifecycle()
                 MetarScreen(
                     id, observation, localTime, station::refresh,
-                    header = { StationHeader(station, observation, selected) },
-                    copy = { copyReport("METAR", it) }, share = { shareReport("METAR", it) },
+                    header = { StationHeader(station, observation, selected, feedback) },
+                    copy = { feedback.copy("METAR", it) }, share = { feedback.share("METAR", it) },
                 )
             }
             WeatherTab.TAF -> {
@@ -182,10 +185,10 @@ class WxDetailActivity : ActivityBase() {
                     header = { issuer ->
                         val station = stationModel(issuer.id)
                         val observation by station.state.collectAsStateWithLifecycle()
-                        StationHeader(station, observation, selected, issuer)
+                        StationHeader(station, observation, selected, feedback, issuer)
                     },
                     hideToolbar = hideToolbar,
-                    copy = { copyReport("TAF", it) }, share = { shareReport("TAF", it) },
+                    copy = { feedback.copy("TAF", it) }, share = { feedback.share("TAF", it) },
                 )
             }
             WeatherTab.PIREP -> {
@@ -197,7 +200,7 @@ class WxDetailActivity : ActivityBase() {
                 PirepScreen(
                     station.id, state, localTime,
                     refresh = { scope.launch { model.load(station.awaitStation(retry = true), force = true) } },
-                    copy = ::copyReport, share = ::shareReport,
+                    copy = feedback::copy, share = feedback::share,
                 )
             }
             WeatherTab.WINDS_ALOFT -> {
@@ -236,14 +239,13 @@ class WxDetailActivity : ActivityBase() {
 
     @Composable
     private fun StationHeader(
-        station: StationDetailViewModel, observation: StationDetailState, selected: Boolean, issuer: TafStation? = null,
+        station: StationDetailViewModel, observation: StationDetailState, selected: Boolean,
+        feedback: Feedback, issuer: TafStation? = null,
     ) {
         val favorite by station.favorite.collectAsStateWithLifecycle(initialValue = null)
-        OnPageVisible(selected) {
-            station.checkForUpdates()
-            station.messages.collect { showToast(this@WxDetailActivity, it) }
-        }
-        WxStationHeader(station.id, observation, favorite, station::setFavorite, ::dial, issuer)
+        OnPageVisible(selected) { station.checkForUpdates() }
+        if (selected) FavoriteFeedback(station.actions, feedback)
+        WxStationHeader(station.id, observation, favorite, station::setFavorite, feedback::dial, issuer)
     }
 
     @Composable
@@ -265,14 +267,6 @@ class WxDetailActivity : ActivityBase() {
             LaunchedEffect(Unit) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { currentLoad() }
             }
-        }
-    }
-
-    private fun dial(number: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_DIAL, "tel:${DataUtils.decodePhoneNumber(number)}".toUri()))
-        } catch (_: ActivityNotFoundException) {
-            showToast(this, "No phone app available.")
         }
     }
 }

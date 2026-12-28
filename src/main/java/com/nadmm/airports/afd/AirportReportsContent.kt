@@ -25,13 +25,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -45,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.StationText
@@ -54,16 +53,10 @@ import com.nadmm.airports.wx.staleColor
 
 @Composable
 internal fun AirportFeedWarning(message: String, refreshing: Boolean, retry: (() -> Unit)? = null) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            message, Modifier.weight(1f).padding(vertical = 6.dp),
-            style = MaterialTheme.typography.bodyMedium, color = staleColor(),
-        )
-        if (retry != null) TextButton(onClick = retry, enabled = !refreshing) { Text("Retry") }
-    }
+    InlineFeedback(
+        message, Modifier.padding(start = 16.dp, end = 6.dp), color = staleColor(),
+        enabled = !refreshing, onAction = retry,
+    )
 }
 
 @Composable
@@ -111,14 +104,12 @@ internal fun AirportWeatherCards(
     }
     val favorites by actions.stationActions.favoriteIds.collectAsStateWithLifecycle()
     val limited = observations.cacheOnly && rows.any { it.report?.status == ReportStatus.NOT_FETCHED }
-    val failed = rows.any {
-        it.report?.status == ReportStatus.FAILED ||
-            it.report?.status == ReportStatus.UNAVAILABLE && it.report.saved
-    }
+    val failure = rows.firstNotNullOfOrNull { it.report?.status?.failure }
+    val missing = rows.any { it.report?.status == ReportStatus.UNAVAILABLE && it.report.saved }
     if (limited) {
         AirportFeedWarning("Mobile data is limited. Showing saved weather only.", refreshing)
-    } else if (failed) {
-        AirportFeedWarning("Couldn’t refresh all stations", refreshing) { actions.retry(AirportFeed.WEATHER) }
+    } else if (failure != null || missing) {
+        AirportFeedWarning(failure ?: "No newer reports for some stations", refreshing) { actions.retry(AirportFeed.WEATHER) }
     }
     // A paired column needs as much room as a 600 dp Weather list with two 12 dp margins.
     BoxWithConstraints(Modifier.fillMaxWidth()) {

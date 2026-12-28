@@ -26,14 +26,15 @@ import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.utils.readJsonOrNull
 import com.nadmm.airports.wx.utils.writeJson
+import java.io.File
+import java.io.IOException
+import java.net.NoRouteToHostException
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import kotlin.time.Duration.Companion.minutes
 
 internal data class TafReport(val taf: Taf?, val status: ReportStatus) {
     val saved get() = taf != null && status != ReportStatus.AVAILABLE
@@ -58,7 +59,7 @@ internal object TafRepository {
                     val success = NetworkUtils.doHttpsGet(
                         context, NoaaService.AWC_HOST, "/api/data/taf", "ids=$id&format=xml", xml, null, null, null,
                     )
-                    if (!success) throw IOException("TAF download failed")
+                    if (!success) throw NoRouteToHostException()
                     TafParser().parse(xml, id)
                 } catch (_: NetworkUtils.NoContentException) {
                     null
@@ -86,8 +87,8 @@ internal object TafRepository {
             fetch()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            return TafReport(saved, ReportStatus.FAILED)
+        } catch (e: Exception) {
+            return TafReport(saved, ReportStatus.failure(e))
         }
         if (result == null || !result.usableFor(id) ||
             (saved != null && (result.issueTime < saved.issueTime ||

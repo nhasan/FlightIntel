@@ -34,10 +34,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,7 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.rememberFeedback
 import kotlinx.coroutines.launch
 
 @Composable
@@ -65,7 +63,7 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val feedback = rememberFeedback()
     var sharing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<PadMenu?>(null) }
     BackHandler(enabled = menu != null) { menu = null }
@@ -77,7 +75,7 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
 
     fun dismiss() {
         menu = null
-        snackbar.currentSnackbarData?.dismiss()
+        feedback.dismiss()
     }
 
     fun select(template: ScratchPadTemplate) {
@@ -91,15 +89,12 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
         dismiss()
         model.clear()
         val cleared = pad.strokes.revision
-        scope.launch {
-            val message = when (pad.template) {
-                ScratchPadTemplate.BLANK -> "Scratch pad cleared"
-                else -> "${pad.template.title} pad cleared"
-            }
-            val result = snackbar.showSnackbar(message, "Undo", duration = SnackbarDuration.Long)
-            if (result == SnackbarResult.ActionPerformed && pad === model.state.value.pad && cleared == pad.strokes.revision) {
-                model.undo()
-            }
+        val message = when (pad.template) {
+            ScratchPadTemplate.BLANK -> "Scratch pad cleared"
+            else -> "${pad.template.title} pad cleared"
+        }
+        feedback.offer(message, "Undo", cleared) {
+            if (pad === model.state.value.pad && cleared == pad.strokes.revision) model.undo()
         }
     }
 
@@ -111,11 +106,11 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
         scope.launch {
             try {
                 val intent = pad.shareIntent(context, style)
-                if (intent == null) snackbar.showSnackbar("Unable to share the scratch pad") else share(intent)
+                if (intent == null) feedback.show("Unable to share the scratch pad") else share(intent)
             } catch (_: ActivityNotFoundException) {
-                snackbar.showSnackbar("No app can share this image")
+                feedback.show("No app can share this image")
             } catch (_: SecurityException) {
-                snackbar.showSnackbar("Unable to share the scratch pad")
+                feedback.show("Unable to share the scratch pad")
             } finally {
                 sharing = false
             }
@@ -147,12 +142,19 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
                 menu = { requested -> menu = requested.takeUnless { it == menu } },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FeedbackHost(feedback) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Column(Modifier.fillMaxSize()) {
-                if (state.pad?.temporary == true || state.saveFailed) {
-                    StorageWarning(state.saveFailed, model::flush)
+                if (state.pad?.temporary == true) StorageWarning("Temporary pad · Changes won’t be saved")
+                val retry = state.retryable
+                val previous = state.unacknowledged
+                if (retry != null) {
+                    StorageWarning("Couldn’t save the ${retry.title} pad", "Retry") { model.retry(retry) }
+                } else if (previous != null) {
+                    StorageWarning("Last changes to the ${previous.title} pad weren’t saved", "Dismiss") {
+                        model.acknowledge(previous)
+                    }
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     key(style) {
@@ -160,7 +162,7 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
                             modifier = Modifier.fillMaxSize(),
                             factory = { host ->
                                 FreeHandDrawView(host, style).apply {
-                                    onStart = { snackbar.currentSnackbarData?.dismiss() }
+                                    onStart = { feedback.dismiss() }
                                     onChange = model::changed
                                 }
                             },
@@ -181,14 +183,14 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
 }
 
 @Composable
-private fun StorageWarning(failed: Boolean, retry: () -> Unit) {
+private fun StorageWarning(message: String, action: String? = null, onAction: () -> Unit = {}) {
     Surface(color = MaterialTheme.colorScheme.errorContainer) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (failed) "Unable to save this pad" else "Temporary pad · Changes won’t be saved",
+                message,
                 Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
             )
-            if (failed) TextButton(onClick = retry) { Text("Retry") }
+            if (action != null) TextButton(onClick = onAction) { Text(action) }
         }
     }
 }

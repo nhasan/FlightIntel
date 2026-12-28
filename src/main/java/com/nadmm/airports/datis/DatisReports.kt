@@ -54,15 +54,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.copy
+import com.nadmm.airports.ui.share
 import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.wx.copyReport
-import com.nadmm.airports.wx.shareReport
 
 /** Inline content. The airport page owns scrolling, expansion and pull-to-refresh. */
 @Composable
 internal fun DatisReports(
     code: String, state: DatisState, localTime: Boolean, wide: Boolean,
-    rawReports: Set<DatisType>, toggleRaw: (DatisType) -> Unit, refresh: () -> Unit,
+    rawReports: Set<DatisType>, feedback: Feedback, toggleRaw: (DatisType) -> Unit, refresh: () -> Unit,
 ) {
     val context = LocalContext.current
     fun timestamp(time: Long) = if (localTime) TimeUtils.formatDateTimeLocal(context, time)
@@ -106,7 +107,7 @@ internal fun DatisReports(
     @Composable
     fun ReportContent(report: Datis) {
         val issued = report.issued?.let { timestamp(it.toEpochMilli()) }
-        Report(report, issued, report.type in rawReports) { toggleRaw(report.type) }
+        Report(report, issued, report.type in rawReports, feedback) { toggleRaw(report.type) }
     }
     when {
         reports.isEmpty() -> Text(
@@ -131,7 +132,7 @@ internal fun DatisReports(
 }
 
 @Composable
-private fun Report(report: Datis, issued: String?, showRaw: Boolean, toggleRaw: () -> Unit) {
+private fun Report(report: Datis, issued: String?, showRaw: Boolean, feedback: Feedback, toggleRaw: () -> Unit) {
     val title = stringResource(when (report.type) {
         DatisType.Combined -> R.string.combined_atis
         DatisType.Arrival -> R.string.arrival_atis
@@ -166,12 +167,12 @@ private fun Report(report: Datis, issued: String?, showRaw: Boolean, toggleRaw: 
                     }
                     if (!compact) Text(issueTime, style = MaterialTheme.typography.bodySmall, color = secondary)
                 }
-                if (!compact) ReportActions(title, report.text, showRaw, toggleRaw)
+                if (!compact) ReportActions(title, report.text, showRaw, feedback, toggleRaw)
             }
             if (compact) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(issueTime, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = secondary)
-                    ReportActions(title, report.text, showRaw, toggleRaw)
+                    ReportActions(title, report.text, showRaw, feedback, toggleRaw)
                 }
             }
         }
@@ -186,16 +187,15 @@ private fun Report(report: Datis, issued: String?, showRaw: Boolean, toggleRaw: 
 }
 
 @Composable
-private fun ReportActions(title: String, text: String, showRaw: Boolean, toggleRaw: () -> Unit) {
-    val context = LocalContext.current
+private fun ReportActions(title: String, text: String, showRaw: Boolean, feedback: Feedback, toggleRaw: () -> Unit) {
     val type = stringResource(R.string.datis)
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilterChip(showRaw, toggleRaw, { Text("Raw") })
-        IconButton(onClick = { context.copyReport(type, text) }) {
+        IconButton(onClick = { feedback.copy(type, text) }) {
             Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy $title", tint = tint)
         }
-        IconButton(onClick = { context.shareReport(type, text) }) {
+        IconButton(onClick = { feedback.share(type, text) }) {
             Icon(painterResource(R.drawable.ic_outline_share_24), "Share $title", tint = tint)
         }
     }

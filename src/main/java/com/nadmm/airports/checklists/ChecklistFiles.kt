@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.checklists
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -28,6 +29,8 @@ import java.io.IOException
 
 /** Reads and writes checklists as files, for importing, sharing and saving. */
 object ChecklistFiles {
+    internal class TooLarge : IOException()
+
     /** Larger than any checklist; a bigger file is something else. */
     private const val MAX_BYTES = 1024 * 1024
 
@@ -51,7 +54,7 @@ object ChecklistFiles {
                 val n = input.read(buffer)
                 if (n < 0) break
                 out.write(buffer, 0, n)
-                if (out.size() > MAX_BYTES) throw IOException("The file is too large for a checklist")
+                if (out.size() > MAX_BYTES) throw TooLarge()
             }
             out.toString(Charsets.UTF_8.name()).removePrefix(BYTE_ORDER_MARK)
         } ?: throw IOException("The file can't be opened")
@@ -80,6 +83,7 @@ object ChecklistFiles {
             putExtra(Intent.EXTRA_SUBJECT, name)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        if (send.resolveActivity(context.packageManager) == null) throw ActivityNotFoundException()
         Intent.createChooser(send, "Share checklist")
     }
 }

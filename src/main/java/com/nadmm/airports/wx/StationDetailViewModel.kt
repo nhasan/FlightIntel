@@ -24,16 +24,16 @@ import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.FavoriteActions
+import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.wx.metar.MetarRepository
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.stationDetails
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,8 +55,7 @@ internal data class StationDetailState(
 internal class StationDetailViewModel(application: Application, val id: String) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val favorite = db.favoriteWxIds.map { id in it }
-    private val notices = Channel<String>(Channel.CONFLATED)
-    val messages = notices.receiveAsFlow()
+    val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER, allowUndo = false)
     private val mutableState = MutableStateFlow(StationDetailState())
     val state = mutableState.asStateFlow()
 
@@ -83,11 +82,7 @@ internal class StationDetailViewModel(application: Application, val id: String) 
         }
     }
 
-    fun setFavorite(value: Boolean) {
-        viewModelScope.launch {
-            if (!db.setStationFavorite(id, value)) notices.send("Couldn’t update favorites.")
-        }
-    }
+    fun setFavorite(value: Boolean) = actions.setFavorite(id, value)
 
     fun refresh() {
         if (state.value.stationUnavailable) loadStation()

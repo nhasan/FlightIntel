@@ -61,6 +61,19 @@ internal fun mapControlLayout(viewport: Rect, popup: Boolean = false): MapContro
 
 internal fun mapActionBounds(viewport: Rect, popup: Boolean = false) = mapControlLayout(viewport, popup).bounds
 
+/** Place a snackbar beside the buttons, or above a horizontal row that leaves too little width. */
+internal fun mapFeedbackBounds(viewport: Rect): Rect {
+    val actions = mapActionBounds(viewport)
+    return if (actions.left - viewport.left < 240f && actions.top - viewport.top >= 96f) {
+        viewport.copy(bottom = actions.top)
+    } else {
+        viewport.copy(
+            right = actions.left.coerceAtLeast(viewport.left),
+            bottom = (viewport.bottom - MAP_SCALE_CLEARANCE).coerceAtLeast(viewport.top),
+        )
+    }
+}
+
 /** A very short landscape map can fit the scale beside the buttons instead of beneath them. */
 internal fun mapScaleShift(width: Float, height: Float) =
     if (width >= 500f && height < MAP_ACTION_SIZE + MAP_SCALE_CLEARANCE) BOTH + EDGE else 0f

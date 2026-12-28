@@ -38,10 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -63,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.rememberFeedback
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +72,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit, onSplitChang
     val undo by model.undo.collectAsStateWithLifecycle()
     val catalog = rememberLazyListState()
     val matches = key(query) { rememberLazyListState() }
-    val snackbar = remember { SnackbarHostState() }
+    val feedback = rememberFeedback()
     val focus = LocalFocusManager.current
     val config = LocalConfiguration.current
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -83,8 +81,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit, onSplitChang
 
     LaunchedEffect(undo) {
         if (undo != null) {
-            val result = snackbar.showSnackbar("Inputs reset", "Undo", duration = SnackbarDuration.Long)
-            model.finishUndo(result == SnackbarResult.ActionPerformed)
+            model.finishUndo(feedback.awaitUndo("Inputs reset"))
         }
     }
 
@@ -165,7 +162,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit, onSplitChang
                     }
                 }
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { FeedbackHost(feedback) },
         ) { padding ->
             Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 if (showCatalog) {

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.NoticePreviewIndicator
 import com.nadmm.airports.ui.NoticeToolbar
@@ -50,6 +51,7 @@ import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.map.MapBottomSheet
 import com.nadmm.airports.ui.map.MapControls
 import com.nadmm.airports.ui.map.rememberDetailMapState
+import com.nadmm.airports.ui.rememberFeedback
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -116,9 +118,12 @@ private fun NotamMapScreen(
     if (notice) {
         MapBottomSheet(onDismiss = { notice = false }) {
             request.preview?.let { NoticePreviewIndicator(NotamDisplay.previewLabel(it, zone, live)) }
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                NotamContent(item, request.change, target.location, zone, request.preview ?: live)
+            val feedback = rememberFeedback()
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 4.dp)) {
+                NotamContent(item, request.change, target.location, zone, request.preview ?: live, feedback)
             }
+            FeedbackHost(feedback)
         }
     }
 }

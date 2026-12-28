@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -68,10 +67,11 @@ import com.nadmm.airports.datis.DatisState
 import com.nadmm.airports.datis.DatisType
 import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.ExpandableSection
+import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.wx.rememberStationSnackbar
 import kotlinx.coroutines.launch
 
 // Stable sections keep the chart target and scroll position independent of feed updates and column count.
@@ -81,13 +81,12 @@ private enum class Section { HEADER, COMMUNICATIONS, OVERVIEW, CHARTS }
 internal fun AirportDetailsScreen(
     data: AirportDetailsData, favorite: Boolean, tfrs: NearbyTfrSummary?, tfrWarning: String?,
     notams: KeyNotams?, weather: AirportObservations, refreshing: Boolean,
-    datis: DatisState, localTime: Boolean, actions: AirportOverviewActions,
+    datis: DatisState, localTime: Boolean, actions: AirportOverviewActions, feedback: Feedback,
     publications: PublicationViewModel, downloads: () -> Unit, onHeaderHidden: (Boolean) -> Unit,
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val now = liveTimeMillis()
-    val snackbar = rememberStationSnackbar(actions.stationActions)
     val overview = data.overview
     val sun = rememberSunDisplay(data, now, localTime)
     val site = overview.airport.siteNumber
@@ -146,7 +145,7 @@ internal fun AirportDetailsScreen(
                         Section.COMMUNICATIONS -> if (!pairedRadios) {
                             AirportCommunications(overview, actions, radio, selectRadio) {
                                 overview.datis?.let { code ->
-                                    DatisSection(code, datis, localTime, wide, list.canScrollBackward, actions)
+                                    DatisSection(code, datis, localTime, wide, list.canScrollBackward, actions, feedback)
                                 }
                             }
                         }
@@ -189,7 +188,7 @@ internal fun AirportDetailsScreen(
                 item("dates") { AirportDataFooter(overview, localTime) }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -212,7 +211,7 @@ internal fun AirportDataFooter(overview: AirportOverview, localTime: Boolean) {
 @Composable
 private fun DatisSection(
     code: String, state: DatisState, localTime: Boolean, wide: Boolean, scrolled: Boolean,
-    actions: AirportOverviewActions,
+    actions: AirportOverviewActions, feedback: Feedback,
 ) {
     var raw by rememberSaveable(code) { mutableStateOf(emptySet<DatisType>()) }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -222,7 +221,7 @@ private fun DatisSection(
         revealOnExpand = scrolled,
     ) {
         DatisReports(
-            code, state, localTime, wide, raw,
+            code, state, localTime, wide, raw, feedback,
             toggleRaw = { type -> raw = if (type in raw) raw - type else raw + type },
             refresh = { actions.retry(AirportFeed.DATIS) },
         )

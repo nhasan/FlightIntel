@@ -22,7 +22,6 @@ package com.nadmm.airports.scratchpad
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.nadmm.airports.utils.UiUtils.showToast
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,8 +34,17 @@ internal data class ScratchPadState(
     val pad: ScratchPad? = null,
     val tool: PadTool = PadTool.DRAW,
     val revision: Long = 0,
-    val saveFailed: Boolean = false,
-)
+    val failed: Set<ScratchPadTemplate> = emptySet(),
+    val previous: Set<ScratchPadTemplate> = emptySet(),
+) {
+    val retryable get() = template.takeIf { it in failed } ?: failed.firstOrNull()
+    val unacknowledged get() = template.takeIf { it in previous } ?: previous.firstOrNull()
+
+    fun saved(template: ScratchPadTemplate, success: Boolean) = copy(
+        failed = if (success) failed - template else failed + template,
+        previous = previous - template,
+    )
+}
 
 /** Own all three pads for this visit, including their undo histories and any temporary ink. */
 internal class ScratchPadViewModel(application: Application) : AndroidViewModel(application) {
@@ -48,6 +56,10 @@ internal class ScratchPadViewModel(application: Application) : AndroidViewModel(
     private var autosave: Job? = null
 
     init {
+        viewModelScope.launch {
+            val previous = repository.previousFailures()
+            mutableState.value = state.value.copy(previous = previous)
+        }
         open(state.value.template)
     }
 
@@ -61,10 +73,7 @@ internal class ScratchPadViewModel(application: Application) : AndroidViewModel(
     private fun open(template: ScratchPadTemplate) {
         loading?.cancel()
         val pad = pads[template]
-        mutableState.value = ScratchPadState(
-            template, pad, state.value.tool, revision = pad?.strokes?.revision ?: 0,
-            saveFailed = pad?.saves?.failed == true,
-        )
+        mutableState.value = state.value.copy(template = template, pad = pad, revision = pad?.strokes?.revision ?: 0)
         if (pad == null) loading = viewModelScope.launch {
             val loaded = repository.load(template)
             pads[template] = loaded
@@ -104,16 +113,22 @@ internal class ScratchPadViewModel(application: Application) : AndroidViewModel(
         pads.values.forEach(::save)
     }
 
+    fun retry(template: ScratchPadTemplate) {
+        pads[template]?.let(::save)
+    }
+
+    fun acknowledge(template: ScratchPadTemplate) {
+        if (template !in state.value.previous) return
+        repository.acknowledge(template)
+        mutableState.value = state.value.copy(previous = state.value.previous - template)
+    }
+
     private fun save(pad: ScratchPad) {
         val revision = pad.strokes.revision
         if (!pad.saves.submit(revision)) return
         repository.save(pad) { success ->
-            pad.saves.complete(revision, success)
-            if (state.value.pad === pad && viewModelScope.isActive) {
-                mutableState.value = state.value.copy(saveFailed = pad.saves.failed)
-            } else if (pad.saves.failed) {
-                // A final write can finish after leaving this page, with no visible Retry button.
-                showToast(getApplication(), "Unable to save the ${pad.template.title} pad")
+            if (pad.saves.complete(revision, success) && viewModelScope.isActive) {
+                mutableState.value = state.value.saved(pad.template, success)
             }
         }
     }

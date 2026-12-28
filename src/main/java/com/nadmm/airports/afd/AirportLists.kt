@@ -38,9 +38,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,7 +45,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,25 +71,8 @@ import com.nadmm.airports.ui.FacilitySort
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
+import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
-import kotlinx.coroutines.flow.collectLatest
-
-@Composable
-internal fun rememberAirportSnackbar(model: AirportsViewModel): SnackbarHostState {
-    val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(model) {
-        model.favoriteNotices.collectLatest { notice ->
-            val result = snackbar.showSnackbar(
-                notice.text, actionLabel = notice.removed?.let { "Undo" },
-                duration = if (notice.removed != null) SnackbarDuration.Long else SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                notice.removed?.let { model.setFavorite(it, true) }
-            }
-        }
-    }
-    return snackbar
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,7 +120,7 @@ internal fun AirportLists(
     }
 
     FacilityPager(
-        nearby, choose, scroll, rememberAirportSnackbar(model),
+        nearby, choose, scroll, rememberFavoriteFeedback(model.actions),
         toolbar = { list, behavior ->
             AirportToolbar(
                 title = if (home) stringResource(R.string.airports) else "Nearby Airports",

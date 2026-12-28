@@ -26,14 +26,15 @@ import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.utils.readJsonOrNull
 import com.nadmm.airports.wx.utils.writeJson
+import java.io.File
+import java.io.IOException
+import java.net.NoRouteToHostException
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import kotlin.time.Duration.Companion.hours
 
 internal const val PIREP_RADIUS_SM = 50
 
@@ -56,7 +57,7 @@ internal object PirepRepository {
                         context, NoaaService.AWC_HOST, "/api/data/pirep",
                         "id=$id&distance=$PIREP_RADIUS_SM&format=xml", xml, null, null, null,
                     )
-                    if (!success) throw IOException("PIREP download failed")
+                    if (!success) throw NoRouteToHostException()
                     PirepParser.parse(xml)
                 } catch (_: NetworkUtils.NoContentException) {
                     // HTTP 204 is a successful search with no reports.
@@ -84,8 +85,8 @@ internal object PirepRepository {
             Pirep(now, id, fetch())
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            return PirepResult(saved, ReportStatus.FAILED)
+        } catch (e: Exception) {
+            return PirepResult(saved, ReportStatus.failure(e))
         }
         try {
             writeJson(file, reports)

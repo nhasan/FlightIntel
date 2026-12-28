@@ -20,7 +20,6 @@
 package com.nadmm.airports.library
 
 import android.text.format.Formatter
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,21 +46,17 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,9 +66,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
+import com.nadmm.airports.ui.InlineFeedback
 import kotlinx.coroutines.launch
 
 /**
@@ -88,23 +85,14 @@ fun LibraryScreen(
     onRead: (String) -> Unit,
     onSettings: () -> Unit,
 ) {
-    val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState { model.categories.size }
 
-    LaunchedEffect(model) {
-        model.events.collect { event ->
-            when (event) {
-                is LibraryEvent.Open -> onRead(event.path)
-                is LibraryEvent.Message -> {
-                    val result = snackbar.showSnackbar(
-                        event.text,
-                        actionLabel = if (event.toSettings) "Settings" else null,
-                        duration = if (event.toSettings) SnackbarDuration.Long else SnackbarDuration.Short,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) onSettings()
-                }
-            }
+    model.viewer?.let { path ->
+        LifecycleResumeEffect(path) {
+            model.dismissViewer()
+            onRead(path)
+            onPauseOrDispose { }
         }
     }
 
@@ -135,7 +123,6 @@ fun LibraryScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         when {
             !model.loaded -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -176,7 +163,7 @@ private fun CategoryPage(model: LibraryViewModel, category: Category, onSettings
         groups.forEach { group ->
             if (group.single) {
                 val book = group.books.single()
-                item(key = book.key) { BookRow(model, book, book.title, "${book.author} · ${book.edition}") }
+                item(key = book.key) { BookRow(model, book, book.title, "${book.author} · ${book.edition}", onSettings) }
             } else {
                 item(key = "group-${group.books.first().key}") {
                     Text(
@@ -186,7 +173,7 @@ private fun CategoryPage(model: LibraryViewModel, category: Category, onSettings
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
-                items(group.books, key = { it.key }) { book -> BookRow(model, book, book.edition, book.author) }
+                items(group.books, key = { it.key }) { book -> BookRow(model, book, book.edition, book.author, onSettings) }
             }
         }
         item(key = "footer") { DownloadedSummary(model, books) }
@@ -199,17 +186,19 @@ private fun CategoryPage(model: LibraryViewModel, category: Category, onSettings
  * downloaded, with a button to delete it, which asks first.
  */
 @Composable
-private fun BookRow(model: LibraryViewModel, book: Book, title: String, detail: String) {
+private fun BookRow(
+    model: LibraryViewModel, book: Book, title: String, detail: String, onSettings: () -> Unit,
+) {
     val context = LocalContext.current
     val state = model.state(book)
+    var confirming by rememberSaveable(book.key) { mutableStateOf(false) }
+    val problem = when (state) {
+        is BookState.Failed -> state.problem
+        is BookState.Downloaded -> state.deletionError
+        else -> null
+    }
     ListItem(
-        modifier = Modifier.clickable { model.open(book) },
-        headlineContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (book.isNew) NewBadge()
-            }
-        },
+        onClick = { model.open(book) },
         supportingContent = {
             val size = when (state) {
                 is BookState.Downloading -> if (state.total > 0) {
@@ -230,6 +219,7 @@ private fun BookRow(model: LibraryViewModel, book: Book, title: String, detail: 
         },
         trailingContent = {
             when (state) {
+                is BookState.Failed -> Unit
                 BookState.NotDownloaded -> IconButton(onClick = { model.open(book) }) {
                     Icon(painterResource(R.drawable.ic_outline_download_24), contentDescription = "Download")
                 }
@@ -249,29 +239,45 @@ private fun BookRow(model: LibraryViewModel, book: Book, title: String, detail: 
                         contentDescription = "On this device",
                         tint = MaterialTheme.colorScheme.primary,
                     )
-                    // An issue is named with its periodical: Callback, Issue 562 (Nov 2026)
-                    val name = if (title == book.title) title else "${book.title}, $title"
-                    DeleteButton(name, onDelete = { model.delete(book) })
+                    IconButton(onClick = { confirming = true }) {
+                        Icon(painterResource(R.drawable.ic_outline_delete_24), contentDescription = "Delete from this device")
+                    }
                 }
             }
         },
-    )
-}
-
-/** Deletes a book's download, once the pilot says so */
-@Composable
-private fun DeleteButton(name: String, onDelete: () -> Unit) {
-    var confirming by remember { mutableStateOf(false) }
-    IconButton(onClick = { confirming = true }) {
-        Icon(painterResource(R.drawable.ic_outline_delete_24), contentDescription = "Delete from this device")
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (book.isNew) NewBadge()
+        }
     }
-    if (confirming) {
+    if (problem != null) {
+        val settings = problem == BookProblem.METERED && model.network == DownloadNetwork.METERED
+        val message = when {
+            problem == BookProblem.METERED && !settings -> "Download paused"
+            problem == BookProblem.OFFLINE && model.network == DownloadNetwork.OK -> "Download interrupted"
+            else -> problem.message
+        }
+        InlineFeedback(
+            message, Modifier.padding(start = 16.dp, end = 8.dp),
+            color = if (settings) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+            actionLabel = if (settings) "Settings" else "Retry",
+        ) {
+            when {
+                settings -> onSettings()
+                state is BookState.Downloaded -> confirming = true
+                else -> model.open(book)
+            }
+        }
+    }
+    if (confirming && state is BookState.Downloaded) {
+        val name = if (title == book.title) title else "${book.title}, $title"
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text("Delete $name?") },
             text = { Text("It will be deleted from this device. You can download it again.") },
             confirmButton = {
-                TextButton(onClick = { confirming = false; onDelete() }) { Text("Delete") }
+                TextButton(onClick = { confirming = false; model.delete(book) }) { Text("Delete") }
             },
             dismissButton = {
                 TextButton(onClick = { confirming = false }) { Text("Cancel") }

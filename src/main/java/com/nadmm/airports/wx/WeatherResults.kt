@@ -20,8 +20,21 @@
 package com.nadmm.airports.wx
 
 import com.nadmm.airports.wx.metar.StationReport
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 
-internal enum class ReportStatus { AVAILABLE, NOT_FETCHED, UNAVAILABLE, FAILED }
+internal enum class ReportStatus(val failure: String? = null) {
+    AVAILABLE, NOT_FETCHED, UNAVAILABLE,
+    OFFLINE("No internet connection."), TIMEOUT("Weather request timed out."), FAILED("Refresh failed.");
+
+    companion object {
+        fun failure(error: Exception) = when (error) {
+            is NoRouteToHostException -> OFFLINE
+            is SocketTimeoutException -> TIMEOUT
+            else -> FAILED
+        }
+    }
+}
 
 /** The count is for the selected source, including stations with no report or outside the map view. */
 internal fun weatherSubtitle(count: Int?, originId: String?, fixedRadius: Int?): String {
@@ -71,6 +84,7 @@ internal class WeatherResults(
     val hasDistance = stations.any { it.distance != null }
     val order = if (!hasDistance && selected == WeatherOrder.DISTANCE) WeatherOrder.NAME else selected
     val rows = order.arrange(stations.map { WeatherRow(it, reports[it.id]) })
-    val failed = rows.any { it.report?.status == ReportStatus.FAILED }
+    val failure = rows.firstNotNullOfOrNull { it.report?.status?.failure }
+    val failed get() = failure != null
     val hasSaved = rows.any { it.report?.saved == true }
 }

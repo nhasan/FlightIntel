@@ -20,7 +20,9 @@
 package com.nadmm.airports.checklists
 
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,8 +48,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,8 +73,13 @@ import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.navigation.DrawerDestination
 import com.nadmm.airports.ui.navigation.setDrawerContent
+import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.tryLaunch
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -141,6 +147,9 @@ class ChecklistListViewModel(application: Application, private val saved: SavedS
     var checklists by mutableStateOf<List<ChecklistSummary>?>(null)
         private set
 
+    var readFailed by mutableStateOf(false)
+        private set
+
     private val _events = Channel<ChecklistListEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
@@ -150,9 +159,26 @@ class ChecklistListViewModel(application: Application, private val saved: SavedS
         get() = saved[SAVING_ID]
         set(value) { saved[SAVING_ID] = value }
 
+    private fun accessStore(error: String, action: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (_: SQLiteException) {
+                _events.send(ChecklistListEvent.Message(error))
+            } catch (_: IOException) {
+                _events.send(ChecklistListEvent.Message(error))
+            }
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
-            checklists = withContext(Dispatchers.IO) { store.list() }
+            try {
+                checklists = withContext(Dispatchers.IO) { store.list() }
+                readFailed = false
+            } catch (_: SQLiteException) {
+                readFailed = true
+            }
         }
     }
 
@@ -161,7 +187,14 @@ class ChecklistListViewModel(application: Application, private val saved: SavedS
         viewModelScope.launch {
             withContext(Dispatchers.IO) { ChecklistFiles.read(getApplication(), uri) }
                 .onSuccess { _events.send(ChecklistListEvent.EditImported(it)) }
-                .onFailure { _events.send(ChecklistListEvent.Message("Can't import: ${it.message}")) }
+                .onFailure { failure ->
+                    val message = when (failure) {
+                        is ChecklistFiles.TooLarge -> "Choose a checklist file up to 1 MB"
+                        is SecurityException -> "Access denied. Choose the checklist file again"
+                        else -> "Couldn’t read this file. Choose a checklist text file"
+                    }
+                    _events.send(ChecklistListEvent.Message(message))
+                }
         }
     }
 
@@ -170,14 +203,15 @@ class ChecklistListViewModel(application: Application, private val saved: SavedS
      * there, rather than adding another.
      */
     fun addExample() {
-        viewModelScope.launch {
+        accessStore("Couldn’t open the example checklist") {
             val id = withContext(Dispatchers.IO) {
                 val app = getApplication<Application>()
                 val text = app.assets.open(EXAMPLE_ASSET).bufferedReader().use { it.readText() }
                 val example = ChecklistFormat.parse(text).checklist ?: return@withContext null
                 store.list().firstOrNull { it.name == example.name }?.id ?: store.save(null, example)
             }
-            id?.let { _events.send(ChecklistListEvent.Open(it)) }
+            _events.send(if (id != null) ChecklistListEvent.Open(id)
+                else ChecklistListEvent.Message("Example checklist unavailable"))
         }
     }
 
@@ -186,35 +220,43 @@ class ChecklistListViewModel(application: Application, private val saved: SavedS
         val id = savingId ?: return
         savingId = null
         uri ?: return
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val text = store.text(id) ?: return@withContext Result.failure(Exception("It was deleted"))
-                ChecklistFiles.write(getApplication(), uri, text)
+        accessStore("Couldn’t read the checklist") {
+            val message = withContext(Dispatchers.IO) {
+                val text = store.text(id) ?: return@withContext "This checklist is no longer available"
+                ChecklistFiles.write(getApplication(), uri, text).fold(
+                    { "Checklist saved" }, { "Couldn’t save the checklist. Try another location" },
+                )
             }
-            _events.send(ChecklistListEvent.Message(
-                result.fold({ "Checklist saved" }, { "Can't save: ${it.message}" })))
+            _events.send(ChecklistListEvent.Message(message))
         }
     }
 
     fun share(checklist: ChecklistSummary) {
-        viewModelScope.launch {
+        accessStore("Couldn’t share the checklist") {
             val shared = withContext(Dispatchers.IO) {
                 store.text(checklist.id)?.let { ChecklistFiles.shareIntent(getApplication(), checklist.name, it) }
-            } ?: return@launch
-            _events.send(shared.fold(
-                { ChecklistListEvent.Share(it) }, { ChecklistListEvent.Message("Can't share: ${it.message}") }))
+            }
+            val event = shared?.fold(
+                { ChecklistListEvent.Share(it) },
+                {
+                    val text = if (it is ActivityNotFoundException) "No app can share this file"
+                        else "Couldn’t prepare the checklist. Check available storage"
+                    ChecklistListEvent.Message(text)
+                },
+            ) ?: ChecklistListEvent.Message("This checklist is no longer available")
+            _events.send(event)
         }
     }
 
     fun duplicate(checklist: ChecklistSummary) {
-        viewModelScope.launch {
+        accessStore("Couldn’t duplicate the checklist") {
             withContext(Dispatchers.IO) { store.duplicate(checklist.id) }
             refresh()
         }
     }
 
     fun delete(checklist: ChecklistSummary) {
-        viewModelScope.launch {
+        accessStore("Couldn’t delete the checklist") {
             withContext(Dispatchers.IO) { store.delete(checklist.id) }
             refresh()
         }
@@ -239,7 +281,7 @@ fun ChecklistListScreen(
     onSaveToFile: (ChecklistSummary) -> Unit,
     onShare: (Intent) -> Unit,
 ) {
-    val snackbar = remember { SnackbarHostState() }
+    val feedback = rememberFeedback()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val listState = rememberLazyListState()
     var deleting by remember { mutableStateOf<ChecklistSummary?>(null) }
@@ -249,8 +291,10 @@ fun ChecklistListScreen(
             when (event) {
                 is ChecklistListEvent.Open -> onOpen(event.id)
                 is ChecklistListEvent.EditImported -> onEditImported(event.text)
-                is ChecklistListEvent.Share -> onShare(event.intent)
-                is ChecklistListEvent.Message -> snackbar.showSnackbar(event.text)
+                is ChecklistListEvent.Share -> if (!tryLaunch { onShare(event.intent) }) {
+                    feedback.show("No app can share this file")
+                }
+                is ChecklistListEvent.Message -> feedback.show(event.text)
             }
         }
     }
@@ -272,12 +316,26 @@ fun ChecklistListScreen(
         floatingActionButton = {
             // Shrinks to its icon while the list scrolls down, out of the way
             val expanded = !listState.canScrollBackward || listState.lastScrolledBackward
-            AddButton(expanded, onNew, onImport, onExample = model::addExample)
+            AddButton(expanded, onNew, onImport = {
+                if (!tryLaunch(onImport)) feedback.show("No file picker available")
+            }, onExample = model::addExample)
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FeedbackHost(feedback) },
     ) { padding ->
-        val checklists = model.checklists ?: return@Scaffold
-        if (checklists.isEmpty()) {
+        val checklists = model.checklists
+        val warning = @Composable {
+            InlineFeedback(
+                "Couldn’t read the checklists", Modifier.padding(start = 16.dp, end = 8.dp),
+                onAction = model::refresh,
+            )
+        }
+        if (checklists.isNullOrEmpty()) {
+            if (model.readFailed || checklists == null) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    if (model.readFailed) warning() else CircularProgressIndicator()
+                }
+                return@Scaffold
+            }
             Box(Modifier.fillMaxSize().padding(padding).padding(16.dp), contentAlignment = Alignment.Center) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large) {
                     Text(
@@ -300,6 +358,7 @@ fun ChecklistListScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
+            if (model.readFailed) item(key = "read-error") { warning() }
             itemsIndexed(checklists, key = { _, it -> it.id }) { index, checklist ->
                 ChecklistRow(
                     checklist, index, checklists.size,
@@ -307,7 +366,12 @@ fun ChecklistListScreen(
                     onEdit = { onEdit(checklist.id) },
                     onDuplicate = { model.duplicate(checklist) },
                     onShare = { model.share(checklist) },
-                    onSaveToFile = { onSaveToFile(checklist) },
+                    onSaveToFile = {
+                        if (!tryLaunch { onSaveToFile(checklist) }) {
+                            model.savingId = null
+                            feedback.show("No file picker available")
+                        }
+                    },
                     onDelete = { deleting = checklist },
                 )
             }

@@ -44,9 +44,9 @@ import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
 import com.nadmm.airports.ui.SearchMessage
+import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.wx.StationHeading
 import com.nadmm.airports.wx.WeatherStationCard
-import com.nadmm.airports.wx.rememberStationSnackbar
 import com.nadmm.airports.wx.weatherSubtitle
 
 @Composable
@@ -64,7 +64,7 @@ internal fun StationSearchScreen(
         hint = "Search by station ID, airport name or city.",
         example = "Try KTTN, TTN or Trenton.",
         history = model.history,
-        snackbar = rememberStationSnackbar(model.actions),
+        feedback = rememberFavoriteFeedback(model.actions),
         back = back,
         openRecent = open,
         onQuery = { term, _ -> model.search(term) },

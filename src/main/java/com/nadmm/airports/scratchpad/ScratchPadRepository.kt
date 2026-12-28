@@ -57,6 +57,15 @@ internal class ScratchPadRepository(private val context: Context) {
         get() = ScratchPadTemplate.of(prefs.getString(TEMPLATE_KEY, null))
         set(value) = prefs.edit { putString(TEMPLATE_KEY, value.name) }
 
+    // Queue this read behind the previous visit's last write. Store only the template, never its ink.
+    suspend fun previousFailures(): Set<ScratchPadTemplate> = withContext(files) {
+        ScratchPadTemplate.entries.filterTo(mutableSetOf()) { prefs.getBoolean(failureKey(it), false) }
+    }
+
+    fun acknowledge(template: ScratchPadTemplate) {
+        fileScope.launch { prefs.edit { remove(failureKey(template)) } }
+    }
+
     private fun directory() = try {
         SystemUtils.getExternalDir(context, "tmp")
     } catch (_: SecurityException) {
@@ -89,7 +98,12 @@ internal class ScratchPadRepository(private val context: Context) {
         val png = pad.legacy?.png
         fileScope.launch {
             val success = writeScratchPad(directory(), template, snapshot, png)
-            if (success && size != null) prefs.edit { putString(sizeKey(template), size.encode()) }
+            prefs.edit {
+                if (success) {
+                    remove(failureKey(template))
+                    if (size != null) putString(sizeKey(template), size.encode())
+                } else putBoolean(failureKey(template), true)
+            }
             withContext(Dispatchers.Main.immediate) { complete(success) }
         }
     }
@@ -97,6 +111,7 @@ internal class ScratchPadRepository(private val context: Context) {
     private companion object {
         const val TEMPLATE_KEY = "scratchpad_template"
         const val PAGE_KEY = "scratchpad_page"
+        fun failureKey(template: ScratchPadTemplate) = "scratchpad_unsaved_${template.name}"
         fun sizeKey(template: ScratchPadTemplate) = "${PAGE_KEY}_${template.name}"
 
         val files = Dispatchers.IO.limitedParallelism(1)

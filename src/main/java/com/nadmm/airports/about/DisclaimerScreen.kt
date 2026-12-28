@@ -40,7 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FeedbackHost
 
 @Composable
 internal fun DisclaimerScreen(decide: (Boolean) -> Unit) {
@@ -60,7 +60,7 @@ internal fun DisclaimerScreen(decide: (Boolean) -> Unit) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = { DecisionBar(decide) },
-        snackbarHost = { SnackbarHost(links.snackbar) },
+        snackbarHost = { FeedbackHost(links.feedback) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)

@@ -25,6 +25,8 @@ import android.location.Location
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.FavoriteActions
+import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
 import com.nadmm.airports.wx.metar.MetarRepository
@@ -169,7 +171,7 @@ internal fun Map<String, StationReport>.withReports(latest: Map<String, StationR
 internal class WeatherViewModel(application: Application) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     private val reports = MutableStateFlow<Map<String, StationReport>>(emptyMap())
-    val actions = StationActions(db, viewModelScope)
+    val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
     private val favoriteLocation = MutableStateFlow<Location?>(null)
     val nearby = WeatherPage(viewModelScope, application, reports, nearby = true)
     val favorites by lazy {

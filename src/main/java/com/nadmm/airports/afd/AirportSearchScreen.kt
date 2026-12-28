@@ -50,6 +50,7 @@ import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.SearchMessage
+import com.nadmm.airports.ui.rememberFavoriteFeedback
 
 @Composable
 internal fun AirportSearchScreen(model: AirportsViewModel, back: () -> Unit, open: (String) -> Unit) {
@@ -65,7 +66,7 @@ internal fun AirportSearchScreen(model: AirportsViewModel, back: () -> Unit, ope
         hint = "Search by airport ID, name or city.",
         example = "Try KSJC, SJC or San Jose.",
         history = model.history,
-        snackbar = rememberAirportSnackbar(model),
+        feedback = rememberFavoriteFeedback(model.actions),
         back = back,
         openRecent = open,
         onQuery = model::searchFor,

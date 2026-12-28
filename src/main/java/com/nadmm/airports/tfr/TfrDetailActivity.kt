@@ -18,12 +18,7 @@
  */
 package com.nadmm.airports.tfr
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
-import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +39,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
@@ -52,11 +48,15 @@ import androidx.core.os.BundleCompat
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.map.rememberDetailMapState
+import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.share
 import kotlinx.coroutines.launch
 
 class TfrDetailActivity : ActivityBase() {
@@ -121,24 +121,16 @@ class TfrDetailActivity : ActivityBase() {
                 userScrollEnabled = pager.settledPage == 0,
             ) { page ->
                 if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets)) {
-                    TfrDetailScreen(this@TfrDetailActivity, tfr, now, ::copyText, ::shareText)
+                    val feedback = rememberFeedback()
+                    TfrDetailScreen(
+                        this@TfrDetailActivity, tfr, now,
+                        { feedback.copy("TFR", it) }, { feedback.share("TFR", it) },
+                    )
+                    FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter))
                 } else {
                     TfrDetailMap(this@TfrDetailActivity, remember(tfr) { TfrRow(tfr) }, now, map)
                 }
             }
-        }
-    }
-
-    private fun shareText(text: String) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        startActivity(Intent.createChooser(send, "Share TFR"))
-    }
-
-    @Suppress("UsePropertyAccessSyntax")
-    private fun copyText(text: String) {
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TFR", text))
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(this, "TFR copied", Toast.LENGTH_SHORT).show()
         }
     }
 }

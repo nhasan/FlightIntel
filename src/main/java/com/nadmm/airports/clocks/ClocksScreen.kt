@@ -44,10 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,9 +72,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.fragmentSideInsets
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.rememberFeedback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -97,7 +95,7 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
     val pager = rememberPagerState { Page.entries.size }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    val snackbar = remember { SnackbarHostState() }
+    val feedback = rememberFeedback()
     val page = Page.entries[pager.currentPage]
     val now = elapsedTime(page, watch, countdown)
     val phase by remember(countdown, now) { derivedStateOf { countdown.phase(now.longValue) } }
@@ -108,8 +106,7 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
     }
     LaunchedEffect(undo) {
         if (undo != null) {
-            val result = snackbar.showSnackbar("Stopwatch reset", "Undo", duration = SnackbarDuration.Long)
-            model.finishUndo(result == SnackbarResult.ActionPerformed)
+            model.finishUndo(feedback.awaitUndo("Stopwatch reset"))
         }
     }
 
@@ -142,7 +139,7 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FeedbackHost(feedback) },
     ) { padding ->
         HorizontalPager(
             pager, modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),

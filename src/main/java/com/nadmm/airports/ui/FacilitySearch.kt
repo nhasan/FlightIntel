@@ -20,7 +20,6 @@
 package com.nadmm.airports.ui
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,8 +58,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -70,7 +67,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -107,7 +103,7 @@ internal fun FacilitySearch(
     hint: String,
     example: String,
     history: RecentSearches? = null,
-    snackbar: SnackbarHostState,
+    feedback: Feedback,
     back: () -> Unit,
     openRecent: (String) -> Unit = {},
     onQuery: (term: String?, submitted: Boolean) -> Unit,
@@ -143,7 +139,7 @@ internal fun FacilitySearch(
         submit(query)
     }
 
-    val voice = if (voiceSearch) rememberVoiceSearch(placeholder, snackbar, ::repeatSearch) else null
+    val voice = if (voiceSearch) rememberVoiceSearch(placeholder, feedback, ::repeatSearch) else null
     Scaffold(
         modifier = Modifier.imePadding(),
         topBar = {
@@ -155,7 +151,7 @@ internal fun FacilitySearch(
                 pinned()
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FeedbackHost(feedback) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
@@ -240,7 +236,7 @@ private fun FacilitySearchField(
 /** The device's speech activity handles audio. FlightIntel receives only the chosen text. */
 @Composable
 private fun rememberVoiceSearch(
-    prompt: String, snackbar: SnackbarHostState, submit: (String) -> Unit,
+    prompt: String, feedback: Feedback, submit: (String) -> Unit,
 ): (() -> Unit)? {
     val context = LocalContext.current
     val intent = remember(context, prompt) {
@@ -256,13 +252,8 @@ private fun rememberVoiceSearch(
                 ?.firstOrNull()?.takeIf(String::isNotBlank)?.let(submit)
         }
     }
-    val scope = rememberCoroutineScope()
     return {
-        try {
-            launcher.launch(intent)
-        } catch (_: ActivityNotFoundException) {
-            scope.launch { snackbar.showSnackbar("Voice search is unavailable.") }
-        }
+        if (!tryLaunch { launcher.launch(intent) }) feedback.show("Voice search is unavailable")
     }
 }
 

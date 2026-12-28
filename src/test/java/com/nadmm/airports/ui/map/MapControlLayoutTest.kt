@@ -69,6 +69,17 @@ class MapControlLayoutTest {
         assertEquals(Rect(112f, 34f, 208f, 82f), smaller.bounds)
     }
 
+    @Test fun feedbackAvoidsTheScaleAndButtonsInsideTheSafeViewport() {
+        val landscape = Rect(36f, 0f, 700f, 150f)
+        val narrow = Rect(16f, 0f, 336f, 210f)
+        assertEquals(Rect(0f, 0f, 340f, 562f), mapFeedbackBounds(portrait))
+        assertEquals(Rect(36f, 0f, 488f, 112f), mapFeedbackBounds(landscape))
+        assertEquals(narrow.copy(bottom = mapActionBounds(narrow).top), mapFeedbackBounds(narrow))
+        for (viewport in listOf(portrait, landscape, narrow)) {
+            assertFalse(mapFeedbackBounds(viewport).overlaps(mapActionBounds(viewport)))
+        }
+    }
+
     @Test fun referenceLabelsStayNearTheirPointAndClearOfTheControls() {
         val safe = portrait.copy(left = 25f)
         fun left(x: Float, y: Float) = mapLabelLeft(x, 60f, y, y + 20f, safe, buttons)

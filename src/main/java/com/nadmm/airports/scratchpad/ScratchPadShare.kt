@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.scratchpad
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -44,8 +45,11 @@ internal suspend fun ScratchPad.shareIntent(context: Context, style: PadStyle): 
                 .setType("image/png")
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .apply { clipData = ClipData.newRawUri(null, uri) }
+            if (send.resolveActivity(context.packageManager) == null) throw ActivityNotFoundException()
             Intent.createChooser(send, "Share Scratch Pad")
         } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
             null
         } catch (_: SecurityException) {
             null

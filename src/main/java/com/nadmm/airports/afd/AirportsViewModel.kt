@@ -26,6 +26,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.FavoriteActions
+import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.data.searchTerm
 import com.nadmm.airports.ui.map.FacilityMapState
@@ -34,13 +36,11 @@ import com.nadmm.airports.utils.DbUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -125,14 +125,11 @@ internal class AirportPage(
     }
 }
 
-internal data class FavoriteNotice(val text: String, val removed: AirportListDataModel? = null)
-
 internal class AirportsViewModel(application: Application) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val history by lazy { RecentSearches(application, RecentSearches.Source.AIRPORTS) }
-    val favoriteIds by lazy { db.favoriteAirportIds.stateIn(viewModelScope, SharingStarted.Eagerly, null) }
-    private val notices = Channel<FavoriteNotice>(Channel.CONFLATED)
-    val favoriteNotices = notices.receiveAsFlow()
+    val actions = FavoriteActions(db, viewModelScope, FavoriteKind.AIRPORT)
+    val favoriteIds get() = actions.favoriteIds
 
     val nearby = AirportPage(viewModelScope, AirportOrder.DISTANCE)
     val search = AirportPage(viewModelScope, AirportOrder.RELEVANCE)
@@ -184,18 +181,6 @@ internal class AirportsViewModel(application: Application) : AndroidViewModel(ap
     }
 
     fun setFavorite(airport: AirportListDataModel, favorite: Boolean) {
-        viewModelScope.launch {
-            val success = db.setAirportFavorite(airport.siteNumber, favorite)
-            if (!success) notices.send(FavoriteNotice("Couldn’t update favorites."))
-            else if (!favorite) notices.send(FavoriteNotice("${airport.code} removed from favorites", airport))
-        }
-    }
-}
-
-internal suspend fun DatabaseManager.setAirportFavorite(site: String, favorite: Boolean) = withContext(Dispatchers.IO) {
-    try {
-        if (favorite) addToFavoriteAirports(site) else removeFromFavoriteAirports(site)
-    } catch (_: SQLiteException) {
-        false
+        actions.setFavorite(airport.siteNumber, favorite, airport.code)
     }
 }

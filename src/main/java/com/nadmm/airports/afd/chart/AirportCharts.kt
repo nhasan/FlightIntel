@@ -78,14 +78,36 @@ import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportOverview
 import com.nadmm.airports.afd.AirportSubscreenHeader
 import com.nadmm.airports.afd.AirportToolbar
+import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.fragmentInsets
 import com.nadmm.airports.ui.map.MapActionSurface
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+internal fun ChartUnavailable(overview: AirportOverview?, back: () -> Unit, search: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column {
+            AirportToolbar(stringResource(R.string.airport_charts), null, back, search)
+            if (overview != null) AirportSubscreenHeader(overview)
+            Column(
+                Modifier.fillMaxSize().windowInsetsPadding(fragmentInsets).verticalScroll(rememberScrollState()).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
+                Text("Chart unavailable", style = MaterialTheme.typography.titleMedium)
+                Text("Airport coordinates are unavailable.", textAlign = TextAlign.Center)
+                Button(onClick = back) { Text("Back") }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 internal fun AirportCharts(
-    overview: AirportOverview, viewer: ChartBrowser, window: Window, offline: Boolean,
+    overview: AirportOverview, viewer: ChartBrowser, window: Window, feedback: Feedback, offline: Boolean,
     finish: () -> Unit, search: () -> Unit, share: (AirportChart) -> Unit,
 ) {
     var fullScreen by rememberSaveable { mutableStateOf(false) }
@@ -157,6 +179,11 @@ internal fun AirportCharts(
                         }
                     }
                 }
+                val end = if (fullScreen || recenter) 60.dp else 0.dp
+                FeedbackHost(
+                    feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(fragmentInsets)
+                        .padding(end = end, bottom = if (failure == null) 38.dp else 0.dp),
+                )
             }
         }
     }

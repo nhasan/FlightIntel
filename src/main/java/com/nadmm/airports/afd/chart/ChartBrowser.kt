@@ -21,6 +21,7 @@ package com.nadmm.airports.afd.chart
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.ViewGroup.LayoutParams
@@ -34,7 +35,11 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.core.os.BundleCompat
+import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.copy
+import com.nadmm.airports.ui.tryStart
 
 internal enum class ChartFailure { OFFLINE, LOAD, WEBVIEW }
 
@@ -63,8 +68,7 @@ internal class ChartBrowser(
     private val airport: AirportChart,
     saved: Bundle?,
     private val offline: () -> Boolean,
-    private val openBrowser: (String) -> Unit,
-    private val message: (String) -> Unit,
+    private val feedback: Feedback,
 ) : WebViewClient() {
     private var history = saved?.getBundle(HISTORY)
     private var chart = saved?.let { BundleCompat.getParcelable(it, VIEWPORT, AirportChart::class.java) } ?: airport
@@ -143,7 +147,7 @@ internal class ChartBrowser(
                 }
             }
             ChartLink.BROWSER -> openBrowser(url)
-            ChartLink.BLOCKED -> message("This link can’t be opened.")
+            ChartLink.BLOCKED -> feedback.show("This link can’t be opened")
         }
         return true
     }
@@ -202,13 +206,19 @@ internal class ChartBrowser(
     }
 
     fun reload() {
-        if (offline()) return message("Connect to the internet to reload the chart.")
+        if (offline()) return feedback.offer("Reconnect to reload the chart", "Retry", perform = ::reload)
         if (onMap) readChart(::replace) else view?.reload()
     }
 
     fun recenter() {
-        if (offline()) return message("Connect to the internet to recenter the chart.")
+        if (offline()) return feedback.offer("Reconnect to recenter the chart", "Retry", perform = ::recenter)
         readChart { replace(it.centeredOn(airport)) }
+    }
+
+    private fun openBrowser(url: String) {
+        if (!feedback.context.tryStart(Intent(Intent.ACTION_VIEW, url.toUri()))) {
+            feedback.offer("No browser available", "Copy link", url) { feedback.copy("Link", url) }
+        }
     }
 
     fun open() {
