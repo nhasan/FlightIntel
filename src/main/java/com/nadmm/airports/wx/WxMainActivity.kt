@@ -20,12 +20,14 @@ package com.nadmm.airports.wx
 
 import android.os.Bundle
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class WxMainActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_facility_lists)
-        addFragment(NearbyWxFragment::class.java, null)
+        setDrawerContent(DrawerDestination.WEATHER) { openDrawer ->
+            WeatherScreen(WeatherOrigin.Device, openDrawer)
+        }
     }
 }

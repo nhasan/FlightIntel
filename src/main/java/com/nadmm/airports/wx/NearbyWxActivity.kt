@@ -18,14 +18,31 @@
  */
 package com.nadmm.airports.wx
 
+import android.location.Location
 import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.core.content.IntentCompat
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
+import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.DatabaseManager.LocationColumns
+import com.nadmm.airports.ui.FlightIntelTheme
 
 class NearbyWxActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_facility_lists)
-        addFragment(NearbyWxFragment::class.java, intent.extras)
+        val location = IntentCompat.getParcelableExtra(intent, LocationColumns.LOCATION, Location::class.java)
+        val origin = fixedWeatherOrigin(
+            location?.latitude, location?.longitude, location?.altitude ?: 0.0,
+            radius = intent.getIntExtra(LocationColumns.RADIUS, prefNearbyRadius),
+            stationId = intent.getStringExtra(NoaaService.STATION_ID),
+            icao = intent.getStringExtra(Airports.ICAO_CODE),
+            faa = intent.getStringExtra(Airports.FAA_CODE),
+        )
+        setContent {
+            FlightIntelTheme {
+                if (origin == null) MissingWeatherOrigin(::finish)
+                else WeatherScreen(origin, ::finish)
+            }
+        }
     }
 }

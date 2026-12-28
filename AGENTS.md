@@ -33,8 +33,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   use `composeView` from `ui/FragmentContent.kt`. It applies the theme and ties
   composition disposal to the fragment view lifecycle. Pass the existing
   `ComposeView` as the host for a Compose section inside an XML layout.
-- Keep View Binding disabled. The two XML layouts host the facility
-  fragments and the Airport Details toolbar and fragment container.
+- Keep View Binding disabled. The two XML layouts host the Airports and
+  Obstacles fragments and the Airport Details toolbar and fragment container.
 - When adding or migrating UI, check for icon library imports and dependencies.
   Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
   Reuse an existing drawable first. For a missing icon, download the Android
@@ -109,6 +109,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Location and notification permissions
 
+- Use `permissions/LocationHost.kt` for the Compose permission launchers
+  and `LocationSession.kt` for provider changes, settings, fixes and timeouts.
+  Share them with Airports and Obstacles through `LocationFragmentBase`.
+  Wait for the initial source before listening. Keep one subscription
+  when switching between Nearby and nonempty Favorites. Stop the receiver,
+  timer and updates on pause, disposal or a switch to empty Favorites.
 - Keep the inline Material 3 location states in `permissions/` on both
   tabs of Nearby Airports, Nearby Weather and device-relative Obstacles.
   Request approximate and precise access together only after a tap.
@@ -120,7 +126,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   requests for an empty Favorites list or a fixed airport or station.
   Recheck access, device settings and GPS preference on return. Ignore
   results from an earlier session. Preserve the 500 m query threshold
-  for Airports and Weather and 50 m for Obstacles.
+  for Airports and Weather and 50 m for Obstacles. Measure from the last
+  query. A changed radius and movement on the same fix trigger one query.
+  Keep the latest valid fix in memory only and recheck its age on resume.
 - Offer **Retry** after 15 seconds without a usable position and keep
   listening while resumed. Use time since boot and reject invalid,
   out-of-order and expired fixes (one minute or older). Clear stale
@@ -141,7 +149,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Share the Material 3 modal drawer in `ui/navigation/` across all ten
   main destinations. Use `setDrawerContent` for activities and `drawerView`
-  inside the existing location fragments. Keep the Back arrow and omit
+  inside the Airports and Obstacles fragments. Keep the Back arrow and omit
   the drawer for a fixed origin, including nearby results from Airport
   Details, station search and airport-relative TFRs.
 - Keep the compact FlightIntel logo, title and close button above a
@@ -845,6 +853,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Weather lists and maps
 
+- Host Weather directly in Compose. Use `WxMainActivity` for the device
+  and `NearbyWxActivity` for a fixed airport or searched station. Share
+  `wx/WeatherScreen.kt` and keep the pages in the activity's ViewModel.
+  Reuse the station query across rotation. On return check the METAR
+  cache and mobile data preference for the selected source. For an invalid
+  fixed origin show an inline message and Back. Never substitute the
+  device location or offer permissions on those child screens.
 - Open Weather on **List**. Share a single-choice **Nearby** / **Favorites**
   segmented button across **List** and **Map**. Use the existing startup preference
   and start on Nearby if there are no favorites. Keep the scroll position,

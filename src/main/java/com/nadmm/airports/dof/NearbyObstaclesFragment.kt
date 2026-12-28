@@ -56,6 +56,7 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
     private var publishing: Job? = null
 
     override val refreshDistanceMeters = 50f
+    override val queryRadius: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,12 +66,14 @@ class NearbyObstaclesFragment : LocationFragmentBase() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ) = drawerView(DrawerDestination.OBSTACLES, isLocationUpdateEnabled) { navigate ->
+        val locationHost = rememberDeviceLocation()
+        locationHost?.Observe()
         val nearby by model.nearby.collectAsStateWithLifecycle()
         val position by model.position.collectAsStateWithLifecycle()
         ObstaclesScreen(
             nearby, position, placeName, model.map, filters, model.order,
-            location = devicePermissions?.location,
-            onLocationAction = ::handleLocationAction,
+            location = locationHost?.state,
+            onLocationAction = locationHost?.onAction ?: {},
             drawer = isLocationUpdateEnabled,
             navigate = navigate,
             onFilters = {
