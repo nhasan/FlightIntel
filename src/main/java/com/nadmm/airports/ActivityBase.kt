@@ -22,10 +22,9 @@ package com.nadmm.airports
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityOptionsCompat
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Companion.instance
@@ -35,7 +34,7 @@ import com.nadmm.airports.settings.FlightSettings
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.utils.ExternalStorageActivity
 
-abstract class ActivityBase : AppCompatActivity() {
+abstract class ActivityBase : ComponentActivity() {
 
     lateinit var dbManager: DatabaseManager
         private set
@@ -66,12 +65,7 @@ abstract class ActivityBase : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         settings = FlightSettings(flightPreferences)
-
         enableEdgeToEdge()
-
-        // Follow system night mode setting
-        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
-
         super.onCreate(savedInstanceState)
 
         dbManager = instance(this)

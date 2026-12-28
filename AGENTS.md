@@ -29,9 +29,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - The app module is at the repository root. Kotlin sources live under
   `src/main/java/com/nadmm/airports/`. Paths below are relative to that package
   unless they start at the repository root.
-- Use `setContent { FlightIntelTheme { … } }` directly in activities. Keep
-  View Binding disabled. The app has no fragment hosts or XML screen layouts.
-  Let Android handle Back at the root unless a screen has an exit condition.
+- Use `ComponentActivity` hosts and `setContent { FlightIntelTheme { … } }`.
+  Keep View Binding disabled. The app has no fragment hosts or XML screen
+  layouts. Let Android handle Back at the root unless a screen has an exit
+  condition. Let the activity supply Compose's view tree owners.
+- Follow the system light or dark setting. Keep platform window backgrounds
+  and the AndroidX splash in sync with `FlightIntelTheme`. Keep Material 3
+  screen colors in Compose and avoid AppCompat and Material Components for
+  Views. Let Compose supply the tint for shared action icons.
+- Use `FlightIntel` only to route startup. Install the splash before
+  `super.onCreate` and let the destination draw the first frame. Check
+  local data off the main thread once across rotation. Route once while
+  resumed, with no fixed delay or network wait. Prioritize the disclaimer,
+  then storage recovery, database setup and the preferred home screen.
+  Run a fresh check after acceptance, retry or setup.
 - When adding or migrating UI, check for icon library imports and dependencies.
   Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
   Reuse an existing drawable first. For a missing icon, download the Android

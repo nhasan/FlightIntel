@@ -26,9 +26,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
@@ -149,7 +149,7 @@ internal class StationPlotPainter(private val context: Context) : FacilityPainte
     private fun Canvas.icon(resource: Int, tint: Int, radius: Int) {
         val key = (resource.toLong() shl 32) or (tint.toLong() and 0xffffffffL)
         val icon = icons.getOrPut(key) {
-            checkNotNull(AppCompatResources.getDrawable(context, resource)).mutate().apply { setTint(tint) }
+            checkNotNull(ContextCompat.getDrawable(context, resource)).mutate().apply { setTint(tint) }
         }
         icon.setBounds(-radius, -radius, radius, radius)
         icon.draw(this)

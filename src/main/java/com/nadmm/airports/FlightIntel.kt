@@ -19,58 +19,60 @@
 package com.nadmm.airports
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
+import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.google.firebase.messaging.FirebaseMessaging
 import com.nadmm.airports.afd.AfdMainActivity
 import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.settings.HomeScreen
 import com.nadmm.airports.utils.ExternalStorageActivity
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.wx.WxMainActivity
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal fun appMessageTopics(homeAirport: String): List<String> = buildList {
     add("all")
     if (homeAirport == "TEST") add("test")
 }
 
-/**
- * The launcher: checks the installed data off the main thread, then opens
- * the disclaimer, the download screen, or the chosen home screen.
- */
 class FlightIntel : ActivityBase() {
+    private val startup by viewModels<StartupViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-
-        try {
-            Application.version = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
-        } catch (_: PackageManager.NameNotFoundException) {
-        }
+        // This activity only routes. Let the destination draw the first frame.
+        splash.setKeepOnScreenCondition { true }
 
         lifecycleScope.launch {
-            val installed = withContext(Dispatchers.IO) { dbManager.readyForLaunch() }
-            startMainActivity(installed)
+            val installed = startup.checkDatabases(dbManager::readyForLaunch)
+            lifecycle.withResumed {
+                if (isFinishing || isChangingConfigurations) return@withResumed
+                val destination = startup.takeDestination(
+                    prefDisclaimerAgreed,
+                    installed.takeIf { SystemUtils.isExternalStorageAvailable },
+                    prefHomeScreen,
+                )
+                if (destination != null) open(destination)
+                finish()
+            }
         }
     }
 
-    private fun startMainActivity(installed: Boolean?) {
+    private fun open(destination: LaunchDestination) {
         val messaging = FirebaseMessaging.getInstance()
         for (topic in appMessageTopics(prefHomeAirport)) messaging.subscribeToTopic(topic)
 
-        val intent = when {
-            !prefDisclaimerAgreed -> Intent(this, DisclaimerActivity::class.java)
-            installed == null || !SystemUtils.isExternalStorageAvailable ->
-                Intent(this, ExternalStorageActivity::class.java)
-            !installed -> DownloadActivity.setupIntent(this)
-            prefHomeScreen == HomeScreen.AIRPORTS -> Intent(this, AfdMainActivity::class.java)
-            else -> Intent(this, WxMainActivity::class.java)
+        val intent = when (destination) {
+            LaunchDestination.DISCLAIMER -> Intent(this, DisclaimerActivity::class.java)
+            LaunchDestination.STORAGE -> Intent(this, ExternalStorageActivity::class.java)
+            LaunchDestination.DOWNLOADS -> DownloadActivity.setupIntent(this)
+            LaunchDestination.AIRPORTS -> Intent(this, AfdMainActivity::class.java)
+            LaunchDestination.WEATHER -> Intent(this, WxMainActivity::class.java)
         }
-        startActivity(intent)
-        finish()
+        // Skip the in-app fade during the system splash handoff.
+        startActivity(intent, null)
     }
 }

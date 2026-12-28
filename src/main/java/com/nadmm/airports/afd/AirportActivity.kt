@@ -51,8 +51,6 @@ class AirportActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // AppCompat's setContentView omits the navigation event owner needed by NavDisplay.
-        initializeViewTreeOwners()
         setContent {
             FlightIntelTheme { AirportHost(airport) }
         }

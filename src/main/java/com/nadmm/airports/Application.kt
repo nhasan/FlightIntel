@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,14 +19,21 @@
 package com.nadmm.airports
 
 import android.app.Application
+import android.content.pm.PackageManager
 
 class Application : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Android can restore a screen in a new process without running the launcher.
+        version = try {
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        } catch (_: PackageManager.NameNotFoundException) {
+            "xx.yy"
+        }
     }
 
     companion object {
-        @JvmField
         var version = "xx.yy"
+            private set
     }
 }
