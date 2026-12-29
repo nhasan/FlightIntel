@@ -164,8 +164,8 @@ internal fun AirportDetailsScreen(
                         }
                         Section.CHARTS -> SectionPair(wide, first = {
                             AirportLinkCard(stringResource(R.string.charts_publications)) {
-                                PublicationRows(publications, now, localTime, downloads) {
-                                    LinkRows(data.chartLinks, actions.open)
+                                PublicationRows(publications, now, localTime, downloads) { procedures ->
+                                    LinkRows(overview.airport.chartLinks(procedures, data.sectional), actions.open)
                                 }
                             }
                         }) {

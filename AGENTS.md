@@ -384,9 +384,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Use one Navigation 3 host in `AfdMainActivity` for Airports home, Search,
   Nearby Airports, Airport Details, its child pages and Switch airport.
-  Keep the drawer and device location on home only. Open Search directly
-  from Instrument Procedures and the VFR and IFR chart viewer. Back from
-  that search returns to its caller without inserting Airports home.
+  Keep the drawer and device location on home only. The VFR and IFR chart
+  viewer opens Search directly. Back from that search returns to the
+  viewer without inserting Airports home.
 - Share `afd/AirportsScreen.kt` between home and airport-relative results.
   Scope each list and search ViewModel to its own entry. Reuse a pending
   or completed lookup across rotation and return. Reread the radius on
@@ -514,7 +514,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   airport and, in Communications, the selected tab. Cancelling or picking the
   same site preserves the current page. A different site replaces only the
   current visit. Preserve Frequencies or Contacts when available. From
-  runway, helipad, ILS and navaid screens open the new airport's Details.
+  Instrument Procedures show the destination in the picker and open the
+  new airport's procedures directly, even when none are published. Back
+  leads to that airport's Details. From runway, helipad, ILS and navaid
+  screens open the new airport's Details.
   **Nearby Airports** uses regular Search and keeps the originating visit.
 - Save only destination keys and small UI state. Share the catalog, airport
   and weather within each visit and keep child reads in each entry's ViewModel.
@@ -744,23 +747,32 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Instrument Procedures
 
-- Keep the airport's Instrument Procedures screen in `aeronav/` with the
-  shared airport toolbar, pinned airport heading and a single scrolling
-  list. Keep airport Search separate from **Find a procedure**. Show the
-  cycle, volume and validity dates in the preferred zone. Put the saved
-  and total file counts in the label only. Keep the **Download all** and
-  **Retry** buttons free of counts. Put deletion in the overflow menu
+- Host `AirportRoute.Procedures` in the Airports stack. Reuse the visit's
+  airport overview or read just the heading by site number when restored.
+  Query d-TPP by FAA code. Recheck availability on return to Airport Details.
+  Show **None available** only after a successful lookup. Offer **Downloads**
+  for a missing catalog and **Retry** for unreadable data.
+- Keep the screen in `aeronav/` with the shared airport toolbar, pinned
+  airport heading and a single scrolling list. Shorten the title to
+  **Procedures** when space is limited. Keep **Switch airport** separate
+  from **Find a procedure**. Pin Find as the cycle card scrolls away.
+  Use the shared side-by-side search layout above a landscape keyboard
+  when space is short. Show the cycle, volume and validity dates in the
+  preferred zone. Put the saved and total file counts in the label only.
+  Keep counts off **Download all** and **Retry**. Put deletion in the overflow menu
   with confirmation. Show expired and upcoming warnings during search as
   well, and ask before opening charts outside their effective interval.
 - Group charts by type and keep FAA sequence order within each group.
   Preserve the published names in `bodyMedium`, procedure codes in
   `bodySmall` and Added, Changed and Deleted badges. Leave deleted entries
-  visible and disabled. Find immediately matches all terms in any
-  order against names, codes and categories,
-  including short runway identifiers. Ignore case and punctuation.
-  Reveal all matching groups and restore the previous sections and list
-  position when Find closes. Preserve the query and position on rotation
-  and return from the external PDF viewer.
+  visible and disabled. Find immediately matches all terms in any order
+  against names, codes and categories, including short runway identifiers.
+  Ignore case and punctuation. Match category terms at word starts so
+  **MIN** finds Minimums without including all Terminal Arrivals.
+  Highlight matching text, show the result count and reveal all matching
+  groups. Restore the previous sections and list position when Find closes.
+  Save the query, folded groups and both scroll positions across recreation
+  and return. Briefly highlight the exact row opened in the PDF viewer.
 - Count distinct published PDFs, keeping separate chart entries that
   share a file. Keep shared legends when deleting airport charts. Use
   the same chart storage and PDF validation for airports and volumes.
@@ -770,6 +782,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   retry only missing files and verify deletions. Keep single-chart mobile
   downloads and ask before bulk transfers on metered connections when
   **Use mobile data** is off.
+- Scope the ViewModel and download queue to the Procedures entry. Keep
+  work through rotation, the airport picker and an external PDF visit.
+  Leaving or replacing the entry cancels queued work. Keep completed
+  files. Only the resumed entry can confirm or launch a PDF. Recheck the
+  selected row and its saved file after validation, including shared pages.
 
 ## Chart Downloads
 

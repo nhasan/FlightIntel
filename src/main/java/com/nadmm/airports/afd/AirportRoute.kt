@@ -28,11 +28,14 @@ internal sealed interface AirportRoute : NavKey {
     @Serializable data object Home : AirportRoute
     @Serializable data object Search : AirportRoute
     @Serializable data class Nearby(val origin: AirportListOrigin.Fixed?) : AirportRoute
-    @Serializable data class SwitchAirport(val site: String, val contacts: Boolean?) : AirportRoute
+    @Serializable data class SwitchAirport(val site: String, val returnTo: Switchable? = null) : AirportRoute
 
     @Serializable sealed interface Page : AirportRoute
+    /** Pages that can follow the user to a different airport without carrying airport-specific IDs. */
+    @Serializable sealed interface Switchable : Page
     @Serializable data class Details(val site: String) : Page
-    @Serializable data class Communications(val contacts: Boolean) : Page
+    @Serializable data class Communications(val contacts: Boolean) : Switchable
+    @Serializable data object Procedures : Switchable
     @Serializable data class Runway(val id: String) : Page
     @Serializable data class Ils(val end: String, val system: String) : Page
     @Serializable data object NearbyNavaids : Page
@@ -69,9 +72,13 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
             (from == AirportRoute.Home || from == AirportRoute.Search ||
                 from is AirportRoute.Nearby && from.origin != null && from.origin.siteNumber != next.site)
         is AirportRoute.SwitchAirport -> from is AirportRoute.Page && next.site.isNotBlank() &&
-            (from is AirportRoute.Communications) == (next.contacts != null) &&
+            when (from) {
+                is AirportRoute.Communications -> next.returnTo is AirportRoute.Communications
+                AirportRoute.Procedures -> next.returnTo == AirportRoute.Procedures
+                else -> next.returnTo == null
+            } &&
             lastOrNull { it is AirportRoute.Details } == AirportRoute.Details(next.site)
-        is AirportRoute.Communications, AirportRoute.NearbyNavaids -> from is AirportRoute.Details
+        is AirportRoute.Switchable, AirportRoute.NearbyNavaids -> from is AirportRoute.Details
         is AirportRoute.Runway -> from is AirportRoute.Details && next.id.isNotBlank()
         is AirportRoute.Ils -> from is AirportRoute.Runway && next.end.isNotBlank() && next.system.isNotBlank()
         is AirportRoute.Navaid -> (from is AirportRoute.Details || from == AirportRoute.NearbyNavaids) &&
@@ -96,7 +103,7 @@ internal fun MutableList<AirportRoute>.chooseAirport(from: AirportRoute, site: S
     }
     while (lastIndex > start) removeAt(lastIndex)
     this[start] = next
-    from.contacts?.let { add(AirportRoute.Communications(it)) }
+    from.returnTo?.let { add(it) }
 }
 
 /** Leave the last entry to the activity and its caller. */

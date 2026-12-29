@@ -27,6 +27,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProcedureDownloadsTest {
+    private fun chart(file: String, id: Long = 1) = ProcedureChart(id, "IAP", "Procedure $id", file)
+    private fun ProcedureDownloads.request(file: String) = request(chart(file))
     private val files = listOf("A", "B", "B", "C", "D", LEGENDS)
     private val ready = ProcedureDownloads(mapOf("B" to "/B", LEGENDS to "/front"))
     private val batch = ready.downloadAll(files)
@@ -51,11 +53,11 @@ class ProcedureDownloadsTest {
         assertNull(first.viewer)
         assertEquals("D", first.active)
         val next = first.completed("D", "/D")
-        assertEquals("D", next.viewer)
-        assertEquals("/D", next.saved[next.viewer])
+        assertEquals(chart("D"), next.viewer)
+        assertEquals("/D", next.saved[next.viewer?.pdfName])
         assertEquals(2, next.done)
         assertEquals("C", next.active)
-        val done = next.copy(viewer = null).completed("C", "/C")
+        val done = next.copy(requested = null).completed("C", "/C")
         assertNull(done.viewer)
         assertFalse(done.bulk)
         assertTrue(done.waiting.isEmpty())
@@ -66,12 +68,12 @@ class ProcedureDownloadsTest {
     fun onlyTheLastTapCanOpenAPdfEvenWhenItIsAlreadySaved() {
         val latest = ready.request("A").request("D")
         assertNull(latest.completed("A", "/A").viewer)
-        assertEquals("D", latest.completed("A", "/A").completed("D", "/D").viewer)
-        assertEquals("A", batch.request("D").request("A").completed("A", "/A").viewer)
+        assertEquals(chart("D"), latest.completed("A", "/A").completed("D", "/D").viewer)
+        assertEquals(chart("A"), batch.request("D").request("A").completed("A", "/A").viewer)
         val saved = batch.request("D").request("B")
-        assertEquals("B", saved.viewer)
-        assertNull(saved.openAfter)
-        assertNull(saved.copy(viewer = null).completed("A", "/A").completed("D", "/D").viewer)
+        assertEquals(chart("B"), saved.viewer)
+        assertEquals(saved.viewer, saved.requested)
+        assertNull(saved.copy(requested = null).completed("A", "/A").completed("D", "/D").viewer)
     }
 
     @Test
@@ -80,7 +82,7 @@ class ProcedureDownloadsTest {
         assertTrue(stopping.stopping)
         assertEquals("A", stopping.active)
         assertTrue(stopping.waiting.isEmpty())
-        assertNull(stopping.openAfter)
+        assertNull(stopping.requested)
         val stopped = stopping.completed("A", "/A")
         assertFalse(stopped.bulk)
         assertNull(stopped.active)
@@ -118,8 +120,49 @@ class ProcedureDownloadsTest {
         assertEquals("A", retry.active)
         assertEquals(listOf("D"), retry.waiting)
         val result = retry.request("A").completed("A", "/A")
-        assertEquals("A", result.viewer)
+        assertEquals(chart("A"), result.viewer)
         assertTrue(result.failed.isEmpty())
         assertEquals(ProcedureFileState.SAVED, result.status("A"))
+    }
+
+    @Test fun twoRowsSharingAPdfOpenOnlyTheLastRowOnceAfterValidation() {
+        val first = chart("C", 10)
+        val second = chart("C", 11)
+        val queued = batch.request(first).request(second)
+        assertEquals(listOf("C", "D"), queued.waiting)
+        val available = queued.completed("A", "/A").completed("C", "/C")
+        assertEquals(second, available.viewer)
+        assertNull(available.consume(first, "/C"))
+        assertNull(available.consume(second, "/old-cycle/C"))
+        val consumed = checkNotNull(available.consume(second, "/C"))
+        assertNull(consumed.consume(second, "/C"))
+        assertNull(consumed.completed("D", "/D").viewer)
+    }
+
+    @Test fun staleOrRemovedFilesCannotLaunchAViewerOnReturn() {
+        val saved = ready.request("B")
+        assertEquals(saved, saved.inspected(ready.saved, 5))
+        assertNull(saved.inspected(emptyMap(), 5).viewer)
+        assertNull(saved.inspected(mapOf("B" to "/replacement/B"), 5).viewer)
+        assertNull(saved.request("A").consume(chart("B"), "/B"))
+        assertSame(ready, ready.request(chart("B").copy(action = "D")))
+        assertNull(ready.request("C").interrupted().requested)
+        assertTrue(batch.interrupted().retryBatch)
+    }
+
+    @Test fun interruptedBatchCanRetryAfterAnotherScreenSavesSomeOfTheMissingFiles() {
+        val interrupted = batch.interrupted()
+        val saved = ready.saved + ("C" to "/C")
+        val partial = interrupted.inspected(saved, 5)
+        assertTrue(partial.retryBatch)
+        assertEquals(listOf("D"), partial.downloadAll(files).waiting)
+        assertFalse(partial.inspected(files.associateWith { "/$it" }, 5).retryBatch)
+    }
+
+    @Test fun stopKeepsOnlyAnExplicitRequestForTheActiveOrAlreadySavedFile() {
+        assertEquals(chart("A"), batch.request("A").stop().completed("A", "/A").viewer)
+        assertEquals(chart("B"), batch.request("B").stop().completed("A", "/A").viewer)
+        assertNull(batch.request("D").stop().completed("A", "/A").viewer)
+        assertNull(batch.request("A").stop().completed("A", null).viewer)
     }
 }

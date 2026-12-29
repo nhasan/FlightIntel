@@ -36,7 +36,7 @@ class AfdMainActivity : ActivityBase() {
     companion object {
         private const val SEARCH = "airport_search"
 
-        /** A chart or procedure remains directly beneath Search in the task. */
+        /** The VFR and IFR chart viewer remains directly beneath Search in the task. */
         internal fun search(context: Context) = Intent(context, AfdMainActivity::class.java).putExtra(SEARCH, true)
     }
 }

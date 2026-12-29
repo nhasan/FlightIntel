@@ -44,6 +44,7 @@ internal data class PublicationState(
     val supplement: SupplementIndex? = null,
     val files: Map<Publication, PublicationFile> = emptyMap(),
     val pending: Publication? = null,
+    val procedures: ProcedureAvailability? = null,
 ) {
     val viewer get() = pending?.takeIf { files[it] is PublicationFile.Saved }
 
@@ -69,7 +70,7 @@ internal data class PublicationState(
             }
         }
         val request = pending?.takeIf { results[it] is PublicationFile.Transferring || results[it] is PublicationFile.Saved }
-        return PublicationState(true, index, results, request)
+        return copy(loaded = true, supplement = index, files = results, pending = request)
     }
 
     /** Ignore a result from a retired edition. Only the last requested document can launch a viewer. */
@@ -105,6 +106,8 @@ internal class PublicationViewModel(application: Application) : AndroidViewModel
         inspection?.cancel()
         inspection = viewModelScope.launch {
             val before = state.value
+            // Like the Supplement index, d-TPP can be installed or replaced while this airport is open.
+            val procedures = withContext(Dispatchers.IO) { db.procedureAvailability(faa) }
             val index = withContext(Dispatchers.IO) {
                 try {
                     db.getDatabase(DatabaseManager.DB_DAFD)?.supplementIndex(faa)
@@ -116,7 +119,7 @@ internal class PublicationViewModel(application: Application) : AndroidViewModel
             val saved = withContext(Dispatchers.IO) {
                 documents.associateWith { publicationFile(directory(it), it, System.currentTimeMillis()) }
             }
-            mutable.update { it.inspected(index, saved, before) }
+            mutable.update { it.inspected(index, saved, before).copy(procedures = procedures) }
         }
     }
 

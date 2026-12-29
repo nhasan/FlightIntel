@@ -42,13 +42,14 @@ class ProcedureCatalogTest {
     )
     private val groups = groupProcedures(entries)
 
-    private fun ids(query: String) = groups.findProcedures(query).flatMap { it.charts }.map { it.id.toInt() }
+    private fun find(query: String) = groups.findProcedures(procedureTerms(query))
+    private fun ids(query: String) = find(query).flatMap { it.charts }.map { it.id.toInt() }
 
     @Test
     fun usesPublishedGroupsAndPreservesChartOrderWithinEachGroup() {
         assertEquals(listOf("APD", "MIN", "STR", "IAP", "DP", "ODP", "OTHER"), groups.map { it.type })
         assertEquals(listOf(8, 1, 2, 3, 4, 5, 6, 7, 9, 10, -1), ids(""))
-        assertSame(groups, groups.findProcedures("    "))
+        assertSame(groups, find("    "))
         assertTrue(groupProcedures(emptyList()).isEmpty())
     }
 
@@ -63,7 +64,7 @@ class ProcedureCatalogTest {
         assertEquals(listOf(3), ids("briny"))
         assertEquals(listOf(6), ids(" 30L, GPS (RNAV)"))
         assertTrue(ids("ILS 12R").isEmpty())
-        assertTrue(groups.findProcedures("not-a-procedure").isEmpty())
+        assertTrue(find("not-a-procedure").isEmpty())
     }
 
     @Test
@@ -78,6 +79,14 @@ class ProcedureCatalogTest {
         assertEquals(listOf(-1), ids("legends"))
     }
 
+    @Test fun partialCategoriesStartAtWordsButNamesAndCodesStillMatchSubstrings() {
+        assertEquals(listOf(1, 2), ids("min"))
+        assertEquals(listOf(3, 4), ids("arr"))
+        assertEquals(listOf(3), ids("riny"))
+        assertEquals(listOf(4), ids("ye3"))
+        assertEquals(listOf(8), ids("airport-diagram"))
+    }
+
     @Test
     fun duplicateEntriesShareOneFileAndDeletedRowsStayVisibleWithoutDownloading() {
         val files = groups.publishedFiles()
@@ -85,7 +94,19 @@ class ProcedureCatalogTest {
         assertEquals(1, files.count { it == "SW2TO.PDF" })
         assertEquals(1, files.count { it == LEGENDS })
         assertFalse("DELETED_JOB.PDF" in files)
-        assertTrue(groups.findProcedures("obstacle").single().charts.single().deleted)
+        assertTrue(find("obstacle").single().charts.single().deleted)
+    }
+
+    @Test fun matchHighlightsReferToThePublishedTextAfterRemovingPunctuationAndSpacing() {
+        fun highlighted(text: String, query: String) =
+            text.procedureMatches(procedureTerms(query)).map { text.substring(it) }
+        assertEquals(listOf("PYE.BRINY2"), highlighted("PYE.BRINY2", "Pye-briny.2"))
+        assertEquals(listOf("GPS", "30L"), highlighted("RNAV (GPS) Y RWY 30L", "gps 30l GPS"))
+        assertEquals(listOf("Approach"), highlighted("Approaches", "approach"))
+        assertEquals(listOf("3", "3"), highlighted("RWY 33", "3"))
+        assertEquals(listOf("RWY 08"), highlighted("ILS RWY 08", "rwy08"))
+        assertTrue(highlighted("RNAV", " . - / ").isEmpty())
+        assertTrue(highlighted("RNAV (GPS)", "ILS").isEmpty())
     }
 
     @Test

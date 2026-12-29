@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -47,11 +48,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
+import com.nadmm.airports.aeronav.DtppViewModel
+import com.nadmm.airports.aeronav.InstrumentProcedures
 import com.nadmm.airports.afd.communications.CommunicationsScreen
 import com.nadmm.airports.afd.ils.IlsDetailsScreen
 import com.nadmm.airports.afd.navaid.NavaidDetailsScreen
 import com.nadmm.airports.afd.navaid.NearbyNavaidsScreen
 import com.nadmm.airports.afd.runway.RunwayDetailsScreen
+import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.notams.NotamActivity
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
@@ -65,7 +69,7 @@ internal fun ActivityBase.AirportPage(
     navigate: () -> Unit, open: (AirportRoute) -> Unit,
 ) {
     val catalog = airport.catalog
-    val search = { open(AirportRoute.SwitchAirport(catalog.site, contacts = null)) }
+    val search = { open(AirportRoute.SwitchAirport(catalog.site, page as? AirportRoute.Switchable)) }
     var localTime by remember { mutableStateOf(prefShowLocalTime) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { localTime = prefShowLocalTime }
     val width = LocalWindowInfo.current.containerDpSize.width
@@ -75,7 +79,8 @@ internal fun ActivityBase.AirportPage(
         is AirportRoute.Communications -> {
             var contacts by rememberSaveable { mutableStateOf(page.contacts) }
             val title = if (width < 112.dp + 170.dp * fontScale) "Comms" else stringResource(R.string.communications)
-            AirportPageLayout(title, navigate, { open(AirportRoute.SwitchAirport(catalog.site, contacts)) }) {
+            val switch = { open(AirportRoute.SwitchAirport(catalog.site, page.copy(contacts = contacts))) }
+            AirportPageLayout(title, navigate, switch) {
                 AirportContent("Communications unavailable.", catalog::communications) { data ->
                     Box(Modifier.fillMaxSize()) {
                         val feedback = rememberFeedback()
@@ -85,6 +90,11 @@ internal fun ActivityBase.AirportPage(
                 }
             }
         }
+        AirportRoute.Procedures -> InstrumentProcedures(
+            model = viewModel { DtppViewModel(application, catalog, airport.current?.overview) },
+            localTime = localTime, back = navigate, airportSearch = search,
+            downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
+        )
         is AirportRoute.Runway -> AirportPageLayout(page.title(), navigate, search) {
             AirportContent(
                 "Landing area details unavailable.", { catalog.runway(page.id, airport.current?.field) },

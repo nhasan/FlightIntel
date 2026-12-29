@@ -93,7 +93,12 @@ internal class ProcedureFiles(private val folder: File) {
 
     fun saved(name: String): String? = path(name, null)
 
-    fun download(name: String): String? = path(name) { temp -> fetchPdf("/d-tpp/${cycle.name}/$name", temp) == null }
+    fun download(name: String, checkActive: () -> Unit = {}): String? = path(name) { temp ->
+        checkActive()
+        val error = fetchPdf("/d-tpp/${cycle.name}/$name", temp) { checkActive() }
+        checkActive()
+        error == null
+    }
 
     private fun path(name: String, fetch: ((File) -> Boolean)?): String? {
         if (!name.isFileName()) return null

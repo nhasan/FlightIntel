@@ -39,7 +39,9 @@ class AirportRouteTest {
     private val home = AirportRoute.Home
     private val search = AirportRoute.Search
     private val area = AirportRoute.Nearby(AirportListOrigin.Fixed(airport.site, "KSYR", 43.11, -76.11, 128.0))
-    private val picker = AirportRoute.SwitchAirport(airport.site, contacts = null)
+    private val picker = AirportRoute.SwitchAirport(airport.site)
+    private val procedures = AirportRoute.Procedures
+    private val procedurePicker = picker.copy(returnTo = procedures)
 
     private fun restore(vararg pages: AirportRoute): NavBackStack<AirportRoute> {
         val stack = NavBackStack<AirportRoute>(airport)
@@ -137,7 +139,7 @@ class AirportRouteTest {
 
     @Test fun repeatedSearchAndNestedSwitchDoNotReplaceTheOuterAirportOrResults() {
         val stack = NavBackStack<AirportRoute>(home, search, airport, area, search, other)
-        val switch = AirportRoute.SwitchAirport(other.site, contacts = null)
+        val switch = AirportRoute.SwitchAirport(other.site)
         assertTrue(stack.openFrom(other, switch))
         val before = stack.airportEntries()
         assertNotEquals(before[1].key, before[4].key)
@@ -175,7 +177,7 @@ class AirportRouteTest {
 
     @Test fun switchingCommunicationsTracksTheSelectedTabAndReplacesItsStoreEvenOnTheSameTab() {
         for (initial in listOf(true, false)) for (selected in listOf(true, false)) {
-            val switch = picker.copy(contacts = selected)
+            val switch = picker.copy(returnTo = AirportRoute.Communications(selected))
             val stack = restore(AirportRoute.Communications(initial), switch)
             val old = stack.airportEntries()[1]
             stack.chooseAirport(switch, other.site)
@@ -184,6 +186,40 @@ class AirportRouteTest {
             assertNotEquals(old.key, entries.last().key)
             assertEquals(entries.first().key, entries.last().visit?.key)
         }
+    }
+
+    @Test fun proceduresSwitchOnlyTheCurrentVisitAndBackReturnsToItsDetailsThenTheOriginalList() {
+        val stack = restore(area, other, procedures, procedurePicker.copy(site = other.site))
+        val before = stack.airportEntries()
+        stack.chooseAirport(stack.last(), airport.site)
+        assertEquals(listOf(airport, area, airport, procedures), stack.toList())
+        val after = stack.airportEntries()
+        assertEquals(before.take(2), after.take(2))
+        assertNotEquals(before[3].key, after.last().key)
+        assertNotEquals(after[0].key, after.last().visit?.key)
+        assertEquals(after[2].key, after.last().visit?.key)
+        stack.popPage()
+        assertEquals(airport, stack.last())
+        stack.popPage()
+        assertEquals(before.take(2), stack.airportEntries())
+    }
+
+    @Test fun restoredProcedurePickerKeepsTheSameEntryOnCancelOrReselect() {
+        val stack = restore(procedures, procedurePicker)
+        val entries = stack.airportEntries().take(2)
+        stack.chooseAirport(procedurePicker, airport.site)
+        assertEquals(entries, stack.airportEntries())
+        assertTrue(stack.openFrom(procedures, procedurePicker))
+        stack.popPage()
+        stack.chooseAirport(procedurePicker, other.site)
+        assertEquals(entries, stack.airportEntries())
+        assertFalse(stack.openFrom(procedures, picker))
+        assertFalse(stack.openFrom(procedures, picker.copy(returnTo = AirportRoute.Communications(true))))
+        assertFalse(stack.openFrom(procedures, procedures))
+        stack.popPage()
+        assertFalse(stack.openFrom(airport, procedurePicker))
+        assertFalse(stack.openFrom(procedures, procedurePicker))
+        assertFalse(mutableListOf<AirportRoute>(home).openFrom(home, procedures))
     }
 
     @Test fun fixedOriginsNeverBecomeDeviceLookupsAndInvalidSelectionsStayPut() {
@@ -201,7 +237,7 @@ class AirportRouteTest {
         assertEquals(other, valid.last())
         assertFalse(valid.openFrom(other, area))
         assertFalse(valid.openFrom(other, picker))
-        assertFalse(valid.openFrom(other, picker.copy(site = other.site, contacts = true)))
+        assertFalse(valid.openFrom(other, picker.copy(site = other.site, returnTo = AirportRoute.Communications(true))))
         assertFalse(valid.openFrom(other, search))
         assertFalse(valid.openFrom(other, home))
     }

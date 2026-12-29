@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd
 
+import com.nadmm.airports.aeronav.ProcedureAvailability
 import com.nadmm.airports.afd.chart.sectionalChart
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.DataUtils
@@ -36,7 +37,7 @@ internal sealed interface AirportDestination {
 }
 
 internal enum class AirportDetailPage : AirportDestination {
-    PROCEDURES, CHARTS, AIRPORTS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, SETTINGS,
+    PROCEDURES, CHARTS, AIRPORTS, NAVAIDS, OBSTACLES, FREQUENCIES, CONTACTS, SETTINGS, DOWNLOADS,
 }
 
 internal data class AirportLink(val title: String, val destination: AirportDestination?, val note: String = "")
@@ -48,12 +49,17 @@ internal val nearbyFacilities = listOf(
 )
 
 /** Keep unavailable publications visible, without a misleading tap target. */
-internal fun AirportListDataModel.chartLinks(hasProcedures: Boolean, sectional: String): List<AirportLink> = buildList {
-    if (hasProcedures) {
-        add(AirportLink("Instrument procedures", AirportDetailPage.PROCEDURES))
-    } else {
-        add(AirportLink("Instrument procedures", null, "None available"))
-    }
+internal fun AirportListDataModel.chartLinks(
+    procedures: ProcedureAvailability?, sectional: String,
+): List<AirportLink> = buildList {
+    val title = "Instrument procedures"
+    add(when (procedures) {
+        null -> AirportLink(title, null, "Checking availability…")
+        ProcedureAvailability.LISTED -> AirportLink(title, AirportDetailPage.PROCEDURES)
+        ProcedureAvailability.NONE -> AirportLink(title, null, "None available")
+        ProcedureAvailability.MISSING -> AirportLink(title, AirportDetailPage.DOWNLOADS, "Database unavailable · Downloads")
+        ProcedureAvailability.UNREADABLE -> AirportLink(title, AirportDetailPage.PROCEDURES, "Catalog unreadable · Retry")
+    })
 
     val charts = AirportDetailPage.CHARTS.takeIf { sectionalChart() != null }
     val note = buildList {

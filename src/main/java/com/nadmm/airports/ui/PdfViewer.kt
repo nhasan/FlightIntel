@@ -63,11 +63,26 @@ internal fun findPdfViewer(launch: (String) -> Boolean): PdfIssue? {
 /** Keep the prompt outside the requesting row, even if it scrolls away while a file is downloading. */
 @Composable
 internal fun rememberPdfViewer(onMissing: (String) -> Boolean = { false }): (String) -> Unit {
+    var requested by rememberSaveable { mutableStateOf<String?>(null) }
+    PdfViewer(requested, onMissing = onMissing, consume = { path ->
+        if (requested != path) false else {
+            requested = null
+            true
+        }
+    })
+    return remember { { path: String -> requested = path } }
+}
+
+/** Check ownership after file IO and immediately before launch. Two rows can share the same PDF. */
+@Composable
+internal fun PdfViewer(
+    requested: String?, requestId: Long? = null, consume: (String) -> Boolean,
+    onMissing: (String) -> Boolean, onOpened: () -> Unit = {},
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var requested by rememberSaveable { mutableStateOf<String?>(null) }
     var problem by rememberSaveable { mutableStateOf<PdfIssue?>(null) }
-    LaunchedEffect(requested) {
+    LaunchedEffect(requested, requestId) {
         val path = requested ?: return@LaunchedEffect
         val issue = withContext(Dispatchers.IO) {
             try {
@@ -77,11 +92,11 @@ internal fun rememberPdfViewer(onMissing: (String) -> Boolean = { false }): (Str
             }
         }
         lifecycle.withResumed {
-            if (requested != path) return@withResumed
-            requested = null
+            if (!consume(path)) return@withResumed
             if (issue == PdfIssue.FILE && onMissing(path)) return@withResumed
             problem = issue ?: try {
                 context.startActivity(SystemUtils.pdfIntent(context, path))
+                onOpened()
                 null
             } catch (_: ActivityNotFoundException) {
                 PdfIssue.VIEWER
@@ -110,5 +125,4 @@ internal fun rememberPdfViewer(onMissing: (String) -> Boolean = { false }): (Str
             },
         )
     }
-    return remember { { path: String -> requested = path } }
 }
