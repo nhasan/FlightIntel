@@ -200,6 +200,38 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   coordinates sent to Open-Meteo, airport coordinates sent to VFRmap and
   the area covered by map requests.
 
+## Checklists
+
+- Keep the list, viewer and editor under `checklists/` in one
+  `ChecklistsActivity` using Navigation 3. Put the drawer on the list
+  only. Edit returns to its caller. Saving a new or imported checklist
+  replaces the editor with its viewer. Preserve the current tab, open
+  sections and scroll positions across editing, rotation and return.
+  Keep each page's toolbar with it and ignore outgoing navigation events.
+- Show Normal progress and the number of Emergency sections separately
+  on the alphabetized list. Keep New, Import from file and Add example
+  accessible on the empty screen. Keep Edit, Duplicate, Share, Save to
+  file and confirmed Delete on each row. Copies start unchecked.
+- Keep the viewer awake. Pin the tabs only when both kinds exist.
+  Show progress for the visible kind. Resume the first unfinished Normal
+  section, highlight the next unchecked item and scroll only when it
+  needs to come into view. Start Emergency sections collapsed and let
+  the user choose each one independently. Stack a long response below
+  its challenge when needed. Keep memory items bold and checked text
+  readable without strikethrough. Offer Undo for section resets.
+  Keep Checklist information and confirmed Reset all in the overflow.
+- Keep the existing offline plain-text format, file pickers, 1 MB import
+  limit and POH or AFM reminder. Validate in the background and let users
+  select a reported line. Reuse the viewer for a read-only preview,
+  alongside the text on wide screens. Save only valid, changed text and
+  confirm before discarding edits. Keep large drafts in private storage
+  outside Android backup. Pass only IDs and a draft key through navigation.
+- Serialize progress updates and edits off the main thread, including
+  writes still pending when a page closes. Keep failed updates available
+  for Retry. Match unchanged items by occurrence within each kind and
+  named section, preserving their IDs and individual checks through edits.
+  Use disposable checklists to test changes and never send a test share.
+
 ## Scratch Pad
 
 - Keep the Material 3 tools in `scratchpad/`. Share the Compose drawer
