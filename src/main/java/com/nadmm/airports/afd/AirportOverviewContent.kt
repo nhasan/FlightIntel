@@ -153,7 +153,9 @@ internal fun AirportHeader(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         QuickActions(tfrs?.count, actions, onCharts)
-        if (tfrs != null && (tfrs.count == null || tfrWarning != null)) {
+        if (tfrs?.missingPosition == true) {
+            AirportFeedWarning("Can’t check nearby TFRs without airport coordinates.", refreshing)
+        } else if (tfrs != null && (tfrs.count == null || tfrWarning != null)) {
             AirportFeedWarning(
                 tfrWarning?.let { "Nearby TFRs · $it" } ?: "Nearby TFRs unavailable", refreshing,
             ) { actions.retry(AirportFeed.TFRS) }
@@ -169,7 +171,7 @@ private fun QuickActions(count: Int?, actions: AirportOverviewActions, onCharts:
     val style = MaterialTheme.typography.labelLarge
     val density = LocalDensity.current
     val required = remember(measurer, style, density, nearby, charts) {
-        listOfNotNull("NOTAMs", nearby, charts).sumOf {
+        listOfNotNull("NOTAMs", charts, nearby).sumOf {
             measurer.measure(it, style).size.width + with(density) { (20.dp + 9.dp * 2).roundToPx() }
         }
     }
@@ -177,8 +179,8 @@ private fun QuickActions(count: Int?, actions: AirportOverviewActions, onCharts:
         val arrows = constraints.maxWidth >= required
         FlowRow {
             Action("NOTAMs", actions.notams, arrow = arrows)
-            if (nearby != null) Action(nearby, actions.tfrs, arrow = arrows)
             Action(charts, onCharts, arrow = arrows)
+            if (nearby != null) Action(nearby, actions.tfrs, arrow = arrows)
         }
     }
 }

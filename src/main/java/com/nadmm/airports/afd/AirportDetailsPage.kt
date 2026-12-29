@@ -40,7 +40,6 @@ import com.nadmm.airports.R
 import com.nadmm.airports.aeronav.PublicationViewModel
 import com.nadmm.airports.aeronav.PublicationViewer
 import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.ui.FavoriteFeedback
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.dial
@@ -127,7 +126,7 @@ private fun ActivityBase.actions(
         map = feedback::openMap,
         notams = { open(AirportRoute.Notams()) },
         keyNotam = { open(AirportRoute.Notams(initialKey = it)) },
-        tfrs = { startActivity(TfrListActivity.nearAirport(this, airport.code, data.location)) },
+        tfrs = { open(AirportRoute.NearbyTfrs()) },
         retry = { model.refresh(savedWeatherOnly(), it) },
         refresh = { model.refresh(savedWeatherOnly()) },
         stationActions = model.stationActions,

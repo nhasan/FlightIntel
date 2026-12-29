@@ -30,9 +30,9 @@ import com.nadmm.airports.datis.DatisState
 import com.nadmm.airports.notams.NotamRepository
 import com.nadmm.airports.notams.NotamResult
 import com.nadmm.airports.tfr.NearbyTfrSummary
+import com.nadmm.airports.tfr.TfrAirport
 import com.nadmm.airports.tfr.TfrFeed
 import com.nadmm.airports.tfr.TfrRepository
-import com.nadmm.airports.tfr.TfrSearch
 import com.nadmm.airports.ui.flightTimeTicks
 import com.nadmm.airports.wx.metar.MetarRepository
 import com.nadmm.airports.wx.metar.StationReport
@@ -63,7 +63,7 @@ internal data class AirportObservations(
     val cacheOnly: Boolean = false,
 )
 
-private class TfrCheck(val search: TfrSearch, val feed: TfrFeed?)
+private class TfrCheck(val airport: TfrAirport?, val feed: TfrFeed?)
 
 /** One visit owns the catalog and in-flight feeds, including the observations shown on runways. */
 internal class AirportDetailsViewModel(application: Application, site: String) : AndroidViewModel(application) {
@@ -83,6 +83,8 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
     private val notices = MutableStateFlow<AirportNotams?>(null)
     private val zone = MutableStateFlow<ZoneId?>(null)
     private val restrictions = MutableStateFlow<TfrCheck?>(null)
+    private var tfrRequest = 0L
+    private var appliedRequest = 0L
     private val loading = mutableSetOf<AirportFeed>()
     private val manual = MutableStateFlow(false)
     val refreshing = manual.asStateFlow()
@@ -93,7 +95,11 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     val tfrs = combine(restrictions, flightTimeTicks) { check, now ->
-        check?.let { it.feed?.nearby(it.search, now) ?: NearbyTfrSummary(count = null) }
+        when {
+            check == null -> null
+            check.airport == null -> NearbyTfrSummary(count = null, missingPosition = true)
+            else -> check.feed?.nearby(check.airport.search, now) ?: NearbyTfrSummary(count = null)
+        }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     /** Android may restore a runway before the airport overview is visible. */
@@ -147,9 +153,9 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
                             datisState.update { it.completed(result) }
                         }
                         AirportFeed.TFRS -> {
-                            val latest = TfrRepository.load(getApplication(), force)
-                                ?: restrictions.value?.feed?.copy(refreshFailed = true)
-                            restrictions.value = TfrCheck(TfrSearch(data.location), latest)
+                            val origin = data.overview.airport.fixedOrigin()
+                            if (origin != null) loadTfrs(TfrAirport(origin), force)
+                            else restrictions.value = TfrCheck(null, null)
                         }
                     }
                 } finally {
@@ -158,6 +164,20 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
                 }
             }
         }
+    }
+
+    /** Use the whole response for the live count, independent of the list's time and filters.
+     * A delayed cache hit must not undo a refresh from the other screen. */
+    suspend fun loadTfrs(airport: TfrAirport, force: Boolean): TfrFeed? {
+        val request = ++tfrRequest
+        val incoming = TfrRepository.load(getApplication(), force)
+        val previous = restrictions.value?.feed
+        if (request < appliedRequest) return previous
+        appliedRequest = request
+        val latest = incoming?.takeIf { previous == null || it.list.fetchTime >= previous.list.fetchTime }
+            ?: previous?.copy(refreshFailed = true)
+        restrictions.value = TfrCheck(airport, latest)
+        return latest
     }
 
     /** A refresh from the full list also updates Key NOTAMs. Always use the complete airport

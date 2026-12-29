@@ -21,6 +21,7 @@ package com.nadmm.airports.notams
 
 import android.content.Context
 import android.text.format.DateUtils
+import com.nadmm.airports.utils.FeedRequests
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.SystemUtils
 import java.io.File
@@ -32,7 +33,6 @@ import java.net.URL
 import java.net.UnknownHostException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -54,41 +54,6 @@ sealed interface NotamResult {
 
     /** None could be had, for the reason in [error] */
     data class Failed(val error: String) : NotamResult
-}
-
-/** Join concurrent reads by location. A manual refresh arriving during a disk read upgrades it
- * to a download. Only the caller doing the blocking IO owns the request, never a waiting screen. */
-internal class NotamRequests {
-    private class Request(var force: Boolean) {
-        val result = CompletableDeferred<NotamResult>()
-    }
-
-    private val pending = mutableMapOf<String, Request>()
-
-    suspend fun load(
-        location: String, force: Boolean, cached: () -> NotamResult.Loaded?, download: () -> NotamResult,
-    ): NotamResult {
-        val request = Request(force)
-        val active = synchronized(pending) {
-            pending.getOrPut(location) { request }.also { if (force) it.force = true }
-        }
-        if (active !== request) return active.result.await()
-        try {
-            val saved = if (force) null else cached()
-            // Commit a cache hit and stop accepting new waiters in the same critical section.
-            val useSaved = saved != null && synchronized(pending) {
-                !request.force && pending.remove(location, request)
-            }
-            val result = if (useSaved) checkNotNull(saved) else download()
-            request.result.complete(result)
-            return result
-        } catch (e: Throwable) {
-            request.result.completeExceptionally(e)
-            throw e
-        } finally {
-            synchronized(pending) { pending.remove(location, request) }
-        }
-    }
 }
 
 /** All disk and network requests run off the main thread, including the first cache lookup. */
@@ -174,7 +139,7 @@ internal class NotamCache {
     }
 
     companion object {
-        private val requests = NotamRequests()
+        private val requests = FeedRequests<NotamResult>()
         private const val MAX_AGE = 15 * DateUtils.MINUTE_IN_MILLIS
         private const val MAX_KEEP = DateUtils.DAY_IN_MILLIS
     }

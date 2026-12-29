@@ -21,6 +21,7 @@ package com.nadmm.airports.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -68,7 +70,7 @@ import com.nadmm.airports.R
 internal fun NoticeToolbar(
     title: String, subtitle: String?, navigate: () -> Unit, drawer: Boolean = false,
     detail: String? = null, age: String? = null, lifted: Boolean = false,
-    switchAirport: (() -> Unit)? = null,
+    switchAirport: (() -> Unit)? = null, searchField: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -77,12 +79,25 @@ internal fun NoticeToolbar(
         BoxWithConstraints(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
+            // A separate search row on a landscape phone would leave little room for the map.
+            val inline = searchField != null && maxWidth >= 600.dp && maxHeight < 540.dp
+            val inlineSearchWidth = if (inline) minOf(maxWidth * 0.4f, 400.dp) else 0.dp
+            val searchMargin = 8.dp
             // Leave space for navigation, the toolbar actions and their margins. Use the full width
             // for the subtitle on narrow screens or with enlarged text.
-            val available = maxWidth - if (switchAirport != null) 184.dp else 160.dp
+            val available = maxWidth - inlineSearchWidth - if (switchAirport != null) 184.dp else 160.dp
             val narrow = available < 166.dp * LocalDensity.current.fontScale
+            // A single-line outlined field needs its text, vertical padding and half a floating
+            // label. At large font scales it can exceed the standard app bar height.
+            val defaultHeight = TopAppBarDefaults.TopAppBarExpandedHeight
+            val type = MaterialTheme.typography
+            val height = if (!inline) defaultHeight else with(LocalDensity.current) {
+                val fieldHeight = type.bodyLarge.lineHeight.toDp() + 32.dp + type.bodySmall.lineHeight.toDp() / 2
+                maxOf(defaultHeight, fieldHeight) + searchMargin * 2
+            }
             Column {
                 TopAppBar(
+                    expandedHeight = height,
                     title = {
                         val style = if (narrow) MaterialTheme.typography.titleMedium else LocalTextStyle.current
                         if (switchAirport == null) {
@@ -118,12 +133,20 @@ internal fun NoticeToolbar(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
-                    actions = actions,
+                    actions = {
+                        if (inline) {
+                            Box(Modifier.width(inlineSearchWidth).padding(vertical = searchMargin)) { searchField() }
+                        }
+                        actions()
+                    },
                 )
                 if (narrow && (!subtitle.isNullOrBlank() || !detail.isNullOrBlank() || age != null)) {
                     ProvideTextStyle(MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant)) {
                         NoticeSubtitle(subtitle, detail, age, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
                     }
+                }
+                if (!inline && searchField != null) {
+                    Box(Modifier.padding(vertical = searchMargin)) { searchField() }
                 }
             }
         }

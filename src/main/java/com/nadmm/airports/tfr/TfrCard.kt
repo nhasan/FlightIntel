@@ -18,6 +18,7 @@
  */
 package com.nadmm.airports.tfr
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -33,16 +34,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeChangeBadge
 import com.nadmm.airports.ui.NoticePreviewIndicator
 import com.nadmm.airports.ui.screenSideInsets
@@ -56,26 +55,27 @@ internal fun TfrPreviewBanner(activity: ActivityBase, at: Long, onNow: (() -> Un
 }
 
 @Composable
-internal fun TfrCacheWarning(activity: ActivityBase, cachedAt: Long) {
+internal fun TfrCacheWarning(activity: ActivityBase, cachedAt: Long, loading: Boolean, retry: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.errorContainer, contentColor = colors.onErrorContainer) {
-        Text(
+        InlineFeedback(
             stringResource(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(activity, cachedAt)),
-            Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets).padding(horizontal = 12.dp, vertical = 8.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
+            Modifier.windowInsetsPadding(screenSideInsets).padding(start = 12.dp, end = 4.dp),
+            color = colors.onErrorContainer, enabled = !loading, onAction = retry,
         )
     }
 }
 
 @Composable
-internal fun TfrCard(activity: ActivityBase, row: TfrRow, now: Long, onClick: () -> Unit) {
+internal fun TfrCard(activity: ActivityBase, row: TfrRow, now: Long, highlighted: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val background = if (highlighted) colors.primary.copy(alpha = 0.09f).compositeOver(colors.surfaceContainer)
+        else colors.surfaceContainer
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer, contentColor = colors.onSurface),
+        colors = CardDefaults.cardColors(containerColor = background, contentColor = colors.onSurface),
+        border = if (highlighted) BorderStroke(1.dp, colors.primary) else null,
     ) {
         TfrSummary(activity, row, now, Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
     }

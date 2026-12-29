@@ -19,11 +19,11 @@
 package com.nadmm.airports.tfr
 
 import android.content.Context
+import com.nadmm.airports.utils.FeedRequests
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.SystemUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.time.Duration.Companion.minutes
@@ -37,27 +37,29 @@ internal data class TfrFeed(val list: TfrList, val refreshFailed: Boolean = fals
 }
 
 /** A missing count means we could not check the airport, even using saved data. */
-internal data class NearbyTfrSummary(val count: Int?, val cachedAt: Long? = null)
+internal data class NearbyTfrSummary(
+    val count: Int?, val cachedAt: Long? = null, val missingPosition: Boolean = false,
+)
 
 /** Both the nationwide list and airport views use the same five-minute feed. */
 internal object TfrRepository {
-    private val lock = Mutex()
     private val cache = TfrCache()
 
     suspend fun load(context: Context, force: Boolean = false): TfrFeed? = withContext(Dispatchers.IO) {
-        val dir = context.getExternalFilesDir("tfr") ?: return@withContext null
-        lock.withLock {
-            cache.load(dir, force) { target ->
+        try {
+            cache.load(SystemUtils.getCacheDir(context, "tfr"), force) { target ->
                 NetworkUtils.doHttpsGet(
                     context, "api.flightintel.com", "/tfrs", "include=schedules", target,
                     receiver = null, result = null, filter = null,
                 )
             }
+        } catch (_: SecurityException) {
+            null
         }
     }
 }
 
-/** Access is serialized by the repository. Never change the saved file's age on failure. */
+/** Join overlapping reads and refreshes. Never change the saved file's age on failure. */
 internal class TfrCache {
     // Share parsed notices across screens, but keep refresh failure and visit state out of the cache.
     private class Snapshot(val file: File, val list: TfrList) {
@@ -68,22 +70,27 @@ internal class TfrCache {
             file == saved && saved.isFile && saved.lastModified() == modified && saved.length() == size
     }
 
-    private var memory: Snapshot? = null
+    private val requests = FeedRequests<TfrFeed?>()
+    @Volatile private var memory: Snapshot? = null
 
     // Retry on the next screen even if a failed manual refresh left a young file.
-    private var retry = false
+    @Volatile private var retry = false
 
-    fun load(dir: File, force: Boolean, download: (File) -> Boolean): TfrFeed? {
+    suspend fun load(dir: File, force: Boolean, download: (File) -> Boolean): TfrFeed? {
         val file = File(dir, "tfr.json")
-        val age = System.currentTimeMillis() - file.lastModified()
-        if (!force && !retry && age in 0 until 5.minutes.inWholeMilliseconds) {
-            saved(file)?.let { return TfrFeed(it) }
+        return requests.load(file.absolutePath, force, cached = {
+            val age = System.currentTimeMillis() - file.lastModified()
+            if (!retry && age in 0 until 5.minutes.inWholeMilliseconds) saved(file)?.let(::TfrFeed) else null
+        }) {
+            val previous = saved(file)
+            val latest = refresh(file, previous?.fetchTime, download)
+            retry = latest == null
+            if (latest == null) previous?.let { TfrFeed(it, refreshFailed = true) }
+            else {
+                memory = Snapshot(file, latest)
+                TfrFeed(latest)
+            }
         }
-        val latest = refresh(file, download)
-        retry = latest == null
-        if (latest == null) return saved(file)?.let { TfrFeed(it, refreshFailed = true) }
-        memory = Snapshot(file, latest)
-        return TfrFeed(latest)
     }
 
     private fun saved(file: File): TfrList? {
@@ -94,11 +101,12 @@ internal class TfrCache {
     }
 
     /** Only replace the cached JSON after parsing the complete download. */
-    private fun refresh(file: File, download: (File) -> Boolean): TfrList? {
+    private fun refresh(file: File, previous: Long?, download: (File) -> Boolean): TfrList? {
         val temporary = File(file.parentFile, "tfr.json.part")
         try {
             if (!download(temporary)) return null
             val list = read(temporary) ?: return null
+            if (previous != null && list.fetchTime < previous) return null
             return list.takeIf { temporary.renameTo(file) }
         } catch (e: CancellationException) {
             throw e

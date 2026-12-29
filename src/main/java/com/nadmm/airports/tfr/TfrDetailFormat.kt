@@ -53,6 +53,50 @@ internal val TfrRow.distance: String?
         }
     }
 
+internal data class TfrDetailScope(val label: String, val hit: TfrHit)
+
+internal data class TfrDetailContext(
+    val distance: String? = null, val scopes: List<TfrDetailScope> = emptyList(),
+)
+
+/** The notice stays open after a footprint expires. Only describe locations that still match.
+ * The point under the user's finger can be a smaller subset of the airport's 50 NM results. */
+internal fun TfrListState.detailContext(tfr: Tfr, airport: String?, pick: TfrPick?): TfrDetailContext {
+    val eligible = rows ?: return TfrDetailContext()
+    val row = eligible.singleOrNull { it.tfr === tfr } ?: return TfrDetailContext()
+    val nearby = row.airportShapes?.let { TfrHit(row, it) }
+    val distance = when {
+        airport == null || nearby == null -> null
+        row.nearby?.distanceNm == 0.0 -> "Over $airport"
+        else -> "${row.distance} of $airport"
+    }
+    val selected = pick?.takeIf { it.current.row.tfr === tfr }?.let {
+        if (it.validAt(eligible, now)) it.current else it.save().resolve(eligible, now)?.current
+    }?.takeIf { it.isPartial }
+    val scopes = buildList {
+        val same = selected != null && nearby?.shapes?.toSet() == selected.shapes.toSet()
+        if (airport != null && nearby?.isPartial == true && !same && nearby.timingAt(now) != tfr.timingAt(now)) {
+            add(TfrDetailScope("Near $airport", nearby))
+        }
+        if (selected != null) {
+            val label = if (same && airport != null) "At selected point near $airport" else "At selected point"
+            add(TfrDetailScope(label, selected))
+        }
+    }
+    return TfrDetailContext(distance, scopes)
+}
+
+/** Different boundaries can round to the same countdown. Use the actual transition for a
+ * narrower area, including the time zone abbreviation in effect on that date. */
+internal fun TfrTiming.distinctBoundary(whole: TfrTiming, zone: ZoneId): String? {
+    fun time(at: Long) = previewFormat.format(Instant.ofEpochMilli(at).atZone(zone))
+    return when {
+        status == TfrStatus.ACTIVE && end != Long.MAX_VALUE && end != whole.end -> "Ends ${time(end)}"
+        status == TfrStatus.UPCOMING && start != Long.MIN_VALUE && start != whole.start -> "Starts ${time(start)}"
+        else -> null
+    }
+}
+
 internal fun Tfr.countdown(now: Long): String? = timingAt(now).countdown(now)
 
 internal fun TfrTiming.countdown(now: Long): String? = when (status) {

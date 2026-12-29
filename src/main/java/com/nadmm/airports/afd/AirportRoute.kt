@@ -50,6 +50,11 @@ internal sealed interface AirportRoute : NavKey {
     ) : Switchable
     @Serializable data object NavaidNotams : Page
     @Serializable data class NotamMap(val key: String) : Page
+    /** Switching airports keeps the view and exact preview, never a selection or camera. */
+    @Serializable data class NearbyTfrs(
+        val map: Boolean = false, val previewMillis: Long? = null, val presetHours: Int? = null,
+    ) : Switchable
+    @Serializable data class TfrDetails(val id: String) : Page
     @Serializable data class Runway(val id: String) : Page
     @Serializable data class Ils(val end: String, val system: String) : Page
     @Serializable data object NearbyNavaids : Page
@@ -100,13 +105,16 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
         AirportRoute.NavaidNotams -> from is AirportRoute.Navaid && from.station.type.isNotBlank()
         is AirportRoute.NotamMap -> (from is AirportRoute.Notams || from == AirportRoute.NavaidNotams) &&
             next.key.isNotBlank()
+        is AirportRoute.NearbyTfrs -> from is AirportRoute.Details && next == AirportRoute.NearbyTfrs()
+        is AirportRoute.TfrDetails -> from is AirportRoute.NearbyTfrs && next.id.isNotBlank()
         is AirportRoute.SwitchAirport -> from is AirportRoute.Page && next.site.isNotBlank() &&
             when (from) {
                 is AirportRoute.Communications -> next.returnTo is AirportRoute.Communications
                 is AirportRoute.Charts -> next.returnTo is AirportRoute.Charts
                 is AirportRoute.Obstacles -> next.returnTo is AirportRoute.Obstacles
                 is AirportRoute.Notams -> next.returnTo is AirportRoute.Notams && next.returnTo.initialKey == null
-                AirportRoute.NavaidNotams, is AirportRoute.NotamMap -> false
+                is AirportRoute.NearbyTfrs -> next.returnTo is AirportRoute.NearbyTfrs
+                AirportRoute.NavaidNotams, is AirportRoute.NotamMap, is AirportRoute.TfrDetails -> false
                 AirportRoute.Procedures -> next.returnTo == AirportRoute.Procedures
                 else -> next.returnTo == null
             } &&

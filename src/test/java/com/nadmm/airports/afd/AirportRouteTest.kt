@@ -23,6 +23,9 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import com.nadmm.airports.afd.chart.ChartLayer
 import com.nadmm.airports.dof.ObstacleOrder
+import com.nadmm.airports.tfr.nearbyTfrSwitch
+import com.nadmm.airports.ui.FlightPreview
+import java.time.Instant
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +55,69 @@ class AirportRouteTest {
         return Json.decodeFromString(serializer, Json.encodeToString(serializer, stack)).also {
             assertEquals(stack.toList(), it.toList())
         }
+    }
+
+    @Test fun nearbyTfrDetailsRestoreByIdAndFollowTheActualAirportPath() {
+        val list = AirportRoute.NearbyTfrs()
+        val detail = AirportRoute.TfrDetails("6/1234")
+        val stack = restore(area, other, list, detail)
+        assertEquals("""{"id":"6/1234"}""", Json.encodeToString(detail))
+        val entries = stack.airportEntries()
+        assertEquals(entries[2].visit, entries[3].visit)
+        assertEquals(entries[3].visit, entries[4].visit)
+        assertFalse(stack.openFrom(detail, picker.copy(site = other.site)))
+        assertFalse(stack.openFrom(list, detail))
+        assertFalse(stack.openFrom(detail, detail))
+        stack.popPage()
+        assertEquals(list, stack.last())
+        assertFalse(stack.openFrom(list, detail.copy(id = " ")))
+        assertFalse(stack.openFrom(list, list))
+        stack.popPage()
+        assertEquals(other, stack.last())
+        assertFalse(stack.openFrom(other, detail))
+        assertFalse(stack.openFrom(other, list.copy(map = true)))
+        stack.popPage()
+        assertEquals(area, stack.last())
+    }
+
+    @Test fun switchingFromNearbyTfrsPreservesOnlyTheViewAndExactInstantInTheCurrentVisit() {
+        val list = AirportRoute.NearbyTfrs()
+        val instant = Instant.parse("2026-12-29T21:10:00Z")
+        for (map in listOf(false, true)) {
+            for (preview in listOf(null, FlightPreview(instant), FlightPreview.after(6, instant))) {
+                val switch = nearbyTfrSwitch(other.site, map, preview)
+                val stack = restore(area, other, list, switch)
+                val before = stack.airportEntries()
+                val next = AirportRoute.NearbyTfrs(map, preview?.instant?.toEpochMilli(), preview?.presetHours)
+                stack.chooseAirport(switch, airport.site)
+                assertEquals(listOf(airport, area, airport, next), stack.toList())
+                val after = stack.airportEntries()
+                assertEquals(before.take(2), after.take(2))
+                assertNotEquals(after[0].visit, after[3].visit)
+                assertNotEquals(before[3].key, after[3].key)
+                stack.popPage()
+                assertEquals(airport, stack.last())
+                stack.popPage()
+                assertEquals(area, stack.last())
+            }
+        }
+    }
+
+    @Test fun sameAirportCancellationAndOutgoingEventsLeaveNearbyTfrsAlone() {
+        val list = AirportRoute.NearbyTfrs()
+        val switch = nearbyTfrSwitch(airport.site, true, null)
+        val stack = restore(list, switch)
+        val original = stack.airportEntries().take(2)
+        stack.chooseAirport(switch, airport.site)
+        assertEquals(original, stack.airportEntries())
+        assertTrue(stack.openFrom(list, switch))
+        stack.popPage()
+        stack.chooseAirport(switch, other.site)
+        assertEquals(original, stack.airportEntries())
+        assertFalse(stack.openFrom(list, picker))
+        assertFalse(stack.openFrom(list, picker.copy(returnTo = AirportRoute.Notams())))
+        assertFalse(stack.openFrom(list, switch.copy(site = other.site)))
+        assertFalse(stack.openFrom(list, AirportRoute.NotamMap("6/1234")))
     }
 
     @Test fun restoredLandingSystemGoesBackToItsRunwayThenAirport() {

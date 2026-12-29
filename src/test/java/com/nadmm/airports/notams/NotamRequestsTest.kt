@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.notams
 
+import com.nadmm.airports.utils.FeedRequests
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -35,7 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotamRequestsTest {
-    private val requests = NotamRequests()
+    private val requests = FeedRequests<NotamResult>()
     private val cache = NotamResult.Loaded(emptyList(), Instant.EPOCH)
     private val fresh = NotamResult.Loaded(emptyList(), Instant.EPOCH.plusSeconds(50))
 

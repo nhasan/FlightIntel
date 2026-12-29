@@ -46,6 +46,7 @@ import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.notams.rememberNotamSession
+import com.nadmm.airports.tfr.rememberTfrModel
 import com.nadmm.airports.ui.navigation.DrawerContent
 import com.nadmm.airports.ui.navigation.DrawerDestination
 
@@ -60,6 +61,12 @@ internal fun ActivityBase.AirportHost() {
     // Keep one saved visit above both destinations, including when Android restores a map first.
     val notices = entries.notamEntry()?.let { entry ->
         key(entry.list.key) { rememberNotamSession(entry, stores) }
+    }
+    val tfrs = entries.lastOrNull { it.route is AirportRoute.NearbyTfrs }?.let { entry ->
+        key(entry.key) {
+            val owner = rememberViewModelStoreOwner(entry.key, stores, savedStateRegistryOwner = null)
+            rememberTfrModel(owner, entry.route as AirportRoute.NearbyTfrs)
+        }
     }
     NavDisplay(
         backStack = entries,
@@ -101,7 +108,9 @@ internal fun ActivityBase.AirportHost() {
                             val airport = visitModel(entry, stores)
                             AirportSearchScreen(viewModel(), ::back, ::choose) { CurrentAirport(airport, page) }
                         }
-                        is AirportRoute.Page -> AirportPage(visitModel(entry, stores), page, notices, ::back, ::open)
+                        is AirportRoute.Page -> AirportPage(
+                            visitModel(entry, stores), page, notices, tfrs, ::back, ::open,
+                        )
                     }
                 }
             }

@@ -91,17 +91,32 @@ internal fun Tfr.fingerprint(): String {
     return MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).toHexString()
 }
 
+/** A switch can open directly in a future preview. Wait until the live overview is shown
+ * to record its first visit. Re-evaluate expired areas at that instant without another fetch. */
+internal class TfrLiveVisit(
+    private val feed: TfrFeed, private val visit: NotamVisit, private val airport: TfrSearch?,
+) {
+    fun record(live: Long): ArrayList<String>? {
+        if (!feed.refreshFailed) visit.record(feed.versions(airport, live))
+        return visit.baselineEntries()
+    }
+}
+
+private fun TfrFeed.versions(airport: TfrSearch?, live: Long): Map<String, String> {
+    val notices = if (airport != null) airport.nearby(list.entries, live).map { it.tfr }
+    else list.entries.filter { it.statusAt(live) != TfrStatus.EXPIRED }
+    return notices.associate { requireNotNull(it.notamId) to it.publishedVersion }
+}
+
 /** Airport Info only counts notices. Only opening or refreshing the list records a visit. */
 internal fun TfrFeed.resultsFor(
     visit: NotamVisit,
     airport: TfrSearch?,
     device: TfrSearch?,
     live: Long = System.currentTimeMillis(),
+    recordVisit: Boolean = true,
 ): TfrResults {
     // Use the live scope before search, filters or preview. Never mark other airports' TFRs as seen.
-    val notices = if (airport != null) airport.nearby(list.entries, live).map { it.tfr }
-    else list.entries.filter { it.statusAt(live) != TfrStatus.EXPIRED }
-    val current = notices.associate { requireNotNull(it.notamId) to it.publishedVersion }
-    val changes = visit.compare(current, successful = !refreshFailed)
+    val changes = visit.compare(versions(airport, live), successful = recordVisit && !refreshFailed)
     return TfrResults(list.entries, airport, device, changes)
 }

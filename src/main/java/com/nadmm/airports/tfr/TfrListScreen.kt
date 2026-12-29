@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -90,6 +89,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Both entry points share the filters, search results and map for the selected time. */
 @Composable
@@ -98,8 +98,12 @@ internal fun TfrListScreen(
     model: TfrListViewModel,
     state: TfrListState,
     localTime: Boolean,
+    origin: TfrAirport?,
+    initialMap: Boolean,
     interactive: Boolean,
     navigate: () -> Unit,
+    refresh: () -> Unit,
+    switchAirport: ((Boolean, FlightPreview?) -> Unit)?,
     open: (Tfr) -> Unit,
 ) {
     // Null closes search. An empty query leaves the field open with all results visible.
@@ -109,7 +113,7 @@ internal fun TfrListScreen(
         query = text
     }
     val term = query.orEmpty().trim()
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState(initialPage = if (initialMap) 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
     val scroll = rememberLazyListState()
     val focus = LocalFocusManager.current
@@ -127,14 +131,14 @@ internal fun TfrListScreen(
     }
     (val now, val rows, val preview) = state
     // A preview can outlast every notice. Always leave a way back to Now.
-    val showControls = !rows.isNullOrEmpty() || preview != null
-    val airport = model.airport
+    val airport = origin?.code
     val filterState = remember(airport) {
         if (airport == null) TfrFilterState(activity.applicationContext.flightPreferences)
         else null
     }
     // The next visit has a new baseline, so change filters only live for this visit.
     var changes by rememberSaveable { mutableStateOf(emptySet<NotamChange>()) }
+    val showControls = state.loading || !rows.isNullOrEmpty() || preview != null || changes.isNotEmpty()
     val searched = remember(rows, appliedTerm) { rows.orEmpty().matchingText(appliedTerm) }
     val filters = remember(searched, now, filterState?.selected, changes) {
         TfrFilters(searched, now, filterState?.selected.orEmpty(), changes)
@@ -143,6 +147,18 @@ internal fun TfrListScreen(
     // Only resolve mapped areas when the map needs them. The subtitle and renderer share one set.
     val mapped by remember(visible, now) { lazy { visible.mappedAt(now) } }
     val onMap = pager.currentPage == 1
+    var highlighted by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(interactive, onMap, rows != null) {
+        highlighted = null
+        if (interactive && rows != null) {
+            val returned = model.takeHighlight()
+            if (!onMap && returned != null) {
+                highlighted = returned
+                delay(2.seconds)
+                highlighted = null
+            }
+        }
+    }
     fun dismissOrNavigate() {
         if (query != null) search(null) else navigate()
     }
@@ -177,7 +193,6 @@ internal fun TfrListScreen(
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(emptyMessage)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.failed) TextButton(onClick = model::refresh, enabled = !state.loading) { Text("Retry") }
                 if (!rows.isNullOrEmpty()) {
                     if (appliedTerm.isNotEmpty()) TextButton(onClick = { search(null) }) { Text("Clear search") }
                     if (filters.filterCount > 0) TextButton(onClick = ::clearFilters) { Text("Clear filters") }
@@ -193,14 +208,15 @@ internal fun TfrListScreen(
                 subtitle = state.subtitle(airport != null, visible.size, if (onMap) mapped.size else null),
                 lifted = !onMap && scroll.canScrollBackward,
                 navigate = if (airport == null) navigate else ::dismissOrNavigate,
-                search = ::search, refresh = model::refresh, now = { selectTime(null) },
+                search = ::search, refresh = refresh, now = { selectTime(null) },
+                switchAirport = switchAirport?.let { switch -> { switch(onMap, model.browse.preview.value) } },
             )
 
             TfrPages(pager, scroll, showControls, controls = {
                 val zone = if (localTime) ZoneId.systemDefault() else null
                 FlightTimeChips(preview, zone, layout = { chips ->
                     TfrFilterBar(
-                        filters, nationwide = filterState != null, hasChanges = state.hasChanges,
+                        filters, nationwide = filterState != null,
                         choose = { field, value ->
                             filterState?.choose(field, value)
                             resetResults()
@@ -219,7 +235,7 @@ internal fun TfrListScreen(
                         Modifier.fillMaxSize(), contentAlignment = Alignment.Center,
                     ) {
                         if (state.loading) CircularProgressIndicator()
-                        else TfrMessage("No saved TFRs are available.", "Try again", model::refresh)
+                        else TfrMessage("No saved TFRs are available.", "Try again", refresh)
                     }
                     page == 1 -> Box(
                         Modifier.fillMaxSize().padding(top = inset), contentAlignment = Alignment.Center,
@@ -231,12 +247,12 @@ internal fun TfrListScreen(
                             mapped.isEmpty() -> TfrMessage("No TFRs with mapped areas", "View list") {
                                 scope.launch { pager.animateScrollToPage(0) }
                             }
-                            else -> TfrMap(activity, mapped, airport, model.location, model.mapState, now)
+                            else -> TfrMap(activity, mapped, origin, model.mapState, now)
                         }
                         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                     }
                     else -> NoticeRefreshBox(
-                        scroll, state.loading, model::refresh,
+                        scroll, state.loading, refresh,
                         Modifier.windowInsetsPadding(screenInsets), indicator,
                     ) {
                         LazyColumn(
@@ -249,7 +265,7 @@ internal fun TfrListScreen(
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { emptyContent() }
                             }
                             items(visible, key = { requireNotNull(it.tfr.notamId) }) { row ->
-                                TfrCard(activity, row, now) { open(row.tfr) }
+                                TfrCard(activity, row, now, highlighted == row.tfr.notamId) { open(row.tfr) }
                             }
                         }
                     }
@@ -260,7 +276,7 @@ internal fun TfrListScreen(
     val pick = model.mapState.pick
     if (interactive && onMap && pick != null && rows != null) {
         if (pick.validAt(mapped, now)) {
-            TfrMapSheet(activity, pick, state, dismiss = { model.mapState.pick = null }, open)
+            TfrMapSheet(activity, pick, state, refresh, dismiss = { model.mapState.pick = null }, open)
         } else {
             // A refresh can replace every row object while keeping the selected restriction.
             LaunchedEffect(pick, mapped, now) {
@@ -274,24 +290,21 @@ internal fun TfrListScreen(
 private fun TfrListHeader(
     activity: ActivityBase, state: TfrListState, airport: String?, query: String?,
     subtitle: String, lifted: Boolean, navigate: () -> Unit,
-    search: (String?) -> Unit, refresh: () -> Unit, now: () -> Unit,
+    search: (String?) -> Unit, refresh: () -> Unit, now: () -> Unit, switchAirport: (() -> Unit)?,
 ) {
     val requester = rememberNoticeSearchFocus(query != null)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // On a landscape phone a separate search row would leave little room for the map.
         val compact = maxWidth >= 600.dp && maxHeight < 540.dp
-        val searchWidth = minOf(maxWidth * 0.4f, 400.dp)
-        val field = @Composable {
-            if (query != null) NoticeSearchField("Search TFRs", query, requester, search) { search(null) }
-        }
         Column {
             NoticeToolbar(
                 title = airport?.let { "TFRs near $it" } ?: "TFRs",
                 subtitle = subtitle,
                 age = state.age(if (state.preview == null) state.now else liveTimeMillis()),
-                lifted = lifted, drawer = airport == null, navigate = navigate,
+                lifted = lifted, drawer = airport == null, navigate = navigate, switchAirport = switchAirport,
+                searchField = query?.let { text ->
+                    @Composable { NoticeSearchField("Search TFRs", text, requester, search) { search(null) } }
+                },
             ) {
-                if (compact && query != null) Box(Modifier.width(searchWidth)) { field() }
                 NoticeActions(
                     searchOpen = query != null,
                     toggleSearch = { search(if (query == null) "" else null) },
@@ -299,15 +312,14 @@ private fun TfrListHeader(
                     refresh = refresh,
                 )
             }
-            if (!compact) field()
             if (compact && state.preview != null && state.cachedAt != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { TfrPreviewBanner(activity, state.now, now) }
-                    Box(Modifier.weight(1f)) { TfrCacheWarning(activity, state.cachedAt) }
+                    Box(Modifier.weight(1f)) { TfrCacheWarning(activity, state.cachedAt, state.loading, refresh) }
                 }
             } else {
                 if (state.preview != null) TfrPreviewBanner(activity, state.now, now)
-                state.cachedAt?.let { TfrCacheWarning(activity, it) }
+                state.cachedAt?.let { TfrCacheWarning(activity, it, state.loading, refresh) }
             }
         }
     }

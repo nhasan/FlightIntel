@@ -13,7 +13,15 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 
 class TfrRepositoryTest {
@@ -33,7 +41,11 @@ class TfrRepositoryTest {
     """.trimIndent()
 
     private fun load(force: Boolean = false, download: (File) -> Boolean) =
-        cache.load(folder.root, force, download)
+        runBlocking { cache.load(folder.root, force, download) }
+
+    private fun restart() = runBlocking {
+        TfrCache().load(folder.root, false) { throw AssertionError("Unexpected download") }
+    }
 
     @Test fun sharesFreshFeedAndReplacesExpiredFeed() {
         val first = checkNotNull(load { it.writeText(feed); true })
@@ -48,6 +60,57 @@ class TfrRepositoryTest {
         assertNotSame(first.list, latest.list)
         assertEquals("6/5678", latest.list.entries.single().notamId)
         assertFalse(latest.refreshFailed)
+    }
+
+    @Test fun headerListAndRefreshShareOneDownloadAndOneParsedFeed() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val finish = CountDownLatch(1)
+        val header = async(Dispatchers.IO) {
+            cache.load(folder.root, false) {
+                started.complete(Unit)
+                assertTrue(finish.await(5, TimeUnit.SECONDS))
+                it.writeText(notice)
+                true
+            }
+        }
+        withTimeout(5_000) { started.await() }
+        val list = async(start = CoroutineStart.UNDISPATCHED) {
+            cache.load(folder.root, false) { error("Duplicate list download") }
+        }
+        val refresh = async(start = CoroutineStart.UNDISPATCHED) {
+            cache.load(folder.root, true) { error("Duplicate refresh") }
+        }
+        finish.countDown()
+        val loaded = checkNotNull(header.await())
+        assertSame(loaded, list.await())
+        assertSame(loaded, refresh.await())
+        assertSame(loaded.list, cache.load(folder.root, false) { error("Unexpected retry") }?.list)
+    }
+
+    @Test fun olderResponseNeverRollsBackDataOrChangesItsAge() {
+        val first = checkNotNull(load { it.writeText(feed); true })
+        val modified = saved.lastModified()
+        val older = checkNotNull(load(true) {
+            it.writeText(notice.replace("2026-12-18", "2026-12-17"))
+            true
+        })
+        assertTrue(older.refreshFailed)
+        assertSame(first.list, older.list)
+        assertEquals(modified, saved.lastModified())
+        assertEquals(feed, saved.readText())
+        val next = checkNotNull(load { it.writeText(notice); true })
+        assertFalse(next.refreshFailed)
+        assertEquals(notice, saved.readText())
+    }
+
+    @Test fun keepReadableRowsOnFailureButAllowAnEqualTimeCorrectionOrANewerSavedFeed() {
+        val data = TfrListData(updatedAt = updatedAt)
+        fun feed(time: Long, failed: Boolean) = TfrFeed(TfrList().apply { fetchTime = time }, failed)
+        assertTrue(data.keepCurrent(feed(updatedAt - 1, false)))
+        assertTrue(data.keepCurrent(feed(updatedAt, true)))
+        assertFalse(data.keepCurrent(feed(updatedAt, false)))
+        assertFalse(data.keepCurrent(feed(updatedAt + 1, true)))
+        assertFalse(TfrListData().keepCurrent(feed(updatedAt, true)))
     }
 
     @Test fun preparesTheOriginalAndDecodedTextOncePerSavedFeed() {
@@ -68,7 +131,7 @@ class TfrRepositoryTest {
         assertSame(entry, cached.list.entries.single())
         assertSame(index, cached.list.entries.single().searchText)
         assertEquals(notice, saved.readText())
-        val restarted = checkNotNull(TfrCache().load(folder.root, false) { throw AssertionError("Unexpected download") })
+        val restarted = checkNotNull(restart())
         val restored = restarted.list.entries.single()
         assertNotSame(entry, restored)
         assertEquals(entry.decodedText, restored.decodedText)
@@ -83,7 +146,7 @@ class TfrRepositoryTest {
         val encoded = Json.encodeToString(route)
         assertEquals("""{"id":"6/1234"}""", encoded)
         val restored = Json.decodeFromString<TfrRoute.Details>(encoded)
-        val cache = TfrCache().load(folder.root, false) { throw AssertionError("Unexpected download") }
+        val cache = restart()
         val copy = checkNotNull(TfrResults(checkNotNull(cache).list.entries).notice(restored.id))
         val details = TfrDetailContent(copy).text
         assertEquals(entry.text, details.original)

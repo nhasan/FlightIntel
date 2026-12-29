@@ -69,6 +69,7 @@ import com.nadmm.airports.tfr.TfrList.TfrAreaPart
 import com.nadmm.airports.tfr.TfrList.TfrVertex
 import com.nadmm.airports.tfr.TfrList.TfrVertexType
 import com.nadmm.airports.utils.TimeUtils
+import java.time.ZoneId
 
 @Composable
 internal fun TfrDetailScreen(
@@ -76,7 +77,7 @@ internal fun TfrDetailScreen(
     content: TfrDetailContent,
     now: Long,
     scroll: LazyListState,
-    hit: TfrHit?,
+    context: TfrDetailContext,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onMap: (TfrArea) -> Unit,
@@ -96,7 +97,7 @@ internal fun TfrDetailScreen(
         val wide = metadata.isNotEmpty() && maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         val separateInfo = !wide && metadata.isNotEmpty()
         val summary = @Composable {
-            Summary(activity, content, now, hit, jump = scroll::requestScrollToItem, original = {
+            Summary(activity, content, now, context, jump = scroll::requestScrollToItem, original = {
                 originalOpen = true
                 scroll.requestScrollToItem(content.originalIndex(separateInfo))
             })
@@ -183,16 +184,16 @@ private fun DecodedNotice(paragraphs: List<TfrParagraph>) {
 
 @Composable
 private fun Summary(
-    activity: ActivityBase, content: TfrDetailContent, now: Long, hit: TfrHit?,
+    activity: ActivityBase, content: TfrDetailContent, now: Long, context: TfrDetailContext,
     jump: (Int) -> Unit, original: () -> Unit,
 ) {
     (val tfr, val schedules) = content
-    val scoped = hit?.takeIf { it.isPartial }
+    val whole = schedules.timingAt(now)
     val colors = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (scoped != null) Label("Entire TFR")
-            TfrHeader(tfr, schedules.timingAt(now), now)
+            if (context.scopes.isNotEmpty()) Label("Entire TFR")
+            TfrHeader(tfr, whole, now, distance = context.distance)
             Divider()
             Field("Effective", tfr.formatTimeRange(activity))
             val extra = remember(tfr, schedules) {
@@ -206,16 +207,19 @@ private fun Summary(
             if (tfr.minAltitudeFeet != Int.MAX_VALUE || tfr.maxAltitudeFeet != Int.MAX_VALUE) {
                 Field("Altitude", tfr.formatAltitudeRange())
             }
-            if (scoped != null) {
+            for ([title, scoped] in context.scopes) {
                 Divider()
                 val timing = scoped.timingAt(now)
+                val zone = if (activity.prefShowLocalTime) ZoneId.systemDefault() else ZoneId.of("UTC")
+                val boundary = timing.distinctBoundary(whole, zone)
                 val areas = scoped.shapes.linkedAreas()
                 val label = areas.joinToString(", ") { it.label }
-                Label(if (label.isBlank()) "At selected point" else "At selected point · $label")
+                Label(if (label.isBlank()) title else "$title · $label")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                     itemVerticalAlignment = Alignment.CenterVertically) {
                     StatusBadge(timing.status, compact = true)
-                    CountdownBadge(timing, now, compact = true)
+                    if (boundary != null) Text(boundary, style = MaterialTheme.typography.bodyMedium)
+                    else CountdownBadge(timing, now, compact = true)
                     areas.singleOrNull()?.let { area ->
                         TextButton(onClick = { jump(content.firstArea + tfr.areas.indexOf(area)) }) {
                             Text("View ${area.label}")
