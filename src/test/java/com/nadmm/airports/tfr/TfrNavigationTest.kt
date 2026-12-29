@@ -23,6 +23,7 @@ import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.navigation.DrawerDestination
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,18 +33,56 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TfrNavigationTest {
-    @Test fun restoredStackAllowsOneDetailAtATimeAndNeverPopsTheOverview() {
-        val stack = NavBackStack<TfrRoute>(TfrRoute.Overview)
-        stack.openNotice(null)
-        stack.openNotice(" ")
-        stack.openNotice("6/1001")
-        stack.openNotice("6/1002")
+    private val overview = TfrRoute.Overview
+    private val details = TfrRoute.Details("6/1001")
+
+    private fun restore(vararg pages: TfrRoute): NavBackStack<TfrRoute> {
+        val stack = NavBackStack<TfrRoute>(overview)
+        for (page in pages) assertTrue(stack.openFrom(stack.last(), page))
         val serializer = NavBackStackSerializer<TfrRoute>()
-        val restored = Json.decodeFromString(serializer, Json.encodeToString(serializer, stack))
-        assertEquals(listOf(TfrRoute.Overview, TfrRoute.Details("6/1001")), restored.toList())
-        restored.closeNotice()
-        restored.closeNotice()
-        assertEquals(TfrRoute.Overview, restored.single())
+        return Json.decodeFromString(serializer, Json.encodeToString(serializer, stack)).also {
+            assertEquals(stack.toList(), it.toList())
+        }
+    }
+
+    @Test fun restoredStackAllowsOneDetailAtATimeAndNeverPopsTheOverview() {
+        val stack = restore(details)
+        assertFalse(stack.openFrom(overview, TfrRoute.Details("6/1002")))
+        assertFalse(stack.openFrom(details, TfrRoute.Details("6/1002")))
+        stack.popPage()
+        stack.popPage()
+        assertFalse(stack.openFrom(overview, TfrRoute.Details(" ")))
+        assertFalse(stack.openFrom(overview, overview))
+        assertEquals(overview, stack.single())
+    }
+
+    @Test fun sharedPagesAreTemporaryAndOnlyOpenFromTheNationwideOverview() {
+        val pages = DrawerDestination.entries.mapNotNull(tfrDrawer::route)
+        assertEquals(listOf(TfrRoute.Settings, TfrRoute.Downloads, TfrRoute.About), pages)
+        for (page in pages) {
+            val stack = restore(page)
+            assertFalse(stack.openFrom(overview, page))
+            assertFalse(stack.openFrom(page, page))
+            assertFalse(stack.openFrom(page, details))
+            assertFalse(restore(details).openFrom(details, page))
+            stack.popPage()
+            assertEquals(overview, stack.single())
+            assertTrue(stack.openFrom(overview, details))
+        }
+    }
+
+    @Test fun homeAirportPickerRestoresAboveSettingsWithoutOpeningANotice() {
+        val picker = TfrRoute.ChooseHomeAirport
+        val settings = TfrRoute.Settings
+        val stack = restore(settings, picker)
+        assertFalse(stack.openFrom(settings, picker))
+        assertFalse(stack.openFrom(picker, details))
+        stack.popPage()
+        assertEquals(settings, stack.last())
+        stack.popPage()
+        assertFalse(stack.openFrom(overview, picker))
+        assertFalse(stack.openFrom(settings, picker))
+        assertEquals(overview, stack.single())
     }
 
     @Test fun lookupRemainsIndependentOfFilteredRowsAndRejectsAWithdrawnOrAmbiguousId() {

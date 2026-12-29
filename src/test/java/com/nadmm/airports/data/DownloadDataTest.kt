@@ -19,6 +19,11 @@
 
 package com.nadmm.airports.data
 
+import com.nadmm.airports.afd.AirportRoute
+import com.nadmm.airports.checklists.ChecklistRoute
+import com.nadmm.airports.tfr.TfrRoute
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.wx.WeatherRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,6 +57,27 @@ class DownloadDataTest {
         assertEquals(DownloadExit.RECOVERY, DownloadState(installed = files.drop(1)).exit())
         assertEquals(DownloadExit.BACK, DownloadState(installed = files.take(4)).exit())
         assertEquals(DownloadExit.BACK, DownloadState(installed = emptyList()).exit(requiresData = false))
+    }
+
+    @Test fun onlyCatalogDependentHostsRequireSetupAfterDeletion() {
+        fun DownloadState.exit(route: AppDestination.Downloads) =
+            DownloadDisplay(this, inventory(start), offline = true, setup = false).exit(route.requiresData)
+        val deleted = DownloadState(installed = emptyList())
+        val unreadable = DownloadState(problem = DownloadProblem.CATALOG)
+        for (route in listOf<AppDestination.Downloads>(AirportRoute.Downloads(), WeatherRoute.Downloads)) {
+            assertEquals(DownloadExit.RECOVERY, deleted.exit(route))
+            assertEquals(DownloadExit.RECOVERY, unreadable.exit(route))
+        }
+        for (route in listOf<AppDestination.Downloads>(TfrRoute.Downloads, ChecklistRoute.Downloads)) {
+            assertNull(route.target)
+            assertNull(route.airport)
+            assertEquals(DownloadExit.BACK, deleted.exit(route))
+            assertEquals(DownloadExit.BACK, unreadable.exit(route))
+            assertEquals(DownloadExit.WAIT, deleted.copy(work = DownloadWork.DELETING).exit(route))
+            val active = DownloadState(work = DownloadWork.TRANSFERRING, installed = files.take(2))
+            assertEquals(DownloadExit.CONFIRM_STOP, active.exit(route))
+            assertEquals(DownloadExit.WAIT, active.copy(stopping = true).exit(route))
+        }
     }
 
     @Test fun requestedEditionPrioritizesTodayAndNeverOffersAPreloadAsARepair() {

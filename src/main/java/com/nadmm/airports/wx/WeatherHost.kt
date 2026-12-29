@@ -46,7 +46,7 @@ internal fun ActivityBase.WeatherHost(session: WeatherSession) {
         NavBackStack<WeatherRoute>(WeatherRoute.Home)
     }
     val stores = rememberViewModelStoreProvider()
-    val settings = rememberSettingsModel(stores, stack.lastOrNull { it == WeatherRoute.Settings }?.toString())
+    val settings = rememberSettingsModel(stores, stack)
     // Charts belong to the details visit, even when the picker replaces the station.
     val charts = if (stack.any { it is WeatherRoute.Station }) rememberWeatherCharts() else null
     AppNavDisplay(stack, stores, stack::popPage) { page ->
