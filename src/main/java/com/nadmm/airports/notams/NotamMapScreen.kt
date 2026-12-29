@@ -78,9 +78,7 @@ internal fun ActivityBase.NotamMapScreen(
     Column(Modifier.fillMaxSize()) {
         NoticeToolbar(
             title = item?.let { "NOTAM ${it.number}" } ?: "NOTAM map",
-            subtitle = item?.otherLocation ?: target?.let {
-                listOf(it.location, it.label).filter(String::isNotBlank).joinToString(NotamDisplay.SEPARATOR)
-            },
+            subtitle = item?.otherLocation ?: target?.mapLabel, detail = target?.navaidType,
             navigate = onBack,
         ) {
             if (item != null) TextButton(onClick = showNotice) { Text("View notice") }

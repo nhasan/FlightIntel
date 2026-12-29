@@ -21,10 +21,23 @@ package com.nadmm.airports.afd
 
 import com.nadmm.airports.notams.NotamDisplay
 import com.nadmm.airports.notams.NotamItem
+import com.nadmm.airports.notams.NotamPosition
 import com.nadmm.airports.notams.NotamResult
 import com.nadmm.airports.notams.NotamTarget
 import java.time.Instant
 import java.time.ZoneId
+
+/** Display the same code as Details. The service, histories and map references use the FAA code. */
+internal fun AirportListDataModel.notamTarget(zone: ZoneId?): NotamTarget? {
+    if (faa.isBlank()) return null
+    val position = if (latitude != null && longitude != null &&
+        latitude in -90.0..90.0 && longitude in -180.0..180.0
+    ) NotamPosition(latitude, longitude) else null
+    return NotamTarget(faa, name, zone = zone, airport = position, displayCode = code)
+}
+
+internal fun AirportDestination.Navaid.notamTarget(): NotamTarget? =
+    if (ident.isBlank() || type.isBlank()) null else NotamTarget(ident, name, type)
 
 internal data class KeyNotam(val text: String, val timing: String, val key: String? = null)
 
@@ -41,16 +54,18 @@ internal class AirportNotams private constructor(
     private val failed: Boolean,
 ) {
     companion object {
-        fun from(result: NotamResult, location: String, previous: AirportNotams?): AirportNotams =
-            when (result) {
+        fun from(result: NotamResult, location: String, previous: AirportNotams?): AirportNotams {
+            return when (result) {
                 is NotamResult.Loaded -> {
+                    if (previous?.fetchedAt != null && previous.fetchedAt > result.fetchedAt) return previous
                     // Reopening the same cached file after a failed pull is not a successful refresh.
                     val cached = previous?.takeIf { it.fetchedAt == result.fetchedAt }
-                    val items = cached?.items ?: NotamTarget(location, null).items(result.notams)
+                    val items = cached?.items ?: result.items(NotamTarget(location, null))
                     AirportNotams(items, result.fetchedAt, result.error != null || cached?.failed == true)
                 }
                 is NotamResult.Failed -> AirportNotams(previous?.items.orEmpty(), previous?.fetchedAt, true)
             }
+        }
 
         private val whitespace = Regex("\\s+")
     }

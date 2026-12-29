@@ -61,15 +61,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:label="@string/notams"
-            android:name=".notams.NotamActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
             android:label="@string/charts_download"
             android:name=".aeronav.ChartsDownloadActivity"
             android:windowSoftInputMode="adjustResize"

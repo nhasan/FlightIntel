@@ -44,6 +44,12 @@ internal sealed interface AirportRoute : NavKey {
     @Serializable data class Obstacles(
         val list: Boolean = false, val order: ObstacleOrder = ObstacleOrder.TALLEST, val zoom: Double? = null,
     ) : Switchable
+    /** A key notice jumps once. Switching carries only the instant and its selected preset. */
+    @Serializable data class Notams(
+        val initialKey: String? = null, val previewMillis: Long? = null, val presetHours: Int? = null,
+    ) : Switchable
+    @Serializable data object NavaidNotams : Page
+    @Serializable data class NotamMap(val key: String) : Page
     @Serializable data class Runway(val id: String) : Page
     @Serializable data class Ils(val end: String, val system: String) : Page
     @Serializable data object NearbyNavaids : Page
@@ -57,6 +63,15 @@ internal data class AirportVisit(val position: Int, val site: String) {
 
 internal data class AirportEntry(val position: Int, val route: AirportRoute, val visit: AirportVisit?) {
     val key = if (route is AirportRoute.Details) checkNotNull(visit).key else "${visit?.key ?: "airports"}/$position/$route"
+}
+
+/** The list owns its map. A navaid's identity comes from the exact preceding Details entry. */
+internal data class NotamEntry(val list: AirportEntry, val station: AirportDestination.Navaid?)
+
+internal fun List<AirportEntry>.notamEntry(): NotamEntry? {
+    val list = lastOrNull { it.route is AirportRoute.Notams || it.route == AirportRoute.NavaidNotams } ?: return null
+    val station = (getOrNull(list.position - 1)?.route as? AirportRoute.Navaid)?.station
+    return NotamEntry(list, station)
 }
 
 /** Resolve ownership before a transition, while the outgoing entry still has its parent. */
@@ -79,11 +94,19 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
         is AirportRoute.Details -> next.site.isNotBlank() &&
             (from == AirportRoute.Home || from == AirportRoute.Search ||
                 from is AirportRoute.Nearby && from.origin != null && from.origin.siteNumber != next.site)
+        is AirportRoute.Notams -> (from is AirportRoute.Details || from is AirportRoute.Ils) &&
+            (next.initialKey == null || from is AirportRoute.Details && next.initialKey.isNotBlank()) &&
+            next.previewMillis == null && next.presetHours == null
+        AirportRoute.NavaidNotams -> from is AirportRoute.Navaid && from.station.type.isNotBlank()
+        is AirportRoute.NotamMap -> (from is AirportRoute.Notams || from == AirportRoute.NavaidNotams) &&
+            next.key.isNotBlank()
         is AirportRoute.SwitchAirport -> from is AirportRoute.Page && next.site.isNotBlank() &&
             when (from) {
                 is AirportRoute.Communications -> next.returnTo is AirportRoute.Communications
                 is AirportRoute.Charts -> next.returnTo is AirportRoute.Charts
                 is AirportRoute.Obstacles -> next.returnTo is AirportRoute.Obstacles
+                is AirportRoute.Notams -> next.returnTo is AirportRoute.Notams && next.returnTo.initialKey == null
+                AirportRoute.NavaidNotams, is AirportRoute.NotamMap -> false
                 AirportRoute.Procedures -> next.returnTo == AirportRoute.Procedures
                 else -> next.returnTo == null
             } &&

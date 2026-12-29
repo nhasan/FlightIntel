@@ -55,6 +55,8 @@ internal class AirportCatalog(private val manager: DatabaseManager, val site: St
 
     fun identity() = database().withAirport(site) { AirportRowReader(it).read() }
 
+    fun notamTarget() = database().withAirport(site) { AirportRowReader(it).read().notamTarget(it.airportZone()) }
+
     fun overview() = database().withAirport(site) { it.airportSummary() }
 
     fun details(options: AirportDetailsOptions): AirportDetailsData? {

@@ -28,6 +28,7 @@ import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.datis.DatisRepository
 import com.nadmm.airports.datis.DatisState
 import com.nadmm.airports.notams.NotamRepository
+import com.nadmm.airports.notams.NotamResult
 import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.tfr.TfrFeed
 import com.nadmm.airports.tfr.TfrRepository
@@ -74,7 +75,7 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
     val stationActions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
     val airportActions = FavoriteActions(db, viewModelScope, FavoriteKind.AIRPORT, allowUndo = false)
 
-    private val repository = NotamRepository(application)
+    private val notamRepository = NotamRepository(application)
     private val observations = MutableStateFlow(AirportObservations())
     val weather = observations.asStateFlow()
     private val datisState = MutableStateFlow(DatisState())
@@ -134,7 +135,10 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
                 try {
                     when (feed) {
                         AirportFeed.WEATHER -> loadWeather(data.weather, force, cacheOnly)
-                        AirportFeed.NOTAMS -> loadNotams(data.overview.airport.faa, force)
+                        AirportFeed.NOTAMS -> {
+                            val faa = data.overview.airport.faa
+                            if (faa.isNotBlank()) loadNotams(faa, force)
+                        }
                         AirportFeed.DATIS -> {
                             val code = data.overview.datis ?: return@launch
                             if (!datis.value.needsLoad(force)) return@launch
@@ -156,10 +160,16 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
         }
     }
 
-    private suspend fun loadNotams(faa: String, force: Boolean) {
-        if (faa.isBlank()) return
-        val result = repository.load(faa, force)
-        notices.value = withContext(Dispatchers.Default) { AirportNotams.from(result, faa, notices.value) }
+    /** A refresh from the full list also updates Key NOTAMs. Always use the complete airport
+     * response here, including when the selected navaid shares the airport's identifier. */
+    suspend fun loadNotams(location: String, force: Boolean): NotamResult {
+        val result = notamRepository.load(location, force)
+        if (location == current?.overview?.airport?.faa) {
+            withContext(Dispatchers.Default) {
+                notices.update { AirportNotams.from(result, location, it) }
+            }
+        }
+        return result
     }
 
     private suspend fun loadWeather(weather: AirportWeather, force: Boolean, cacheOnly: Boolean) {

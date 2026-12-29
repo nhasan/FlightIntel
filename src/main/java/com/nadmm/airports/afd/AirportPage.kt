@@ -58,7 +58,8 @@ import com.nadmm.airports.afd.navaid.NearbyNavaidsScreen
 import com.nadmm.airports.afd.runway.RunwayDetailsScreen
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.dof.AirportObstaclesPage
-import com.nadmm.airports.notams.NotamActivity
+import com.nadmm.airports.notams.NotamPage
+import com.nadmm.airports.notams.NotamSession
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.dial
@@ -67,7 +68,7 @@ import com.nadmm.airports.ui.screenInsets
 
 @Composable
 internal fun ActivityBase.AirportPage(
-    airport: AirportDetailsViewModel, page: AirportRoute.Page,
+    airport: AirportDetailsViewModel, page: AirportRoute.Page, notices: NotamSession?,
     navigate: () -> Unit, open: (AirportRoute) -> Unit,
 ) {
     val catalog = airport.catalog
@@ -117,6 +118,9 @@ internal fun ActivityBase.AirportPage(
                 }
             }
         }
+        is AirportRoute.Notams, AirportRoute.NavaidNotams, is AirportRoute.NotamMap -> NotamPage(
+            checkNotNull(notices), airport, page, localTime, navigate, open,
+        )
         is AirportRoute.Runway -> AirportPageLayout(page.title(), navigate, search) {
             AirportContent(
                 "Landing area details unavailable.", { catalog.runway(page.id, airport.current?.field) },
@@ -136,7 +140,7 @@ internal fun ActivityBase.AirportPage(
             AirportPageLayout(title, navigate, search) {
                 AirportContent(
                     "Landing system details unavailable.", { catalog.ils(page, airport.current?.overview) },
-                ) { data -> IlsDetailsScreen(data, localTime) { openAirportNotams(catalog.site) } }
+                ) { data -> IlsDetailsScreen(data, localTime) { open(AirportRoute.Notams()) } }
             }
         }
         AirportRoute.NearbyNavaids -> {
@@ -157,10 +161,7 @@ internal fun ActivityBase.AirportPage(
                     station.rowId, station.ident, station.type, station.name,
                 )
             }) { data ->
-                NavaidDetailsScreen(data, localTime) {
-                    val navaid = data.navaid
-                    startActivity(NotamActivity.navaid(this, navaid.ident, navaid.type, navaid.name))
-                }
+                NavaidDetailsScreen(data, localTime) { open(AirportRoute.NavaidNotams) }
             }
         }
     }

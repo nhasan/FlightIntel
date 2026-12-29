@@ -28,6 +28,16 @@ import org.junit.Test
 class NotamTargetTest {
     private val kennedy = NotamTarget("JFK", "Kennedy", "VOR/DME")
 
+    @Test fun emptyMessagesDistinguishNoEquipmentNoticesFromNoMatchesAndSavedData() {
+        val airport = NotamTarget("JFK", "John F Kennedy Intl", displayCode = "KJFK")
+        assertEquals("No current NOTAMs for KJFK", airport.emptyMessage(true, false, false, false, false))
+        assertEquals("No NOTAMs for this VOR/DME", kennedy.emptyMessage(true, false, false, false, false))
+        assertEquals("No matching NOTAMs in the saved data", kennedy.emptyMessage(true, true, false, false, false))
+        assertEquals("No NOTAMs in this preview", kennedy.emptyMessage(true, false, false, false, true))
+        assertEquals("No NOTAMs match your search", kennedy.emptyMessage(false, false, true, false, false))
+        assertEquals("No NOTAMs match the filters", kennedy.emptyMessage(false, false, false, true, false))
+    }
+
     private fun notice(body: String, code: String? = null, ident: String = "JFK") = Notam().apply {
         location = ident
         text = body
@@ -50,7 +60,8 @@ class NotamTargetTest {
         assertEquals(listOf("12/457"), vor.map { it.number })
         assertEquals(NotamSubject.NAVAIDS, vor.single().subject)
         assertEquals(notices.map { NotamItem.from(it, "JFK") }, notices.mapNotNull(airport::item))
-        assertEquals("Kennedy VOR/DME", kennedy.label)
+        assertEquals("JFK · Kennedy", kennedy.mapLabel)
+        assertEquals("VOR/DME", kennedy.navaidType)
     }
 
     @Test

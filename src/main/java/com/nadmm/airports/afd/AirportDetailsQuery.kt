@@ -111,11 +111,7 @@ internal fun SQLiteDatabase.airportDetails(row: Cursor, radius: Int, home: Strin
     val airport = overview.airport
     (val siteNumber, val faa) = airport
     val remarks = airportRemarkGroups(airportRemarks(siteNumber), towerRemarks(siteNumber, faa))
-    val zone = try {
-        ZoneId.of(row.text(Airports.TIMEZONE_ID))
-    } catch (_: DateTimeException) {
-        null
-    }
+    val zone = row.airportZone()
     return AirportDetailsData(
         field, zone,
         weather = AirportWeather(NearbyWxCursor(this, location, radius).weatherStations(includeAlternate = true)),
@@ -193,6 +189,12 @@ private fun SQLiteDatabase.homeAirport(code: String, airport: AirportListDataMod
         Location.distanceBetween(homeLat, homeLon, airport.latitude, airport.longitude, result)
         homeRoute(code, result[0], result[1], result[2], GeoUtils.getMagneticDeclination(origin), declination)
     }
+}
+
+internal fun Cursor.airportZone(): ZoneId? = try {
+    ZoneId.of(text(Airports.TIMEZONE_ID))
+} catch (_: DateTimeException) {
+    null
 }
 
 private fun Cursor.text(name: String) = getString(getColumnIndexOrThrow(name)).orEmpty().trim()

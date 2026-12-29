@@ -45,6 +45,44 @@ class AirportNotamsTest {
     private fun feed(vararg notices: Notam) =
         AirportNotams.from(NotamResult.Loaded(notices.toList(), now), "TTN", null)
 
+    @Test fun airportTitleUsesIcaoButTheLookupAndVisitUseFaaAndThePublishedLocation() {
+        val field = AirportListDataModel(
+            "12345.*A", "KTTN", "TTN", "Trenton Mercer", "Trenton", "NJ", "PU", "Y", "O",
+            213f, "", "", "", latitude = 40.27, longitude = -74.81,
+        )
+        val target = requireNotNull(field.notamTarget(local))
+        assertEquals("KTTN", target.displayCode)
+        assertEquals("KTTN · Trenton Mercer", target.mapLabel)
+        assertEquals("TTN", target.location)
+        assertEquals("TTN", target.seenKey)
+        assertEquals(local, target.displayZone(true))
+        assertNull(target.displayZone(false))
+        assertEquals(40.27, requireNotNull(target.airport).latitude, 0.001)
+        assertEquals("TTN", field.copy(icao = " ").notamTarget(null)?.displayCode)
+        assertNull(field.copy(latitude = null).notamTarget(null)?.airport)
+        assertNull(field.copy(longitude = 181.0).notamTarget(local)?.airport)
+        assertNull(field.copy(faa = "").notamTarget(local))
+    }
+
+    @Test fun incompleteNavaidKeysNeverBecomeAirportRequests() {
+        val station = AirportDestination.Navaid(14L, "JFK", "VOR/DME", "Kennedy")
+        val target = requireNotNull(station.notamTarget())
+        assertEquals("JFK/NAVAIDS/VOR/DME", target.seenKey)
+        assertEquals(station.ident, target.displayCode)
+        assertEquals(station.name, target.name)
+        assertNull(station.copy(type = "  ").notamTarget())
+        assertNull(station.copy(ident = "").notamTarget())
+    }
+
+    @Test fun aLatePreviewCannotOverwriteNewerFullListData() {
+        val old = NotamResult.Loaded(listOf(notice("RWY 06/24 CLSD")), now)
+        val new = NotamResult.Loaded(listOf(notice("RWY 16/34 CLSD")), now.plusSeconds(30))
+        val refreshed = AirportNotams.from(new, "TTN", AirportNotams.from(old, "TTN", null))
+        val late = AirportNotams.from(old.copy(error = "Offline"), "TTN", refreshed)
+        assertEquals("RUNWAY 16/34 CLOSED", late.preview(now, null).rows.single().text)
+        assertFalse(late.preview(now, null).failed)
+    }
+
     @Test fun airportJumpUsesTheFullFeedsUniquePublishedIdentifier() {
         val runway = notice().apply { classification = "DOM"; notamID = "12/123" }
         val unrelated = notice("TWY A CLSD").apply { classification = "DOM"; notamID = "12/123" }

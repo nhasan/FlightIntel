@@ -143,7 +143,7 @@ private fun NavaidSummary(data: NavaidDetails, wide: Boolean, warning: String, n
                 RunwayFact("From $code", station.location)
                 RunwayFact("Radial to $code", station.radialLabel)
                 if (warning.isNotEmpty()) Text("$code · $warning", color = colors.error, style = style.labelLarge)
-                TextButton(onClick = notams, modifier = Modifier.fillMaxWidth()) {
+                if (station.type.isNotBlank()) TextButton(onClick = notams, modifier = Modifier.fillMaxWidth()) {
                     Text("View NOTAMs")
                     Chevron()
                 }
