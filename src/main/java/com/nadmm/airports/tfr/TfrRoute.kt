@@ -19,6 +19,8 @@
 package com.nadmm.airports.tfr
 
 import androidx.navigation3.runtime.NavKey
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.AppDrawerNavigation
 import kotlinx.serialization.Serializable
 
 /** The feed owns the notice and its geometry, even for a large, multi-part restriction. */
@@ -26,12 +28,27 @@ import kotlinx.serialization.Serializable
 internal sealed interface TfrRoute : NavKey {
     @Serializable data object Overview : TfrRoute
     @Serializable data class Details(val id: String) : TfrRoute
+    @Serializable data object Settings : TfrRoute, AppDestination.Settings
+    @Serializable data object ChooseHomeAirport : TfrRoute, AppDestination.ChooseHomeAirport
+    @Serializable data object Downloads : TfrRoute, AppDestination.Downloads {
+        override val requiresData get() = false
+    }
+    @Serializable data object About : TfrRoute, AppDestination.About
 }
 
-internal fun MutableList<TfrRoute>.openNotice(id: String?) {
-    if (lastOrNull() == TfrRoute.Overview && !id.isNullOrBlank()) add(TfrRoute.Details(id))
+internal val tfrDrawer = AppDrawerNavigation<TfrRoute>(TfrRoute.Settings, TfrRoute.Downloads, TfrRoute.About)
+
+internal fun MutableList<TfrRoute>.openFrom(from: TfrRoute, next: TfrRoute): Boolean {
+    if (lastOrNull() != from) return false
+    val allowed = when (next) {
+        TfrRoute.Overview -> false
+        is TfrRoute.Details -> from == TfrRoute.Overview && next.id.isNotBlank()
+        TfrRoute.Settings, TfrRoute.Downloads, TfrRoute.About -> from == TfrRoute.Overview
+        TfrRoute.ChooseHomeAirport -> from == TfrRoute.Settings
+    }
+    return allowed && add(next)
 }
 
-internal fun MutableList<TfrRoute>.closeNotice() {
-    if (size > 1 && last() is TfrRoute.Details) removeAt(lastIndex)
+internal fun MutableList<TfrRoute>.popPage() {
+    if (size > 1) removeAt(lastIndex)
 }

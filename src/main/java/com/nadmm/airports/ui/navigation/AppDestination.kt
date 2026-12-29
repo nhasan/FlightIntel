@@ -30,6 +30,8 @@ internal sealed interface AppDestination {
     interface ChooseHomeAirport : AppDestination
     interface About : AppDestination
     interface Downloads : AppDestination {
+        /** Does the page below Downloads need an active catalog before it can resume? */
+        val requiresData: Boolean
         val target: DatabaseType? get() = null
         val airport: String? get() = null
     }

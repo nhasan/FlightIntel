@@ -20,22 +20,12 @@ package com.nadmm.airports.tfr
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.ui.FlightIntelTheme
 
 class TfrListActivity : ActivityBase() {
-    private var localTime by mutableStateOf(false)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { FlightIntelTheme { TfrHost(rememberTfrModel(this), localTime) } }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        localTime = prefShowLocalTime
+        setContent { FlightIntelTheme { TfrHost(rememberTfrModel(this)) } }
     }
 }

@@ -179,8 +179,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and About open temporarily and return to the same screen. Preserve
   the Clocks exit confirmation for Back and switches between main screens.
 - Open Settings, its home airport picker, Downloads and About inside the
-  existing Airports or Weather Navigation 3 stack. Share their drawer
-  handling and screen content in `ui/navigation/`. Keep typed keys in
+  existing Navigation 3 stack in Airports, Weather, nationwide TFRs and
+  Checklists. Reuse `AppNavDisplay`, `appEntry`, `AppDrawerContent` and
+  `AppDestinationContent` in `ui/navigation/`. Keep typed keys in
   each host and scope the picker edit to its parent Settings entry.
   Capture each entry's models through its exit animation. Only the current
   resumed entry can navigate. Keep the standalone activities for other
@@ -235,6 +236,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   alongside the text on wide screens. Save only valid, changed text and
   confirm before discarding edits. Keep large drafts in private storage
   outside Android backup. Pass only IDs and a draft key through navigation.
+- Register the document launchers with the activity. Keep a pending import's
+  draft key until the resumed list opens its editor. Defer list events
+  while the drawer is open. Keep file pickers and sharing off other pages.
+  Preserve checklist data and progress across visits to Downloads.
 - Serialize progress updates and edits off the main thread, including
   writes still pending when a page closes. Keep failed updates available
   for Retry. Match unchanged items by occurrence within each kind and
@@ -399,6 +404,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   off to required setup before showing a page that needs the missing data.
   Both Airports and Weather must wait for the local inventory before
   returning. A pending manifest check alone must not block Back.
+  Declare whether each Downloads caller needs an active catalog. Allow
+  Back to nationwide TFRs and Checklists after deletion or a catalog
+  error. Their feed cache and user database are independent of the
+  downloaded catalogs. Keep first-run setup and transfer guards unchanged.
 - Stage downloads beside the final file, verify the transfer, SQLite
   integrity and expected tables, then register the edition. Never count
   preloaded data as active until its start. Reopen completed databases
@@ -1616,6 +1625,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   including on restoration. Keep navigation independent of list order,
   filters and time. Never put notices, geometry or search indexes into
   intents or saved state. Guard against repeated taps and cancelled Back.
+- Reread the time preference when the TFR entry resumes. Keep the same
+  preview instant, loaded feed, original change comparison and location
+  through Settings, Downloads and About. Use the current GPS preference
+  on the next location request. Close the drawer before clearing a search.
 - Preserve the selected tab, search, filters, list position, map camera,
   overlap page, preview, detail expansions and the original change
   comparison when restoring a visit. Reopen a map selection only when

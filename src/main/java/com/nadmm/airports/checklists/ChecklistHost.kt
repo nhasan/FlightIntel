@@ -19,25 +19,15 @@
 
 package com.nadmm.airports.checklists
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSerializable
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
-import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.checklists.editor.ChecklistEditorScreen
 import com.nadmm.airports.checklists.editor.ChecklistEditorViewModel
@@ -46,8 +36,13 @@ import com.nadmm.airports.checklists.list.ChecklistListViewModel
 import com.nadmm.airports.checklists.viewer.ChecklistScreen
 import com.nadmm.airports.checklists.viewer.ChecklistViewModel
 import com.nadmm.airports.ui.KeepScreenOn
-import com.nadmm.airports.ui.navigation.DrawerContent
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.AppDestinationContent
+import com.nadmm.airports.ui.navigation.AppDrawerContent
+import com.nadmm.airports.ui.navigation.AppNavDisplay
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.appEntry
+import com.nadmm.airports.ui.navigation.rememberSettingsModel
 
 @Composable
 internal fun ActivityBase.ChecklistHost(
@@ -58,55 +53,51 @@ internal fun ActivityBase.ChecklistHost(
     val stack = rememberSerializable(serializer = NavBackStackSerializer<ChecklistRoute>()) {
         NavBackStack<ChecklistRoute>(ChecklistRoute.List)
     }
-    KeepScreenOn(stack.last() is ChecklistRoute.Viewer)
-    NavDisplay(
-        backStack = stack,
-        modifier = Modifier.fillMaxSize(),
-        onBack = stack::popPage,
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
-        ),
-        transitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        popTransitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        entryProvider = { route ->
-            NavEntry(route) { page ->
-                val lifecycle = LocalLifecycleOwner.current.lifecycle
-                fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
-                fun open(next: ChecklistRoute) {
-                    if (active()) stack.openFrom(page, next)
+    val stores = rememberViewModelStoreProvider()
+    val settings = rememberSettingsModel(stores, stack)
+    if (stack.last() is ChecklistRoute.Viewer) KeepScreenOn(true)
+    AppNavDisplay(stack, stores, stack::popPage) { page ->
+        appEntry(page) {
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
+            fun open(next: ChecklistRoute) {
+                if (active()) stack.openFrom(page, next)
+            }
+            fun back() {
+                if (active()) stack.popPage()
+            }
+            when (page) {
+                ChecklistRoute.List -> AppDrawerContent(
+                    DrawerDestination.CHECKLISTS, checklistDrawer, ::active, ::open,
+                ) { drawer ->
+                    ChecklistListScreen(
+                        model = list,
+                        onOpenDrawer = drawer,
+                        onOpen = { open(ChecklistRoute.Viewer(it)) },
+                        onNew = { open(ChecklistRoute.Editor()) },
+                        onEdit = { open(ChecklistRoute.Editor(id = it)) },
+                        onEditImported = { draft ->
+                            active() && stack.openFrom(page, ChecklistRoute.Editor(draft = draft, imported = true))
+                        },
+                        onImport = { if (active()) onImport() },
+                        onSaveToFile = { if (active()) onSaveToFile(it) },
+                        onShare = { if (active()) startActivity(it) },
+                    )
                 }
-                fun back() {
-                    if (active()) stack.popPage()
-                }
-                Surface(Modifier.fillMaxSize()) {
-                    when (page) {
-                        ChecklistRoute.List -> DrawerContent(DrawerDestination.CHECKLISTS) { drawer ->
-                            ChecklistListScreen(
-                                model = list,
-                                onOpenDrawer = drawer,
-                                onOpen = { open(ChecklistRoute.Viewer(it)) },
-                                onNew = { open(ChecklistRoute.Editor()) },
-                                onEdit = { open(ChecklistRoute.Editor(id = it)) },
-                                onEditImported = { open(ChecklistRoute.Editor(draft = it, imported = true)) },
-                                onImport = onImport,
-                                onSaveToFile = onSaveToFile,
-                                onShare = { startActivity(it) },
-                            )
-                        }
-                        is ChecklistRoute.Viewer -> ChecklistScreen(
-                            model = viewModel { ChecklistViewModel(page.id, list.repository) },
-                            onBack = ::back,
-                            onEdit = { open(ChecklistRoute.Editor(id = page.id)) },
-                        )
-                        is ChecklistRoute.Editor -> ChecklistEditorScreen(
-                            model = viewModel { ChecklistEditorViewModel(page, list.repository, createSavedStateHandle()) },
-                            onSaved = { id -> if (active()) stack.saved(page, id) },
-                            onLeave = ::back,
-                        )
-                    }
+                is ChecklistRoute.Viewer -> ChecklistScreen(
+                    model = viewModel { ChecklistViewModel(page.id, list.repository) },
+                    onBack = ::back,
+                    onEdit = { open(ChecklistRoute.Editor(id = page.id)) },
+                )
+                is ChecklistRoute.Editor -> ChecklistEditorScreen(
+                    model = viewModel { ChecklistEditorViewModel(page, list.repository, createSavedStateHandle()) },
+                    onSaved = { id -> if (active()) stack.saved(page, id) },
+                    onLeave = ::back,
+                )
+                is AppDestination -> AppDestinationContent(page, settings, ::active, stack::popPage) {
+                    open(ChecklistRoute.ChooseHomeAirport)
                 }
             }
-        },
-    )
+        }
+    }
 }

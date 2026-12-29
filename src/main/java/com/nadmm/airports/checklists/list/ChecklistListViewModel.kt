@@ -43,7 +43,6 @@ import kotlinx.coroutines.withContext
 /** What the list screen does that it can't do itself, or says to the pilot. */
 internal sealed interface ChecklistListEvent {
     data class Open(val id: Long) : ChecklistListEvent
-    data class EditImported(val draft: String) : ChecklistListEvent
     data class Share(val intent: Intent) : ChecklistListEvent
     data class Message(val text: String) : ChecklistListEvent
 }
@@ -64,6 +63,14 @@ internal class ChecklistListViewModel(application: Application, private val save
 
     private val _events = Channel<ChecklistListEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
+
+    // An import can finish while the drawer or Settings covers the list. Keep only its draft key
+    // until the list actually opens the editor, including across task restoration.
+    val pendingImport = saved.getStateFlow<String?>(PENDING_IMPORT, null)
+
+    fun openedImport(key: String) {
+        if (pendingImport.value == key) saved[PENDING_IMPORT] = null
+    }
 
     // The checklist whose text is being saved to a file the pilot picks,
     // kept while the picker shows, which can outlast this process
@@ -105,7 +112,7 @@ internal class ChecklistListViewModel(application: Application, private val save
                 .onSuccess { text ->
                     val key = UUID.randomUUID().toString()
                     repository.drafts.write(key, text).await()
-                    _events.send(ChecklistListEvent.EditImported(key))
+                    saved[PENDING_IMPORT] = key
                 }
                 .onFailure { failure ->
                     val message = when (failure) {
@@ -187,6 +194,7 @@ internal class ChecklistListViewModel(application: Application, private val save
     }
 
     companion object {
+        private const val PENDING_IMPORT = "pending_import"
         private const val SAVING_ID = "saving_id"
         const val EXAMPLE_ASSET = "checklists/example_c172s.checklist.txt"
     }

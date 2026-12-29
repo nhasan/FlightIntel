@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.ViewModelStoreProvider
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.NavKey
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.settings.HomeAirportPicker
 import com.nadmm.airports.settings.SettingsScreen
@@ -42,6 +43,11 @@ internal fun ActivityBase.rememberLocalTimePreference(): Boolean {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { localTime = prefShowLocalTime }
     return localTime
 }
+
+/** Ordinary entries use the route's content key. Airports also distinguishes visits to the same site. */
+@Composable
+internal fun ActivityBase.rememberSettingsModel(stores: ViewModelStoreProvider, stack: List<NavKey>) =
+    rememberSettingsModel(stores, stack.lastOrNull { it is AppDestination.Settings }?.toString())
 
 /** The Settings entry owns the edit, even when Android restores the picker first. */
 @Composable

@@ -79,11 +79,12 @@ import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.filterBarOffset
-import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
 import com.nadmm.airports.ui.revealFraction
+import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.screenSideInsets
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -162,7 +163,7 @@ internal fun TfrListScreen(
     fun dismissOrNavigate() {
         if (query != null) search(null) else navigate()
     }
-    BackHandler(enabled = interactive && query != null, onBack = ::dismissOrNavigate)
+    BackHandler(enabled = interactive && query != null && !LocalDrawerOpen.current, onBack = ::dismissOrNavigate)
 
     fun selectTime(selection: FlightPreview?) {
         model.selectTime(selection)

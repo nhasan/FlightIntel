@@ -78,9 +78,12 @@ import com.nadmm.airports.R
 import com.nadmm.airports.checklists.ChecklistSummary
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.tryLaunch
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +94,7 @@ internal fun ChecklistListScreen(
     onNew: () -> Unit,
     onImport: () -> Unit,
     onEdit: (Long) -> Unit,
-    onEditImported: (String) -> Unit,
+    onEditImported: (String) -> Boolean,
     onSaveToFile: (ChecklistSummary) -> Unit,
     onShare: (Intent) -> Unit,
 ) {
@@ -104,16 +107,22 @@ internal fun ChecklistListScreen(
     val owner = LocalLifecycleOwner.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
 
-    LaunchedEffect(model, owner) {
-        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            model.events.collect { event ->
-                when (event) {
-                    is ChecklistListEvent.Open -> onOpen(event.id)
-                    is ChecklistListEvent.EditImported -> onEditImported(event.draft)
-                    is ChecklistListEvent.Share -> if (!tryLaunch { onShare(event.intent) }) {
-                        feedback.show("No app can share this file")
+    if (!LocalDrawerOpen.current) {
+        LaunchedEffect(model, owner) {
+            owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                launch {
+                    model.pendingImport.filterNotNull().collect { draft ->
+                        if (onEditImported(draft)) model.openedImport(draft)
                     }
-                    is ChecklistListEvent.Message -> feedback.show(event.text)
+                }
+                model.events.collect { event ->
+                    when (event) {
+                        is ChecklistListEvent.Open -> onOpen(event.id)
+                        is ChecklistListEvent.Share -> if (!tryLaunch { onShare(event.intent) }) {
+                            feedback.show("No app can share this file")
+                        }
+                        is ChecklistListEvent.Message -> feedback.show(event.text)
+                    }
                 }
             }
         }

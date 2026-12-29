@@ -36,7 +36,9 @@ internal sealed interface WeatherRoute : NavKey {
     @Serializable data object Home : WeatherRoute
     @Serializable data object Settings : WeatherRoute, AppDestination.Settings
     @Serializable data object ChooseHomeAirport : WeatherRoute, AppDestination.ChooseHomeAirport
-    @Serializable data object Downloads : WeatherRoute, AppDestination.Downloads
+    @Serializable data object Downloads : WeatherRoute, AppDestination.Downloads {
+        override val requiresData get() = true
+    }
     @Serializable data object About : WeatherRoute, AppDestination.About
     @Serializable data class Nearby(val origin: WeatherOrigin.Fixed?) : WeatherRoute
     @Serializable data object Search : WeatherRoute

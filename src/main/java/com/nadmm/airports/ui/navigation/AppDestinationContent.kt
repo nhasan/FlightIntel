@@ -33,6 +33,9 @@ internal fun ActivityBase.AppDestinationContent(
     fun back() {
         if (active()) pop()
     }
+    fun recover() {
+        if (active()) showDatabaseUnavailable()
+    }
     when (page) {
         is AppDestination.Settings, is AppDestination.ChooseHomeAirport -> SettingsNavigation(
             checkNotNull(settings), page is AppDestination.ChooseHomeAirport, active, pop, chooseHome,
@@ -40,7 +43,7 @@ internal fun ActivityBase.AppDestinationContent(
         is AppDestination.Downloads -> DownloadScreen(
             model = viewModel(), setup = false, localTime = rememberLocalTimePreference(), back = ::back,
             target = page.target, airport = page.airport,
-            recovery = { if (active()) showDatabaseUnavailable() },
+            recovery = if (page.requiresData) ::recover else null,
         )
         is AppDestination.About -> AboutScreen(back = ::back)
     }

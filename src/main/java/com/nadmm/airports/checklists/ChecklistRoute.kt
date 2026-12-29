@@ -20,6 +20,8 @@
 package com.nadmm.airports.checklists
 
 import androidx.navigation3.runtime.NavKey
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.AppDrawerNavigation
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
@@ -27,6 +29,12 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal sealed interface ChecklistRoute : NavKey {
     @Serializable data object List : ChecklistRoute
+    @Serializable data object Settings : ChecklistRoute, AppDestination.Settings
+    @Serializable data object ChooseHomeAirport : ChecklistRoute, AppDestination.ChooseHomeAirport
+    @Serializable data object Downloads : ChecklistRoute, AppDestination.Downloads {
+        override val requiresData get() = false
+    }
+    @Serializable data object About : ChecklistRoute, AppDestination.About
     @Serializable data class Viewer(val id: Long) : ChecklistRoute
     @Serializable data class Editor(
         val id: Long? = null,
@@ -35,15 +43,21 @@ internal sealed interface ChecklistRoute : NavKey {
     ) : ChecklistRoute
 }
 
+internal val checklistDrawer = AppDrawerNavigation<ChecklistRoute>(
+    ChecklistRoute.Settings, ChecklistRoute.Downloads, ChecklistRoute.About,
+)
+
 internal fun MutableList<ChecklistRoute>.openFrom(from: ChecklistRoute, next: ChecklistRoute): Boolean {
     if (lastOrNull() != from) return false
     val valid = when (next) {
         ChecklistRoute.List -> false
+        ChecklistRoute.Settings, ChecklistRoute.Downloads, ChecklistRoute.About -> from == ChecklistRoute.List
+        ChecklistRoute.ChooseHomeAirport -> from == ChecklistRoute.Settings
         is ChecklistRoute.Viewer -> from == ChecklistRoute.List && next.id > 0
         is ChecklistRoute.Editor -> when (from) {
             ChecklistRoute.List -> next.id == null || (next.id > 0 && !next.imported)
             is ChecklistRoute.Viewer -> next.id == from.id && !next.imported
-            is ChecklistRoute.Editor -> false
+            is ChecklistRoute.Editor, is AppDestination -> false
         }
     }
     return valid && add(next)

@@ -21,6 +21,7 @@ package com.nadmm.airports.checklists
 
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import com.nadmm.airports.ui.navigation.DrawerDestination
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +39,40 @@ class ChecklistRouteTest {
         val serializer = NavBackStackSerializer<ChecklistRoute>()
         val encoded = Json.encodeToString(serializer, stack)
         return Json.decodeFromString(serializer, encoded).also { assertEquals(stack.toList(), it.toList()) }
+    }
+
+    @Test fun drawerVisitsReturnToTheListAndCannotCoverAViewerOrEditor() {
+        val pages = DrawerDestination.entries.mapNotNull(checklistDrawer::route)
+        assertEquals(listOf(ChecklistRoute.Settings, ChecklistRoute.Downloads, ChecklistRoute.About), pages)
+        for (page in pages) {
+            val stack = restore(page)
+            assertFalse(stack.openFrom(list, page))
+            assertFalse(stack.openFrom(page, page))
+            assertFalse(stack.openFrom(page, viewer))
+            assertFalse(stack.openFrom(page, editor))
+            assertFalse(restore(viewer).openFrom(viewer, page))
+            assertFalse(restore(editor).openFrom(editor, page))
+            stack.popPage()
+            assertEquals(list, stack.single())
+        }
+    }
+
+    @Test fun anImportCanOpenOnceThePickerAndSettingsHaveBothReturned() {
+        val settings = ChecklistRoute.Settings
+        val picker = ChecklistRoute.ChooseHomeAirport
+        val imported = ChecklistRoute.Editor(draft = "pending", imported = true)
+        val stack = restore(settings, picker)
+        assertFalse(stack.openFrom(settings, picker))
+        assertFalse(stack.openFrom(list, imported))
+        stack.popPage()
+        assertEquals(settings, stack.last())
+        assertFalse(stack.openFrom(settings, imported))
+        stack.popPage()
+        assertFalse(stack.openFrom(list, picker))
+        assertTrue(stack.openFrom(list, imported))
+        assertFalse(stack.openFrom(list, imported))
+        stack.saved(imported, viewer.id)
+        assertEquals(listOf(list, viewer), stack.toList())
     }
 
     @Test fun editingReturnsToTheActualCallerEvenAfterRestoration() {

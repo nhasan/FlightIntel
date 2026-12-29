@@ -39,7 +39,9 @@ internal sealed interface AirportRoute : NavKey {
     @Serializable data object ChooseHomeAirport : AirportRoute, AppDestination.ChooseHomeAirport
     @Serializable data class Downloads(
         override val target: DatabaseType? = null, override val airport: String? = null,
-    ) : AirportRoute, AppDestination.Downloads
+    ) : AirportRoute, AppDestination.Downloads {
+        override val requiresData get() = true
+    }
     @Serializable data object About : AirportRoute, AppDestination.About
     @Serializable data class Nearby(val origin: AirportListOrigin.Fixed?) : AirportRoute
     @Serializable data class SwitchAirport(val site: String, val returnTo: Switchable? = null) : AirportRoute

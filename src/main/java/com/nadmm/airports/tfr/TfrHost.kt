@@ -18,64 +18,59 @@
  */
 package com.nadmm.airports.tfr
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSerializable
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
 import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
-import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.ui.FlightPreview
-import com.nadmm.airports.ui.navigation.DrawerContent
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.AppDestinationContent
+import com.nadmm.airports.ui.navigation.AppDrawerContent
+import com.nadmm.airports.ui.navigation.AppNavDisplay
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.appEntry
+import com.nadmm.airports.ui.navigation.rememberLocalTimePreference
+import com.nadmm.airports.ui.navigation.rememberSettingsModel
 
 @Composable
-internal fun ActivityBase.TfrHost(model: TfrListViewModel, localTime: Boolean) {
+internal fun ActivityBase.TfrHost(model: TfrListViewModel) {
     val stack = rememberSerializable(serializer = NavBackStackSerializer<TfrRoute>()) {
         NavBackStack<TfrRoute>(TfrRoute.Overview)
     }
-    NavDisplay(
-        backStack = stack,
-        modifier = Modifier.fillMaxSize(),
-        onBack = stack::closeNotice,
-        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
-        transitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        popTransitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        entryProvider = { route ->
-            NavEntry(route) { page ->
-                val lifecycle = LocalLifecycleOwner.current.lifecycle
-                fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
-                Surface(Modifier.fillMaxSize()) {
-                    when (page) {
-                        TfrRoute.Overview -> DrawerContent(DrawerDestination.TFRS) { drawer ->
-                            TfrDestination(
-                                model, localTime, navigate = drawer,
-                                open = { if (active()) stack.openNotice(it) },
-                            )
-                        }
-                        is TfrRoute.Details -> TfrDestination(
-                            model, localTime, detailId = page.id,
-                            navigate = { if (active()) stack.closeNotice() },
-                        )
-                    }
+    val stores = rememberViewModelStoreProvider()
+    val settings = rememberSettingsModel(stores, stack)
+    AppNavDisplay(stack, stores, stack::popPage) { page ->
+        appEntry(page) {
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
+            fun open(next: TfrRoute) {
+                if (active()) stack.openFrom(page, next)
+            }
+            when (page) {
+                TfrRoute.Overview -> AppDrawerContent(DrawerDestination.TFRS, tfrDrawer, ::active, ::open) { drawer ->
+                    TfrDestination(
+                        model, rememberLocalTimePreference(), navigate = drawer,
+                        open = { open(TfrRoute.Details(it)) },
+                    )
+                }
+                is TfrRoute.Details -> TfrDestination(
+                    model, rememberLocalTimePreference(), detailId = page.id,
+                    navigate = { if (active()) stack.popPage() },
+                )
+                is AppDestination -> AppDestinationContent(page, settings, ::active, stack::popPage) {
+                    open(TfrRoute.ChooseHomeAirport)
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 /** Both navigation hosts use the same lifecycle, live clock, selection and refresh rules. */
