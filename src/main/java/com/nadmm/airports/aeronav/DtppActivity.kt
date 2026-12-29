@@ -27,7 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.afd.SearchActivity
+import com.nadmm.airports.afd.AfdMainActivity
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.rememberPdfViewer
@@ -42,7 +42,7 @@ class DtppActivity : ActivityBase() {
             FlightIntelTheme {
                 InstrumentProcedures(
                     model, localTime, back = ::finish,
-                    airportSearch = { startActivity(Intent(this, SearchActivity::class.java)) },
+                    airportSearch = { startActivity(AfdMainActivity.search(this)) },
                     downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
                     read = rememberPdfViewer(),
                 )

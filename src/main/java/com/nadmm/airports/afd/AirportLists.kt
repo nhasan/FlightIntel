@@ -36,7 +36,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,8 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,7 +64,6 @@ import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityListControls
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySort
-import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.rememberFavoriteFeedback
@@ -123,15 +119,10 @@ internal fun AirportLists(
                 ).joinToString(" · "),
                 home = home, navigate = navigate, search = search, behavior = behavior,
             ) {
-                if (list && results != null && results.total > 0) {
-                    val options = results.options
-                    FacilitySortMenu(
-                        page.orders, options.order, AirportOrder::label, enabled = { true },
-                        select = { if (page.sort(it)) scroll.requestScrollToItem(0) },
-                    ) { expand ->
-                        IconButton(
-                            onClick = expand, modifier = Modifier.semantics { stateDescription = options.order.label },
-                        ) { Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort airports") }
+                if (list) {
+                    val order = results?.takeIf { it.total > 0 }?.options?.order
+                    AirportSortAction("Sort airports", page.orders, order, AirportOrder::label) {
+                        if (page.sort(it)) scroll.requestScrollToItem(0)
                     }
                 }
             }

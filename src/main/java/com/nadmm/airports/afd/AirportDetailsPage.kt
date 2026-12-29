@@ -25,7 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -61,6 +64,7 @@ internal fun ActivityBase.AirportDetailsPage(
     val result = airportResult(model.details)
     val data = result.data
     val list = rememberLazyListState()
+    var datisExpanded by rememberSaveable { mutableStateOf(false) }
     val hidden by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
 
     fun load() {
@@ -85,7 +89,7 @@ internal fun ActivityBase.AirportDetailsPage(
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 if (data.homeCode == prefHomeAirport && data.radius == prefNearbyRadius) {
                     publications.resume(data.overview.airport.faa, data.graphics)
-                    model.start(data, prefShowLocalTime, savedWeatherOnly())
+                    model.start(data, prefShowLocalTime, savedWeatherOnly(), datisExpanded)
                 }
             }
         }
@@ -103,7 +107,12 @@ internal fun ActivityBase.AirportDetailsPage(
         PublicationViewer(publications, localTime)
         AirportDetailsScreen(
             data, data.overview.airport.siteNumber in favoriteIds, tfrs, warning, notams, weather, refreshing,
-            datis, localTime, remember(data, feedback, open) { actions(model, data, feedback, open) },
+            datis, localTime, remember(data, feedback, open) {
+                actions(model, data, feedback, open) {
+                    datisExpanded = !datisExpanded
+                    model.setDatisExpanded(datisExpanded)
+                }
+            },
             feedback, publications, downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
             list = list,
         )
@@ -114,6 +123,7 @@ private fun ActivityBase.savedWeatherOnly() = !NetworkUtils.canDownloadData(this
 
 private fun ActivityBase.actions(
     model: AirportDetailsViewModel, data: AirportDetailsData, feedback: Feedback, open: (AirportRoute) -> Unit,
+    toggleDatis: () -> Unit,
 ): AirportOverviewActions {
     val airport = data.overview.airport
     val site = airport.siteNumber
@@ -141,12 +151,12 @@ private fun ActivityBase.actions(
                     startActivity(Intent(this, DtppActivity::class.java).putExtra(Airports.SITE_NUMBER, site))
                 AirportDetailPage.CHARTS ->
                     startActivity(Intent(this, AirportChartsActivity::class.java).putExtra(Airports.SITE_NUMBER, site))
-                AirportDetailPage.AIRPORTS -> startActivity(NearbyAirportsActivity.nearAirport(this, airport))
+                AirportDetailPage.AIRPORTS -> open(AirportRoute.Nearby(airport.fixedOrigin()))
                 AirportDetailPage.OBSTACLES -> startActivity(NearbyObstaclesActivity.nearAirport(this, airport))
                 AirportDetailPage.SETTINGS -> startActivity(Intent(this, PreferencesActivity::class.java))
             }
         },
-        toggleDatis = model::toggleDatis,
+        toggleDatis = toggleDatis,
         runway = { open(AirportRoute.Runway(it)) },
     )
 }

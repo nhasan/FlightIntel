@@ -24,6 +24,8 @@ import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +35,11 @@ class AirportRouteTest {
     private val system = AirportRoute.Ils("28", "ILS/DME")
     private val nearby = AirportRoute.NearbyNavaids
     private val navaid = AirportRoute.Navaid(AirportDestination.Navaid(123L, "SYR", "VORTAC", "SYRACUSE"))
+    private val other = AirportRoute.Details("15512.*A")
+    private val home = AirportRoute.Home
+    private val search = AirportRoute.Search
+    private val area = AirportRoute.Nearby(AirportListOrigin.Fixed(airport.site, "KSYR", 43.11, -76.11, 128.0))
+    private val picker = AirportRoute.SwitchAirport(airport.site, contacts = null)
 
     private fun restore(vararg pages: AirportRoute): NavBackStack<AirportRoute> {
         val stack = NavBackStack<AirportRoute>(airport)
@@ -98,5 +105,104 @@ class AirportRouteTest {
         assertEquals(listOf(airport, runway), stack)
         val empty = AirportRoute.Details("")
         assertFalse(mutableListOf<AirportRoute>(empty).openFrom(empty, nearby))
+    }
+
+    @Test fun normalAndDirectSearchReturnToTheirActualCaller() {
+        for (root in listOf(home, search)) {
+            val stack = NavBackStack<AirportRoute>(root)
+            if (root == home) assertTrue(stack.openFrom(home, search))
+            stack.chooseAirport(search, airport.site)
+            stack.chooseAirport(search, other.site)
+            assertEquals(airport, stack.last())
+            stack.popPage()
+            assertEquals(search, stack.last())
+            stack.popPage()
+            assertEquals(root, stack.single())
+        }
+    }
+
+    @Test fun explorationCanRevisitTheSameSiteWithIndependentStateAndTheOriginalBackPath() {
+        val nextArea = AirportRoute.Nearby(checkNotNull(area.origin).copy(siteNumber = other.site, code = "KFZY"))
+        val stack = restore(area, other, nextArea, airport, runway, system)
+        val entries = stack.airportEntries()
+        assertEquals(entries.size, entries.map { it.key }.toSet().size)
+        assertNotEquals(entries.first().visit, entries[4].visit)
+        assertEquals(entries[4].key, entries.last().visit?.key)
+        for (page in listOf(runway, airport, nextArea, other, area, airport)) {
+            stack.popPage()
+            assertEquals(page, stack.last())
+            assertEquals(entries.take(stack.size), stack.airportEntries())
+        }
+    }
+
+    @Test fun repeatedSearchAndNestedSwitchDoNotReplaceTheOuterAirportOrResults() {
+        val stack = NavBackStack<AirportRoute>(home, search, airport, area, search, other)
+        val switch = AirportRoute.SwitchAirport(other.site, contacts = null)
+        assertTrue(stack.openFrom(other, switch))
+        val before = stack.airportEntries()
+        assertNotEquals(before[1].key, before[4].key)
+        stack.chooseAirport(switch, airport.site)
+        assertEquals(listOf(home, search, airport, area, search, airport), stack.toList())
+        assertNotEquals(stack.airportEntries()[2].key, stack.airportEntries().last().key)
+        stack.popPage()
+        assertEquals(before.take(5), stack.airportEntries())
+    }
+
+    @Test fun selectingTheSameAirportOrCancellingPreservesTheCurrentChild() {
+        val stack = mutableListOf<AirportRoute>(home, airport, runway, system)
+        assertTrue(stack.openFrom(system, picker))
+        stack.chooseAirport(picker, airport.site)
+        assertSame(system, stack.last())
+        assertTrue(stack.openFrom(system, picker))
+        stack.popPage()
+        stack.chooseAirport(picker, other.site)
+        assertSame(system, stack.last())
+        assertEquals(4, stack.size)
+    }
+
+    @Test fun switchingDropsAirportSpecificChildrenButKeepsTheCaller() {
+        for (stack in listOf(
+            restore(picker), restore(runway, picker), restore(runway, system, picker),
+            restore(nearby, picker), restore(nearby, navaid, picker), restore(navaid, picker),
+        )) {
+            stack.add(0, search)
+            stack.chooseAirport(picker, other.site)
+            assertEquals(listOf(search, other), stack.toList())
+            stack.popPage()
+            assertEquals(search, stack.single())
+        }
+    }
+
+    @Test fun switchingCommunicationsTracksTheSelectedTabAndReplacesItsStoreEvenOnTheSameTab() {
+        for (initial in listOf(true, false)) for (selected in listOf(true, false)) {
+            val switch = picker.copy(contacts = selected)
+            val stack = restore(AirportRoute.Communications(initial), switch)
+            val old = stack.airportEntries()[1]
+            stack.chooseAirport(switch, other.site)
+            assertEquals(listOf(other, AirportRoute.Communications(selected)), stack.toList())
+            val entries = stack.airportEntries()
+            assertNotEquals(old.key, entries.last().key)
+            assertEquals(entries.first().key, entries.last().visit?.key)
+        }
+    }
+
+    @Test fun fixedOriginsNeverBecomeDeviceLookupsAndInvalidSelectionsStayPut() {
+        val invalid = AirportRoute.Nearby(null)
+        val stack = restore(invalid)
+        stack.chooseAirport(invalid, other.site)
+        assertEquals(invalid, stack.last())
+        assertTrue(stack.openFrom(invalid, search))
+        stack.chooseAirport(search, " ")
+        assertEquals(search, stack.last())
+        val valid = restore(area)
+        valid.chooseAirport(area, airport.site)
+        assertEquals(area, valid.last())
+        valid.chooseAirport(area, other.site)
+        assertEquals(other, valid.last())
+        assertFalse(valid.openFrom(other, area))
+        assertFalse(valid.openFrom(other, picker))
+        assertFalse(valid.openFrom(other, picker.copy(site = other.site, contacts = true)))
+        assertFalse(valid.openFrom(other, search))
+        assertFalse(valid.openFrom(other, home))
     }
 }

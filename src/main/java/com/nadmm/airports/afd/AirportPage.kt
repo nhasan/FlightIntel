@@ -27,11 +27,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,10 +61,11 @@ import com.nadmm.airports.ui.screenInsets
 
 @Composable
 internal fun ActivityBase.AirportPage(
-    airport: AirportDetailsViewModel, page: AirportRoute,
-    navigate: () -> Unit, search: () -> Unit, open: (AirportRoute) -> Unit,
+    airport: AirportDetailsViewModel, page: AirportRoute.Page,
+    navigate: () -> Unit, open: (AirportRoute) -> Unit,
 ) {
     val catalog = airport.catalog
+    val search = { open(AirportRoute.SwitchAirport(catalog.site, contacts = null)) }
     var localTime by remember { mutableStateOf(prefShowLocalTime) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { localTime = prefShowLocalTime }
     val width = LocalWindowInfo.current.containerDpSize.width
@@ -71,12 +73,13 @@ internal fun ActivityBase.AirportPage(
     when (page) {
         is AirportRoute.Details -> AirportDetailsPage(airport, localTime, navigate, search, open)
         is AirportRoute.Communications -> {
+            var contacts by rememberSaveable { mutableStateOf(page.contacts) }
             val title = if (width < 112.dp + 170.dp * fontScale) "Comms" else stringResource(R.string.communications)
-            AirportPageLayout(title, navigate, search) {
+            AirportPageLayout(title, navigate, { open(AirportRoute.SwitchAirport(catalog.site, contacts)) }) {
                 AirportContent("Communications unavailable.", catalog::communications) { data ->
                     Box(Modifier.fillMaxSize()) {
                         val feedback = rememberFeedback()
-                        CommunicationsScreen(data, page.contacts, localTime, feedback::dial)
+                        CommunicationsScreen(data, contacts, localTime, feedback::dial) { contacts = it }
                         FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(screenInsets))
                     }
                 }
@@ -140,13 +143,13 @@ private fun <T : Any> ActivityBase.AirportContent(message: String, read: () -> T
 }
 
 @Composable
-private fun <K : Any, T : Any> ActivityBase.AirportRecordPage(
+internal fun <K : Any, T : Any> ActivityBase.AirportRecordPage(
     request: K, read: () -> T?, content: @Composable (AirportResult<T>, () -> Unit) -> Unit,
 ) {
     val model = viewModel { AirportRecordViewModel<K, T>() }
     val result = airportResult(model.record)
     fun load() = model.record.load(request, read)
-    LaunchedEffect(request) { load() }
+    key(request) { LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { load() } }
     content(result, ::load)
 }
 

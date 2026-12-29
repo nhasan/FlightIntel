@@ -21,10 +21,13 @@ package com.nadmm.airports.afd
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,11 +42,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.ui.FacilityList
@@ -53,7 +58,10 @@ import com.nadmm.airports.ui.SearchMessage
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 
 @Composable
-internal fun AirportSearchScreen(model: AirportsViewModel, back: () -> Unit, open: (String) -> Unit) {
+internal fun AirportSearchScreen(
+    model: AirportsViewModel, back: () -> Unit, open: (String) -> Unit,
+    switching: @Composable (() -> Unit)? = null,
+) {
     val focus = LocalFocusManager.current
     fun select(airport: AirportListDataModel) {
         focus.clearFocus()
@@ -62,7 +70,9 @@ internal fun AirportSearchScreen(model: AirportsViewModel, back: () -> Unit, ope
     }
 
     FacilitySearch(
-        placeholder = stringResource(R.string.search_hint),
+        placeholder = if (switching == null) stringResource(R.string.search_hint) else "Switch airport",
+        splitWhenShort = true,
+        pinned = { switching?.invoke() },
         hint = "Search by airport ID, name or city.",
         example = "Try KSJC, SJC or San Jose.",
         history = model.history,
@@ -94,6 +104,48 @@ internal fun AirportSearchScreen(model: AirportsViewModel, back: () -> Unit, ope
 }
 
 @Composable
+internal fun ActivityBase.CurrentAirport(airport: AirportDetailsViewModel, picker: AirportRoute.SwitchAirport) {
+    val current = airport.current?.overview?.airport
+    if (current != null) {
+        CurrentAirportHeading(current, picker.contacts)
+    } else {
+        // A child or the picker itself may be restored before Details. Read just the identity.
+        AirportRecordPage(picker.site, airport.catalog::identity) { result, _ ->
+            result.data?.let { CurrentAirportHeading(it, picker.contacts) }
+            if (!result.loading && result.data == null) Text("Airport unavailable", Modifier.padding(horizontal = 20.dp))
+        }
+    }
+}
+
+@Composable
+private fun CurrentAirportHeading(airport: AirportListDataModel, contacts: Boolean?) {
+    val tab = contacts?.let { if (it) "Contacts" else "Frequencies" }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        // A landscape keyboard can leave a single line beneath the field. Keep the ID visible.
+        val label = MaterialTheme.typography.labelLarge
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        val scale = LocalDensity.current.fontScale
+        if (maxHeight < 76.dp * scale) {
+            val prefix = if (maxWidth < 220.dp * scale) "Current" else "Current airport"
+            // Split the field's 8 dp bottom gap between the field and the keyboard.
+            Row(Modifier.offset(y = (-4).dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(prefix, Modifier.alignByBaseline(), style = label, color = color, maxLines = 1)
+                AirportIdentifier(airport, Modifier.alignByBaseline(), style = label)
+                Text(
+                    tab ?: airport.name, Modifier.alignByBaseline(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = label, color = color,
+                )
+            }
+        } else {
+            Column(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
+                Text(listOfNotNull("Current airport", tab).joinToString(" · "), style = label, color = color)
+                AirportName(airport, compact = true)
+            }
+        }
+    }
+}
+
+@Composable
 private fun AirportSuggestions(
     airports: List<AirportListDataModel>,
     favorites: Set<String>,
@@ -101,20 +153,23 @@ private fun AirportSuggestions(
     open: (AirportListDataModel) -> Unit,
     setFavorite: (AirportListDataModel, Boolean) -> Unit,
 ) {
-    FacilityList(rememberLazyListState()) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Suggestions", style = MaterialTheme.typography.titleSmall)
-                TextButton(onClick = submit) { Text("View full results") }
+    BoxWithConstraints {
+        val short = maxHeight < 150.dp * LocalDensity.current.fontScale
+        FacilityList(rememberLazyListState()) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Suggestions", style = MaterialTheme.typography.titleSmall)
+                    TextButton(onClick = submit) { Text("View full results") }
+                }
             }
-        }
-        items(airports, key = { it.siteNumber }) { airport ->
-            AirportSuggestion(airport, { open(airport) }) {
-                FavoriteButton(airport.code, airport.siteNumber in favorites) { setFavorite(airport, it) }
+            items(airports, key = { it.siteNumber }) { airport ->
+                AirportSuggestion(airport, { open(airport) }, short = short) {
+                    FavoriteButton(airport.code, airport.siteNumber in favorites) { setFavorite(airport, it) }
+                }
             }
         }
     }
@@ -122,18 +177,26 @@ private fun AirportSuggestions(
 
 @Composable
 internal fun AirportSuggestion(
-    airport: AirportListDataModel, open: () -> Unit, trailing: @Composable (() -> Unit)? = null,
+    airport: AirportListDataModel, open: () -> Unit, short: Boolean = false, trailing: @Composable (() -> Unit)? = null,
 ) {
+    val vertical = if (short) 0.dp else 8.dp
     ListItem(
         onClick = open,
-        contentPadding = PaddingValues(start = 16.dp, end = if (trailing == null) 16.dp else 4.dp,
-            top = 8.dp, bottom = 8.dp),
-        supportingContent = { Text(airport.location) },
+        contentPadding = PaddingValues(
+            start = 16.dp, end = if (trailing == null) 16.dp else 4.dp, top = vertical, bottom = vertical,
+        ),
+        supportingContent = if (short) null else ({ Text(airport.location) }),
         trailingContent = trailing,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AirportIdentifier(airport, Modifier.alignByBaseline())
-            Text(airport.name, Modifier.alignByBaseline(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(airport.name, Modifier.alignByBaseline(), maxLines = if (short) 1 else 2, overflow = TextOverflow.Ellipsis)
+            if (short) {
+                Text(
+                    airport.location, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
     HorizontalDivider(Modifier.padding(horizontal = 16.dp))

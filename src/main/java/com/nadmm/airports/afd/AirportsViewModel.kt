@@ -23,6 +23,9 @@ import android.app.Application
 import android.database.sqlite.SQLiteException
 import android.location.Location
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
+import androidx.lifecycle.viewmodel.compose.saveable
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
@@ -33,6 +36,7 @@ import com.nadmm.airports.data.searchTerm
 import com.nadmm.airports.permissions.NearbyQuery
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
+import com.nadmm.airports.ui.map.facilityMapSaver
 import com.nadmm.airports.utils.DbUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,10 +64,15 @@ internal data class AirportArea(val origin: MapOrigin, val excludeSite: String? 
         airport.distance != null && airport.distance <= origin.radiusNm
 }
 
+internal enum class AirportSource(val initialOrder: AirportOrder) {
+    NEARBY(AirportOrder.DISTANCE), FAVORITES(AirportOrder.NAME), SEARCH(AirportOrder.RELEVANCE),
+}
+
 /** Each source owns its controls, map selection and camera across List and Map. */
 internal class AirportPage(
     private val scope: CoroutineScope,
-    defaultOrder: AirportOrder = AirportOrder.NAME,
+    private val source: AirportSource,
+    private val saved: SavedStateHandle,
 ) {
     private data class Data(
         val request: AirportSearch? = null,
@@ -72,15 +81,16 @@ internal class AirportPage(
         val origin: MapOrigin? = null,
     )
 
-    val map = FacilityMapState()
+    @OptIn(SavedStateHandleSaveableApi::class)
+    val map = saved.saveable("$source.map", saver = facilityMapSaver) { FacilityMapState() }
     val orders = AirportOrder.entries.filter {
         when (it) {
-            AirportOrder.DISTANCE, AirportOrder.RELEVANCE -> it == defaultOrder
+            AirportOrder.DISTANCE, AirportOrder.RELEVANCE -> it == source.initialOrder
             else -> true
         }
     }
-    private val initial = AirportOptions(defaultOrder)
-    private val options = MutableStateFlow(initial)
+    private val initial = AirportOptions(source.initialOrder)
+    private val options = saved.getMutableStateFlow("$source.options", initial)
     private val data = MutableStateFlow(Data())
     private var job: Job? = null
     private var requestedArea: AirportArea? = null
@@ -111,6 +121,10 @@ internal class AirportPage(
         requestedArea = null
         retryLoad = null
         data.value = Data()
+        if (source == AirportSource.SEARCH) {
+            saved.remove<String>("submitted")
+            options.value = initial
+        }
         map.recenter()
     }
 
@@ -129,7 +143,12 @@ internal class AirportPage(
         job?.cancel()
         requestedArea = area
         retryLoad = null
-        if (request != data.value.request) options.value = initial
+        if (request != null) {
+            // A restored full search has no rows yet. Only a different search clears its controls.
+            val term = request.term.takeIf { request.submitted }
+            if (saved.get<String>("submitted") != term) options.value = initial
+            saved["submitted"] = term
+        }
         if (request != null || data.value.rows == null) data.value = Data(request, origin = area?.origin)
         job = scope.launch {
             val airports = withContext(Dispatchers.IO) {
@@ -147,18 +166,18 @@ internal class AirportPage(
     }
 }
 
-internal class AirportsViewModel(application: Application) : AndroidViewModel(application) {
+internal class AirportsViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val history by lazy { RecentSearches(application, RecentSearches.Source.AIRPORTS) }
     val actions = FavoriteActions(db, viewModelScope, FavoriteKind.AIRPORT)
     val favoriteIds get() = actions.favoriteIds
 
-    val nearby = AirportPage(viewModelScope, AirportOrder.DISTANCE)
-    val search = AirportPage(viewModelScope, AirportOrder.RELEVANCE)
+    val nearby by lazy { AirportPage(viewModelScope, AirportSource.NEARBY, saved) }
+    val search by lazy { AirportPage(viewModelScope, AirportSource.SEARCH, saved) }
     private val deviceQuery = NearbyQuery(distanceMeters = Location::distanceTo)
     private val favoriteLocation = MutableStateFlow<Location?>(null)
     val favorites by lazy {
-        val page = AirportPage(viewModelScope)
+        val page = AirportPage(viewModelScope, AirportSource.FAVORITES, saved)
         viewModelScope.launch {
             combine(favoriteIds.filterNotNull(), favoriteLocation, ::Pair)
                 .collect { [sites, location] -> page.load { favoriteRows(sites, location) } }

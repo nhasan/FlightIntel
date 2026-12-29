@@ -19,10 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import android.content.Intent
-import android.os.Bundle
-import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +33,10 @@ import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.ViewModelStoreProvider
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
@@ -44,48 +44,71 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.ui.FlightIntelTheme
-
-class AirportActivity : ActivityBase() {
-    private val airport: AirportDetailsViewModel by viewModels()
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            FlightIntelTheme { AirportHost(airport) }
-        }
-    }
-}
+import com.nadmm.airports.ui.navigation.DrawerContent
+import com.nadmm.airports.ui.navigation.DrawerDestination
 
 @Composable
-private fun ActivityBase.AirportHost(airport: AirportDetailsViewModel) {
+internal fun ActivityBase.AirportHost(start: AirportRoute) {
     // A sealed key serializer also works after minification without looking up classes by name.
     val stack = rememberSerializable(serializer = NavBackStackSerializer<AirportRoute>()) {
-        NavBackStack<AirportRoute>(AirportRoute.Details(airport.catalog.site))
+        NavBackStack<AirportRoute>(start)
     }
+    val stores = rememberViewModelStoreProvider()
     NavDisplay(
-        backStack = stack,
+        backStack = stack.airportEntries(),
         modifier = Modifier.fillMaxSize(),
         onBack = stack::popPage,
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(stores),
         ),
         transitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
         popTransitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        entryProvider = { route ->
-            NavEntry(route) { page ->
+        entryProvider = { entry ->
+            NavEntry(entry, contentKey = entry.key) {
+                val page = entry.route
                 val lifecycle = LocalLifecycleOwner.current.lifecycle
-                fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
-                val navigate: () -> Unit = { if (active()) onBackPressedDispatcher.onBackPressed() }
-                val search: () -> Unit = { if (active()) startActivity(Intent(this, SearchActivity::class.java)) }
-                val open: (AirportRoute) -> Unit = { if (active()) stack.openFrom(page, it) }
+                fun active() = lifecycle.currentState == Lifecycle.State.RESUMED &&
+                    stack.lastIndex == entry.position && stack.last() == page
+                fun back() {
+                    if (active()) onBackPressedDispatcher.onBackPressed()
+                }
+                fun open(next: AirportRoute) {
+                    if (active()) stack.openFrom(page, next)
+                }
+                fun choose(site: String) {
+                    if (active()) stack.chooseAirport(page, site)
+                }
+                fun search() = open(AirportRoute.Search)
                 Surface(Modifier.fillMaxSize()) {
-                    AirportPage(airport, page, navigate, search, open)
+                    when (page) {
+                        AirportRoute.Home -> DrawerContent(DrawerDestination.AIRPORTS) { drawer ->
+                            AirportsScreen(AirportListOrigin.Device, drawer, ::search, ::choose)
+                        }
+                        is AirportRoute.Nearby -> {
+                            if (page.origin == null) MissingAirportOrigin(::back, ::search)
+                            else AirportsScreen(page.origin, ::back, ::search, ::choose)
+                        }
+                        AirportRoute.Search -> AirportSearchScreen(viewModel(), ::back, ::choose)
+                        is AirportRoute.SwitchAirport -> {
+                            val airport = visitModel(entry, stores)
+                            AirportSearchScreen(viewModel(), ::back, ::choose) { CurrentAirport(airport, page) }
+                        }
+                        is AirportRoute.Page -> AirportPage(visitModel(entry, stores), page, ::back, ::open)
+                    }
                 }
             }
         },
     )
+}
+
+/** Share the Details store even if a child was restored first. NavDisplay clears it on pop.
+ * Each page saves its own UI state in its own registry, including the D-ATIS expansion. */
+@Composable
+private fun ActivityBase.visitModel(entry: AirportEntry, stores: ViewModelStoreProvider): AirportDetailsViewModel {
+    val visit = checkNotNull(entry.visit)
+    val owner = rememberViewModelStoreOwner(visit.key, stores, savedStateRegistryOwner = null)
+    return viewModel(owner) { AirportDetailsViewModel(application, visit.site) }
 }
 
 /** A page and its toolbar enter and leave together, including during a cancelled Back preview. */
@@ -96,7 +119,7 @@ internal fun AirportPageLayout(
     subtitle: String? = null, content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        AirportToolbar(title, subtitle, navigate, search)
+        AirportToolbar(title, subtitle, navigate, search, switchAirport = true)
         Box(Modifier.weight(1f)) { content() }
     }
 }

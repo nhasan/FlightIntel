@@ -51,6 +51,8 @@ internal inline fun <T> SQLiteDatabase.withAirport(site: String, read: (Cursor) 
 internal class AirportCatalog(private val manager: DatabaseManager, val site: String) {
     private fun database() = manager.getDatabase(DB_FADDS) ?: throw DatabaseUnavailableException(DB_FADDS)
 
+    fun identity() = database().withAirport(site) { AirportRowReader(it).read() }
+
     fun details(options: AirportDetailsOptions): AirportDetailsData? {
         if (site.isBlank()) return null
         val db = database()

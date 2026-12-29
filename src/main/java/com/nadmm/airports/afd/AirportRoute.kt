@@ -22,22 +22,55 @@ package com.nadmm.airports.afd
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
-/** The activity owns one airport. Save just the keys needed to reopen a page from the catalog. */
+/** Save the path through the catalog, never airport records, feeds or device positions. */
 @Serializable
 internal sealed interface AirportRoute : NavKey {
-    @Serializable data class Details(val site: String) : AirportRoute
-    @Serializable data class Communications(val contacts: Boolean) : AirportRoute
-    @Serializable data class Runway(val id: String) : AirportRoute
-    @Serializable data class Ils(val end: String, val system: String) : AirportRoute
-    @Serializable data object NearbyNavaids : AirportRoute
-    @Serializable data class Navaid(val station: AirportDestination.Navaid) : AirportRoute
+    @Serializable data object Home : AirportRoute
+    @Serializable data object Search : AirportRoute
+    @Serializable data class Nearby(val origin: AirportListOrigin.Fixed?) : AirportRoute
+    @Serializable data class SwitchAirport(val site: String, val contacts: Boolean?) : AirportRoute
+
+    @Serializable sealed interface Page : AirportRoute
+    @Serializable data class Details(val site: String) : Page
+    @Serializable data class Communications(val contacts: Boolean) : Page
+    @Serializable data class Runway(val id: String) : Page
+    @Serializable data class Ils(val end: String, val system: String) : Page
+    @Serializable data object NearbyNavaids : Page
+    @Serializable data class Navaid(val station: AirportDestination.Navaid) : Page
+}
+
+/** A second visit to the same site via Nearby must have its own store and saved UI state. */
+internal data class AirportVisit(val position: Int, val site: String) {
+    val key = "airport/$position/$site"
+}
+
+internal data class AirportEntry(val position: Int, val route: AirportRoute, val visit: AirportVisit?) {
+    val key = if (route is AirportRoute.Details) checkNotNull(visit).key else "${visit?.key ?: "airports"}/$position/$route"
+}
+
+/** Resolve ownership before a transition, while the outgoing entry still has its parent. */
+internal fun List<AirportRoute>.airportEntries(): List<AirportEntry> {
+    var visit: AirportVisit? = null
+    return mapIndexed { index, route ->
+        if (route is AirportRoute.Details) visit = AirportVisit(index, route.site)
+        AirportEntry(index, route, visit)
+    }
 }
 
 /** Reject double taps and callbacks from the outgoing page during a transition. */
 internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: AirportRoute): Boolean {
     if (lastOrNull() != from || from is AirportRoute.Details && from.site.isBlank()) return false
     val valid = when (next) {
-        is AirportRoute.Details -> false
+        AirportRoute.Home -> false
+        AirportRoute.Search -> from == AirportRoute.Home || from is AirportRoute.Nearby
+        is AirportRoute.Nearby -> from is AirportRoute.Details &&
+            (next.origin == null || next.origin.siteNumber == from.site)
+        is AirportRoute.Details -> next.site.isNotBlank() &&
+            (from == AirportRoute.Home || from == AirportRoute.Search ||
+                from is AirportRoute.Nearby && from.origin != null && from.origin.siteNumber != next.site)
+        is AirportRoute.SwitchAirport -> from is AirportRoute.Page && next.site.isNotBlank() &&
+            (from is AirportRoute.Communications) == (next.contacts != null) &&
+            lastOrNull { it is AirportRoute.Details } == AirportRoute.Details(next.site)
         is AirportRoute.Communications, AirportRoute.NearbyNavaids -> from is AirportRoute.Details
         is AirportRoute.Runway -> from is AirportRoute.Details && next.id.isNotBlank()
         is AirportRoute.Ils -> from is AirportRoute.Runway && next.end.isNotBlank() && next.system.isNotBlank()
@@ -45,6 +78,25 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
             next.station.rowId > 0 && next.station.ident.isNotBlank()
     }
     return valid && add(next)
+}
+
+/** Searching explores a new airport. Switching replaces only the innermost visit and its children. */
+internal fun MutableList<AirportRoute>.chooseAirport(from: AirportRoute, site: String) {
+    if (lastOrNull() != from || site.isBlank()) return
+    val next = AirportRoute.Details(site)
+    if (from !is AirportRoute.SwitchAirport) {
+        openFrom(from, next)
+        return
+    }
+    val start = indexOfLast { it is AirportRoute.Details }
+    if (start < 0 || this[start] != AirportRoute.Details(from.site)) return
+    if (from.site == site) {
+        popPage()
+        return
+    }
+    while (lastIndex > start) removeAt(lastIndex)
+    this[start] = next
+    from.contacts?.let { add(AirportRoute.Communications(it)) }
 }
 
 /** Leave the last entry to the activity and its caller. */

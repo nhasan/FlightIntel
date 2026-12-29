@@ -382,12 +382,18 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Airport lists and maps
 
-- Host Airports directly in Compose. Share `afd/AirportsScreen.kt`
-  between `AfdMainActivity` for the device and `NearbyAirportsActivity`
-  for a fixed airport. Keep the pages and query in the activity's
-  ViewModel. Reuse a pending or completed lookup across rotation and
-  return. Reread the radius on resume and allow retry after a failed
-  lookup without clearing filters or sorting.
+- Use one Navigation 3 host in `AfdMainActivity` for Airports home, Search,
+  Nearby Airports, Airport Details, its child pages and Switch airport.
+  Keep the drawer and device location on home only. Open Search directly
+  from Instrument Procedures and the VFR and IFR chart viewer. Back from
+  that search returns to its caller without inserting Airports home.
+- Share `afd/AirportsScreen.kt` between home and airport-relative results.
+  Scope each list and search ViewModel to its own entry. Reuse a pending
+  or completed lookup across rotation and return. Reread the radius on
+  resume and allow retry after a failed lookup without clearing filters
+  or sorting. Restore source, tab, filters, sort order, scroll, manual
+  camera and selected map card after process recreation. Keep the device
+  fix and result rows out of saved state.
 - Open Airports on **List**. Share one **Nearby** / **Favorites** segmented
   button across **List** and **Map**. Center it below the toolbar or inside
   it when space allows. Honor the startup preference, using Nearby when
@@ -396,7 +402,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Pin the **Public**, **Towered** and **Fuel** filter chips between the
   source selector and tabs. Keep them visible while scrolling or panning. Use
   the same filtered airports, toolbar count and **Search** on both tabs.
-  Include the total when filtered. Offer **Sort** on List only.
+  Include the total when filtered. Offer **Sort** on List only. On airport
+  and navaid lists, keep it disabled while waiting for results or when
+  empty so the **Search** action stays in place.
 - Open **Nearby Airports** from Airport Details with the same filters
   and tabs, without a source selector. Include the reference airport
   and radius beside the count. Measure from that airport and exclude
@@ -497,16 +505,23 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Airport Details
 
-- Keep one airport per `afd/AirportActivity.kt`, opened by site number.
-  Use Navigation 3 with the typed keys in `afd/AirportRoute.kt` for Details,
-  Communications, runway or helipad, ILS, Nearby Navaids and Navaid Details.
-  Keep external screens as activities. Open an FSS outlet's navaid directly.
-  Back returns to the actual caller, including the selected navaid map card.
-- Save only destination keys and small UI state. Share the airport and
-  weather across the activity and keep child reads in each entry's ViewModel.
-  Restore a child directly from the catalog after process death. Keep the
-  toolbar with its destination during transitions. Refresh feeds and handle
-  database recovery on resume, never from a cancelled Back preview.
+- Use typed keys in `afd/AirportRoute.kt` and one stack in `afd/AirportHost.kt`.
+  Opening an airport from a list, map or regular search starts a new visit
+  identified by site number and position in the stack. Allow a nearby trip
+  to revisit a site independently. Back retraces the actual path, including
+  the selected airport or navaid map card. Open an FSS outlet's navaid directly.
+- Use **Switch airport** from Details and its child pages. Show the current
+  airport and, in Communications, the selected tab. Cancelling or picking the
+  same site preserves the current page. A different site replaces only the
+  current visit. Preserve Frequencies or Contacts when available. From
+  runway, helipad, ILS and navaid screens open the new airport's Details.
+  **Nearby Airports** uses regular Search and keeps the originating visit.
+- Save only destination keys and small UI state. Share the catalog, airport
+  and weather within each visit and keep child reads in each entry's ViewModel.
+  Release them on pop or replacement. Restore a child directly from the
+  catalog after process death. Keep the toolbar with its destination during
+  transitions. Reject repeated taps and outgoing callbacks. Refresh feeds
+  and handle database recovery on resume, never from a cancelled Back preview.
 - Keep Airport Details in one scrolling Material 3 Compose list. Pair
   related sections side by side on wide screens when the text fits.
   Preserve scroll position and expanded groups on rotation and return
@@ -914,8 +929,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and ICAO codes first, then code prefixes, then name and city matches.
   Fetch radio and runway details only for full results. Weather keeps
   its live station results with favorite and map actions. In a short,
-  wide Weather search window, put results beside the field so the
-  keyboard leaves room to choose a station.
+  wide window, put airport and station results beside the field so the
+  keyboard leaves room to choose a result. Compact airport suggestions
+  and the current airport heading when the keyboard limits the height.
 
 ## Weather lists and maps
 
