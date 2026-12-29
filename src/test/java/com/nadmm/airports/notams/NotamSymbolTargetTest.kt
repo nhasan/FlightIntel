@@ -19,14 +19,35 @@
 
 package com.nadmm.airports.notams
 
+import androidx.compose.ui.geometry.Rect
+import com.nadmm.airports.ui.map.obstacleLabelLeft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotamSymbolTargetTest {
     private var opened = 0
     private val target = NotamSymbolTarget(density = 2f) { opened++ }
+
+    @Test fun nearAirportMovesObstacleHeightToTheOtherSideAndDistanceBelowBothSymbols() {
+        val safe = Rect(0f, 0f, 400f, 500f)
+        val buttons = Rect(340f, 250f, 400f, 450f)
+        val occupied = mutableListOf(Rect(211f, 191f, 229f, 209f), Rect(155f, 175f, 175f, 206f))
+        val left = obstacleLabelLeft(165f, 15f, 80f, 180f, 198f, safe, buttons, occupied)
+        assertEquals(70f, left)
+        occupied += Rect(70f, 180f, 150f, 198f)
+        val name = notamReferenceLabel(220f, 200f, 30f, 16f, 1f, false, safe, buttons, occupied)
+        assertEquals(Rect(205f, 174f, 235f, 190f), name)
+        occupied += checkNotNull(name)
+        val distance = notamReferenceLabel(192f, 200f, 64f, 16f, 1f, true, safe, buttons, occupied)
+        assertEquals(Rect(160f, 210f, 224f, 226f), distance)
+        occupied += checkNotNull(distance)
+        assertNull(notamReferenceLabel(192f, 200f, 64f, 16f, 1f, true, safe, buttons, occupied))
+        assertEquals(Rect(160f, 210f, 224f, 226f),
+            notamReferenceLabel(192f, 192f, 64f, 16f, 1f, true, safe, buttons, occupied.dropLast(1)))
+    }
 
     @Test
     fun onlyConfirmedHitsInsideTheDrawnPointTargetOpenTheSheet() {

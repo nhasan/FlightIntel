@@ -66,6 +66,7 @@ internal class AirportOverviewActions(
     val favorite: (Boolean) -> Unit,
     val map: (String) -> Unit,
     val notams: () -> Unit,
+    val keyNotam: (String?) -> Unit,
     val tfrs: () -> Unit,
     val retry: (AirportFeed) -> Unit,
     val stationActions: FavoriteActions,

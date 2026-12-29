@@ -50,8 +50,7 @@
     <string name="runways">Runways</string>
     <string name="helipads">Helipads</string>
     <string name="navaid_details">Navaid Details</string>
-    <string name="navaid_notams">Navaid NOTAMs</string>
-    <string name="airport_notams">Airport NOTAMs</string>
+    <string name="notams">NOTAMs</string>
     <string name="airport_information">Airport information</string>
     <string name="agree">I Agree</string>
     <string name="disagree">I Disagree</string>

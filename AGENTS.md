@@ -560,8 +560,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Use `NotamDisplay.keyNotams` for active notices followed by those applying
   within 24 hours. Show decoded text or the runway condition summary and
   timing in the preferred time zone. Apply the [time remaining](#time-remaining)
-  rule to active notices and their scheduled windows. Tap any notice for the
-  full airport NOTAM list. Hide the section after a successful check with no key notices.
+  rule to active notices and their scheduled windows. Tap a key notice to
+  open the full list at that notice, expand its group and highlight it
+  briefly. Jump once per launch. If it has expired or disappeared, explain
+  and keep the list available. The regular **NOTAMs** action, Services and
+  ILS open at the top. Hide the section after a successful check with no key notices.
 - Preview the three closest distinct weather stations using the same
   `WeatherStationCard` as the Weather list, one card per station. Use the
   available column width for the wide layout. Request only their METARs
@@ -1234,9 +1237,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## NOTAM behavior to preserve
 
-Airport and navaid screens share `notams/NotamScreen.kt`. See the NOTAMs
-section of `docs/airports.md` for the user-facing behavior.
+Airport and navaid notices use one `notams/NotamActivity.kt` and one
+Navigation 3 stack in `NotamHost.kt`. See the NOTAMs section of
+`docs/airports.md` for the shipped behavior.
 
+- Keep the facility, parsed notices, visit comparison and fixed preview
+  in the same host across List and the single-notice Map. Pass only the
+  notice key to Map. Resolve it from the full facility feed, independent
+  of the visible rows. Keep notices with missing or duplicate identifiers
+  readable without direct jumps, map links or change badges.
+- Accept only one map at a time. Back dismisses a sheet, returns to the
+  list, closes search and then returns to the caller. Preserve the stack,
+  camera, sheet and original visit baseline across rotation and process
+  recreation. Refit changed geometry and tell the user when the notice
+  changes. For a missing notice or map, offer **Back to NOTAMs**.
 - Share the complete cached feed by location. Airport NOTAMs keep the full
   response. In Navaid Details, match the selected identifier and equipment
   before computing counts and visit history. Include applicable component
@@ -1244,17 +1258,24 @@ section of `docs/airports.md` for the user-facing behavior.
   receiver checkpoints, satellite notices and other stations out of that
   list. Use the NAV heading and equipment Q-code. Ignore incidental mentions.
   Keep visit history separate for different navaid types at the same ID.
-- Show decoded wording by default. **Raw** toggles the original text on one
-  card. Keep **ICAO** and **Q-line** independent when available. Copy and
-  share use the original text. Keep timing visible directly on each card.
+- Prepare decoded wording and searchable text off the main thread when
+  reading the feed. **Raw** toggles the original text on one card. Keep
+  **ICAO** and **Q-line** independent when available. Share each notice's
+  selections between the list and the map sheet. Copy and share use
+  the original text. Keep timing visible directly on each card.
   Leave out the old Details button and global decoding preference.
 - Apply the [time remaining](#time-remaining) rule to starts, scheduled
   windows and final expiration. Use **Ends in** or **Est. end in** beside
   the status chip for final expiration. Keep it separate from schedule windows.
   Preserve the original schedule and **Check schedule** when decoding fails.
 - Search original, decoded and ICAO text. Combine search with time, status,
-  change, closure and subject filters. **Now** keeps other selections. Tapping
-  an already selected **All** resets search, filters, preview and folded groups.
+  change, closure and subject filters. Count each choice with the other
+  filters applied. Use the **Subject** menu with counts. Hide **New** and
+  **Modified** when neither matches and neither is selected. Combine rows
+  when space allows. Keep a selected filter clearable even with zero results.
+  **Clear filters** keeps the search and preview. **Now** keeps other
+  selections. Tapping an already selected **All** resets search, filters,
+  preview and folded groups.
 - Pin the Material 3 toolbar on both NOTAM lists. Show the facility ID
   in the title and the name, navaid type when applicable and fetch age
   below it. Shorten the name first. Keep counts in the filter chips.
@@ -1276,8 +1297,10 @@ section of `docs/airports.md` for the user-facing behavior.
   Tap a red notice point, obstacle symbol or height label, route or
   shaded area to open the notice. Keep the blue reference markers and
   dashed lines passive. Use confirmed single taps to preserve map gestures.
-  Keep a visible **View notice** text button in the toolbar. Both actions
-  open the same scrollable Material 3 bottom sheet with decoded content
+  Keep obstacle heights, reference names and distance labels clear of each
+  other and the controls. Keep a visible **View notice** text button in
+  the toolbar. Both actions open the same scrollable Material 3 bottom
+  sheet with decoded content
   and original-text actions. Omit the Map action there.
   Opening the map or sheet must not fetch notices or advance visit history.
 - Share the **Custom** preview dialog with TFRs in `ui/FlightTimeChips.kt`.
@@ -1303,9 +1326,14 @@ section of `docs/airports.md` for the user-facing behavior.
   the next visit's history. Separate airports and navaids and expire history
   after 30 days of inactivity. Share the badge and filter chip styling with
   TFRs through `ui/NoticeChanges.kt`.
-- On refresh failure, keep the last readable notices and their original
-  fetch time. Mark them **Saved** on the list and map. Distinguish an
-  empty feed from no matching results.
+- Reuse the location cache for 15 minutes and allow a saved copy for up
+  to 24 hours on failure. Verify the entire response is an array of notice
+  objects before replacing the cache. Keep an empty array valid. On refresh
+  failure, keep the last readable notices and pin **Saved** with the
+  original fetch time on the list, map and
+  sheet. Offer **Retry** on the list and map. Distinguish an empty feed
+  from no matching results. Offer **Clear search**, **Clear filters** and
+  **Return to Now** as applicable.
 
 ## Backend Docker releases
 

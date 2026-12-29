@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,12 +19,20 @@
 
 package com.nadmm.airports.notams
 
-import com.nadmm.airports.data.DatabaseManager.Nav1
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
 
-class NavaidNotamActivity : NotamListActivity() {
-    internal override fun resolveTarget(): NotamTarget? {
-        val id = intent.getStringExtra(Nav1.NAVAID_ID)?.takeIf { it.isNotBlank() } ?: return null
-        val type = intent.getStringExtra(Nav1.NAVAID_TYPE)?.takeIf { it.isNotBlank() } ?: return null
-        return NotamTarget(id, intent.getStringExtra(Nav1.NAVAID_NAME), type)
-    }
+/** Navigation only retains the ID. The visit owns the original text, schedule and geometry. */
+@Serializable
+internal sealed interface NotamRoute : NavKey {
+    @Serializable data object List : NotamRoute
+    @Serializable data class Map(val key: String) : NotamRoute
+}
+
+internal fun MutableList<NotamRoute>.openMap(key: String?) {
+    if (lastOrNull() == NotamRoute.List && !key.isNullOrBlank()) add(NotamRoute.Map(key))
+}
+
+internal fun MutableList<NotamRoute>.closeMap() {
+    if (size > 1 && last() is NotamRoute.Map) removeAt(lastIndex)
 }

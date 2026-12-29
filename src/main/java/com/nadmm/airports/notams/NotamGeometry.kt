@@ -32,7 +32,7 @@ import kotlin.math.sqrt
 data class NotamPosition(val latitude: Double, val longitude: Double) : Serializable
 
 /** Part of where a NOTAM is, to draw on a map */
-sealed interface NotamShape : Serializable {
+sealed interface NotamShape {
     /** Every position it names, to fit the map to */
     val positions: List<NotamPosition>
 
@@ -64,7 +64,7 @@ data class NotamReference(val name: String, val position: NotamPosition, val air
  * What a NOTAM's text says it's measured from, as (2.76NM SW HLN) after a
  * [position]: [distanceNm] from the airport or navaid [ident]
  */
-data class StatedReference(val position: NotamPosition, val distanceNm: Double, val ident: String) : Serializable
+data class StatedReference(val position: NotamPosition, val distanceNm: Double, val ident: String)
 
 /**
  * Where a NOTAM is. For US NOTAMs the Q-line usually gives only the

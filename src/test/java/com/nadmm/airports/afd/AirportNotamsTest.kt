@@ -45,6 +45,14 @@ class AirportNotamsTest {
     private fun feed(vararg notices: Notam) =
         AirportNotams.from(NotamResult.Loaded(notices.toList(), now), "TTN", null)
 
+    @Test fun airportJumpUsesTheFullFeedsUniquePublishedIdentifier() {
+        val runway = notice().apply { classification = "DOM"; notamID = "12/123" }
+        val unrelated = notice("TWY A CLSD").apply { classification = "DOM"; notamID = "12/123" }
+        assertEquals("DOM:12/123", feed(runway).preview(now, null).rows.single().key)
+        assertNull(feed(runway, unrelated).preview(now, null).rows.single().key)
+        assertNull(feed(notice()).preview(now, null).rows.single().key)
+    }
+
     @Test fun livePreviewDecodesActiveFirstAndReevaluatesBothEdgesOfTheWindow() {
         val feed = feed(
             notice("RWY 10/28 CLSD", 3600, 7200), notice("TWY A CLSD"),

@@ -71,7 +71,7 @@ internal fun KeyNotamCard(notams: KeyNotams, refreshing: Boolean, actions: Airpo
         notams.rows.forEachIndexed { index, notice ->
             if (index > 0 || notams.failed) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = actions.notams)
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { actions.keyNotam(notice.key) }
                     .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
