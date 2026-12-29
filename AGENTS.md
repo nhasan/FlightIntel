@@ -384,9 +384,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Use one Navigation 3 host in `AfdMainActivity` for Airports home, Search,
   Nearby Airports, Airport Details, its child pages and Switch airport.
-  Keep the drawer and device location on home only. The VFR and IFR chart
-  viewer opens Search directly. Back from that search returns to the
-  viewer without inserting Airports home.
+  Keep the drawer and device location on home only. Open regular Search
+  from home and Nearby Airports. Use the same host for Airport Charts.
 - Share `afd/AirportsScreen.kt` between home and airport-relative results.
   Scope each list and search ViewModel to its own entry. Reuse a pending
   or completed lookup across rotation and return. Reread the radius on
@@ -515,9 +514,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   same site preserves the current page. A different site replaces only the
   current visit. Preserve Frequencies or Contacts when available. From
   Instrument Procedures show the destination in the picker and open the
-  new airport's procedures directly, even when none are published. Back
-  leads to that airport's Details. From runway, helipad, ILS and navaid
-  screens open the new airport's Details.
+  new airport's procedures directly, even when none are published. From
+  Airport Charts show the active layer in the picker and open that layer
+  at the new airport. Back leads to that airport's Details.
+  From runway, helipad, ILS and navaid screens open the new airport's Details.
   **Nearby Airports** uses regular Search and keeps the originating visit.
 - Save only destination keys and small UI state. Share the catalog, airport
   and weather within each visit and keep child reads in each entry's ViewModel.
@@ -708,15 +708,30 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   without a tap target. Open the airport's VFRmap sectional (`sectc`)
   at zoom 10. Keep the provider's chart selector, including Low IFR and
   High IFR, and its search, zoom controls and attribution.
-- Keep the Material 3 viewer in `afd/chart/`. Resize one WebView through
-  rotation and full-screen changes. Hide the app bar, airport heading
-  and system bars in full screen. Back exits full screen, then steps
-  through provider pages before returning to Airport Details.
-- Recenter and share links at the selected airport, preserving the current
-  chart type and supported zoom. **Open in browser** uses the viewed area.
-  Never use device location. Keep only HTTPS VFRmap pages in the viewer.
-  Offer **Retry** and **Open in browser** for page failures. Keep a loaded
-  chart visible through a connection loss or individual tile failure.
+- Keep the Material 3 viewer in `afd/chart/` as an Airport Charts entry.
+  Shorten the title to **Charts** when space is limited. Pin the airport
+  heading below the toolbar. **Switch airport** carries only the selected
+  layer and supported zoom to the new airport. Center on its coordinates.
+  Allow switching even if the airport or its coordinates are unavailable.
+- Keep one WebView per entry across rotation, resizing, full screen and
+  picker visits. Detach it from the old window and release it on pop or
+  replacement. Restore the viewport, full screen and bounded provider
+  history after process recreation. In full screen hide the app bar,
+  airport heading and system bars. Back exits full screen, then steps
+  through provider pages before returning to Airport Details. Restore
+  system bars on departure and leave ordinary Back previews to Navigation 3.
+- Use the shared fit icon to recenter on the airport. Never use device
+  location. Recenter and **Share chart link** use the airport's coordinates
+  with the live layer and zoom. **Open in browser** and **Reload** use the
+  viewed area or provider page. Keep only HTTPS VFRmap pages in the viewer.
+  Offer **Retry** and **Open in browser** for offline starts, page failures,
+  timeouts and WebView failures. Keep a loaded chart visible through a
+  connection loss or individual tile failure. Use the shared map offline
+  warning above attribution without resizing the chart.
+- Keep mixed content blocked. For VFRmap's street layer, upgrade only
+  legacy OpenStreetMap raster tile image paths to the canonical HTTPS
+  host. Preserve provider attribution, normal browser caching and the
+  FlightIntel user agent.
 
 ## Chart Supplement and Class B graphics
 

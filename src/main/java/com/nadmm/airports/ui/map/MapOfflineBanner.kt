@@ -99,7 +99,7 @@ internal fun mapOffline(): Boolean {
 }
 
 @Composable
-internal fun MapOfflineBanner() {
+internal fun MapOfflineBanner(message: String = "Offline · Map detail may be limited") {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -111,7 +111,7 @@ internal fun MapOfflineBanner() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(R.drawable.ic_outline_cloud_off_24), null, Modifier.size(18.dp))
-            Text("Offline · Map detail may be limited", style = MaterialTheme.typography.bodyMedium)
+            Text(message, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

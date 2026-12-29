@@ -107,6 +107,7 @@ internal fun AirportSearchScreen(
 internal fun ActivityBase.CurrentAirport(airport: AirportDetailsViewModel, picker: AirportRoute.SwitchAirport) {
     val destination = when (val page = picker.returnTo) {
         is AirportRoute.Communications -> if (page.contacts) "Contacts" else "Frequencies"
+        is AirportRoute.Charts -> page.layer.title
         AirportRoute.Procedures -> stringResource(R.string.instrument_procedures)
         null -> null
     }

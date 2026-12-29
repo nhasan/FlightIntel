@@ -20,6 +20,7 @@
 package com.nadmm.airports.afd.chart
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AirportChartTest {
@@ -53,6 +54,36 @@ class AirportChartTest {
         )) assertEquals(airport, airport.withViewport(invalid))
         assertEquals(airport, airport.withViewport("""["sectc","bad","NaN","-89.0"]"""))
         assertEquals(airport.copy(layer = ChartLayer.HIGH_IFR), airport.withViewport("""["ehc",null,"2","190"]"""))
+    }
+
+    @Test fun switchingReplacesThePannedLocationAndClampsZoomForTheNewAirport() {
+        val destination = AirportChart(37.6188, -122.3754)
+        for (layer in ChartLayer.entries) {
+            val panned = airport.withViewport("""["${layer.key}","8","41.2","-75.8"]""")
+            val next = destination.withLayer(panned.layer, panned.zoom)
+            assertEquals(destination.copy(layer = layer, zoom = 8), next)
+            assertEquals(next, panned.centeredOn(destination))
+            assertEquals(layer.maxZoom, destination.withLayer(layer, Int.MAX_VALUE).zoom)
+            assertEquals(1, destination.withLayer(layer, Int.MIN_VALUE).zoom)
+        }
+        assertEquals(ChartLayer.SECTIONAL, destination.layer)
+        assertEquals(10, destination.zoom)
+    }
+
+    @Test fun upgradeOnlyLegacyOpenStreetMapTileImages() {
+        val tile = Regex(STREET_TILE_PATTERN)
+        for (prefix in listOf("", "a.", "b.", "c.")) {
+            val url = "http://${prefix}tile.openstreetmap.org/10/297/387.png"
+            assertEquals("10/297/387.png", tile.matchEntire(url)?.groupValues?.get(1))
+        }
+        for (url in listOf(
+            "http://tile.openstreetmap.org.example/10/297/387.png",
+            "http://tile.openstreetmap.org/10/297/387.png?test",
+            "http://tile.openstreetmap.org/10/297/387.jpg",
+            "http://other.tile.openstreetmap.org/10/297/387.png",
+            "https://tile.openstreetmap.org/10/297/387.png",
+            "http://vfrmap.com/10/297/387.png",
+        )) assertNull(tile.find(url))
     }
 
     @Test fun embedOnlyTrustedHttpsPages() {

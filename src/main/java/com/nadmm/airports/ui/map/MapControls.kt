@@ -167,7 +167,7 @@ internal fun MapActionSurface(modifier: Modifier, content: @Composable () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MapButton(@DrawableRes icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun MapButton(@DrawableRes icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
