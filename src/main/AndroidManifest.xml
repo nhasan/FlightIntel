@@ -57,21 +57,8 @@
         </activity>
 
         <activity
-            android:name=".afd.AfdMainActivity" />
-
-        <activity
-            android:name=".afd.NearbyAirportsActivity"
-            android:label="@string/nearby_airports"
-            android:exported="false"
-            android:parentActivityName=".afd.AirportActivity" />
-
-        <activity
-            android:name=".afd.AirportActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
+            android:name=".afd.AfdMainActivity"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:label="@string/notams"
@@ -199,13 +186,6 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value=".afd.AfdMainActivity" />
         </activity>
-
-        <activity
-            android:name=".afd.SearchActivity"
-            android:label="@string/search_hint"
-            android:parentActivityName=".afd.AfdMainActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

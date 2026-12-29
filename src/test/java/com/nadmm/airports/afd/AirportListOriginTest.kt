@@ -19,11 +19,17 @@
 
 package com.nadmm.airports.afd
 
+import androidx.lifecycle.SavedStateHandle
 import com.nadmm.airports.ui.map.MapOrigin
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -40,12 +46,81 @@ class AirportListOriginTest {
     private val area = AirportArea(MapOrigin(37.36, -121.93, 30), field.siteNumber)
 
     @Test fun fixedOriginKeepsTheSiteSeparateFromThePublishedCode() {
+        val sanJose = field.copy(latitude = 37.36, longitude = -121.93)
+        assertEquals(13.1064, requireNotNull(sanJose.fixedOrigin()).altitudeMeters, 0.0001)
         val origin = fixedAirportOrigin(" 123A ", " KSJC ", "SJC", 37.36, -121.93, 13.1064)
         assertEquals(AirportListOrigin.Fixed("123A", "KSJC", 37.36, -121.93, 13.1064), origin)
         val fallback = fixedAirportOrigin("234A", " ", " 39N ", 0.0, 0.0, -4.0)
         assertEquals(AirportListOrigin.Fixed("234A", "39N", 0.0, 0.0, -4.0), fallback)
         val missingElevation = fixedAirportOrigin("123A", "KSJC", "SJC", 37.36, -121.93, Double.NaN)
         assertEquals(0.0, requireNotNull(missingElevation).altitudeMeters, 0.0)
+    }
+
+    @Test fun nearbyFavoritesAndFullSearchRestoreTheirOwnControlsWithoutRowsOrLocation() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + Job())
+        try {
+            val saved = SavedStateHandle()
+            val nearby = AirportPage(scope, AirportSource.NEARBY, saved)
+            val favorites = AirportPage(scope, AirportSource.FAVORITES, saved)
+            val search = AirportPage(scope, AirportSource.SEARCH, saved)
+            nearby.sort(AirportOrder.CODE)
+            nearby.toggle(AirportFilter.TOWERED)
+            favorites.toggle(AirportFilter.FUEL)
+            search.load(AirportSearch("San", true)) { listOf(field) }
+            search.sort(AirportOrder.LONGEST_RUNWAY)
+            search.toggle(AirportFilter.PUBLIC)
+            val restored = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
+            suspend fun options(source: AirportSource): AirportOptions {
+                val page = AirportPage(scope, source, restored)
+                assertNull(page.state.value.results)
+                assertNull(page.state.value.origin)
+                if (source == AirportSource.SEARCH) page.load(AirportSearch("San", true)) { listOf(field) }
+                else page.load { listOf(field) }
+                return withTimeout(5000) { checkNotNull(page.state.first { it.results != null }.results).options }
+            }
+            assertEquals(AirportOptions(AirportOrder.CODE, setOf(AirportFilter.TOWERED)), options(AirportSource.NEARBY))
+            assertEquals(AirportOptions(AirportOrder.NAME, setOf(AirportFilter.FUEL)), options(AirportSource.FAVORITES))
+            assertEquals(AirportOptions(AirportOrder.LONGEST_RUNWAY, setOf(AirportFilter.PUBLIC)), options(AirportSource.SEARCH))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun newSearchDropsPreviousControlsAndASupersededReadCannotPublish() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + Job())
+        val started = CompletableDeferred<Unit>()
+        val finish = CountDownLatch(1)
+        try {
+            val page = AirportPage(scope, AirportSource.SEARCH, SavedStateHandle())
+            val first = AirportSearch("San", true)
+            val second = AirportSearch("Trenton", true)
+            page.load(first) {
+                started.complete(Unit)
+                check(finish.await(10, TimeUnit.SECONDS))
+                listOf(field)
+            }
+            withTimeout(5000) { started.await() }
+            page.toggle(AirportFilter.PUBLIC)
+            page.sort(AirportOrder.NAME)
+            page.load(first) { error("The pending query should be reused") }
+            page.load(second) { emptyList() }
+            val loaded = withTimeout(5000) { page.state.first { it.results != null } }
+            assertEquals(AirportOptions(AirportOrder.RELEVANCE), loaded.results?.options)
+            assertEquals(second, loaded.request)
+            assertEquals(0, loaded.results?.total)
+            // Let the cancelled IO finish before asserting that the second query is still reusable.
+            val oldReads = scope.coroutineContext.job.children.filter(Job::isCancelled).toList()
+            assertTrue(oldReads.isNotEmpty())
+            finish.countDown()
+            withTimeout(5_000) { oldReads.joinAll() }
+            page.load(second) { error("The finished query should be reused") }
+            page.reset()
+            val cleared = withTimeout(5000) { page.state.first { it.request == null && it.results == null } }
+            assertNull(cleared.message)
+        } finally {
+            finish.countDown()
+            scope.cancel()
+        }
     }
 
     @Test fun invalidChildArgumentsCannotBecomeDeviceQueries() {
@@ -134,7 +209,7 @@ class AirportListOriginTest {
     private fun withPage(check: suspend AirportPage.() -> Unit) = runBlocking {
         val scope = CoroutineScope(coroutineContext + Job())
         try {
-            withTimeout(5_000) { AirportPage(scope, AirportOrder.DISTANCE).check() }
+            withTimeout(5_000) { AirportPage(scope, AirportSource.NEARBY, SavedStateHandle()).check() }
         } finally {
             scope.cancel()
         }

@@ -34,6 +34,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +55,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun CommunicationsScreen(
     data: Communications, startContacts: Boolean, localTime: Boolean, dial: (String) -> Unit,
+    onTabSelected: (contacts: Boolean) -> Unit,
 ) {
     val frequencies = rememberLazyListState()
     val contacts = rememberLazyListState()
@@ -66,6 +68,8 @@ internal fun CommunicationsScreen(
         if (both) {
             val pager = rememberPagerState(initialPage = if (startContacts) 1 else 0) { 2 }
             val scope = rememberCoroutineScope()
+            val contactsSelected = pager.settledPage == 1
+            SideEffect { onTabSelected(contactsSelected) }
             PrimaryTabRow(pager.currentPage) {
                 for ([index, title] in listOf("Frequencies", "Contacts").withIndex()) {
                     Tab(
@@ -79,6 +83,7 @@ internal fun CommunicationsScreen(
                 Page(data, page == 1, if (page == 1) contacts else frequencies, expanded, wide, localTime, dial)
             }
         } else {
+            SideEffect { onTabSelected(data.hasContacts) }
             Page(data, data.hasContacts, if (data.hasContacts) contacts else frequencies, expanded, wide, localTime, dial)
         }
     }

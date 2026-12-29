@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import android.content.Intent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -32,13 +31,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
-import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.permissions.rememberLocationHost
 import com.nadmm.airports.ui.InlineFeedback
+import kotlinx.serialization.Serializable
 
 internal sealed interface AirportListOrigin {
     data object Device : AirportListOrigin
 
+    @Serializable
     data class Fixed(
         val siteNumber: String, val code: String,
         val latitude: Double, val longitude: Double, val altitudeMeters: Double,
@@ -59,7 +59,9 @@ internal fun fixedAirportOrigin(
 }
 
 @Composable
-internal fun ActivityBase.AirportsScreen(origin: AirportListOrigin, navigate: () -> Unit) {
+internal fun ActivityBase.AirportsScreen(
+    origin: AirportListOrigin, navigate: () -> Unit, search: () -> Unit, open: (String) -> Unit,
+) {
     val model: AirportsViewModel = viewModel()
     val host = when (origin) {
         AirportListOrigin.Device -> rememberLocationHost(
@@ -74,25 +76,17 @@ internal fun ActivityBase.AirportsScreen(origin: AirportListOrigin, navigate: ()
     }
     AirportLists(
         model, originId = (origin as? AirportListOrigin.Fixed)?.code, locationHost = host,
-        alwaysNearby = prefAlwaysShowNearby, navigate = navigate, search = ::searchAirports,
-        open = { airport ->
-            startActivity(Intent(this, AirportActivity::class.java).apply {
-                putExtra(Airports.SITE_NUMBER, airport.siteNumber)
-                putExtra(Airports.FAA_CODE, airport.faa)
-                putExtra(Airports.ICAO_CODE, airport.icao)
-            })
-        },
+        alwaysNearby = prefAlwaysShowNearby, navigate = navigate, search = search,
+        open = { open(it.siteNumber) },
     )
 }
 
-private fun ActivityBase.searchAirports() = startActivity(Intent(this, SearchActivity::class.java))
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ActivityBase.MissingAirportOrigin(back: () -> Unit) {
+internal fun MissingAirportOrigin(back: () -> Unit, search: () -> Unit) {
     Scaffold(
         topBar = {
-            AirportToolbar(stringResource(R.string.nearby_airports), null, back, ::searchAirports)
+            AirportToolbar(stringResource(R.string.nearby_airports), null, back, search)
         },
     ) { padding ->
         InlineFeedback(

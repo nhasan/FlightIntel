@@ -19,6 +19,9 @@
 
 package com.nadmm.airports.afd
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
+
 internal enum class AirportFilter(val label: String) {
     PUBLIC("Public"), TOWERED("Towered"), FUEL("Fuel");
 
@@ -46,10 +49,11 @@ internal enum class AirportOrder(val label: String) {
     }
 }
 
+@Parcelize
 internal data class AirportOptions(
     val order: AirportOrder,
     val filters: Set<AirportFilter> = emptySet(),
-) {
+) : Parcelable {
     fun toggle(filter: AirportFilter) =
         copy(filters = if (filter in filters) filters - filter else filters + filter)
 }

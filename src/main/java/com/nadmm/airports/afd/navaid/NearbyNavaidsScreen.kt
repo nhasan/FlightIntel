@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -40,20 +38,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDataFooter
 import com.nadmm.airports.afd.AirportResult
+import com.nadmm.airports.afd.AirportSortAction
 import com.nadmm.airports.afd.AirportStatus
 import com.nadmm.airports.afd.AirportSubscreenHeader
 import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.afd.navaid.map.NavaidMap
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityPager
-import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.map.rememberDetailMapState
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
@@ -77,21 +72,15 @@ internal fun NearbyNavaidsScreen(
             AirportToolbar(
                 title = if (compact) "Navaids" else "Nearby Navaids",
                 subtitle = data?.let { "${it.count} · ${it.origin.radiusNm} NM" },
-                navigate = navigate, search = search, behavior = behavior,
+                navigate = navigate, search = search, behavior = behavior, switchAirport = true,
             ) {
-                if (list && data != null && data.rows.isNotEmpty()) {
-                    FacilitySortMenu(
-                        NavaidOrder.entries, order, NavaidOrder::label, enabled = { true },
-                        select = {
-                            if (it != order) {
-                                order = it
-                                scroll.requestScrollToItem(0)
-                            }
-                        },
-                    ) { expand ->
-                        IconButton(
-                            onClick = expand, modifier = Modifier.semantics { stateDescription = order.label },
-                        ) { Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort navaids") }
+                if (list) {
+                    val selected = order.takeUnless { data?.rows.isNullOrEmpty() }
+                    AirportSortAction("Sort navaids", NavaidOrder.entries, selected, NavaidOrder::label) {
+                        if (it != order) {
+                            order = it
+                            scroll.requestScrollToItem(0)
+                        }
                     }
                 }
             }

@@ -19,13 +19,12 @@
 
 package com.nadmm.airports.afd.chart
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.remember
 import androidx.lifecycle.lifecycleScope
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.afd.SearchActivity
+import com.nadmm.airports.afd.AfdMainActivity
 import com.nadmm.airports.afd.airportSummary
 import com.nadmm.airports.afd.withAirport
 import com.nadmm.airports.data.DatabaseManager.Airports
@@ -52,7 +51,7 @@ class AirportChartsActivity : ActivityBase() {
                 site?.let { getDatabase(DB_FADDS).withAirport(it) { row -> row.airportSummary() } }
             }
             val airport = overview?.airport?.sectionalChart()
-            val search = { startActivity(Intent(this@AirportChartsActivity, SearchActivity::class.java)) }
+            val search = { startActivity(AfdMainActivity.search(this@AirportChartsActivity)) }
             setContent {
                 FlightIntelTheme {
                     if (airport == null) {

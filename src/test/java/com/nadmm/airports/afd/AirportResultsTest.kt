@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd
 
+import androidx.lifecycle.SavedStateHandle
 import com.nadmm.airports.afd.AirportFilter.FUEL
 import com.nadmm.airports.afd.AirportFilter.PUBLIC
 import com.nadmm.airports.afd.AirportFilter.TOWERED
@@ -345,7 +346,7 @@ class AirportResultsTest {
     @Test fun consecutiveTapsBeforeResultsArriveKeepEverySelectionAndClearPreservesSort() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Default)
         try {
-            val page = AirportPage(scope, AirportOrder.DISTANCE)
+            val page = AirportPage(scope, AirportSource.NEARBY, SavedStateHandle())
             page.toggle(PUBLIC)
             page.toggle(FUEL)
             assertTrue(page.sort(AirportOrder.CODE))

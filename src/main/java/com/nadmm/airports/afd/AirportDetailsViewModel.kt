@@ -21,10 +21,8 @@ package com.nadmm.airports.afd
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.datis.DatisRepository
@@ -51,8 +49,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val DATIS_EXPANDED = "datis_expanded"
-
 internal enum class AirportFeed { WEATHER, NOTAMS, TFRS, DATIS }
 
 /** Opening an airport and refreshing the whole page must leave closed D-ATIS reports alone. */
@@ -68,12 +64,10 @@ internal data class AirportObservations(
 
 private class TfrCheck(val search: TfrSearch, val feed: TfrFeed?)
 
-/** One airport per AirportActivity. Its runway screen shares the same in-flight observations and favorites. */
-internal class AirportDetailsViewModel(
-    application: Application, private val saved: SavedStateHandle,
-) : AndroidViewModel(application) {
+/** One visit owns the catalog and in-flight feeds, including the observations shown on runways. */
+internal class AirportDetailsViewModel(application: Application, site: String) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
-    val catalog = AirportCatalog(db, saved.get<String>(Airports.SITE_NUMBER).orEmpty())
+    val catalog = AirportCatalog(db, site)
     val details = AirportRecord<AirportDetailsOptions, AirportDetailsData>(viewModelScope)
     val current get() = details.state.value.data
     val favoriteIds = db.favoriteAirportIds
@@ -83,7 +77,7 @@ internal class AirportDetailsViewModel(
     private val repository = NotamRepository(application)
     private val observations = MutableStateFlow(AirportObservations())
     val weather = observations.asStateFlow()
-    private val datisState = MutableStateFlow(DatisState(expanded = saved[DATIS_EXPANDED] ?: false))
+    private val datisState = MutableStateFlow(DatisState())
     val datis = datisState.asStateFlow()
     private val notices = MutableStateFlow<AirportNotams?>(null)
     private val zone = MutableStateFlow<ZoneId?>(null)
@@ -111,16 +105,15 @@ internal class AirportDetailsViewModel(
     }
 
     /** Re-read the shared caches on return, including refreshes made in a detail screen. */
-    fun start(data: AirportDetailsData, showLocalTime: Boolean, cacheOnly: Boolean) {
+    fun start(data: AirportDetailsData, showLocalTime: Boolean, cacheOnly: Boolean, datisExpanded: Boolean) {
         zone.value = if (showLocalTime) data.zone ?: ZoneId.systemDefault() else null
+        datisState.update { it.copy(expanded = datisExpanded) }
         load(data, cacheOnly, force = false)
     }
 
-    fun toggleDatis() {
+    fun setDatisExpanded(expanded: Boolean) {
         val data = current ?: return
         if (data.overview.datis == null) return
-        val expanded = !datis.value.expanded
-        saved[DATIS_EXPANDED] = expanded
         datisState.update { it.copy(expanded = expanded) }
         if (expanded) load(data, cacheOnly = false, force = false, only = AirportFeed.DATIS)
     }

@@ -115,13 +115,17 @@ internal data class AirportListDataModel(
         } else null
 
     /** Android locations use meters. A missing field position must stay missing on nearby screens. */
+    private val altitudeMeters get() = (elevation?.takeIf(Float::isFinite) ?: 0f) * 0.3048
+
+    fun fixedOrigin() = fixedAirportOrigin(siteNumber, icao, faa, latitude, longitude, altitudeMeters)
+
     fun referenceLocation(): Location? {
         val lat = latitude ?: return null
         val lon = longitude ?: return null
         return Location("").apply {
             latitude = lat
             longitude = lon
-            altitude = (elevation?.takeIf(Float::isFinite) ?: 0f) * 0.3048
+            altitude = altitudeMeters
         }
     }
 }

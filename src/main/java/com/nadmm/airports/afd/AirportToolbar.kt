@@ -26,10 +26,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FacilitySortMenu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +44,7 @@ internal fun AirportToolbar(
     search: () -> Unit,
     home: Boolean = false,
     behavior: TopAppBarScrollBehavior? = null,
+    switchAirport: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
     TopAppBar(
@@ -55,10 +60,29 @@ internal fun AirportToolbar(
         },
         actions = {
             IconButton(onClick = search) {
-                Icon(painterResource(R.drawable.ic_outline_search_24), stringResource(R.string.search_hint))
+                Icon(
+                    painterResource(R.drawable.ic_outline_search_24),
+                    if (switchAirport) "Switch airport" else stringResource(R.string.search_hint),
+                )
             }
             actions()
         },
         scrollBehavior = behavior,
     )
+}
+
+/** Keep Search in place while the list waits for a location or catalog results. */
+@Composable
+internal fun <T : Any> AirportSortAction(
+    description: String, orders: List<T>, selected: T?, label: (T) -> String, select: (T) -> Unit,
+) {
+    @Composable
+    fun SortButton(expand: () -> Unit) {
+        IconButton(
+            onClick = expand, enabled = selected != null,
+            modifier = Modifier.semantics { if (selected != null) stateDescription = label(selected) },
+        ) { Icon(painterResource(R.drawable.ic_outline_sort_24), description) }
+    }
+    if (selected == null) SortButton {}
+    else FacilitySortMenu(orders, selected, label, enabled = { true }, select = select) { SortButton(it) }
 }

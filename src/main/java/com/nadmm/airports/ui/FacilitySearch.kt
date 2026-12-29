@@ -89,7 +89,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.data.MIN_SEARCH_LENGTH
 import com.nadmm.airports.data.RecentSearches
@@ -242,7 +245,9 @@ private fun FacilitySearchField(
             }
         } else if (voice != null) {
             {
-                IconButton(onClick = voice) {
+                // The microphone can be directly under the toolbar button that just opened Search.
+                val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+                IconButton(onClick = voice, enabled = lifecycle == Lifecycle.State.RESUMED) {
                     Icon(painterResource(R.drawable.ic_outline_mic_24), "Voice search")
                 }
             }
