@@ -20,10 +20,9 @@
 package com.nadmm.airports.aeronav
 
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import com.nadmm.airports.afd.AirportOverview
-import com.nadmm.airports.afd.airportSummary
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Dtpp
 import com.nadmm.airports.data.DatabaseManager.DtppCycle
 import com.nadmm.airports.utils.DataUtils
@@ -94,27 +93,54 @@ internal data class ProcedureChart(
 internal data class ProcedureGroup(
     val type: String, val title: String, val charts: List<ProcedureChart>,
 ) {
-    private val categories = title.compact() + " " + when (type) {
-        "STR" -> "STR STAR"
-        "DP" -> "DP SID"
-        "ODP" -> "ODP DPO"
-        else -> type
+    // Match whole groups only from a word boundary. "MIN" shouldn't return every Terminal Arrival.
+    private val categories = buildList {
+        for (i in title.indices) {
+            if (i == 0 || title[i - 1].isWhitespace()) add(title.substring(i).compact())
+        }
+        add(type)
+        when (type) {
+            "STR" -> add("STAR")
+            "DP" -> add("SID")
+            "ODP" -> add("DPO")
+        }
     }
 
+    fun matchesCategory(term: String) = categories.any { it.startsWith(term) }
+
     fun matching(terms: List<String>): ProcedureGroup? {
-        val remaining = terms.filterNot { it in categories }
+        val remaining = terms.filterNot(::matchesCategory)
         if (remaining.isEmpty()) return this
         val matches = charts.filter { chart -> remaining.all(chart::matches) }
         return if (matches.isEmpty()) null else copy(charts = matches)
     }
 }
 
-private fun String.compact() = uppercase().filter(Char::isLetterOrDigit)
-
-internal fun List<ProcedureGroup>.findProcedures(query: String): List<ProcedureGroup> {
-    val terms = query.split(spaces).map { it.compact() }.filter { it.isNotEmpty() }
-    return if (terms.isEmpty()) this else mapNotNull { it.matching(terms) }
+private fun String.compact() = buildString {
+    for (character in this@compact) if (character.isLetterOrDigit()) append(character.uppercaseChar())
 }
+
+internal fun procedureTerms(query: String) = query.split(spaces).map { it.compact() }.filter { it.isNotEmpty() }.distinct()
+
+/** Map matches back to the published spelling, including punctuation inside a matching code. */
+internal fun String.procedureMatches(terms: List<String>): List<IntRange> {
+    if (terms.isEmpty()) return emptyList()
+    val normalized = compact()
+    val positions = indices.filter { this[it].isLetterOrDigit() }
+    return buildList {
+        for (term in terms) {
+            if (term.isEmpty()) continue
+            var start = normalized.indexOf(term)
+            while (start >= 0) {
+                add(positions[start]..positions[start + term.lastIndex])
+                start = normalized.indexOf(term, start + term.length)
+            }
+        }
+    }
+}
+
+internal fun List<ProcedureGroup>.findProcedures(terms: List<String>): List<ProcedureGroup> =
+    if (terms.isEmpty()) this else mapNotNull { it.matching(terms) }
 
 internal fun groupProcedures(charts: List<ProcedureChart>): List<ProcedureGroup> = buildList {
     for (types in procedureGroups) {
@@ -137,17 +163,32 @@ internal data class ProcedureCatalog(
 }
 
 internal sealed interface ProcedurePage {
-    data object Loading : ProcedurePage
-    data class Unavailable(val reason: String, val airport: AirportOverview? = null) : ProcedurePage
-    data class Ready(val catalog: ProcedureCatalog) : ProcedurePage
+    val airport: AirportOverview?
+    data class Loading(override val airport: AirportOverview? = null) : ProcedurePage
+    data class Empty(override val airport: AirportOverview) : ProcedurePage
+    data class Unavailable(val reason: String, override val airport: AirportOverview? = null) : ProcedurePage
+    data class Ready(val catalog: ProcedureCatalog) : ProcedurePage {
+        override val airport get() = catalog.airport
+    }
 }
 
-internal fun DatabaseManager.procedures(site: String?): ProcedurePage {
-    val fadds = getDatabase(DatabaseManager.DB_FADDS)
-    val airport = site?.let {
-        fadds?.query(Airports.TABLE_NAME, null, "${Airports.SITE_NUMBER} = ?", arrayOf(it), null, null, null)
-            ?.use { cursor -> if (cursor.moveToFirst()) cursor.airportSummary() else null }
-    } ?: return ProcedurePage.Unavailable("Airport data is unavailable.")
+internal enum class ProcedureAvailability { LISTED, NONE, MISSING, UNREADABLE }
+
+/** A missing optional catalog must never hide Airport Details or imply that no charts are published. */
+internal fun DatabaseManager.procedureAvailability(faa: String): ProcedureAvailability {
+    return try {
+        val db = getDatabase(DatabaseManager.DB_DTPP) ?: return ProcedureAvailability.MISSING
+        if (db.procedureCycle() == null) return ProcedureAvailability.UNREADABLE
+        val listed = db.query(
+            Dtpp.TABLE_NAME, arrayOf(Dtpp.FAA_CODE), "${Dtpp.FAA_CODE} = ?", arrayOf(faa), null, null, null, "1",
+        ).use { it.moveToFirst() }
+        if (listed) ProcedureAvailability.LISTED else ProcedureAvailability.NONE
+    } catch (_: SQLiteException) {
+        ProcedureAvailability.UNREADABLE
+    }
+}
+
+internal fun DatabaseManager.procedures(airport: AirportOverview): ProcedurePage {
     val db = getDatabase(DatabaseManager.DB_DTPP)
         ?: return ProcedurePage.Unavailable("The instrument procedures database is unavailable.", airport)
     val cycle = db.procedureCycle()
@@ -169,9 +210,9 @@ internal fun DatabaseManager.procedures(site: String?): ProcedurePage {
             )
         }
     }
+    if (charts.isEmpty()) return ProcedurePage.Empty(airport)
     val groups = groupProcedures(charts)
-    if (groups.isEmpty()) return ProcedurePage.Unavailable("No instrument procedures are listed for this airport.", airport)
-    if (volume.isBlank() || charts.any { !it.deleted && it.pdfName.isBlank() }) {
+    if (groups.isEmpty() || !volume.isFileName() || charts.any { !it.deleted && !it.pdfName.isFileName() }) {
         return ProcedurePage.Unavailable("The chart catalog is incomplete.", airport)
     }
     return ProcedurePage.Ready(ProcedureCatalog(airport, cycle, volume, groups))

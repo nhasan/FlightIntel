@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.aeronav
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,41 +58,62 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DownloadDates
 
 @Composable
-internal fun ProcedureSearch(query: String, count: Int, change: (String) -> Unit, close: () -> Unit) {
-    val focus = remember { FocusRequester() }
+internal fun ProcedureSearch(
+    query: String, count: Int, change: (String) -> Unit, close: () -> Unit, focus: Boolean, focused: () -> Unit,
+) {
+    val requester = remember { FocusRequester() }
     val manager = LocalFocusManager.current
-    LaunchedEffect(focus) { focus.requestFocus() }
-    OutlinedTextField(
-        value = query, onValueChange = change,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
-        label = { Text("Find a procedure") },
-        trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    LaunchedEffect(focus) {
+        if (focus) {
+            requester.requestFocus()
+            focused()
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(
+            value = query, onValueChange = change,
+            modifier = Modifier.weight(1f).focusRequester(requester),
+            label = {
+                val matches = if (count == 1) "1 match" else "$count matches"
+                Text(
+                    if (query.isBlank()) "Find a procedure" else "Find · $matches",
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            },
+            trailingIcon = {
                 if (query.isNotEmpty()) {
-                    Text(if (count == 1) "1 match" else "$count matches", style = MaterialTheme.typography.labelMedium)
                     IconButton(onClick = { change("") }) {
                         Icon(painterResource(R.drawable.ic_cancel_24), "Clear text")
                     }
-                } else {
-                    TextButton(onClick = close) { Text("Done") }
                 }
-            }
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
-        keyboardActions = KeyboardActions(onSearch = { manager.clearFocus() }),
-    )
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
+            keyboardActions = KeyboardActions(onSearch = { manager.clearFocus() }),
+        )
+        TextButton(onClick = { manager.clearFocus(); close() }) { Text("Done") }
+    }
 }
 
 @Composable
@@ -99,9 +121,11 @@ internal fun ProcedureList(
     catalog: ProcedureCatalog, state: ProcedureState, groups: List<ProcedureGroup>, list: LazyListState,
     dates: DownloadDates, wide: Boolean, offline: Boolean, finding: Boolean, find: () -> Unit,
     folded: List<String>, toggle: (String) -> Unit, downloads: () -> Unit,
-    downloadAll: () -> Unit, retry: () -> Unit, open: (ProcedureChart) -> Unit,
+    downloadAll: () -> Unit, retry: () -> Unit, terms: List<String>, highlighted: Long?, open: (ProcedureChart) -> Unit,
 ) {
+    val focus = LocalFocusManager.current
     val validity = catalog.cycle.validity(dates.now)
+    val background = MaterialTheme.colorScheme.surface
     LazyColumn(
         modifier = Modifier.fillMaxSize(), state = list,
         contentPadding = PaddingValues(
@@ -132,18 +156,20 @@ internal fun ProcedureList(
             }
         }
         if (!finding) {
-            item("find") {
-                Surface(
-                    onClick = find, modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Row(
-                        Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            stickyHeader(key = "find") {
+                Box(Modifier.fillMaxWidth().background(background).padding(top = 8.dp, bottom = 4.dp)) {
+                    Surface(
+                        onClick = find, modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
-                        Icon(painterResource(R.drawable.ic_outline_search_24), null)
-                        Text("Find a procedure", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(painterResource(R.drawable.ic_outline_search_24), null)
+                            Text("Find a procedure", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -154,14 +180,19 @@ internal fun ProcedureList(
         for (group in groups) {
             val expanded = finding || group.type !in folded
             item("heading-${group.type}", contentType = "heading") {
-                ProcedureHeading(group, expanded, finding) { toggle(group.type) }
+                ProcedureHeading(group, expanded, finding, terms) { toggle(group.type) }
             }
             if (expanded) {
                 // Draw one continuous group card without composing hundreds of rows offscreen.
                 itemsIndexed(group.charts, key = { _, chart -> chart.id }, contentType = { _, _ -> "chart" }) { i, chart ->
                     ProcedureRow(
                         chart, state.downloads.status(chart.pdfName), first = i == 0, last = i == group.charts.lastIndex,
-                        enabled = !state.deleting && !state.storageUnavailable, open = open,
+                        enabled = !state.deleting && !state.storageUnavailable, terms = terms,
+                        highlighted = chart.id == highlighted,
+                        open = {
+                            if (finding) focus.clearFocus()
+                            open(it)
+                        },
                     )
                 }
             }
@@ -170,7 +201,22 @@ internal fun ProcedureList(
 }
 
 @Composable
-private fun ProcedureHeading(group: ProcedureGroup, expanded: Boolean, finding: Boolean, toggle: () -> Unit) {
+private fun matchedText(text: String, terms: List<String>): AnnotatedString {
+    val colors = MaterialTheme.colorScheme
+    return remember(text, terms, colors) {
+        if (terms.isEmpty()) return@remember AnnotatedString(text)
+        val highlight = SpanStyle(color = colors.onTertiaryContainer, background = colors.tertiaryContainer)
+        buildAnnotatedString {
+            append(text)
+            for (range in text.procedureMatches(terms)) addStyle(highlight, range.first, range.last + 1)
+        }
+    }
+}
+
+@Composable
+private fun ProcedureHeading(
+    group: ProcedureGroup, expanded: Boolean, finding: Boolean, terms: List<String>, toggle: () -> Unit,
+) {
     val action = if (finding) Modifier else Modifier.clickable(role = Role.Button, onClick = toggle)
         .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
     Row(
@@ -178,7 +224,10 @@ private fun ProcedureHeading(group: ProcedureGroup, expanded: Boolean, finding: 
             .heightIn(min = 48.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(group.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(
+            matchedText(group.title, terms.filter(group::matchesCategory)),
+            Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+        )
         Text(
             group.charts.size.toString(), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -192,7 +241,7 @@ private fun ProcedureHeading(group: ProcedureGroup, expanded: Boolean, finding: 
 @Composable
 private fun ProcedureRow(
     chart: ProcedureChart, status: ProcedureFileState, first: Boolean, last: Boolean, enabled: Boolean,
-    open: (ProcedureChart) -> Unit,
+    terms: List<String>, highlighted: Boolean, open: (ProcedureChart) -> Unit,
 ) {
     val top = if (first) 12.dp else 0.dp
     val bottom = if (last) 12.dp else 0.dp
@@ -204,7 +253,8 @@ private fun ProcedureRow(
         else -> null
     }
     Surface(
-        shape = RoundedCornerShape(top, top, bottom, bottom), color = colors.surfaceContainer,
+        shape = RoundedCornerShape(top, top, bottom, bottom),
+        color = if (highlighted) colors.secondaryContainer else colors.surfaceContainer,
     ) {
         Column {
             if (!first) HorizontalDivider(Modifier.padding(start = 16.dp), color = colors.outlineVariant)
@@ -216,7 +266,7 @@ private fun ProcedureRow(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        chart.name, style = MaterialTheme.typography.bodyMedium,
+                        matchedText(chart.name, terms), style = MaterialTheme.typography.bodyMedium,
                         color = if (chart.deleted) colors.onSurfaceVariant else colors.onSurface,
                     )
                     if (action != null || chart.code.isNotBlank()) {
@@ -235,7 +285,8 @@ private fun ProcedureRow(
                                 }
                             }
                             if (chart.code.isNotBlank()) {
-                                Text(chart.code, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                Text(matchedText(chart.code, terms), style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant)
                             }
                         }
                     }

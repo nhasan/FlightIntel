@@ -32,13 +32,13 @@ internal data class ProcedureDownloads(
     val waiting: List<String> = emptyList(),
     val total: Int = 0,
     val stopping: Boolean = false,
-    val openAfter: String? = null,
-    val viewer: String? = null,
+    val requested: ProcedureChart? = null,
     val retryBatch: Boolean = false,
 ) {
     val bulk get() = total > 0
     val done get() = if (bulk) total - waiting.size - 1 else 0
     val removable get() = saved.keys.filterNot { it.isSharedLegend() }
+    val viewer get() = requested?.takeIf { it.pdfName in saved }
 
     fun status(name: String) = when (name) {
         in saved -> ProcedureFileState.SAVED
@@ -48,16 +48,30 @@ internal data class ProcedureDownloads(
         else -> ProcedureFileState.MISSING
     }
 
-    fun request(name: String): ProcedureDownloads = when {
-        name in saved -> copy(openAfter = null, viewer = name)
-        stopping -> this
-        active == null -> copy(active = name, openAfter = name, viewer = null)
-        name == active -> copy(openAfter = name, viewer = null)
-        else -> copy(
-            waiting = listOf(name) + (waiting - name), openAfter = name, viewer = null,
-            total = if (bulk && name !in waiting) total + 1 else total,
-        )
+    fun request(chart: ProcedureChart): ProcedureDownloads {
+        val name = chart.pdfName
+        return when {
+            chart.deleted -> this
+            name in saved || name == active -> copy(requested = chart)
+            stopping -> this
+            active == null -> copy(active = name, requested = chart)
+            else -> copy(
+                waiting = listOf(name) + (waiting - name), requested = chart,
+                total = if (bulk && name !in waiting) total + 1 else total,
+            )
+        }
     }
+
+    /** A newer tap, a changed file or a second callback invalidates a pending launch. */
+    fun consume(chart: ProcedureChart, path: String): ProcedureDownloads? =
+        if (viewer == chart && saved[chart.pdfName] == path) copy(requested = null) else null
+
+    /** Reconcile the idle queue with files found when returning to the same catalog. */
+    fun inspected(files: Map<String, String>, catalogSize: Int) = copy(
+        saved = files, failed = failed - files.keys,
+        requested = viewer?.takeIf { files[it.pdfName] == saved[it.pdfName] },
+        retryBatch = retryBatch && files.size < catalogSize,
+    )
 
     fun downloadAll(files: List<String>): ProcedureDownloads {
         if (active != null) return this
@@ -68,10 +82,11 @@ internal data class ProcedureDownloads(
 
     /** Finish the file in flight, keeping previous successes and discarding unstarted work. */
     fun stop() = if (!bulk || stopping) this else copy(
-        stopping = true, waiting = emptyList(), total = done + 1, openAfter = openAfter?.takeIf { it == active },
+        stopping = true, waiting = emptyList(), total = done + 1,
+        requested = requested?.takeIf { it.pdfName == active || it.pdfName in saved },
     )
 
-    fun interrupted() = ProcedureDownloads(saved, failed, viewer = viewer, retryBatch = retryBatch)
+    fun interrupted() = ProcedureDownloads(saved, failed, requested = viewer, retryBatch = retryBatch || bulk)
 
     fun completed(name: String, path: String?): ProcedureDownloads {
         if (active != name) return this
@@ -82,8 +97,7 @@ internal data class ProcedureDownloads(
             failed = failures, retryBatch = failures.isNotEmpty() && (retryBatch || bulk && path == null),
             active = waiting.firstOrNull(), waiting = waiting.drop(1),
             total = if (more) total else 0, stopping = false,
-            openAfter = openAfter?.takeUnless { it == name },
-            viewer = if (openAfter == name && path != null) name else viewer,
+            requested = requested?.takeUnless { it.pdfName == name && path == null },
         )
     }
 }

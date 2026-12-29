@@ -21,6 +21,9 @@ package com.nadmm.airports.afd
 
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
+import com.nadmm.airports.aeronav.ProcedurePage
+import com.nadmm.airports.aeronav.procedures
 import com.nadmm.airports.afd.communications.communications
 import com.nadmm.airports.afd.ils.IlsDetails
 import com.nadmm.airports.afd.ils.ilsDetails
@@ -29,7 +32,6 @@ import com.nadmm.airports.afd.runway.RunwayDetails
 import com.nadmm.airports.afd.runway.runwayDetails
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.Companion.DB_DTPP
 import com.nadmm.airports.data.DatabaseManager.Companion.DB_FADDS
 import com.nadmm.airports.data.DatabaseManager.States
 import com.nadmm.airports.data.DatabaseUnavailableException
@@ -56,8 +58,20 @@ internal class AirportCatalog(private val manager: DatabaseManager, val site: St
     fun details(options: AirportDetailsOptions): AirportDetailsData? {
         if (site.isBlank()) return null
         val db = database()
-        return db.withAirport(site) { row ->
-            db.airportDetails(row, options.radius, options.home, manager.getDatabase(DB_DTPP))
+        return db.withAirport(site) { row -> db.airportDetails(row, options.radius, options.home) }
+    }
+
+    fun procedures(overview: AirportOverview?): ProcedurePage {
+        val airport = overview ?: try {
+            manager.getDatabase(DB_FADDS)?.withAirport(site) { it.airportSummary() }
+        } catch (_: SQLiteException) {
+            null
+        }
+            ?: return ProcedurePage.Unavailable("Airport data is unavailable.")
+        return try {
+            manager.procedures(airport)
+        } catch (_: SQLiteException) {
+            ProcedurePage.Unavailable("Unable to read instrument procedures.", airport)
         }
     }
 

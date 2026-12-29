@@ -20,25 +20,23 @@
 package com.nadmm.airports.aeronav
 
 import android.app.Application
-import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.afd.AirportCatalog
+import com.nadmm.airports.afd.AirportOverview
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkMonitor
 import com.nadmm.airports.utils.SystemUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 internal data class ProcedureState(
-    val page: ProcedurePage = ProcedurePage.Loading,
+    val page: ProcedurePage,
     val downloads: ProcedureDownloads = ProcedureDownloads(),
     val storageUnavailable: Boolean = false,
     val deleting: Boolean = false,
@@ -50,14 +48,15 @@ internal data class ProcedureState(
     val missing get() = (catalog?.files?.size ?: 0) - downloads.saved.size
 }
 
-/** Own the queue for one airport visit. Rotation and opening a PDF keep it, leaving cancels unstarted files. */
-internal class DtppViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
+/** Only this Navigation entry owns the queue. Covering it with the picker keeps work in flight. */
+internal class DtppViewModel(
+    application: Application, private val airport: AirportCatalog, overview: AirportOverview?,
+) : AndroidViewModel(application) {
     private val app get() = getApplication<Application>()
-    private val site: String? = saved[Airports.SITE_NUMBER]
     private val monitor = DownloadNetworkMonitor(application)
     val network get() = monitor.network
 
-    private val mutable = MutableStateFlow(ProcedureState())
+    private val mutable = MutableStateFlow(ProcedureState(ProcedurePage.Loading(overview)))
     val state = mutable.asStateFlow()
     private var current: ProcedureState
         get() = mutable.value
@@ -67,48 +66,45 @@ internal class DtppViewModel(application: Application, saved: SavedStateHandle) 
 
     override fun onCleared() = monitor.close()
 
+    private fun directory() = try {
+        SystemUtils.getExternalDir(app, "dtpp")
+    } catch (_: SecurityException) {
+        null
+    }
+
     /** Also recheck the edition and saved files on return from Downloads or the PDF viewer. */
     fun resume() {
         monitor.refresh()
         if (current.busy || refresh?.isActive == true) return
         refresh = viewModelScope.launch {
+            val overview = current.page.airport
             val page = withContext(Dispatchers.IO) {
-                try {
-                    DatabaseManager.instance(app).procedures(site).also { page ->
-                        if (page is ProcedurePage.Ready) {
-                            retireOldProcedures(SystemUtils.getExternalDir(app, "dtpp"), page.catalog.cycle)
-                        }
-                    }
-                } catch (_: SQLiteException) {
-                    ProcedurePage.Unavailable("Unable to read instrument procedures.")
-                }
+                airport.procedures(overview)
             }
             if (page !is ProcedurePage.Ready) {
                 current = ProcedureState(page)
                 return@launch
             }
             val catalog = page.catalog
+            withContext(Dispatchers.IO) { retireOldProcedures(directory(), catalog.cycle) }
             val saved = files(catalog) {
                 buildMap {
                     for (name in catalog.files) saved(name)?.let { put(name, it) }
                 }
             }
-            val previous = current.downloads.takeIf { catalog.cycle == current.catalog?.cycle }
-            val failed = previous?.failed.orEmpty().intersect(catalog.files.toSet()) - saved.orEmpty().keys
-            val downloads = ProcedureDownloads(
-                saved.orEmpty(), failed, retryBatch = failed.isNotEmpty() && previous?.retryBatch == true,
-                viewer = previous?.viewer?.takeIf { saved?.containsKey(it) == true },
-            )
+            val previous = current.downloads.takeIf { catalog == current.catalog }
+            val downloads = previous?.inspected(saved.orEmpty(), catalog.files.size) ?: ProcedureDownloads(saved.orEmpty())
             current = ProcedureState(
                 page, downloads, storageUnavailable = saved == null,
-                confirmMetered = previous != null && current.confirmMetered, message = current.message,
+                confirmMetered = saved != null && previous != null && current.confirmMetered && saved.size < catalog.files.size,
+                message = current.message,
             )
         }
     }
 
     private suspend fun <T> files(catalog: ProcedureCatalog, action: ProcedureFiles.() -> T) =
         withContext(Dispatchers.IO) {
-            withProcedureFiles(SystemUtils.getExternalDir(app, "dtpp"), catalog.cycle.code, catalog.volume, action)
+            withProcedureFiles(directory(), catalog.cycle.code, catalog.volume, action)
         }
 
     fun message(text: String?) {
@@ -116,34 +112,38 @@ internal class DtppViewModel(application: Application, saved: SavedStateHandle) 
     }
 
     fun dismissViewer() {
-        current = current.copy(downloads = current.downloads.copy(viewer = null))
+        current = current.copy(downloads = current.downloads.copy(requested = null))
     }
 
-    /** The device can lose access to an already listed chart while the screen is open. */
-    suspend fun canOpen(name: String, path: String): Boolean {
-        val readable = withContext(Dispatchers.IO) { completePdf(File(path)) }
+    fun consume(chart: ProcedureChart, path: String): Boolean {
+        val next = current.downloads.consume(chart, path) ?: return false
+        current = current.copy(downloads = next)
+        return true
+    }
+
+    fun missingFile(path: String): Boolean {
         val downloads = current.downloads
-        if (downloads.viewer != name || downloads.saved[name] != path) return false
-        if (!readable) {
-            current = current.copy(
-                downloads = downloads.copy(saved = downloads.saved - name, viewer = null),
-                message = "Saved chart unavailable. Tap it to download again.",
-            )
-        }
-        return readable
+        current = current.copy(
+            downloads = downloads.copy(saved = downloads.saved.filterValues { it != path }),
+            message = "Saved chart unavailable. Tap it to download again.",
+        )
+        return true
     }
 
     fun open(chart: ProcedureChart) {
+        val catalog = current.catalog ?: return
         if (chart.deleted || current.deleting || current.storageUnavailable) return
+        if (catalog.groups.none { chart in it.charts }) return
         val downloads = current.downloads
         if (chart.pdfName !in downloads.saved) {
             monitor.refresh()
             if (network == DownloadNetwork.OFFLINE) {
+                dismissViewer()
                 message("Connect to the internet to download this chart.")
                 return
             }
         }
-        val next = downloads.request(chart.pdfName)
+        val next = downloads.request(chart)
         current = current.copy(downloads = next)
         if (downloads.active == null && next.active != null) transfer(metered = false)
     }
@@ -185,7 +185,8 @@ internal class DtppViewModel(application: Application, saved: SavedStateHandle) 
                     if (!ask) message("Download interrupted. Saved charts are still available.")
                     break
                 }
-                val path = files(catalog) { download(name).orEmpty() }
+                // Stop finishes this file. Popping the entry cancels even a partially written PDF.
+                val path = files(catalog) { download(name) { ensureActive() }.orEmpty() }
                 // A tap or Stop can change the queue during the transfer. Complete against the latest state.
                 val latest = current.downloads
                 if (path == null) {
@@ -200,7 +201,7 @@ internal class DtppViewModel(application: Application, saved: SavedStateHandle) 
                     message("Download interrupted. Retry to continue with the missing charts.")
                     break
                 }
-                if (path.isEmpty() && latest.openAfter == name) {
+                if (path.isEmpty() && latest.requested?.pdfName == name) {
                     message("Couldn’t download the chart. Tap it to retry.")
                 } else if (latest.bulk && !next.bulk && !latest.stopping && next.failed.isNotEmpty()) {
                     message("Some charts couldn’t be downloaded. Retry to finish.")
@@ -215,13 +216,13 @@ internal class DtppViewModel(application: Application, saved: SavedStateHandle) 
         val names = current.downloads.removable
         if (names.isEmpty()) return
         refresh?.cancel()
-        current = current.copy(deleting = true)
+        current = current.copy(deleting = true, downloads = current.downloads.copy(requested = null))
         viewModelScope.launch {
             val removed = files(catalog) { names.filter(::delete) }
             val downloads = current.downloads
             current = current.copy(
                 downloads = downloads.copy(
-                    saved = downloads.saved - removed.orEmpty().toSet(), viewer = null, retryBatch = false,
+                    saved = downloads.saved - removed.orEmpty().toSet(), retryBatch = false,
                 ),
                 deleting = false, storageUnavailable = removed == null,
             )

@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd
 
+import com.nadmm.airports.aeronav.ProcedureAvailability
 import com.nadmm.airports.afd.chart.sectionalChart
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.DataUtils
@@ -43,7 +44,7 @@ class AirportReferenceTest {
     }
 
     @Test fun chartLinksKeepProceduresAndOneViewerCenteredOnTheAirport() {
-        val links = field.chartLinks(true, "San Francisco")
+        val links = field.chartLinks(ProcedureAvailability.LISTED, "San Francisco")
         assertEquals(AirportDetailPage.PROCEDURES, links.first().destination)
         assertEquals(2, links.size)
         assertEquals(AirportLink("VFR & IFR charts", AirportDetailPage.CHARTS, "San Francisco Sectional"), links.last())
@@ -51,7 +52,7 @@ class AirportReferenceTest {
     }
 
     @Test fun unavailablePublicationsExplainWhyTheyCannotBeOpened() {
-        val links = field.copy(longitude = null).chartLinks(false, "San Francisco")
+        val links = field.copy(longitude = null).chartLinks(ProcedureAvailability.NONE, "San Francisco")
         assertEquals(AirportLink("Instrument procedures", null, "None available"), links.first())
         assertEquals(
             AirportLink("VFR & IFR charts", null, "San Francisco Sectional · Airport coordinates unavailable"),
@@ -62,6 +63,16 @@ class AirportReferenceTest {
         assertNull(field.copy(latitude = Double.NaN).sectionalChart())
         assertNull(field.copy(longitude = -181.0).sectionalChart())
         assertNull(field.copy(longitude = Double.POSITIVE_INFINITY).sectionalChart())
+    }
+
+    @Test fun missingOrDamagedProcedureDataIsDistinctFromNoPublishedProcedures() {
+        fun row(availability: ProcedureAvailability?) = field.chartLinks(availability, "").first()
+        assertNull(row(null).destination)
+        assertEquals(AirportDetailPage.DOWNLOADS, row(ProcedureAvailability.MISSING).destination)
+        assertTrue("Downloads" in row(ProcedureAvailability.MISSING).note)
+        assertEquals(AirportDetailPage.PROCEDURES, row(ProcedureAvailability.UNREADABLE).destination)
+        assertTrue("Retry" in row(ProcedureAvailability.UNREADABLE).note)
+        assertEquals(1, ProcedureAvailability.entries.count { row(it).note == "None available" })
     }
 
     @Test fun operationsKeepAirspaceHoursAndPreferPublishedVariation() {

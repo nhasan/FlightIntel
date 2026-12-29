@@ -185,7 +185,7 @@ internal fun FacilitySearch(
 
 /** Lay out the same field and list as the keyboard moves, keeping focus and scroll intact. */
 @Composable
-private fun SearchLayout(
+internal fun SearchLayout(
     modifier: Modifier, splitWhenShort: Boolean, controls: @Composable () -> Unit, results: @Composable () -> Unit,
 ) {
     Layout(

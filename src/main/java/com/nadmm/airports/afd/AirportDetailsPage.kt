@@ -37,7 +37,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
-import com.nadmm.airports.aeronav.DtppActivity
 import com.nadmm.airports.aeronav.PublicationViewModel
 import com.nadmm.airports.aeronav.PublicationViewer
 import com.nadmm.airports.afd.chart.AirportChartsActivity
@@ -147,8 +146,8 @@ private fun ActivityBase.actions(
                 AirportDetailPage.NAVAIDS -> open(AirportRoute.NearbyNavaids)
                 AirportDetailPage.FREQUENCIES, AirportDetailPage.CONTACTS ->
                     open(AirportRoute.Communications(destination == AirportDetailPage.CONTACTS))
-                AirportDetailPage.PROCEDURES ->
-                    startActivity(Intent(this, DtppActivity::class.java).putExtra(Airports.SITE_NUMBER, site))
+                AirportDetailPage.PROCEDURES -> open(AirportRoute.Procedures)
+                AirportDetailPage.DOWNLOADS -> startActivity(Intent(this, DownloadActivity::class.java))
                 AirportDetailPage.CHARTS ->
                     startActivity(Intent(this, AirportChartsActivity::class.java).putExtra(Airports.SITE_NUMBER, site))
                 AirportDetailPage.AIRPORTS -> open(AirportRoute.Nearby(airport.fixedOrigin()))

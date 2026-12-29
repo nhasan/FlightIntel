@@ -49,7 +49,7 @@ import java.time.Instant
 @Composable
 internal fun PublicationRows(
     model: PublicationViewModel, now: Long, localTime: Boolean, downloads: () -> Unit,
-    links: @Composable () -> Unit,
+    links: @Composable (ProcedureAvailability?) -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
@@ -73,7 +73,7 @@ internal fun PublicationRows(
         PublicationRow("Check for a new edition", action = "Downloads", open = downloads)
     }
     HorizontalDivider(color = divider)
-    links()
+    links(state.procedures)
     for ([document, file] in state.files) {
         if (document.cycle != null) continue
         HorizontalDivider(color = divider)

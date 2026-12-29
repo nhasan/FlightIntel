@@ -20,10 +20,12 @@
 package com.nadmm.airports.aeronav
 
 import com.nadmm.airports.utils.downloadedPath
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +55,23 @@ class ProcedureFilesTest {
         assertEquals(paper.absolutePath, downloadedPath(folder.root, paper.name, ::completePdf) {
             error("A valid copy is already saved")
         })
+    }
+
+    @Test
+    fun aCancelledEntryRemovesThePartialTransferAndLeavesCompletedFilesAlone() {
+        val directory = folder.newFolder("2613", "SW-2")
+        val files = ProcedureFiles(directory)
+        val saved = directory.resolve("saved.PDF").apply { writeText(example) }
+        val partial = directory.resolve("chart.PDF.part")
+        assertThrows(CancellationException::class.java) {
+            files.download("chart.PDF") {
+                partial.writeText("%PDF-1.4")
+                throw CancellationException("Airport changed")
+            }
+        }
+        assertFalse(partial.exists())
+        assertNull(files.saved("chart.PDF"))
+        assertEquals(saved.absolutePath, files.saved(saved.name))
     }
 
     @Test

@@ -105,21 +105,25 @@ internal fun AirportSearchScreen(
 
 @Composable
 internal fun ActivityBase.CurrentAirport(airport: AirportDetailsViewModel, picker: AirportRoute.SwitchAirport) {
+    val destination = when (val page = picker.returnTo) {
+        is AirportRoute.Communications -> if (page.contacts) "Contacts" else "Frequencies"
+        AirportRoute.Procedures -> stringResource(R.string.instrument_procedures)
+        null -> null
+    }
     val current = airport.current?.overview?.airport
     if (current != null) {
-        CurrentAirportHeading(current, picker.contacts)
+        CurrentAirportHeading(current, destination)
     } else {
         // A child or the picker itself may be restored before Details. Read just the identity.
         AirportRecordPage(picker.site, airport.catalog::identity) { result, _ ->
-            result.data?.let { CurrentAirportHeading(it, picker.contacts) }
+            result.data?.let { CurrentAirportHeading(it, destination) }
             if (!result.loading && result.data == null) Text("Airport unavailable", Modifier.padding(horizontal = 20.dp))
         }
     }
 }
 
 @Composable
-private fun CurrentAirportHeading(airport: AirportListDataModel, contacts: Boolean?) {
-    val tab = contacts?.let { if (it) "Contacts" else "Frequencies" }
+private fun CurrentAirportHeading(airport: AirportListDataModel, destination: String?) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         // A landscape keyboard can leave a single line beneath the field. Keep the ID visible.
         val label = MaterialTheme.typography.labelLarge
@@ -132,13 +136,13 @@ private fun CurrentAirportHeading(airport: AirportListDataModel, contacts: Boole
                 Text(prefix, Modifier.alignByBaseline(), style = label, color = color, maxLines = 1)
                 AirportIdentifier(airport, Modifier.alignByBaseline(), style = label)
                 Text(
-                    tab ?: airport.name, Modifier.alignByBaseline(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    destination ?: airport.name, Modifier.alignByBaseline(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = label, color = color,
                 )
             }
         } else {
             Column(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
-                Text(listOfNotNull("Current airport", tab).joinToString(" · "), style = label, color = color)
+                Text(listOfNotNull("Current airport", destination).joinToString(" · "), style = label, color = color)
                 AirportName(airport, compact = true)
             }
         }

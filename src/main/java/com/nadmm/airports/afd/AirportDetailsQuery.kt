@@ -28,7 +28,6 @@ import com.nadmm.airports.aeronav.classBFacilityList
 import com.nadmm.airports.aeronav.classBGraphics
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Attendance
-import com.nadmm.airports.data.DatabaseManager.Dtpp
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.data.DatabaseManager.Remarks
 import com.nadmm.airports.data.DatabaseManager.Runways
@@ -69,7 +68,7 @@ internal class AirportDetailsData(
     val radius: Int,
     val homeCode: String,
     val home: AirportHome,
-    val chartLinks: List<AirportLink>,
+    val sectional: String,
     val graphics: List<Publication>,
     val fssOutlets: List<FssOutlet>?,
     val operations: List<AirportFact>,
@@ -106,9 +105,7 @@ internal fun SQLiteDatabase.airportField(row: Cursor): AirportField {
 }
 
 /** Read all reference information before the airport cursor leaves the IO dispatcher. */
-internal fun SQLiteDatabase.airportDetails(
-    row: Cursor, radius: Int, home: String, procedures: SQLiteDatabase?,
-): AirportDetailsData {
+internal fun SQLiteDatabase.airportDetails(row: Cursor, radius: Int, home: String): AirportDetailsData {
     val field = airportField(row)
     (val overview, val location, val declination) = field
     val airport = overview.airport
@@ -127,7 +124,7 @@ internal fun SQLiteDatabase.airportDetails(
         radius = radius,
         homeCode = home,
         home = homeAirport(home, airport, declination),
-        chartLinks = airport.chartLinks(procedures?.hasProcedures(faa) == true, row.text(Airports.SECTIONAL_CHART)),
+        sectional = row.text(Airports.SECTIONAL_CHART),
         graphics = nearbyClassB(location),
         fssOutlets = nearbyFssOutlets(field, radius),
         operations = airport.operationFacts(
@@ -173,10 +170,6 @@ private fun SQLiteDatabase.nearbyClassB(location: Location): List<Publication> {
         })
     }
 }
-
-private fun SQLiteDatabase.hasProcedures(faa: String) = query(
-    Dtpp.TABLE_NAME, arrayOf(Dtpp.FAA_CODE), "${Dtpp.FAA_CODE} = ?", arrayOf(faa), null, null, null,
-).use { it.moveToFirst() }
 
 private fun SQLiteDatabase.homeAirport(code: String, airport: AirportListDataModel, declination: Float): AirportHome {
     if (code.isEmpty()) return AirportHome.Unset

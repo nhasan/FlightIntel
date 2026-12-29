@@ -22,15 +22,19 @@ package com.nadmm.airports.aeronav
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -55,110 +59,152 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
-import com.nadmm.airports.afd.AirportSubscreen
+import com.nadmm.airports.afd.AirportSubscreenHeader
 import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.PdfViewer
+import com.nadmm.airports.ui.SearchLayout
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
+import kotlinx.coroutines.delay
 import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InstrumentProcedures(
     model: DtppViewModel, localTime: Boolean, back: () -> Unit, airportSearch: () -> Unit,
-    downloads: () -> Unit, read: (String) -> Unit,
+    downloads: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycle == Lifecycle.State.RESUMED
     val catalog = state.catalog
     val feedback = rememberFeedback()
     val now = liveTimeMillis()
     val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
     var folded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var query by rememberSaveable { mutableStateOf<String?>(null) }
-    var delete by rememberSaveable { mutableStateOf(false) }
+    var deleteCycle by rememberSaveable { mutableStateOf<String?>(null) }
+    var focusSearch by remember { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf<Long?>(null) }
+    var highlighted by rememberSaveable { mutableStateOf<Long?>(null) }
     val list = rememberLazyListState()
     val results = rememberLazyListState()
     val finding = query != null && catalog != null
+    val canDelete = !state.busy && !state.storageUnavailable && state.downloads.removable.isNotEmpty()
     val navigate: () -> Unit = { if (finding) query = null else back() }
     val find: () -> Unit = {
+        focusSearch = true
         query = ""
         results.requestScrollToItem(0)
     }
-    BackHandler(finding) { query = null }
-    KeepScreenOn(state.downloads.bulk)
-    LaunchedEffect(state.message) {
+    BackHandler(finding && resumed) { query = null }
+    KeepScreenOn(resumed && state.downloads.bulk)
+    // A cancelled predictive Back can compose this page without ever returning to it.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        model.resume()
+        opened?.let {
+            highlighted = it
+            opened = null
+        }
+    }
+    LaunchedEffect(highlighted, resumed, catalog != null) {
+        if (highlighted != null && resumed && catalog != null) {
+            delay(2000)
+            highlighted = null
+        }
+    }
+    LaunchedEffect(state.message, resumed) {
+        if (!resumed) return@LaunchedEffect
         state.message?.let {
             feedback.show(it)
             model.message(null)
         }
     }
 
-    Scaffold(
-        modifier = Modifier.imePadding(),
-        topBar = {
-            AirportToolbar(stringResource(R.string.instrument_procedures), null, navigate, airportSearch) {
-                if (catalog != null && !finding) {
-                    ProcedureMenu(
-                        find = find, expand = { folded = emptyList() },
-                        collapse = { folded = catalog.groups.map { it.type } },
-                        canDelete = !state.busy && !state.storageUnavailable && state.downloads.removable.isNotEmpty(),
-                        delete = { delete = true },
-                    )
+    val terms = remember(query) { procedureTerms(query.orEmpty()) }
+    val groups = remember(catalog?.groups, terms) { catalog?.groups.orEmpty().findProcedures(terms) }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        val scale = LocalDensity.current.fontScale
+        val compact = maxWidth < 164.dp + 234.dp * scale
+        val wide = booleanResource(R.bool.facility_wide_layout) && maxWidth >= 600.dp * scale.coerceAtLeast(1f)
+        // Some landscape keyboards leave barely enough room for the field and airport on the left.
+        val short = finding && maxHeight < 260.dp
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            topBar = {
+                if (short) return@Scaffold
+                val title = if (compact) "Procedures" else stringResource(R.string.instrument_procedures)
+                AirportToolbar(title, null, navigate, airportSearch, switchAirport = true) {
+                    if (catalog != null && !finding) {
+                        ProcedureMenu(
+                            expand = { folded = emptyList() },
+                            collapse = { folded = catalog.groups.map { it.type } },
+                            canDelete = canDelete,
+                            delete = { deleteCycle = catalog.cycle.code },
+                        )
+                    }
                 }
-            }
-        },
-        snackbarHost = { FeedbackHost(feedback) },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            when (val page = state.page) {
-                ProcedurePage.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                is ProcedurePage.Unavailable -> AirportSubscreen(page.airport) {
-                    Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(page.reason)
+            },
+            snackbarHost = { FeedbackHost(feedback) },
+        ) { padding ->
+            SearchLayout(
+                modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+                splitWhenShort = finding,
+                controls = {
+                    Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)) {
+                        state.page.airport?.let { AirportSubscreenHeader(it) }
+                        if (finding) {
+                            ProcedureSearch(
+                                query.orEmpty(), groups.sumOf { it.charts.size },
+                                change = { query = it; results.requestScrollToItem(0) }, close = { query = null },
+                                focus = focusSearch, focused = { focusSearch = false },
+                            )
+                        }
+                    }
+                },
+            ) {
+                when (val page = state.page) {
+                    is ProcedurePage.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    is ProcedurePage.Empty -> ProcedureMessage("No instrument procedures are listed for this airport.") {
+                        TextButton(onClick = airportSearch) { Text("Switch airport") }
+                    }
+                    is ProcedurePage.Unavailable -> ProcedureMessage(page.reason) {
                         Row {
                             TextButton(onClick = model::resume) { Text("Retry") }
                             TextButton(onClick = downloads) { Text("Downloads") }
                         }
                     }
-                }
-                is ProcedurePage.Ready -> AirportSubscreen(page.catalog.airport) { width ->
-                    val wide = booleanResource(R.bool.facility_wide_layout) &&
-                        width >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                    val groups = remember(page.catalog.groups, query) {
-                        page.catalog.groups.findProcedures(query.orEmpty())
-                    }
-                    if (finding) {
-                        ProcedureSearch(
-                            query.orEmpty(), groups.sumOf { it.charts.size },
-                            change = { query = it; results.requestScrollToItem(0) }, close = { query = null },
+                    is ProcedurePage.Ready -> Column {
+                        val batch = state.downloads
+                        if (batch.bulk) DownloadProgress(batch.done, batch.total, batch.stopping, model::stop)
+                        ProcedureList(
+                            page.catalog, state, groups, if (finding) results else list, dates, wide,
+                            offline = model.network == DownloadNetwork.OFFLINE, finding = finding, find = find,
+                            folded = folded, toggle = { folded = if (it in folded) folded - it else folded + it },
+                            downloads = downloads, downloadAll = { model.downloadAll() }, retry = model::resume,
+                            terms = terms, highlighted = highlighted, open = model::open,
                         )
                     }
-                    val batch = state.downloads
-                    if (batch.bulk) DownloadProgress(batch.done, batch.total, batch.stopping, model::stop)
-                    ProcedureList(
-                        page.catalog, state, groups, if (finding) results else list, dates, wide,
-                        offline = model.network == DownloadNetwork.OFFLINE, finding = finding, find = find,
-                        folded = folded, toggle = { folded = if (it in folded) folded - it else folded + it },
-                        downloads = downloads, downloadAll = { model.downloadAll() }, retry = model::resume,
-                        open = model::open,
-                    )
                 }
             }
         }
     }
 
-    if (catalog == null) return
+    if (catalog == null || !resumed) return
     val airport = catalog.airport.airport.code
     if (state.confirmMetered) {
         Confirm(
@@ -166,42 +212,62 @@ internal fun InstrumentProcedures(
             onConfirm = { model.downloadAll(metered = true) }, onDismiss = model::dismissMetered,
         )
     }
-    if (delete) {
+    if (deleteCycle == catalog.cycle.code && canDelete) {
         Confirm(
             "Delete downloaded charts?",
             "Remove ${chartCount(state.downloads.removable.size)} for $airport from this device? " +
                 "Other airports may use some of these files. Shared legends will be kept.",
-            "Delete", onConfirm = model::deleteAll, onDismiss = { delete = false },
+            "Delete", onConfirm = model::deleteAll, onDismiss = { deleteCycle = null },
         )
     }
-    val name = state.downloads.viewer ?: return
-    val path = state.downloads.saved[name] ?: return
-    var readable by remember(path) { mutableStateOf(false) }
-    LaunchedEffect(name, path) { readable = model.canOpen(name, path) }
-    if (!readable) return
-    val cycle = catalog.cycle
-    when (cycle.validity(dates.now)) {
-        ProcedureValidity.CURRENT -> LifecycleResumeEffect(name) {
-            model.dismissViewer()
-            read(path)
-            onPauseOrDispose { }
-        }
-        ProcedureValidity.EXPIRED -> Confirm(
-            "This chart has expired",
-            "Cycle ${cycle.code} ended ${dates.at(cycle.expires)}. Install the new cycle from Downloads.",
-            "Open anyway", onConfirm = { read(path) }, onDismiss = model::dismissViewer,
-        )
-        ProcedureValidity.UPCOMING -> Confirm(
-            "This chart is not yet effective",
-            "Cycle ${cycle.code} takes effect ${dates.at(cycle.starts)}.",
-            "Open anyway", onConfirm = { read(path) }, onDismiss = model::dismissViewer,
-        )
+    ProcedureViewer(model, state.downloads, catalog.cycle, dates) { opened = it }
+}
+
+/** A file may finish downloading outside the list or during an airport switch. Only open on resume. */
+@Composable
+private fun ProcedureViewer(
+    model: DtppViewModel, files: ProcedureDownloads, cycle: ProcedureCycle, dates: DownloadDates, opened: (Long) -> Unit,
+) {
+    val chart = files.viewer
+    val validity = cycle.validity(dates.now)
+    var confirmed by remember(chart, cycle, validity) { mutableStateOf(false) }
+    val allowed = validity == ProcedureValidity.CURRENT || confirmed
+    PdfViewer(
+        requested = if (allowed && chart != null) files.saved[chart.pdfName] else null,
+        requestId = chart?.id, consume = { path -> chart != null && model.consume(chart, path) },
+        onMissing = model::missingFile, onOpened = { chart?.let { opened(it.id) } },
+    )
+    if (chart == null || allowed) return
+    val expired = validity == ProcedureValidity.EXPIRED
+    AlertDialog(
+        onDismissRequest = model::dismissViewer,
+        title = { Text(if (expired) "This chart has expired" else "This chart is not yet effective") },
+        text = {
+            Text(
+                if (expired) "Cycle ${cycle.code} ended ${dates.at(cycle.expires)}. Install the new cycle from Downloads."
+                else "Cycle ${cycle.code} takes effect ${dates.at(cycle.starts)}.",
+            )
+        },
+        confirmButton = { TextButton(onClick = { confirmed = true }) { Text("Open anyway") } },
+        dismissButton = { TextButton(onClick = model::dismissViewer) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun ProcedureMessage(message: String, actions: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(message, textAlign = TextAlign.Center)
+        actions()
     }
 }
 
 @Composable
 private fun ProcedureMenu(
-    find: () -> Unit, expand: () -> Unit, collapse: () -> Unit, canDelete: Boolean, delete: () -> Unit,
+    expand: () -> Unit, collapse: () -> Unit, canDelete: Boolean, delete: () -> Unit,
 ) {
     var more by remember { mutableStateOf(false) }
     Box {
@@ -209,7 +275,6 @@ private fun ProcedureMenu(
             Icon(painterResource(R.drawable.ic_outline_more_vert_24), "More options")
         }
         DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-            DropdownMenuItem(text = { Text("Find a procedure") }, onClick = { more = false; find() })
             DropdownMenuItem(text = { Text("Expand all") }, onClick = { more = false; expand() })
             DropdownMenuItem(text = { Text("Collapse all") }, onClick = { more = false; collapse() })
             if (canDelete) {
