@@ -36,10 +36,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +55,23 @@ import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.share
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.serialization.Serializable
+
+@Serializable
+internal data class NotamOptions(val raw: Boolean = false, val icao: Boolean = false, val qLine: Boolean = false)
+
+/** The list and sheet edit the same selections. Save only the cards the user changed. */
+@Stable
+internal class NotamCards(state: MutableState<Map<String, NotamOptions>>) {
+    private var selected by state
+    private val defaults = NotamOptions()
+
+    operator fun get(key: String) = selected[key] ?: defaults
+
+    operator fun set(key: String, options: NotamOptions) {
+        selected = if (options == defaults) selected - key else selected + (key to options)
+    }
+}
 
 /** Shared by list cards and the map sheet. Only a list card can open the map. */
 @Composable
@@ -66,21 +82,17 @@ internal fun NotamContent(
     zone: ZoneId?,
     now: Instant,
     feedback: Feedback,
+    cards: NotamCards,
     onShowMap: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    var showRaw by rememberSaveable(item.key) { mutableStateOf(false) }
-    var showIcao by rememberSaveable(item.key) { mutableStateOf(false) }
-    var showQLine by rememberSaveable(item.key) { mutableStateOf(false) }
+    val options = cards[item.key]
     Column(Modifier.padding(start = 12.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val id = listOfNotNull(item.number.takeIf(String::isNotBlank), item.icaoNumber?.let { "($it)" })
+                .joinToString(" ").ifEmpty { item.subject.title }
             Text(
-                buildString {
-                    append(facility.find(item.text)?.value?.plus(" · ").orEmpty())
-                    append(item.number)
-                    item.icaoNumber?.let { append(" (").append(it).append(')') }
-                    item.otherLocation?.let { append(" · ").append(it) }
-                },
+                listOfNotNull(facility.find(item.text)?.value, id, item.otherLocation).joinToString(" · "),
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
@@ -113,10 +125,7 @@ internal fun NotamContent(
                 }
             }
             SelectionContainer {
-                val text = remember(item.text, showRaw) {
-                    if (showRaw) item.text else NotamPlainLanguage.decode(item.text)
-                }
-                Text(text, style = MaterialTheme.typography.bodyMedium)
+                Text(if (options.raw) item.text else item.decodedText, style = MaterialTheme.typography.bodyMedium)
             }
             Column {
                 Detail(NotamDisplay.period(item, zone, now))
@@ -133,14 +142,14 @@ internal fun NotamContent(
             }
             val qLine = NotamDisplay.qLineDetails(item)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(showRaw, { showRaw = !showRaw }, { Text("Raw") })
+                FilterChip(options.raw, { cards[item.key] = options.copy(raw = !options.raw) }, { Text("Raw") })
                 if (item.icaoText != null) {
-                    FilterChip(showIcao, { showIcao = !showIcao }, { Text("ICAO") })
+                    FilterChip(options.icao, { cards[item.key] = options.copy(icao = !options.icao) }, { Text("ICAO") })
                 }
                 if (qLine != null) {
-                    FilterChip(showQLine, { showQLine = !showQLine }, { Text("Q-line") })
+                    FilterChip(options.qLine, { cards[item.key] = options.copy(qLine = !options.qLine) }, { Text("Q-line") })
                 }
-                if (onShowMap != null && item.shapes.isNotEmpty()) {
+                if (onShowMap != null) {
                     AssistChip(
                         onClick = onShowMap,
                         label = { Text("Map") },
@@ -154,8 +163,8 @@ internal fun NotamContent(
                     )
                 }
             }
-            if (showIcao) item.icaoText?.let { IcaoText(it) }
-            if (showQLine && qLine != null) Detail(qLine)
+            if (options.icao) item.icaoText?.let { IcaoText(it) }
+            if (options.qLine && qLine != null) Detail(qLine)
         }
     }
 }

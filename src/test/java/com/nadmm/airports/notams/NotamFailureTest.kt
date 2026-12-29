@@ -21,12 +21,22 @@ package com.nadmm.airports.notams
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 class NotamFailureTest {
+    @Test fun malformedArraysCannotReplaceAReadableCache() {
+        fun parse(json: String) = NotamParser.parse(json.byteInputStream())
+        assertEquals(emptyList<Notam>(), parse("[]"))
+        assertEquals("RWY 10 CLSD", parse("""[{"text":"RWY 10 CLSD"}]""").single().text)
+        for (input in listOf("[null]", """[{"text":"RWY 10 CLSD"}]{}""", "[{")) {
+            assertThrows(input, Exception::class.java) { parse(input) }
+        }
+    }
+
     @Test fun connectionAndTimeoutHaveSpecificGuidanceWithoutLeakingTechnicalDetails() {
         assertEquals("Check your internet connection and try again.", notamFailure(UnknownHostException()))
         assertEquals("The NOTAM service took too long to respond.", notamFailure(SocketTimeoutException()))

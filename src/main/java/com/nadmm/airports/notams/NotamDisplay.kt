@@ -224,6 +224,8 @@ internal fun Set<NotamChange>.matchesChange(change: NotamChange?): Boolean =
 data class NotamItem(
     /** Tells NOTAMs apart, from one visit to the next */
     val key: String,
+    val version: String,
+    val identified: Boolean,
     /** As pilots know it, such as 12/031 or FDC 6/6816 */
     val number: String,
     /** The ICAO NOTAM it's also issued as, such as A5286/26 */
@@ -262,19 +264,29 @@ data class NotamItem(
      */
     val unverified: Boolean = false,
 ) {
+    // Prepared with the facility feed off the UI thread. Never decode again while typing or scrolling.
+    val decodedText = NotamPlainLanguage.decode(text)
+    internal val searchText = listOfNotNull(number, icaoNumber, otherLocation, subject.title, text, icaoText, decodedText)
+        .joinToString("\n") { it.notamSearchText() }
+    internal val mapKey get() = key.takeIf { identified && shapes.isNotEmpty() }
+
     companion object {
         private val UNVERIFIED = Regex("^\\(U\\)\\s*")
 
         /** [notam], one of those at [location] */
         fun from(notam: Notam, location: String): NotamItem {
             val text = notam.text?.trim().orEmpty()
-            val fdc = notam.classification == "FDC"
+            val classification = notam.classification.orEmpty().trim()
+            val number = notam.notamID.orEmpty().trim()
+            val fdc = classification == "FDC"
             // Its keyword follows the (U) of unverified information
             val unverified = UNVERIFIED.containsMatchIn(text)
             val keywordText = text.replace(UNVERIFIED, "")
             return NotamItem(
-                key = "${notam.classification}:${notam.notamID}",
-                number = if (fdc) "FDC ${notam.notamID}" else notam.notamID.orEmpty(),
+                key = "$classification:$number",
+                version = notam.fingerprint(),
+                identified = classification.isNotEmpty() && number.isNotEmpty(),
+                number = if (fdc && number.isNotEmpty()) "FDC $number" else number,
                 icaoNumber = notam.xovernotamID?.trim()?.ifEmpty { null },
                 otherLocation = notam.location?.takeIf { it != location },
                 subject = NotamSubject.ofQCode(notam.selectionCode)
@@ -307,6 +319,10 @@ data class NotamItem(
     }
 }
 
+private val searchWhitespace = Regex("\\s+")
+
+internal fun String.notamSearchText() = trim().replace(searchWhitespace, " ").uppercase()
+
 /** How the screen lays NOTAMs out, and words their times. */
 object NotamDisplay {
     private val utcFormat = DateTimeFormatter.ofPattern("d MMM HH:mm'Z'", Locale.US).withZone(ZoneOffset.UTC)
@@ -330,15 +346,23 @@ object NotamDisplay {
      * effect first, what they close or put out of service first and then
      * the newest; then those to come, the soonest first.
      */
-    fun arrange(items: List<NotamItem>, now: Instant): Map<NotamSubject, List<NotamItem>> {
-        val order = compareBy<NotamItem> { !activeNow(it, now) }
-            // What closes or puts out of service now: not a closure outside its scheduled hours
-            .thenBy { if (activeNow(it, now) && it.restriction?.serious == true) 0 else 1 }
+    fun arrange(items: List<NotamItem>, now: Instant): Map<NotamSubject, List<NotamItem>> =
+        ordered(items, now).groupBy({ it.item.subject }, { it.item })
+
+    /** Evaluate schedules before sorting. A comparison or query edit doesn't need another calendar lookup. */
+    internal class Timed(val item: NotamItem, now: Instant) {
+        val active = activeNow(item, now)
+        val next = if (active) null else nextApplies(item, now)
+    }
+
+    internal fun ordered(items: List<NotamItem>, now: Instant): List<Timed> {
+        val order = compareBy<Timed> { it.item.subject }
+            .thenBy { !it.active }
+            .thenBy { if (it.active && it.item.restriction?.serious == true) 0 else 1 }
             .thenComparator { a, b ->
-                if (!activeNow(a, now)) compareValues(nextApplies(a, now), nextApplies(b, now))
-                else compareValues(b.start, a.start)
+                if (!a.active) compareValues(a.next, b.next) else compareValues(b.item.start, a.item.start)
             }
-        return items.sortedWith(order).groupBy { it.subject }.toSortedMap()
+        return items.map { Timed(it, now) }.sortedWith(order)
     }
 
     /**
@@ -399,16 +423,10 @@ object NotamDisplay {
                 .thenBy { nextApplies(it, now) ?: now }
         )
 
-
     fun upcoming(item: NotamItem, now: Instant) =
         !activeNow(item, now) && nextApplies(item, now) != null
 
-    fun matches(item: NotamItem, query: String): Boolean {
-        val term = query.trim()
-        return term.isEmpty() || listOfNotNull(item.number, item.icaoNumber, item.otherLocation,
-            item.subject.title, item.text, item.icaoText).any { it.contains(term, ignoreCase = true) } ||
-            NotamPlainLanguage.decode(item.text).contains(term, ignoreCase = true)
-    }
+    fun matches(item: NotamItem, query: String) = query.notamSearchText() in item.searchText
 
     /** When [item] next applies, if it doesn't now: its start, or its schedule's next window */
     private fun nextApplies(item: NotamItem, now: Instant): Instant? = when {

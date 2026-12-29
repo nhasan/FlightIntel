@@ -42,7 +42,7 @@ import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.dof.NearbyObstaclesActivity
-import com.nadmm.airports.notams.AirportNotamActivity
+import com.nadmm.airports.notams.NotamActivity
 import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.ui.FavoriteFeedback
 import com.nadmm.airports.ui.Feedback
@@ -124,6 +124,7 @@ private fun ActivityBase.actions(
         favorite = { model.airportActions.setFavorite(site, it, airport.code) },
         map = feedback::openMap,
         notams = { openAirportNotams(site) },
+        keyNotam = { openAirportNotams(site, it) },
         tfrs = { startActivity(TfrListActivity.nearAirport(this, airport.code, data.location)) },
         retry = { model.refresh(savedWeatherOnly(), it) },
         refresh = { model.refresh(savedWeatherOnly()) },
@@ -163,6 +164,6 @@ private fun ActivityBase.actions(
     )
 }
 
-internal fun ActivityBase.openAirportNotams(site: String) {
-    startActivity(Intent(this, AirportNotamActivity::class.java).putExtra(Airports.SITE_NUMBER, site))
+internal fun ActivityBase.openAirportNotams(site: String, noticeKey: String? = null) {
+    startActivity(NotamActivity.airport(this, site, noticeKey))
 }

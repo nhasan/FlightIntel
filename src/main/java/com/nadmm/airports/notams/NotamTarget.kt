@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.notams
 
-import java.io.Serializable
 import java.time.ZoneId
 
 /** The location feed is shared. Only an airport shows the entire response. */
@@ -29,7 +28,7 @@ internal class NotamTarget(
     val navaidType: String? = null,
     val zone: ZoneId? = null,
     val airport: NotamPosition? = null,
-) : Serializable {
+) {
     fun displayZone(local: Boolean): ZoneId? = if (local) zone ?: ZoneId.systemDefault() else null
 
     val label = listOfNotNull(name, navaidType).filter(String::isNotBlank).joinToString(" ")
@@ -37,6 +36,16 @@ internal class NotamTarget(
     val previousSeenKey = navaidType?.let { "$location/NAVAIDS" }
     val seenKey = if (navaidType == null) location else "$previousSeenKey/$navaidType"
     private val stationName = name.orEmpty().trim().uppercase()
+
+    /** Keep all applicable text, even if two notices cannot be told apart by published ID. */
+    fun items(notices: List<Notam>): List<NotamItem> {
+        val scoped = notices.mapNotNull(::item)
+        val counts = scoped.groupingBy { it.key }.eachCount()
+        return scoped.mapIndexed { index, item ->
+            if (item.identified && counts[item.key] == 1) item
+            else item.copy(key = "unlinked/${item.version}/$index", identified = false)
+        }
+    }
 
     fun item(notice: Notam): NotamItem? {
         if (navaidType == null) return NotamItem.from(notice, location)

@@ -30,6 +30,7 @@ import android.graphics.Typeface
 import android.location.Location
 import android.util.TypedValue
 import android.view.MotionEvent
+import androidx.compose.ui.geometry.Rect
 import androidx.core.content.ContextCompat
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.map.FacilityMapState
@@ -62,12 +63,27 @@ internal class NotamMapView(
 ) : MapContainer(context) {
     private val notamColor = ContextCompat.getColor(context, R.color.red_700)
     private val fit = ArrayList<GeoPoint>()
+    private val occupied = ArrayList<Rect>()
+    private var references = emptyList<GeoPoint>()
     private val referencesAt: Int
     private var referencesDrawn = false
     private val camera = MapCameraController(map, state) { zoomTo(map, fit) }
 
     init {
         map.setVerticalMapRepetitionEnabled(false)
+        // Reserve the blue dots before placing the obstacle height. The reference labels
+        // then fit around both, with the distance last. Positions change on every pan.
+        map.overlays.add(object : Overlay() {
+            private val point = Point()
+            private val gap = 9 * resources.displayMetrics.density
+            override fun draw(canvas: Canvas, projection: Projection) {
+                occupied.clear()
+                for (reference in references) {
+                    projection.toPixels(reference, point)
+                    occupied += Rect(point.x - gap, point.y - gap, point.x + gap, point.y + gap)
+                }
+            }
+        })
         drawNotice()
         referencesAt = map.overlays.size
     }
@@ -76,7 +92,8 @@ internal class NotamMapView(
         val addReferences = resolved && !referencesDrawn
         if (addReferences) {
             referencesDrawn = true
-            fit += drawReferences(map, referencesAt, item.shapes, airport, named, stated)
+            references = drawReferences(map, referencesAt, item.shapes, airport, named, stated)
+            fit += references
             map.invalidate()
         }
         camera.update(boundsChanged = addReferences)
@@ -121,8 +138,8 @@ internal class NotamMapView(
                 val point = shape.position.geoPoint()
                 map.overlays.add(
                     if (obstacle) ObstacleSymbolOverlay(map, point, notamColor, heights, tall, density,
-                        metrics.scaledDensity(), showNotice)
-                    else PointOverlay(map, point, notamColor, null, density, metrics.scaledDensity(), showNotice)
+                        metrics.scaledDensity(), occupied, showNotice)
+                    else PointOverlay(map, point, notamColor, null, density, metrics.scaledDensity(), occupied, showNotice)
                 )
                 fit += point
             }
@@ -143,6 +160,7 @@ internal class NotamMapView(
         val density = metrics.density
         val referenceColor = ContextCompat.getColor(context, R.color.blue_800)
         var index = at
+        var distance: TextOverlay? = null
         val drawn = ArrayList<GeoPoint>()
         val nearAirport = airport?.takeIf { NotamGeometry.near(it.position, shapes) }
         val from = named ?: nearAirport
@@ -169,16 +187,17 @@ internal class NotamMapView(
                 index++
                 val halfway = GeoPoint((from.position.latitude + target.latitude) / 2,
                     NotamGeometry.meanLongitude(listOf(from.position.longitude, target.longitude)))
-                map.overlays.add(index++, TextOverlay(map, halfway, short, referenceColor, density, metrics.scaledDensity()))
+                distance = TextOverlay(map, halfway, short, referenceColor, density, metrics.scaledDensity(), occupied)
             }
         }
         // The navaid or other airport it's measured from, and the airport asked about
         for (reference in listOfNotNull(from, nearAirport).distinctBy { it.position }) {
             map.overlays.add(index++, PointOverlay(
-                map, reference.position.geoPoint(), referenceColor, reference.name, density, metrics.scaledDensity(),
+                map, reference.position.geoPoint(), referenceColor, reference.name, density, metrics.scaledDensity(), occupied,
             ))
             drawn += reference.position.geoPoint()
         }
+        distance?.let { map.overlays.add(index, it) }
         return drawn
     }
 
@@ -219,6 +238,7 @@ internal class NotamMapView(
         color: Int,
         density: Float,
         scaledDensity: Float,
+        private val occupied: MutableList<Rect>,
     ) : Overlay() {
         private val point = Point()
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -236,10 +256,7 @@ internal class NotamMapView(
 
         override fun draw(canvas: Canvas, projection: Projection) {
             projection.toPixels(position, point)
-            val baseline = point.y - (fill.ascent() + fill.descent()) / 2
-            val x = map.referenceX(text, fill, point.x.toFloat(), baseline) ?: return
-            canvas.drawText(text, x, baseline, halo)
-            canvas.drawText(text, x, baseline, fill)
+            map.drawReference(canvas, point, text, fill, halo, occupied, centered = true)
         }
 
         private companion object {
@@ -256,6 +273,7 @@ internal class NotamMapView(
         private val label: String?,
         private val density: Float,
         scaledDensity: Float,
+        private val occupied: MutableList<Rect>,
         showNotice: (() -> Unit)? = null,
     ) : Overlay() {
         // The same overlay draws blue reference points, which have no action.
@@ -288,11 +306,10 @@ internal class NotamMapView(
             val radius = DOT_DP * density
             canvas.drawCircle(x, y, radius, fill)
             canvas.drawCircle(x, y, radius, ring)
-            label?.let {
-                val baseline = y - radius - LABEL_GAP_DP * density
-                val labelX = map.referenceX(it, text, x, baseline) ?: return@let
-                canvas.drawText(it, labelX, baseline, halo)
-                canvas.drawText(it, labelX, baseline, text)
+            if (label != null) {
+                map.drawReference(canvas, point, label, text, halo, occupied, centered = false)
+            } else {
+                occupied += Rect(x - radius, y - radius, x + radius, y + radius).inflate(3f * density)
             }
         }
 
@@ -303,7 +320,6 @@ internal class NotamMapView(
             const val DOT_DP = 6f
             const val RING_DP = 2f
             const val LABEL_SP = 13f
-            const val LABEL_GAP_DP = 4f
         }
     }
 
@@ -323,6 +339,7 @@ internal class NotamMapView(
         private val tall: Boolean,
         private val density: Float,
         scaledDensity: Float,
+        private val occupied: MutableList<Rect>,
         showNotice: () -> Unit,
     ) : Overlay() {
         private val target = NotamSymbolTarget(density, showNotice)
@@ -370,6 +387,7 @@ internal class NotamMapView(
             fill.color = symbolColor
             canvas.drawCircle(x, y, dot, fill)
             val middle = y - height / 2
+            occupied += Rect(x - half, y - height, x + half, y + dot).inflate(3f * density)
             if (heights == null) {
                 target.place(x, middle)
             } else {
@@ -377,12 +395,13 @@ internal class NotamMapView(
                 val width = text.measureText(heights)
                 val baseline = middle - (text.ascent() + text.descent()) / 2
                 val left = obstacleLabelLeft(x, half + gap, width, baseline + text.ascent(), baseline + text.descent(),
-                    OsmMaps.safeArea(map), map.actionBounds().inflate(gap))
+                    OsmMaps.safeArea(map), map.actionBounds().inflate(gap), occupied)
                 if (left == null) {
                     target.place(x, middle)
                     return
                 }
                 target.place(x, middle, left, width)
+                occupied += Rect(left, baseline + text.ascent(), left + width, baseline + text.descent()).inflate(3f * density)
                 canvas.drawText(heights, left, baseline, textHalo)
                 canvas.drawText(heights, left, baseline, text)
             }
@@ -421,12 +440,19 @@ internal class NotamMapView(
         const val LINE_WIDTH_DP = 4f
         const val ZOOM_PADDING_DP = 48f
 
-        fun MapView.referenceX(text: String, paint: Paint, x: Float, baseline: Float): Float? {
-            val width = paint.measureText(text)
-            val gap = 3 * resources.displayMetrics.density
-            val left = mapLabelLeft(x, width, baseline + paint.ascent(), baseline + paint.descent(),
-                OsmMaps.safeArea(this), actionBounds().inflate(gap)) ?: return null
-            return left + width / 2
+        fun MapView.drawReference(
+            canvas: Canvas, point: Point, text: String, paint: Paint, halo: Paint,
+            occupied: MutableList<Rect>, centered: Boolean,
+        ) {
+            val density = resources.displayMetrics.density
+            val bounds = notamReferenceLabel(
+                point.x.toFloat(), point.y.toFloat(), paint.measureText(text), paint.descent() - paint.ascent(),
+                density, centered, OsmMaps.safeArea(this), actionBounds().inflate(3 * density), occupied,
+            ) ?: return
+            occupied += bounds.inflate(3 * density)
+            val baseline = bounds.top - paint.ascent()
+            canvas.drawText(text, bounds.center.x, baseline, halo)
+            canvas.drawText(text, bounds.center.x, baseline, paint)
         }
 
         fun NotamPosition.geoPoint() = GeoPoint(latitude, longitude)
@@ -437,6 +463,23 @@ internal class NotamMapView(
 }
 
 internal const val NOTAM_TAP_RADIUS_DP = 24f
+
+/** Give the airport name and distance distinct lines when a short offset puts them on top of each other. */
+internal fun notamReferenceLabel(
+    x: Float, y: Float, width: Float, height: Float, density: Float, centered: Boolean,
+    safe: Rect, buttons: Rect, occupied: List<Rect>,
+): Rect? {
+    fun candidate(top: Float): Rect? {
+        if (top < safe.top || top + height > safe.bottom) return null
+        val left = mapLabelLeft(x, width, top, top + height, safe, buttons) ?: return null
+        val bounds = Rect(left, top, left + width, top + height)
+        return bounds.takeUnless { occupied.any(it::overlaps) }
+    }
+    val gap = 10 * density
+    return if (centered) candidate(y - height / 2) ?: candidate(y + gap) ?: candidate(y - gap - height)
+        ?: candidate(y + gap + height / 2)
+    else candidate(y - gap - height) ?: candidate(y + gap)
+}
 
 /** A 48 dp target around the drawn symbol, extended to the label on whichever side it fits. */
 internal class NotamSymbolTarget(density: Float, private val showNotice: () -> Unit) {

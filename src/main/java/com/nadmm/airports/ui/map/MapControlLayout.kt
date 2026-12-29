@@ -98,9 +98,11 @@ internal fun mapLabelLeft(
 /** Prefer the right of an obstacle, then try its left. Never leave an invisible tap target. */
 internal fun obstacleLabelLeft(
     x: Float, halfSymbol: Float, width: Float, top: Float, bottom: Float, safe: Rect, buttons: Rect,
+    occupied: List<Rect> = emptyList(),
 ): Float? {
     fun fits(left: Float) = left >= safe.left && left + width <= safe.right &&
-        (bottom <= buttons.top || top >= buttons.bottom || left + width <= buttons.left || left >= buttons.right)
+        (bottom <= buttons.top || top >= buttons.bottom || left + width <= buttons.left || left >= buttons.right) &&
+        occupied.none { it.overlaps(Rect(left, top, left + width, bottom)) }
 
     val right = x + halfSymbol
     if (fits(right)) return right

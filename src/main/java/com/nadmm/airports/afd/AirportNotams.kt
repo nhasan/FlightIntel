@@ -21,12 +21,12 @@ package com.nadmm.airports.afd
 
 import com.nadmm.airports.notams.NotamDisplay
 import com.nadmm.airports.notams.NotamItem
-import com.nadmm.airports.notams.NotamPlainLanguage
 import com.nadmm.airports.notams.NotamResult
+import com.nadmm.airports.notams.NotamTarget
 import java.time.Instant
 import java.time.ZoneId
 
-internal data class KeyNotam(val text: String, val timing: String)
+internal data class KeyNotam(val text: String, val timing: String, val key: String? = null)
 
 internal data class KeyNotams(
     val rows: List<KeyNotam>,
@@ -46,7 +46,7 @@ internal class AirportNotams private constructor(
                 is NotamResult.Loaded -> {
                     // Reopening the same cached file after a failed pull is not a successful refresh.
                     val cached = previous?.takeIf { it.fetchedAt == result.fetchedAt }
-                    val items = cached?.items ?: result.notams.map { NotamItem.from(it, location) }
+                    val items = cached?.items ?: NotamTarget(location, null).items(result.notams)
                     AirportNotams(items, result.fetchedAt, result.error != null || cached?.failed == true)
                 }
                 is NotamResult.Failed -> AirportNotams(previous?.items.orEmpty(), previous?.fetchedAt, true)
@@ -57,8 +57,8 @@ internal class AirportNotams private constructor(
 
     fun preview(now: Instant, zone: ZoneId?): KeyNotams {
         val rows = NotamDisplay.keyNotams(items, now).map { item ->
-            val text = NotamDisplay.keyText(item) ?: NotamPlainLanguage.decode(item.text)
-            KeyNotam(text.replace(whitespace, " ").trim(), timing(item, now, zone))
+            val text = NotamDisplay.keyText(item) ?: item.decodedText
+            KeyNotam(text.replace(whitespace, " ").trim(), timing(item, now, zone), item.key.takeIf { item.identified })
         }
         val saved = if (failed && fetchedAt != null) NotamDisplay.time(fetchedAt, zone, now) else null
         return KeyNotams(rows, failed, saved)

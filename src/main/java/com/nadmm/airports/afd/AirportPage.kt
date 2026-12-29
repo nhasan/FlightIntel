@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -52,8 +51,7 @@ import com.nadmm.airports.afd.ils.IlsDetailsScreen
 import com.nadmm.airports.afd.navaid.NavaidDetailsScreen
 import com.nadmm.airports.afd.navaid.NearbyNavaidsScreen
 import com.nadmm.airports.afd.runway.RunwayDetailsScreen
-import com.nadmm.airports.data.DatabaseManager.Nav1
-import com.nadmm.airports.notams.NavaidNotamActivity
+import com.nadmm.airports.notams.NotamActivity
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.dial
@@ -125,11 +123,8 @@ internal fun ActivityBase.AirportPage(
                 )
             }) { data ->
                 NavaidDetailsScreen(data, localTime) {
-                    startActivity(Intent(this, NavaidNotamActivity::class.java).apply {
-                        putExtra(Nav1.NAVAID_ID, data.navaid.ident)
-                        putExtra(Nav1.NAVAID_TYPE, data.navaid.type)
-                        putExtra(Nav1.NAVAID_NAME, data.navaid.name)
-                    })
+                    val navaid = data.navaid
+                    startActivity(NotamActivity.navaid(this, navaid.ident, navaid.type, navaid.name))
                 }
             }
         }

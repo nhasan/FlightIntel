@@ -42,9 +42,12 @@ object NotamParser {
             val notams = ArrayList<Notam>()
             reader.beginArray()
             while (reader.hasNext()) {
+                // Reject null entries before a temporary download can replace the readable feed.
+                require(reader.peek() == JsonToken.BEGIN_OBJECT) { "Expected a NOTAM object" }
                 notams += gson.fromJson<Notam>(reader, Notam::class.java)
             }
             reader.endArray()
+            require(reader.peek() == JsonToken.END_DOCUMENT) { "Unexpected data after NOTAM list" }
             notams
         }
 

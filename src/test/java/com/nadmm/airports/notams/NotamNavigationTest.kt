@@ -19,21 +19,22 @@
 
 package com.nadmm.airports.notams
 
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
+import androidx.compose.runtime.mutableStateOf
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class NotamMapRequestTest {
+class NotamNavigationTest {
     private val live = Instant.parse("2026-12-26T16:00:00Z")
     private val target = NotamTarget(
         "SJC", "Mineta San Jose Intl", zone = ZoneId.of("America/Los_Angeles"),
@@ -55,10 +56,31 @@ class NotamMapRequestTest {
         icaoText = "A0049/26 NOTAMN\nQ) KZOA/QOLAS/IV/M/AE/000/011/3727N12159W002"
     }
 
-    private fun NotamMapRequest.restored(): NotamMapRequest {
-        val buffer = ByteArrayOutputStream()
-        ObjectOutputStream(buffer).use { it.writeObject(this) }
-        return ObjectInputStream(ByteArrayInputStream(buffer.toByteArray())).use { it.readObject() as NotamMapRequest }
+    @Test fun restoredStackHoldsOnlyOneNoticeKeyAndCannotPopTheList() {
+        val stack = NavBackStack<NotamRoute>(NotamRoute.List)
+        stack.openMap(null)
+        stack.openMap(" ")
+        stack.openMap("DOM:12/049")
+        stack.openMap("FDC:12/050")
+        val serializer = NavBackStackSerializer<NotamRoute>()
+        val encoded = Json.encodeToString(serializer, stack)
+        val restored = Json.decodeFromString(serializer, encoded)
+        assertEquals(listOf(NotamRoute.List, NotamRoute.Map("DOM:12/049")), restored.toList())
+        restored.closeMap()
+        restored.closeMap()
+        assertEquals(NotamRoute.List, restored.single())
+    }
+
+    @Test fun cardTogglesAreIndependentPerNoticeAndOnlyNonDefaultsAreSaved() {
+        val state = mutableStateOf<Map<String, NotamOptions>>(emptyMap())
+        val cards = NotamCards(state)
+        cards["one"] = NotamOptions(raw = true, qLine = true)
+        cards["two"] = NotamOptions(icao = true)
+        val restored = NotamCards(mutableStateOf(Json.decodeFromString(Json.encodeToString(state.value))))
+        assertEquals(NotamOptions(true, false, true), restored["one"])
+        assertEquals(NotamOptions(false, true, false), restored["two"])
+        cards["one"] = NotamOptions()
+        assertEquals(setOf("two"), state.value.keys)
     }
 
     @Test
@@ -74,16 +96,16 @@ class NotamMapRequestTest {
         val state = result.forVisit(target, visit)
         val [runway, tower] = state.items
         val preview = live.plusSeconds(3 * 3600)
-        assertNull(state.mapRequest(runway, preview))
-        val request = requireNotNull(state.mapRequest(tower, preview)).restored()
-        assertEquals(target.airport, request.target.airport)
-        assertEquals(target.label, request.target.label)
-        assertEquals(target.zone, request.target.displayZone(local = true))
-        assertNull(request.target.displayZone(local = false))
-        assertEquals(NotamChange.MODIFIED, request.change)
-        assertEquals(preview, request.preview)
-        assertNull(request.savedAt)
-        val item = requireNotNull(request.item())
+        assertNull(runway.mapKey)
+        assertNull(state.mappedNotice(runway.key))
+        assertEquals(target.airport, state.target.airport)
+        assertEquals(target.label, state.target.label)
+        assertEquals(target.zone, state.target.displayZone(local = true))
+        assertNull(state.target.displayZone(local = false))
+        assertEquals(NotamChange.MODIFIED, state.changes[tower.key])
+        assertNull(state.savedAt)
+        val item = requireNotNull(state.mappedNotice(checkNotNull(tower.mapKey)))
+        assertSame(tower, item)
         assertEquals(tower.number, item.number)
         assertEquals(tower.shapes, item.shapes)
         assertEquals(1049 to 1001, NotamGeometry.obstacleHeights(item.text))
@@ -94,7 +116,7 @@ class NotamMapRequestTest {
         assertEquals("Ends in 1 d 4 h", NotamDisplay.expirationLabel(item, preview))
         assertEquals(
             NotamDisplay.asText(tower, target.location, target.zone, preview),
-            NotamDisplay.asText(item, request.target.location, request.target.zone, preview),
+            NotamDisplay.asText(item, state.target.location, state.target.zone, preview),
         )
         assertEquals(1, saves)
     }
@@ -109,20 +131,20 @@ class NotamMapRequestTest {
         }
         val result = NotamResult.Loaded(listOf(obstacle(), radio), live, error = "Offline")
         val state = result.forVisit(vor, NotamVisit(emptySet()) { error("Unexpected history write") })
-        val request = requireNotNull(state.mapRequest(state.items.single(), null)).restored()
-        assertNull(request.preview)
-        assertEquals(live, request.savedAt)
-        assertEquals("Saved · 3 min ago", NotamDisplay.subtitle("Saved", request.savedAt, live.plusSeconds(180)))
-        assertEquals("San Jose VOR/DME", request.target.label)
-        assertEquals(NotamSubject.NAVAIDS, request.item()?.subject)
-        assertEquals("12/051", request.item()?.number)
+        val item = requireNotNull(state.mappedNotice("DOM:12/051"))
+        assertNull(state.mappedNotice("DOM:12/049"))
+        assertEquals(live, state.savedAt)
+        assertEquals("Saved · 3 min ago", NotamDisplay.subtitle("Saved", state.savedAt, live.plusSeconds(180)))
+        assertEquals("San Jose VOR/DME", state.target.label)
+        assertEquals(NotamSubject.NAVAIDS, item.subject)
+        assertEquals("12/051", item.number)
         assertEquals("Offline", state.error)
         assertEquals(live, state.fetchedAt)
     }
 
     @Test
     fun liveSheetCannotCallAnEndedNoticeActiveEvenWithAnUnknownSchedule() {
-        val item = requireNotNull(NotamMapRequest(target, obstacle(), null, null).item())
+        val item = requireNotNull(target.item(obstacle()))
         val end = requireNotNull(item.end)
         val unknown = item.copy(schedule = "EXC HOL", activity = null)
         assertTrue(NotamDisplay.current(listOf(item), end).isEmpty())
@@ -132,5 +154,30 @@ class NotamMapRequestTest {
         assertEquals("Expired", NotamDisplay.status(item, end))
         assertEquals("Est. end passed", NotamDisplay.status(item.copy(estimatedEnd = true), end))
         assertNull(NotamDisplay.expirationLabel(item, end))
+    }
+
+    @Test fun missingAndDuplicateNumbersKeepTheirTextWithoutAmbiguousLinksOrVisitBadges() = runBlocking {
+        val notices = listOf(obstacle(), obstacle(), obstacle().apply { notamID = null },
+            obstacle().apply { classification = " " }, obstacle().apply { classification = "FDC" })
+        val feed = NotamResult.Loaded(notices, live).forVisit(target, NotamVisit(emptySet()) {})
+        assertEquals(5, feed.items.map { it.key }.distinct().size)
+        assertEquals(notices.map { it.text }, feed.items.map { it.text })
+        assertTrue(feed.items.take(4).all { !it.identified && it.mapKey == null })
+        assertNull(feed.mappedNotice("DOM:12/049"))
+        assertEquals("FDC 12/049", feed.mappedNotice("FDC:12/049")?.number)
+        assertEquals(mapOf("FDC:12/049" to NotamChange.NEW), feed.changes)
+    }
+
+    @Test fun restoredComparisonKeepsChangesDoesNotWriteHistoryAndResolvesTheCurrentVersion() = runBlocking {
+        val visit = NotamVisit(setOf("DOM:12/049\told")) {}
+        val first = NotamResult.Loaded(listOf(obstacle()), live).forVisit(target, visit)
+        val restored = NotamVisit(checkNotNull(visit.baselineEntries()).toSet()) { error("Repeated visit") }
+        val result = NotamResult.Loaded(listOf(obstacle().apply { text = text + " NEW" }), live)
+        val feed = result.forVisit(target, restored, restored = true)
+        assertEquals(first.changes, feed.changes)
+        val original = first.items.single()
+        assertTrue(original.version != feed.mappedNotice(original.key)?.version)
+        assertNull(feed.mappedNotice("withdrawn"))
+        assertNull(feed.copy(items = emptyList()).mappedNotice(original.key))
     }
 }

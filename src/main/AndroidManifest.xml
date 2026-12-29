@@ -74,26 +74,8 @@
         </activity>
 
         <activity
-            android:label="@string/navaid_notams"
-            android:name=".notams.NavaidNotamActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".notams.NotamMapActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/airport_notams"
-            android:name=".notams.AirportNotamActivity"
+            android:label="@string/notams"
+            android:name=".notams.NotamActivity"
             android:parentActivityName=".afd.AfdMainActivity">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
