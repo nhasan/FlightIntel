@@ -22,6 +22,9 @@ package com.nadmm.airports.afd
 import androidx.navigation3.runtime.NavKey
 import com.nadmm.airports.afd.chart.ChartLayer
 import com.nadmm.airports.dof.ObstacleOrder
+import com.nadmm.airports.wx.WeatherOrder
+import com.nadmm.airports.wx.WeatherRoute
+import com.nadmm.airports.wx.WeatherTab
 import kotlinx.serialization.Serializable
 
 /** Save the path through the catalog, never airport records, feeds or device positions. */
@@ -31,6 +34,7 @@ internal sealed interface AirportRoute : NavKey {
     @Serializable data object Search : AirportRoute
     @Serializable data class Nearby(val origin: AirportListOrigin.Fixed?) : AirportRoute
     @Serializable data class SwitchAirport(val site: String, val returnTo: Switchable? = null) : AirportRoute
+    @Serializable data class SwitchStation(val picker: WeatherRoute.SwitchStation) : AirportRoute
 
     @Serializable sealed interface Page : AirportRoute
     /** Pages that can follow the user to a different airport without carrying airport-specific IDs. */
@@ -55,6 +59,10 @@ internal sealed interface AirportRoute : NavKey {
         val map: Boolean = false, val previewMillis: Long? = null, val presetHours: Int? = null,
     ) : Switchable
     @Serializable data class TfrDetails(val id: String) : Page
+    @Serializable data class NearbyWeather(
+        val map: Boolean = false, val order: WeatherOrder = WeatherOrder.DISTANCE,
+    ) : Switchable
+    @Serializable data class WeatherStation(val station: WeatherRoute.Station) : Page
     @Serializable data class Runway(val id: String) : Page
     @Serializable data class Ils(val end: String, val system: String) : Page
     @Serializable data object NearbyNavaids : Page
@@ -107,6 +115,10 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
             next.key.isNotBlank()
         is AirportRoute.NearbyTfrs -> from is AirportRoute.Details && next == AirportRoute.NearbyTfrs()
         is AirportRoute.TfrDetails -> from is AirportRoute.NearbyTfrs && next.id.isNotBlank()
+        is AirportRoute.NearbyWeather -> from is AirportRoute.Details && next == AirportRoute.NearbyWeather()
+        is AirportRoute.WeatherStation -> (from is AirportRoute.Details || from is AirportRoute.NearbyWeather) &&
+            next.station.id.isNotBlank() && next.station.initialTab == WeatherTab.METAR
+        is AirportRoute.SwitchStation -> from is AirportRoute.WeatherStation && next.picker.matches(from.station)
         is AirportRoute.SwitchAirport -> from is AirportRoute.Page && next.site.isNotBlank() &&
             when (from) {
                 is AirportRoute.Communications -> next.returnTo is AirportRoute.Communications
@@ -114,7 +126,9 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
                 is AirportRoute.Obstacles -> next.returnTo is AirportRoute.Obstacles
                 is AirportRoute.Notams -> next.returnTo is AirportRoute.Notams && next.returnTo.initialKey == null
                 is AirportRoute.NearbyTfrs -> next.returnTo is AirportRoute.NearbyTfrs
-                AirportRoute.NavaidNotams, is AirportRoute.NotamMap, is AirportRoute.TfrDetails -> false
+                is AirportRoute.NearbyWeather -> next.returnTo is AirportRoute.NearbyWeather
+                AirportRoute.NavaidNotams, is AirportRoute.NotamMap, is AirportRoute.TfrDetails,
+                is AirportRoute.WeatherStation -> false
                 AirportRoute.Procedures -> next.returnTo == AirportRoute.Procedures
                 else -> next.returnTo == null
             } &&
@@ -145,6 +159,15 @@ internal fun MutableList<AirportRoute>.chooseAirport(from: AirportRoute, site: S
     while (lastIndex > start) removeAt(lastIndex)
     this[start] = next
     from.returnTo?.let { add(it) }
+}
+
+/** A weather station can change without changing the airport or the map card that opened it. */
+internal fun MutableList<AirportRoute>.chooseWeatherStation(from: AirportRoute.SwitchStation, id: String) {
+    if (lastOrNull() != from) return
+    val previous = getOrNull(lastIndex - 1) as? AirportRoute.WeatherStation ?: return
+    val selected = from.picker.selection(previous.station, id) ?: return
+    if (selected != previous.station) this[lastIndex - 1] = AirportRoute.WeatherStation(selected)
+    removeAt(lastIndex)
 }
 
 /** Leave the last entry to the activity and its caller. */

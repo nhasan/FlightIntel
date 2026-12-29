@@ -47,15 +47,16 @@ import java.time.DateTimeException
 import java.time.ZoneId
 import java.util.TimeZone
 
-internal class AirportWeather(stations: List<WeatherStation>) {
-    // NearbyWxCursor supplies the airport-relative order. Leave the full Nearby Weather query alone.
-    val preview = stations.take(3)
-    val hasMore = stations.size > preview.size
+/** Keep the airport-relative catalog rows for List and Map. Only the preview requests reports here.
+ * A null list means no usable airport position. An empty list is a valid radius search. */
+internal class AirportWeather(val stations: List<WeatherStation>?) {
+    val preview = stations.orEmpty().take(3)
+    val previewIds = preview.mapTo(mutableSetOf(), WeatherStation::id)
 }
 
 internal class AirportField(
     val overview: AirportOverview,
-    val location: Location,
+    val location: Location?,
     val declination: Float,
 )
 
@@ -77,7 +78,6 @@ internal class AirportDetailsData(
     val ownership: AirportOwnership,
 ) {
     val overview get() = field.overview
-    val location get() = field.location
     val declination get() = field.declination
 }
 
@@ -86,12 +86,8 @@ internal fun SQLiteDatabase.airportField(row: Cursor): AirportField {
     val field = AirportRowReader(row).read()
     val site = field.siteNumber
     val faa = field.faa
-    val location = Location("").apply {
-        latitude = field.latitude ?: 0.0
-        longitude = field.longitude ?: 0.0
-        altitude = field.elevation?.toDouble() ?: 0.0
-    }
-    val declination = GeoUtils.getMagneticDeclination(location)
+    val location = field.fixedOrigin()?.location()
+    val declination = location?.let(GeoUtils::getMagneticDeclination) ?: 0f
     val airport = field.copy(
         channels = airportChannels(faa),
         state = field.state.ifBlank { row.text(Airports.ASSOC_COUNTY) },
@@ -114,18 +110,20 @@ internal fun SQLiteDatabase.airportDetails(row: Cursor, radius: Int, home: Strin
     val zone = row.airportZone()
     return AirportDetailsData(
         field, zone,
-        weather = AirportWeather(NearbyWxCursor(this, location, radius).weatherStations(includeAlternate = true)),
+        weather = AirportWeather(location?.let {
+            NearbyWxCursor(this, it, radius).weatherStations(includeAlternate = true)
+        }),
         remarks = remarks.operational,
         additionalRemarks = remarks.additional,
         radius = radius,
         homeCode = home,
         home = homeAirport(home, airport, declination),
         sectional = row.text(Airports.SECTIONAL_CHART),
-        graphics = nearbyClassB(location),
+        graphics = location?.let { nearbyClassB(it) }.orEmpty(),
         fssOutlets = nearbyFssOutlets(field, radius),
         operations = airport.operationFacts(
             zone?.let { TimeUtils.getTimeZoneAsString(TimeZone.getTimeZone(it)) },
-            airspace(faa), towerRadar(faa), declination, row::text,
+            airspace(faa), towerRadar(faa), declination.takeIf { location != null }, row::text,
         ),
         attendance = airportAttendance(siteNumber, remarks.attendance),
         services = airport.services(row::text),

@@ -144,6 +144,7 @@ private class FacilityOverlay<M : FacilityMarker>(
                 drawCircle(center.x, center.y, 7f, dot)
                 dot.color = 0xff2c4054.toInt()
                 drawCircle(center.x, center.y, 5f, dot)
+                painter.drawOrigin(canvas)
             }
             for (i in visible.indices.reversed()) {
                 val marker = visible[i]

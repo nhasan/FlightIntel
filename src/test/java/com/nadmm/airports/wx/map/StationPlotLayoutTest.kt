@@ -64,6 +64,40 @@ class StationPlotLayoutTest {
         assertNull(pickFacility(markers, Offset(20f, 20f), null))
     }
 
+    @Test fun anOnFieldStationKeepsItsFullSizeAndIdentificationAppearsOnlyOnce() {
+        val station = marker("KAAA", 200f, 300f)
+        val visible = listOf(station)
+        val center = station.center
+        layoutPlots(visible, viewport, 5.0, airport = center)
+        val label = requireNotNull(airportLabel("KAAA", center, visible, viewport, false, null))
+        assertFalse(label.overlaps(station.bounds))
+        assertEquals(21f, station.bounds.width)
+        layoutPlots(visible, viewport, 8.5, airport = center)
+        assertEquals(PlotDetail.IDENTIFIED, station.detail)
+        assertNull(airportLabel("KAAA", center, visible, viewport, false, null))
+        val other = requireNotNull(airportLabel("39N", center, visible, viewport, false, null))
+        assertFalse(other.overlaps(station.bounds))
+    }
+
+    @Test fun airportMarkerAndLabelStayClearOfWindCardControlsAndClippedEdges() {
+        val station = marker("KBBB", 200f, 300f)
+        val visible = listOf(station)
+        // A compact wind barb can fit even when the full model would obscure the airport.
+        val tip = station.footprint(PlotDetail.WIND).right
+        layoutPlots(visible, viewport, 11.0, airport = Offset(tip + 9f, station.center.y))
+        assertEquals(PlotDetail.IDENTIFIED, station.detail)
+        val center = Offset(tip + 4f, station.center.y)
+        layoutPlots(visible, viewport, 11.0, airport = center)
+        assertEquals(PlotDetail.SYMBOL, station.detail)
+        val card = Rect(110f, 310f, 330f, 480f)
+        val label = requireNotNull(airportLabel("39N", center, visible, viewport, true, card))
+        assertFalse(label.overlaps(card))
+        assertFalse(label.overlaps(station.bounds))
+        assertFalse(label.overlaps(mapActionBounds(viewport, true)))
+        assertNull(airportLabel("39N", center, visible, viewport, true, viewport))
+        assertNull(airportLabel("39N", Offset(-3f, 120f), visible, viewport, false, null))
+    }
+
     @Test fun hideLabelsThenWindWhenTheyWouldCoverAnotherSkySymbol() {
         val station = marker("KAAA", 200f, 200f)
         val other = marker("KBBB", 200f, 239f)

@@ -20,6 +20,7 @@
 package com.nadmm.airports.wx
 
 import com.nadmm.airports.wx.metar.StationReport
+import kotlinx.serialization.Serializable
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 
@@ -44,6 +45,13 @@ internal fun weatherSubtitle(count: Int?, originId: String?, fixedRadius: Int?):
     return listOfNotNull(stations, code, "$fixedRadius NM").joinToString(" · ")
 }
 
+/** The airport is already in the title. Never show zero while the catalog is loading. */
+internal fun nearbyWeatherSubtitle(count: Int?, radius: Int) = when (count) {
+    null -> "Within $radius NM"
+    1 -> "1 station within $radius NM"
+    else -> "$count stations within $radius NM"
+}
+
 /** Sort reported categories from most restrictive to least, then stations without a category. */
 internal enum class FlightCategory(val label: String) {
     LIFR("LIFR"), IFR("IFR"), MVFR("MVFR"), VFR("VFR"), UNKNOWN("Unknown");
@@ -53,6 +61,7 @@ internal enum class FlightCategory(val label: String) {
     }
 }
 
+@Serializable
 internal enum class WeatherOrder(val label: String) {
     DISTANCE("Nearest first"), NAME("Station name"), CATEGORY("Flight category"), LATEST("Latest observation");
 

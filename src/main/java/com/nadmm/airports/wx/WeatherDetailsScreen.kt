@@ -63,6 +63,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
+import com.nadmm.airports.afd.AirportListOrigin
 import com.nadmm.airports.ui.FavoriteFeedback
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
@@ -89,7 +90,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ActivityBase.WeatherDetailsScreen(
     station: WeatherRoute.Station, session: WeatherSession, charts: WeatherCharts, localTime: Boolean,
-    back: () -> Unit, switch: (WeatherTab) -> Unit,
+    back: () -> Unit, airport: AirportListOrigin.Fixed? = null, switch: (WeatherTab) -> Unit,
 ) {
     val tabs = WeatherTab.entries
     val pager = rememberPagerState(initialPage = station.initialTab.ordinal) { tabs.size }
@@ -143,7 +144,7 @@ internal fun ActivityBase.WeatherDetailsScreen(
             val product = tabs[page]
             val selected = pager.settledPage == page
             if (product.stationReport) {
-                StationReportPage(station.id, product, session, localTime, selected, feedback) {
+                StationReportPage(station.id, product, session, localTime, selected, feedback, airport) {
                     toolbar.state.heightOffset = toolbar.state.heightOffsetLimit
                 }
             } else charts.Page(product, localTime, selected)
@@ -165,7 +166,7 @@ private fun WeatherTitle(id: String?) {
 @Composable
 private fun ActivityBase.StationReportPage(
     id: String, tab: WeatherTab, session: WeatherSession, localTime: Boolean, selected: Boolean,
-    feedback: Feedback, hideToolbar: () -> Unit,
+    feedback: Feedback, airport: AirportListOrigin.Fixed?, hideToolbar: () -> Unit,
 ) {
     when (tab) {
         WeatherTab.METAR -> {
@@ -173,7 +174,7 @@ private fun ActivityBase.StationReportPage(
             val observation by station.state.collectAsStateWithLifecycle()
             MetarScreen(
                 id, observation, localTime, station::refresh,
-                header = { StationHeader(station, observation, selected, feedback) },
+                header = { StationHeader(station, observation, selected, feedback, airport = airport) },
                 copy = { feedback.copy("METAR", it) }, share = { feedback.share("METAR", it) },
             )
         }
@@ -232,12 +233,15 @@ private fun ActivityBase.stationModel(id: String, session: WeatherSession) =
 @Composable
 private fun StationHeader(
     station: StationDetailViewModel, observation: StationDetailState, selected: Boolean,
-    feedback: Feedback, issuer: TafStation? = null,
+    feedback: Feedback, issuer: TafStation? = null, airport: AirportListOrigin.Fixed? = null,
 ) {
     val favorite by station.favorite.collectAsStateWithLifecycle(initialValue = null)
     OnPageVisible(selected) { station.checkForUpdates() }
     if (selected) FavoriteFeedback(station.actions, feedback)
-    WxStationHeader(station.id, observation, favorite, station::setFavorite, feedback::dial, issuer)
+    val position = remember(airport, observation.details) {
+        airport?.let { observation.details?.station?.fromAirport(it) }
+    }
+    WxStationHeader(station.id, observation, favorite, station::setFavorite, feedback::dial, issuer, position)
 }
 
 // A partially swiped or prefetched page must not start downloads or follow the model hour.

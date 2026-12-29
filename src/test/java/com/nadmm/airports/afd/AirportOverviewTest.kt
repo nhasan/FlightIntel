@@ -204,19 +204,22 @@ class AirportOverviewTest {
             airport.copy(ctaf = "", unicom = "").overviewFrequencies())
     }
 
-    @Test fun weatherPreviewOnlyOffersMoreWhenThereAreAdditionalStations() {
+    @Test fun weatherPreviewRequestsOnlyThreeReportsAndKeepsTheWholeCatalogForMapAndList() {
         val stations = List(5) { index ->
             WeatherStation("WX$index", "Field", "", "ASOS", 10, "", "", 0f, distance = index.toFloat())
         }
         val weather = AirportWeather(stations)
         assertEquals(listOf("WX0", "WX1", "WX2"), weather.preview.map { it.id })
-        assertTrue(weather.hasMore)
-        assertEquals(5, stations.size)
+        assertEquals(setOf("WX0", "WX1", "WX2"), weather.previewIds)
+        assertEquals(stations, weather.stations)
         for (count in 0..3) {
             val nearby = AirportWeather(stations.take(count))
-            assertFalse(nearby.hasMore)
+            assertEquals(stations.take(count), nearby.stations)
             assertEquals(count, nearby.preview.size)
         }
+        val missing = AirportWeather(null)
+        assertNull(missing.stations)
+        assertTrue(missing.previewIds.isEmpty())
     }
 
     @Test fun runwayRowsKeepBothRightTrafficEndsAndOnlyPublishedDimensions() {

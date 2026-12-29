@@ -111,6 +111,7 @@ internal fun ActivityBase.CurrentAirport(airport: AirportDetailsViewModel, picke
         is AirportRoute.Obstacles -> "Nearby Obstacles"
         is AirportRoute.Notams -> stringResource(R.string.notams)
         is AirportRoute.NearbyTfrs -> "Nearby TFRs"
+        is AirportRoute.NearbyWeather -> "Nearby Weather"
         AirportRoute.Procedures -> stringResource(R.string.instrument_procedures)
         null -> null
     }

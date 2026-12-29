@@ -50,6 +50,19 @@ class ObservationRequestsTest {
         assertEquals(3, calls.size)
     }
 
+    @Test fun previewNearbyAndStationOnlyRequestMissingIdsAndAllowTheIndividualReportOnMobile() = runBlocking {
+        val preview = setOf("KTTN", "KDYL", "KPNE")
+        val extra = setOf("KVAY", "KSMQ")
+        val calls = mutableListOf<Pair<Set<String>, Boolean>>()
+        val requests = ObservationRequests(this) { ids, _, cacheOnly -> calls.add(ids to cacheOnly) }
+        val station = setOf("KDYL")
+        val loads = listOf(preview to true, (preview + extra) to true, station to false, preview to true)
+        loads.map { [ids, cacheOnly] ->
+            launch(start = CoroutineStart.UNDISPATCHED) { requests.load(ids, force = false, cacheOnly) }
+        }.joinAll()
+        assertEquals(listOf(preview to true, extra to true, station to false), calls)
+    }
+
     @Test fun aCacheReadOrAnOrdinaryLoadCannotBlockARequestedRefresh() = runBlocking {
         val calls = mutableListOf<Pair<Boolean, Boolean>>()
         val requests = ObservationRequests(this) { _, force, cacheOnly -> calls.add(force to cacheOnly) }

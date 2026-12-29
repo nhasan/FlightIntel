@@ -89,6 +89,7 @@ internal class PlotMarker(val plot: StationPlot) : FacilityMarker {
 /** Reserve all visible station locations before expanding any marker into the space between them. */
 internal fun layoutPlots(
     visible: List<PlotMarker>, viewport: Rect, zoom: Double, popup: Boolean = false, card: Rect? = null,
+    airport: Offset? = null,
 ) {
     for (marker in visible) {
         marker.detail = PlotDetail.SYMBOL
@@ -97,6 +98,7 @@ internal fun layoutPlots(
     if (zoom < 7) return
     val actions = mapActionBounds(viewport, popup)
     val panel = card?.inflate(4f)
+    val dot = airport?.let { Rect(it, 8f) }
     for (marker in visible) {
         for (level in expandedLevels) {
             if (level == PlotDetail.FULL && (zoom < 9.5 || marker.plot.sky == null)) continue
@@ -105,9 +107,34 @@ internal fun layoutPlots(
                 rect.top < viewport.top || rect.bottom > viewport.bottom - 26f ||
                 rect.overlaps(actions) || panel?.overlaps(rect) == true) continue
             if (visible.any { other -> other !== marker && rect.overlaps(other.bounds) }) continue
+            if (dot != null && !marker.bounds.overlaps(dot) && rect.overlaps(dot)) continue
             marker.detail = level
             marker.bounds = rect
             break
         }
     }
+}
+
+/** An on-field plot can cover the origin dot. Keep its full-size sky symbol and use its
+ * identifier when already visible. Otherwise place the airport ID in a clear neighboring slot. */
+internal fun airportLabel(
+    id: String, center: Offset, visible: List<PlotMarker>, viewport: Rect, popup: Boolean, card: Rect?,
+): Rect? {
+    if (center !in viewport) return null
+    if (visible.any { it.id == id && it.detail >= PlotDetail.IDENTIFIED &&
+            (it.center - center).getDistanceSquared() < 24f * 24f }) return null
+    val width = id.length * 8f + 10f
+    val actions = mapActionBounds(viewport, popup)
+    val panel = card?.inflate(4f)
+    fun place(dx: Float, dy: Float): Rect? {
+        val x = center.x + dx
+        val y = center.y + dy
+        val box = Rect(x - width / 2, y - 10f, x + width / 2, y + 10f)
+        if (box.left < viewport.left || box.right > viewport.right || box.top < viewport.top ||
+            box.bottom > viewport.bottom - 26f || box.overlaps(actions) || panel?.overlaps(box) == true) return null
+        val clearance = box.inflate(if (popup) 6f else 3f)
+        return box.takeUnless { visible.any { clearance.overlaps(it.bounds) } }
+    }
+    val side = width / 2 + 18f
+    return place(0f, 28f) ?: place(0f, -28f) ?: place(side, 0f) ?: place(-side, 0f)
 }

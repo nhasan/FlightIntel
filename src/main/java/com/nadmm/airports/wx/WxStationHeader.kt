@@ -44,7 +44,7 @@ import com.nadmm.airports.wx.utils.isStaleObservation
 @Composable
 internal fun WxStationHeader(
     id: String, state: StationDetailState, favorite: Boolean?, setFavorite: (Boolean) -> Unit, dial: (String) -> Unit,
-    issuer: TafStation? = null,
+    issuer: TafStation? = null, airportPosition: String? = null,
 ) {
     val station = state.details?.station
     val wide = booleanResource(R.bool.facility_wide_layout)
@@ -59,7 +59,7 @@ internal fun WxStationHeader(
                         .filter(String::isNotBlank).joinToString("\u00a0· ")
                     StationHeading(station.id, station.name, subtitle)
                 }
-                issuer?.position?.let {
+                (issuer?.position ?: airportPosition)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

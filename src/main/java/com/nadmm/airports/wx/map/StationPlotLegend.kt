@@ -58,13 +58,14 @@ import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.WxUtils
 
 @Composable
-internal fun StationPlotLegend(dismiss: () -> Unit) {
+internal fun StationPlotLegend(airportId: String?, dismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss, title = { Text("Station plots") },
         confirmButton = { TextButton(onClick = dismiss) { Text("Done") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Zoom in for detail. Tap a station for its report.")
+                if (airportId != null) Text("The dashed circle shows the search radius around $airportId.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (category in FlightCategory.entries) {
                         Row(

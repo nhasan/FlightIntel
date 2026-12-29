@@ -19,6 +19,9 @@
 
 package com.nadmm.airports.wx
 
+import com.nadmm.airports.afd.AirportListOrigin
+import com.nadmm.airports.afd.AirportOrigin
+import com.nadmm.airports.afd.AirportPosition
 import com.nadmm.airports.utils.FormatUtils
 
 /** Position is relative to the device, airport or searched station. Wind uses the station's declination. */
@@ -47,10 +50,24 @@ internal data class WeatherStation(
 
     // The station sensor and the airport reference point can have slightly different coordinates.
     fun positionFrom(originId: String?): String? =
-        if (originId != null && (id == originId || id == "K$originId")) "On-site" else position
+        if (isAt(originId)) "On-site" else position
+
+    private fun isAt(code: String?) = code != null && (id == code || id == "K$code")
+
+    /** The station picker can select a station well outside the nearby list. */
+    fun fromAirport(airport: AirportListOrigin.Fixed): String? {
+        if (isAt(airport.code)) return "On-site"
+        if (latitude == null || latitude !in -90.0..90.0 || longitude == null || longitude !in -180.0..180.0) return null
+        val offset = AirportOrigin(airport.location()).measure(latitude, longitude)
+        return airportPosition(airport.code, offset)
+    }
 
     val elevation: String?
         get() = elevationFeet?.let { FormatUtils.formatFeetMsl(it.toFloat()).replace(' ', '\u00a0') }
 }
+
+internal fun airportPosition(code: String, offset: AirportPosition): String =
+    if (offset.distance == 0f) "On-site"
+    else "From $code · ${FormatUtils.formatDistanceAndCourse(offset.distance, offset.bearing)}"
 
 internal data class StationDetails(val station: WeatherStation, val remarks: List<String>)

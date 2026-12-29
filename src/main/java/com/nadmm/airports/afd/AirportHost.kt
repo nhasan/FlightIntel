@@ -49,6 +49,9 @@ import com.nadmm.airports.notams.rememberNotamSession
 import com.nadmm.airports.tfr.rememberTfrModel
 import com.nadmm.airports.ui.navigation.DrawerContent
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.wx.StationPicker
+import com.nadmm.airports.wx.WeatherSession
+import com.nadmm.airports.wx.chart.rememberWeatherCharts
 
 @Composable
 internal fun ActivityBase.AirportHost() {
@@ -67,6 +70,11 @@ internal fun ActivityBase.AirportHost() {
             val owner = rememberViewModelStoreOwner(entry.key, stores, savedStateRegistryOwner = null)
             rememberTfrModel(owner, entry.route as AirportRoute.NearbyTfrs)
         }
+    }
+    // A station switch replaces the report entry at this position. Charts span that change
+    // and the picker, but release their images when the station visit ends.
+    val weatherCharts = entries.lastOrNull { it.route is AirportRoute.WeatherStation }?.let { entry ->
+        key(entry.visit, entry.position) { rememberWeatherCharts() }
     }
     NavDisplay(
         backStack = entries,
@@ -108,8 +116,13 @@ internal fun ActivityBase.AirportHost() {
                             val airport = visitModel(entry, stores)
                             AirportSearchScreen(viewModel(), ::back, ::choose) { CurrentAirport(airport, page) }
                         }
+                        is AirportRoute.SwitchStation -> {
+                            StationPicker(visitModel(entry, stores).weatherSession, page.picker, ::back) { id ->
+                                if (active()) stack.chooseWeatherStation(page, id)
+                            }
+                        }
                         is AirportRoute.Page -> AirportPage(
-                            visitModel(entry, stores), page, notices, tfrs, ::back, ::open,
+                            visitModel(entry, stores), page, notices, tfrs, weatherCharts, ::back, ::open,
                         )
                     }
                 }
@@ -124,7 +137,8 @@ internal fun ActivityBase.AirportHost() {
 private fun ActivityBase.visitModel(entry: AirportEntry, stores: ViewModelStoreProvider): AirportDetailsViewModel {
     val visit = checkNotNull(entry.visit)
     val owner = rememberViewModelStoreOwner(visit.key, stores, savedStateRegistryOwner = null)
-    return viewModel(owner) { AirportDetailsViewModel(application, visit.site) }
+    val weather = viewModel(owner) { WeatherSession(application) }
+    return viewModel(owner) { AirportDetailsViewModel(application, visit.site, weather) }
 }
 
 /** A page and its toolbar enter and leave together, including during a cancelled Back preview. */

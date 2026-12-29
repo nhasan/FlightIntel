@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd
 
+import android.location.Location
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -42,7 +43,13 @@ internal sealed interface AirportListOrigin {
     data class Fixed(
         val siteNumber: String, val code: String,
         val latitude: Double, val longitude: Double, val altitudeMeters: Double,
-    ) : AirportListOrigin
+    ) : AirportListOrigin {
+        fun location() = Location("airport").also {
+            it.latitude = latitude
+            it.longitude = longitude
+            it.altitude = altitudeMeters
+        }
+    }
 }
 
 /** A child launch always needs a real reference site, even when its FAA code is shared. */

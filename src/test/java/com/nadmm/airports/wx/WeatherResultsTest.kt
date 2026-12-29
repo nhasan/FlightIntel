@@ -21,6 +21,8 @@ package com.nadmm.airports.wx
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.nadmm.airports.afd.AirportListOrigin
+import com.nadmm.airports.afd.AirportPosition
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.StationReport
 import org.junit.Assert.assertEquals
@@ -64,7 +66,26 @@ class WeatherResultsTest {
         assertEquals("1 station · KTTN · 30 NM", weatherSubtitle(1, "KTTN", 30))
     }
 
-    @Test fun airportSubtitleKeepsTheOriginAndRadiusWhileStationsLoad() {
+    @Test fun airportToolbarKeepsTheRadiusAndWaitsForARealCount() {
+        assertEquals("Within 30 NM", nearbyWeatherSubtitle(null, 30))
+        assertEquals("0 stations within 30 NM", nearbyWeatherSubtitle(0, 30))
+        assertEquals("1 station within 50 NM", nearbyWeatherSubtitle(1, 50))
+        assertEquals("8 stations within 50 NM", nearbyWeatherSubtitle(8, 50))
+    }
+
+    @Test fun stationHeaderDistinguishesAnOnSiteStationFromOneWithoutCoordinates() {
+        val airport = AirportListOrigin.Fixed("123A", "KAAA", 40.0, -74.0, 150.0)
+        assertEquals("On-site", first.fromAirport(airport))
+        assertEquals("On-site", first.fromAirport(airport.copy(code = "AAA")))
+        assertEquals("On-site", airportPosition("39N", AirportPosition(0f, 103f)))
+        assertEquals("From 39N · 8.2 NM ESE · 103° M",
+            airportPosition("39N", AirportPosition(8.2f, 103f)).replace('\u00a0', ' '))
+        assertNull(second.fromAirport(airport))
+        assertNull(second.copy(latitude = 40.0, longitude = Double.NaN).fromAirport(airport))
+        assertNull(second.copy(latitude = 150.0, longitude = 0.0).fromAirport(airport))
+    }
+
+    @Test fun stationSearchSubtitleKeepsTheOriginAndRadiusWhileStationsLoad() {
         assertEquals("N87 · 50 NM", weatherSubtitle(null, "N87", 50))
         assertEquals("25 stations · N87 · 50 NM", weatherSubtitle(25, "N87", 50))
         assertEquals("1 station · 30 NM", weatherSubtitle(1, "", 30))

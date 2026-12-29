@@ -35,7 +35,7 @@ import org.junit.Test
 
 class WeatherNavigationTest {
     private val station = Station("KTTN")
-    private val origin = fixedWeatherOrigin(40.27, -74.81, 0.0, 30, "KTTN", null, null)
+    private val origin = fixedWeatherOrigin("KTTN", 40.27, -74.81, 30, isStation = true)
 
     private fun restore(stack: NavBackStack<WeatherRoute>): NavBackStack<WeatherRoute> {
         val serializer = NavBackStackSerializer<WeatherRoute>()
@@ -92,23 +92,18 @@ class WeatherNavigationTest {
         assertSame(station, stack.last())
     }
 
-    @Test fun anAirportCanOpenADetailOrItsOwnNearbyListWithoutADeviceDestination() {
-        val direct = NavBackStack<WeatherRoute>(station)
-        val picker = SwitchStation("KTTN", WeatherTab.TAF)
-        direct.openFrom(station, picker)
-        direct.chooseStation(picker, "KPHL")
-        direct.popPage()
-        assertEquals(Station("KPHL", WeatherTab.TAF), restore(direct).single())
-
-        val airport = Nearby(fixedWeatherOrigin(37.6, -122.38, 4.0, 50, null, "KSFO", "SFO"))
-        val nearby = NavBackStack<WeatherRoute>(airport)
-        nearby.chooseStation(airport, "KSFO")
-        val restored = restore(nearby)
-        restored.popPage()
-        assertEquals(airport, restored.single())
-        assertFalse(requireNotNull(airport.origin).isStation)
-        assertFalse(restored.openFrom(airport, Search))
-        assertEquals(Nearby(null), restore(NavBackStack<WeatherRoute>(Nearby(null))).single())
+    @Test fun standaloneNearbyWeatherOpensOnlyFromAStationSearch() {
+        val stack = NavBackStack<WeatherRoute>(Home)
+        val airport = Nearby(fixedWeatherOrigin("KSFO", 37.6, -122.38, 50, isStation = false, altitudeMeters = 4.0))
+        assertFalse(stack.openFrom(Home, airport))
+        assertFalse(stack.openFrom(Home, Nearby(origin)))
+        assertTrue(stack.openFrom(Home, Search))
+        assertFalse(stack.openFrom(Search, airport))
+        assertTrue(stack.openFrom(Search, Nearby(null)))
+        assertEquals(listOf(Home, Search, Nearby(null)), restore(stack).toList())
+        stack.popPage()
+        assertTrue(stack.openFrom(Search, Nearby(origin)))
+        assertFalse(stack.openFrom(Nearby(origin), Search))
     }
 
     @Test fun anInvalidLaunchCannotNavigateToAStationOrRequestLocation() {

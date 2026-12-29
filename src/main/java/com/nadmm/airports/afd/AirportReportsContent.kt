@@ -98,7 +98,9 @@ internal fun AirportWeatherCards(
     }
     if (rows.isEmpty()) {
         Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-            StationText("No weather stations nearby", Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            val message = if (weather.stations == null) "Can’t check nearby weather without airport coordinates."
+                else "No weather stations nearby"
+            StationText(message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
         }
         return
     }

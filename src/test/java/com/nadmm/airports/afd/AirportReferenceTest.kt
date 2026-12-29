@@ -109,6 +109,13 @@ class AirportReferenceTest {
         assertTrue(AirportFact("Magnetic variation", "9° W (actual)") in airport.operationFacts(null, null, "", 9f) { "" })
     }
 
+    @Test fun missingCoordinatesKeepPublishedVariationButNeverInventAnActualValue() {
+        assertFalse(field.operationFacts(null, null, "", null) { "" }.any { it.label == "Magnetic variation" })
+        val published = mapOf(Airports.MAGNETIC_VARIATION_DIRECTION to "W", Airports.MAGNETIC_VARIATION_DEGREES to "7")
+        assertTrue(AirportFact("Magnetic variation", "7° W") in
+            field.operationFacts(null, null, "", null) { published[it].orEmpty() })
+    }
+
     @Test fun airspaceFlagsArePositionalEvenWhenTheRecordIsShort() {
         assertEquals("Class B, Class D, Class E", DataUtils.decodeAirspace("YNYY"))
         assertEquals("Class C", DataUtils.decodeAirspace(" Y"))

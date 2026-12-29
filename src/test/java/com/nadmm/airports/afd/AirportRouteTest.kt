@@ -25,6 +25,9 @@ import com.nadmm.airports.afd.chart.ChartLayer
 import com.nadmm.airports.dof.ObstacleOrder
 import com.nadmm.airports.tfr.nearbyTfrSwitch
 import com.nadmm.airports.ui.FlightPreview
+import com.nadmm.airports.wx.WeatherOrder
+import com.nadmm.airports.wx.WeatherRoute
+import com.nadmm.airports.wx.WeatherTab
 import java.time.Instant
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -55,6 +58,105 @@ class AirportRouteTest {
         return Json.decodeFromString(serializer, Json.encodeToString(serializer, stack)).also {
             assertEquals(stack.toList(), it.toList())
         }
+    }
+
+    @Test fun directAndNearbyWeatherShareTheAirportVisitAndRestoreTheOriginalCaller() {
+        val list = AirportRoute.NearbyWeather()
+        val report = AirportRoute.WeatherStation(WeatherRoute.Station("KFZY"))
+        val direct = restore(report)
+        direct.popPage()
+        assertEquals(airport, direct.single())
+        val stack = restore(area, other, list, report)
+        val entries = stack.airportEntries()
+        assertEquals(entries[2].visit, entries[4].visit)
+        assertEquals(entries[3].visit, entries[4].visit)
+        assertFalse(stack.openFrom(report, picker.copy(site = other.site)))
+        assertFalse(stack.openFrom(list, report))
+        assertFalse(stack.openFrom(report, report))
+        stack.popPage()
+        assertEquals(list, stack.last())
+        assertFalse(stack.openFrom(list, list))
+        assertFalse(stack.openFrom(list, AirportRoute.WeatherStation(WeatherRoute.Station(" "))))
+        stack.popPage()
+        assertEquals(other, stack.last())
+        assertFalse(stack.openFrom(other, list.copy(map = true)))
+        assertFalse(stack.openFrom(other, AirportRoute.WeatherStation(WeatherRoute.Station("KFZY", WeatherTab.TAF))))
+    }
+
+    @Test fun nearbyWeatherAirportSwitchKeepsOnlyTheTabAndOrderInANewVisit() {
+        val list = AirportRoute.NearbyWeather()
+        for (map in listOf(false, true)) for (order in WeatherOrder.entries) {
+            val next = AirportRoute.NearbyWeather(map, order)
+            val switch = AirportRoute.SwitchAirport(other.site, next)
+            val stack = restore(area, other, list, switch)
+            val before = stack.airportEntries()
+            stack.chooseAirport(switch, airport.site)
+            assertEquals(listOf(airport, area, airport, next), stack.toList())
+            val after = stack.airportEntries()
+            assertEquals(before.take(2), after.take(2))
+            assertNotEquals(after[0].visit, after[3].visit)
+            assertNotEquals(before[3].key, after[3].key)
+            stack.popPage()
+            assertEquals(airport, stack.last())
+            stack.popPage()
+            assertEquals(area, stack.last())
+        }
+    }
+
+    @Test fun choosingTheSameAirportOrCancellingKeepsTheOriginalWeatherEntry() {
+        val list = AirportRoute.NearbyWeather()
+        val switch = picker.copy(returnTo = list.copy(map = true, order = WeatherOrder.LATEST))
+        val stack = restore(list, switch)
+        val before = stack.airportEntries().take(2)
+        stack.chooseAirport(switch, airport.site)
+        assertEquals(before, stack.airportEntries())
+        assertTrue(stack.openFrom(list, switch))
+        stack.popPage()
+        stack.chooseAirport(switch, other.site)
+        assertEquals(before, stack.airportEntries())
+        assertFalse(stack.openFrom(list, picker))
+        assertFalse(stack.openFrom(list, switch.copy(site = other.site)))
+        assertFalse(stack.openFrom(list, picker.copy(returnTo = AirportRoute.NearbyTfrs())))
+    }
+
+    @Test fun weatherStationPickerReplacesOnlyTheReportOnTheSelectedTab() {
+        val list = AirportRoute.NearbyWeather()
+        val first = AirportRoute.WeatherStation(WeatherRoute.Station("KTTN"))
+        for (tab in WeatherTab.entries) {
+            val select = AirportRoute.SwitchStation(WeatherRoute.SwitchStation("KTTN", tab))
+            if (!tab.stationReport) {
+                assertFalse(restore(first).openFrom(first, select))
+                continue
+            }
+            val stack = restore(list, first, select)
+            val original = stack.airportEntries().take(2)
+            stack.chooseWeatherStation(select, "KPHL")
+            val next = AirportRoute.WeatherStation(WeatherRoute.Station("KPHL", tab))
+            assertEquals(listOf(airport, list, next), stack.toList())
+            stack.chooseWeatherStation(select, "KDEN")
+            assertEquals(next, stack.last())
+            assertFalse(stack.openFrom(next, select))
+            stack.popPage()
+            assertEquals(original, stack.airportEntries())
+        }
+    }
+
+    @Test fun invalidSameAndCancelledStationSwitchesPreserveTheCurrentReport() {
+        val first = AirportRoute.WeatherStation(WeatherRoute.Station("KTTN"))
+        val select = AirportRoute.SwitchStation(WeatherRoute.SwitchStation("KTTN", WeatherTab.TAF))
+        val stack = restore(first, select)
+        val entry = stack[1]
+        stack.chooseWeatherStation(select, "  ")
+        assertEquals(select, stack.last())
+        stack.chooseWeatherStation(select, "KTTN")
+        assertSame(entry, stack.last())
+        assertTrue(stack.openFrom(first, select))
+        stack.popPage()
+        stack.chooseWeatherStation(select, "KPHL")
+        assertSame(entry, stack.last())
+        stack.popPage()
+        assertEquals(airport, stack.single())
+        assertFalse(stack.openFrom(airport, select))
     }
 
     @Test fun nearbyTfrDetailsRestoreByIdAndFollowTheActualAirportPath() {

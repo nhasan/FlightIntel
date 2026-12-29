@@ -67,11 +67,13 @@ import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
+import com.nadmm.airports.wx.AirportWeatherPage
+import com.nadmm.airports.wx.chart.WeatherCharts
 
 @Composable
 internal fun ActivityBase.AirportPage(
     airport: AirportDetailsViewModel, page: AirportRoute.Page, notices: NotamSession?,
-    tfrs: TfrListViewModel?, navigate: () -> Unit, open: (AirportRoute) -> Unit,
+    tfrs: TfrListViewModel?, weatherCharts: WeatherCharts?, navigate: () -> Unit, open: (AirportRoute) -> Unit,
 ) {
     val catalog = airport.catalog
     val search = { open(AirportRoute.SwitchAirport(catalog.site, page as? AirportRoute.Switchable)) }
@@ -125,6 +127,9 @@ internal fun ActivityBase.AirportPage(
         )
         is AirportRoute.NearbyTfrs, is AirportRoute.TfrDetails -> AirportTfrPage(
             checkNotNull(tfrs), airport, page, localTime, navigate, open,
+        )
+        is AirportRoute.NearbyWeather, is AirportRoute.WeatherStation -> AirportWeatherPage(
+            airport, page, weatherCharts, localTime, navigate, open,
         )
         is AirportRoute.Runway -> AirportPageLayout(page.title(), navigate, search) {
             AirportContent(
