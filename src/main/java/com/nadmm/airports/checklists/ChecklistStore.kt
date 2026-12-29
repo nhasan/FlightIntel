@@ -29,8 +29,9 @@ data class ChecklistSummary(
     val id: Long,
     val name: String,
     val note: String,
-    val itemCount: Int,
-    val checkedCount: Int,
+    val normalCount: Int,
+    val normalChecked: Int,
+    val emergencySections: Int,
 )
 
 data class StoredItem(val id: Long, val item: ChecklistItem, val checked: Boolean)
@@ -63,24 +64,29 @@ data class StoredChecklist(
 class ChecklistStore(private val db: SQLiteDatabase) {
 
     fun list(): List<ChecklistSummary> {
-        val sql = "SELECT c.$ID, c.$NAME, c.$NOTE," +
-            " (SELECT count(*) FROM $ITEMS i JOIN $SECTIONS s ON i.$SECTION_ID = s.$ID" +
-            "  WHERE s.$CHECKLIST_ID = c.$ID)," +
-            " (SELECT count(*) FROM $ITEMS i JOIN $SECTIONS s ON i.$SECTION_ID = s.$ID" +
-            "  WHERE s.$CHECKLIST_ID = c.$ID AND i.$CHECKED = 'Y')" +
-            " FROM $CHECKLISTS c ORDER BY c.$NAME COLLATE NOCASE"
+        val sql = """
+            SELECT c.$ID, c.$NAME, c.$NOTE,
+                count(CASE WHEN s.$KIND = 'N' THEN i.$ID END),
+                count(CASE WHEN s.$KIND = 'N' AND i.$CHECKED = 'Y' THEN i.$ID END),
+                count(DISTINCT CASE WHEN s.$KIND = 'E' THEN s.$ID END)
+            FROM $CHECKLISTS c
+            LEFT JOIN $SECTIONS s ON s.$CHECKLIST_ID = c.$ID
+            LEFT JOIN $ITEMS i ON i.$SECTION_ID = s.$ID
+            GROUP BY c.$ID
+            ORDER BY c.$NAME COLLATE NOCASE, c.$ID
+        """.trimIndent()
         return db.rawQuery(sql, null).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     add(ChecklistSummary(c.getLong(0), c.getString(1), c.getString(2) ?: "",
-                        c.getInt(3), c.getInt(4)))
+                        c.getInt(3), c.getInt(4), c.getInt(5)))
                 }
             }
         }
     }
 
     fun load(id: Long): StoredChecklist? {
-        val (name, note) = db.query(CHECKLISTS, arrayOf(NAME, NOTE), "$ID=?", arrayOf(id.toString()),
+        val [name, note] = db.query(CHECKLISTS, arrayOf(NAME, NOTE), "$ID=?", arrayOf(id.toString()),
             null, null, null).use { c ->
             if (!c.moveToFirst()) return null
             c.getString(0) to (c.getString(1) ?: "")
@@ -112,50 +118,43 @@ class ChecklistStore(private val db: SQLiteDatabase) {
     /** The checklist as text, for editing and exporting. */
     fun text(id: Long): String? = load(id)?.let { ChecklistFormat.write(it.toChecklist()) }
 
-    /**
-     * Saves [checklist] as a new one, or in place of [id]. Items that are
-     * the same after an edit, in a section of the same name on the same tab,
-     * stay checked. Returns its id.
-     */
-    fun save(id: Long?, checklist: Checklist): Long {
-        val wasChecked = id?.let { load(it) }?.sections?.flatMap { s ->
-            s.items.filter { it.checked }.map { key(s.kind, s.name, it.item) }
-        }?.toSet() ?: emptySet()
-        var savedId = id ?: -1L
-        db.transaction {
-            val values = ContentValues().apply {
-                put(NAME, checklist.name)
-                put(NOTE, checklist.note)
-                put(MODIFIED, System.currentTimeMillis())
-            }
-            if (id == null) {
-                savedId = insertOrThrow(CHECKLISTS, null, values)
-            } else {
-                if (update(CHECKLISTS, values, "$ID=?", arrayOf(id.toString())) != 1) {
-                    throw SQLiteException("Checklist no longer available")
-                }
-                deleteSections(this, id)
-            }
-            checklist.sections.forEachIndexed { sectionPos, section ->
-                val sectionId = insertOrThrow(SECTIONS, null, ContentValues().apply {
-                    put(CHECKLIST_ID, savedId)
-                    put(KIND, section.kind.code)
-                    put(POSITION, sectionPos)
-                    put(NAME, section.name)
+    /** Keep the original row IDs for matching sections and items, including duplicate lines. */
+    fun save(id: Long?, checklist: Checklist): Long = db.transaction {
+        val previous = id?.let { load(it) ?: throw SQLiteException("Checklist no longer available") }
+        val updated = checklist.withProgress(previous)
+        val values = ContentValues().apply {
+            put(NAME, checklist.name)
+            put(NOTE, checklist.note)
+            put(MODIFIED, System.currentTimeMillis())
+        }
+        val savedId = if (id == null) {
+            insertOrThrow(CHECKLISTS, null, values)
+        } else {
+            update(CHECKLISTS, values, "$ID=?", arrayOf(id.toString()))
+            deleteSections(this, id)
+            id
+        }
+        updated.sections.forEachIndexed { sectionPos, section ->
+            val sectionId = insertOrThrow(SECTIONS, null, ContentValues().apply {
+                if (section.id > 0) put(ID, section.id)
+                put(CHECKLIST_ID, savedId)
+                put(KIND, section.kind.code)
+                put(POSITION, sectionPos)
+                put(NAME, section.name)
+            })
+            section.items.forEachIndexed { itemPos, stored ->
+                insertOrThrow(ITEMS, null, ContentValues().apply {
+                    if (stored.id > 0) put(ID, stored.id)
+                    put(SECTION_ID, sectionId)
+                    put(POSITION, itemPos)
+                    put(CHALLENGE, stored.item.challenge)
+                    put(RESPONSE, stored.item.response)
+                    put(MEMORY, if (stored.item.memory) "Y" else "")
+                    put(CHECKED, if (stored.checked) "Y" else "")
                 })
-                section.items.forEachIndexed { itemPos, item ->
-                    insertOrThrow(ITEMS, null, ContentValues().apply {
-                        put(SECTION_ID, sectionId)
-                        put(POSITION, itemPos)
-                        put(CHALLENGE, item.challenge)
-                        put(RESPONSE, item.response)
-                        put(MEMORY, if (item.memory) "Y" else "")
-                        put(CHECKED, if (key(section.kind, section.name, item) in wasChecked) "Y" else "")
-                    })
-                }
             }
         }
-        return savedId
+        savedId
     }
 
     /** A copy of checklist [id], named as a copy, with nothing checked. Returns its id. */
@@ -171,22 +170,17 @@ class ChecklistStore(private val db: SQLiteDatabase) {
         }
     }
 
-    fun setChecked(itemId: Long, checked: Boolean) {
-        db.update(ITEMS, ContentValues().apply { put(CHECKED, if (checked) "Y" else "") },
-            "$ID=?", arrayOf(itemId.toString()))
-    }
-
-    /** Unchecks every item in section [sectionId]. */
-    fun resetSection(sectionId: Long) {
-        db.update(ITEMS, ContentValues().apply { put(CHECKED, "") },
-            "$SECTION_ID=?", arrayOf(sectionId.toString()))
-    }
-
-    /** Unchecks every item in checklist [checklistId]. */
-    fun resetAll(checklistId: Long) {
-        db.update(ITEMS, ContentValues().apply { put(CHECKED, "") },
-            "$SECTION_ID IN (SELECT $ID FROM $SECTIONS WHERE $CHECKLIST_ID=?)",
-            arrayOf(checklistId.toString()))
+    /** A reset, restore or group of pending taps is committed as a unit. */
+    fun setChecked(changes: Map<Long, Boolean>) {
+        db.transaction {
+            compileStatement("UPDATE $ITEMS SET $CHECKED=? WHERE $ID=?").use { statement ->
+                for ([id, checked] in changes) {
+                    statement.bindString(1, if (checked) "Y" else "")
+                    statement.bindLong(2, id)
+                    if (statement.executeUpdateDelete() != 1) throw SQLiteException("Item no longer available")
+                }
+            }
+        }
     }
 
     private fun deleteSections(db: SQLiteDatabase, checklistId: Long) {
@@ -194,9 +188,6 @@ class ChecklistStore(private val db: SQLiteDatabase) {
             arrayOf(checklistId.toString()))
         db.delete(SECTIONS, "$CHECKLIST_ID=?", arrayOf(checklistId.toString()))
     }
-
-    private fun key(kind: SectionKind, section: String, item: ChecklistItem) =
-        listOf(kind.code, section, item.challenge, item.response).joinToString("\u0000")
 
     companion object {
         private const val CHECKLISTS = "checklists"

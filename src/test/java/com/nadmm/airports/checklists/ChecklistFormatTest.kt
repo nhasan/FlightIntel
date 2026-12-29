@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.checklists
 
+import com.nadmm.airports.checklists.list.ChecklistListViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

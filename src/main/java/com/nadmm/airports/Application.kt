@@ -20,8 +20,11 @@ package com.nadmm.airports
 
 import android.app.Application
 import android.content.pm.PackageManager
+import com.nadmm.airports.checklists.ChecklistRepository
 
 class Application : Application() {
+    internal val checklists by lazy { ChecklistRepository(this) }
+
     override fun onCreate() {
         super.onCreate()
         // Android can restore a screen in a new process without running the launcher.
