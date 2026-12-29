@@ -53,17 +53,21 @@ internal class NotamVisit(
     /** The comparison for a restored visit is independent of the next visit saved to preferences. */
     fun baselineEntries(): ArrayList<String>? = baseline?.mapTo(arrayListOf()) { [id, hash] -> "$id\t$hash" }
 
+    /** Update the next visit without changing the comparison for this one. */
+    fun record(current: Map<String, String>) {
+        val previous = baseline
+        if (previous == null) {
+            baseline = current
+        } else if (previous.containsValue("")) {
+            // Fill missing fingerprints on upgrade without absorbing new IDs into this visit.
+            baseline = previous.mapValues { [key, hash] -> hash.ifEmpty { current[key].orEmpty() } }
+        }
+        save(current.mapTo(mutableSetOf()) { [key, hash] -> "$key\t$hash" })
+    }
+
     fun compare(current: Map<String, String>, successful: Boolean): Map<String, NotamChange> {
         val previous = baseline
-        if (successful) {
-            if (previous == null) {
-                baseline = current
-            } else if (previous.containsValue("")) {
-                // Fill missing fingerprints on upgrade without absorbing new IDs into this visit.
-                baseline = previous.mapValues { [key, hash] -> hash.ifEmpty { current[key].orEmpty() } }
-            }
-            save(current.mapTo(mutableSetOf()) { [key, hash] -> "$key\t$hash" })
-        }
+        if (successful) record(current)
         if (previous == null) return emptyMap()
         return buildMap {
             for ([key, hash] in current) {

@@ -124,6 +124,7 @@ internal class TfrFilters(
     // Each chip counts its own changes regardless of which change chips are selected.
     private val candidates = items.matching()
     val changeCounts = candidates.groupingBy { it.row.change }.eachCount()
+    val showChanges = changes.isNotEmpty() || changeCounts.keys.any { it != null }
     val visible = candidates.mapNotNull { it.row.takeIf { row -> changes.matchesChange(row.change) } }
 
     /** Only the other filters narrow the choices and the All count. */
@@ -160,7 +161,6 @@ internal class TfrFilters(
 internal fun TfrFilterBar(
     filters: TfrFilters,
     nationwide: Boolean,
-    hasChanges: Boolean,
     choose: (TfrField, String?) -> Unit,
     onChanges: (Set<NotamChange>) -> Unit,
     clearFilters: () -> Unit,
@@ -176,7 +176,7 @@ internal fun TfrFilterBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             NoticeChangeChips(filters.changeCounts, filters.changes, onChanges)
         }
-        val showChanges = hasChanges || filters.changes.isNotEmpty()
+        val showChanges = filters.showChanges
         val short = maxHeight < 400.dp
         val inline = short || maxWidth >= 640.dp
         Column {

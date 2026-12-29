@@ -60,6 +60,8 @@ import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.dof.AirportObstaclesPage
 import com.nadmm.airports.notams.NotamPage
 import com.nadmm.airports.notams.NotamSession
+import com.nadmm.airports.tfr.AirportTfrPage
+import com.nadmm.airports.tfr.TfrListViewModel
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.dial
@@ -69,7 +71,7 @@ import com.nadmm.airports.ui.screenInsets
 @Composable
 internal fun ActivityBase.AirportPage(
     airport: AirportDetailsViewModel, page: AirportRoute.Page, notices: NotamSession?,
-    navigate: () -> Unit, open: (AirportRoute) -> Unit,
+    tfrs: TfrListViewModel?, navigate: () -> Unit, open: (AirportRoute) -> Unit,
 ) {
     val catalog = airport.catalog
     val search = { open(AirportRoute.SwitchAirport(catalog.site, page as? AirportRoute.Switchable)) }
@@ -120,6 +122,9 @@ internal fun ActivityBase.AirportPage(
         }
         is AirportRoute.Notams, AirportRoute.NavaidNotams, is AirportRoute.NotamMap -> NotamPage(
             checkNotNull(notices), airport, page, localTime, navigate, open,
+        )
+        is AirportRoute.NearbyTfrs, is AirportRoute.TfrDetails -> AirportTfrPage(
+            checkNotNull(tfrs), airport, page, localTime, navigate, open,
         )
         is AirportRoute.Runway -> AirportPageLayout(page.title(), navigate, search) {
             AirportContent(

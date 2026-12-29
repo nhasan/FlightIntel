@@ -25,7 +25,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -34,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -130,30 +128,22 @@ private fun NotamListHeader(
 ) {
     val target = state.target
     val requester = rememberNoticeSearchFocus(query != null)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth >= 600.dp && maxHeight < 540.dp
-        val searchWidth = minOf(maxWidth * 0.4f, 400.dp)
-        val field = @Composable {
-            if (query != null) NoticeSearchField("Search NOTAMs", query, requester, search) { search(null) }
-        }
-        Column {
-            NoticeToolbar(
-                title = target?.let { "${it.displayCode} NOTAMs" } ?: "NOTAMs",
-                subtitle = target?.name,
-                detail = target?.navaidType,
-                age = (state as? NotamState.Loaded)?.let { NotamDisplay.age(it.fetchedAt, live) },
-                lifted = lifted, navigate = navigate, switchAirport = switchAirport,
-            ) {
-                if (compact && query != null) Box(Modifier.width(searchWidth)) { field() }
-                NoticeActions(
-                    searchOpen = query != null,
-                    toggleSearch = { search(if (query == null) "" else null) },
-                    refreshEnabled = !refreshing && state !is NotamState.Loading,
-                    refresh = refresh,
-                )
-            }
-            if (!compact) field()
-        }
+    NoticeToolbar(
+        title = target?.let { "${it.displayCode} NOTAMs" } ?: "NOTAMs",
+        subtitle = target?.name,
+        detail = target?.navaidType,
+        age = (state as? NotamState.Loaded)?.let { NotamDisplay.age(it.fetchedAt, live) },
+        lifted = lifted, navigate = navigate, switchAirport = switchAirport,
+        searchField = query?.let { text ->
+            @Composable { NoticeSearchField("Search NOTAMs", text, requester, search) { search(null) } }
+        },
+    ) {
+        NoticeActions(
+            searchOpen = query != null,
+            toggleSearch = { search(if (query == null) "" else null) },
+            refreshEnabled = !refreshing && state !is NotamState.Loading,
+            refresh = refresh,
+        )
     }
 }
 

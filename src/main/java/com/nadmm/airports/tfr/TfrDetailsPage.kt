@@ -73,9 +73,7 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.ui.FeedbackHost
-import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.copy
-import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.map.rememberDetailMapState
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
@@ -88,20 +86,22 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TfrDetailsPage(
-    activity: ActivityBase, id: String, feed: TfrListData, preview: FlightPreview?, hit: TfrHit?,
+    activity: ActivityBase, id: String, feed: TfrListState, airport: String?, pick: TfrPick?,
     onBack: () -> Unit, retry: () -> Unit,
 ) {
     val notice = remember(id, feed.results) { feed.results?.notice(id) }
     val content by produceState<TfrDetailContent?>(null, notice) {
         value = notice?.let { withContext(Dispatchers.Default) { TfrDetailContent(it) } }
     }
-    val details = content?.takeIf { it.tfr === notice }
-    val previewAt = preview?.instant?.toEpochMilli()
+    // Keep an unchanged notice composed while the replacement feed prepares its text. Tearing
+    // down even for a single frame would lose the selected tab, camera and expanded sections.
+    val details = content?.takeIf { it.tfr === notice || it.version == notice?.selectionVersion }
+    var openedVersion by rememberSaveable(id) { mutableStateOf<String?>(null) }
     if (details == null) {
         Column {
             DetailsBar(id, onBack)
-            previewAt?.let { TfrPreviewBanner(activity, it) }
-            feed.cachedAt?.let { TfrCacheWarning(activity, it) }
+            if (feed.preview != null) TfrPreviewBanner(activity, feed.now)
+            feed.cachedAt?.let { TfrCacheWarning(activity, it, feed.loading, retry) }
             Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center) {
                 if (feed.loading || notice != null) CircularProgressIndicator()
                 else Column(
@@ -111,7 +111,7 @@ internal fun TfrDetailsPage(
                 ) {
                     Text(if (feed.failed) "TFR $id isn't available in saved data."
                         else "TFR $id is no longer in the current feed.")
-                    if (feed.failed) Button(onClick = retry) { Text("Retry") }
+                    if (feed.failed && feed.cachedAt == null) Button(onClick = retry) { Text("Retry") }
                     TextButton(onClick = onBack) { Text("Back to TFRs") }
                 }
             }
@@ -119,18 +119,19 @@ internal fun TfrDetailsPage(
         return
     }
     val feedback = rememberFeedback()
-    var openedVersion by rememberSaveable { mutableStateOf(details.version) }
     LaunchedEffect(details.version) {
-        if (openedVersion != details.version) {
+        if (openedVersion != null && openedVersion != details.version) {
             feedback.show("This TFR changed. Review the updated notice.")
-            openedVersion = details.version
         }
+        openedVersion = details.version
     }
     Box(Modifier.fillMaxSize()) {
         // A revised notice can have different areas. Discard coordinates, indices and scroll from the old one.
         key(details.version) {
             DetailPages(
-                activity, details, previewAt, feed.cachedAt, hit?.takeIf { it.row.tfr === notice },
+                activity, details, feed, remember(feed, pick, pick?.page, details, airport) {
+                    feed.detailContext(details.tfr, airport, pick)
+                }, retry,
                 onBack, { feedback.copy("TFR", it) }, { feedback.share("TFR", it) },
             )
         }
@@ -141,11 +142,11 @@ internal fun TfrDetailsPage(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DetailPages(
-    activity: ActivityBase, content: TfrDetailContent, previewAt: Long?, cachedAt: Long?, hit: TfrHit?,
+    activity: ActivityBase, content: TfrDetailContent, feed: TfrListState, context: TfrDetailContext, retry: () -> Unit,
     onBack: () -> Unit, onCopy: (String) -> Unit, onShare: (String) -> Unit,
 ) {
     val tfr = content.tfr
-    val now = previewAt ?: liveTimeMillis()
+    val now = feed.now
     val hasMap = tfr.shapes.isNotEmpty()
     val map = rememberDetailMapState()
     val pager = rememberPagerState { if (hasMap) 2 else 1 }
@@ -187,8 +188,8 @@ private fun DetailPages(
                 }
             }
         }
-        previewAt?.let { TfrPreviewBanner(activity, it) }
-        cachedAt?.let { TfrCacheWarning(activity, it) }
+        if (feed.preview != null) TfrPreviewBanner(activity, now)
+        feed.cachedAt?.let { TfrCacheWarning(activity, it, feed.loading, retry) }
         HorizontalPager(
             state = pager,
             modifier = Modifier.fillMaxSize(),
@@ -196,7 +197,7 @@ private fun DetailPages(
         ) { page ->
             if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
                 TfrDetailScreen(
-                    activity, content, now, scroll, hit, onCopy, onShare,
+                    activity, content, now, scroll, context, onCopy, onShare,
                     onMap = { area ->
                         fit(area)
                         scope.launch { pager.animateScrollToPage(1) }
@@ -254,7 +255,7 @@ private fun DetailPages(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DetailsBar(
+internal fun DetailsBar(
     id: String?, onBack: () -> Unit, behavior: TopAppBarScrollBehavior? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {

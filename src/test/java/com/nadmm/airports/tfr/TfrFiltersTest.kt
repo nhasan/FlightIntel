@@ -5,6 +5,7 @@ import com.nadmm.airports.notams.NotamChange.NEW
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,6 +18,17 @@ class TfrFiltersTest {
         configure()
         prepareText()
     })
+
+    @Test fun hideChangesWhenNoCandidateChangedButKeepSelectedChipsAvailable() {
+        val rows = listOf(row { city = "Pasadena" }, row { city = "Dallas" }.copy(change = MODIFIED))
+        assertTrue(TfrFilters(rows, 100, emptyMap()).showChanges)
+        val regular = rows.matchingText("pasadena")
+        assertFalse(TfrFilters(regular, 100, emptyMap()).showChanges)
+        val selected = TfrFilters(regular, 100, emptyMap(), setOf(NEW))
+        assertTrue(selected.showChanges)
+        assertTrue(selected.visible.isEmpty())
+        assertTrue(TfrFilters(emptyList(), 100, emptyMap(), setOf(MODIFIED)).showChanges)
+    }
 
     @Test fun searchMatchesPartialIdsNamesLocationsReasonsAndOriginalText() {
         val launch = row {

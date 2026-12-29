@@ -19,11 +19,10 @@
 package com.nadmm.airports.tfr
 
 import android.app.Application
-import android.location.Location
-import android.os.Bundle
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.nadmm.airports.afd.AirportListDataModel
+import com.nadmm.airports.afd.AirportRecord
 import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.notams.NotamDisplay
 import com.nadmm.airports.notams.NotamSeenStore
@@ -33,10 +32,10 @@ import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.flightTimeTicks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -44,8 +43,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import org.osmdroid.util.GeoPoint
 import java.time.Instant
 
 internal data class TfrRow(
@@ -89,13 +86,19 @@ internal data class TfrListData(
     val updatedAt: Long? = null,
 ) {
     val cachedAt: Long? get() = updatedAt?.takeIf { failed }
+
+    /** On a failed refresh keep this copy, including its device distances and fetch time. */
+    fun keepCurrent(feed: TfrFeed): Boolean {
+        val previous = updatedAt ?: return false
+        return feed.list.fetchTime < previous || feed.refreshFailed && feed.list.fetchTime == previous
+    }
 }
 
 /** Publish the time and matching rows together, including during a refresh. */
 internal class TfrListState(data: TfrListData, val preview: FlightPreview?, live: Long = System.currentTimeMillis()) {
     val now = preview?.instant?.toEpochMilli() ?: live
-    val rows = data.results?.rowsAt(now)
-    val hasChanges = data.results?.hasChanges == true
+    val results = data.results
+    val rows = results?.rowsAt(now)
     val loading = data.loading
     val failed = data.failed
     val cachedAt = data.cachedAt
@@ -117,91 +120,96 @@ internal class TfrListState(data: TfrListData, val preview: FlightPreview?, live
     }
 }
 
-internal class TfrListViewModel(application: Application, private val saved: SavedStateHandle) :
-    AndroidViewModel(application) {
-    val airport = saved.get<String>(TfrListActivity.AIRPORT)
-    val location = saved.get<Location>(TfrListActivity.LOCATION)
-    val mapState = TfrMapState()
-    private val search = location?.let(::TfrSearch)
-    private val restoredBaseline = saved.get<ArrayList<String>>("visit")?.toSet()
-    private val visit by lazy {
-        NotamSeenStore(application, "tfrs_seen").visit(tfrHistoryKey(airport), restored = restoredBaseline)
-    }
-    private val current = MutableStateFlow(TfrListData())
-    val feed = current.asStateFlow()
-    private val selectedTime = saved.getMutableStateFlow<FlightPreview?>("preview", null)
-    val preview = selectedTime.asStateFlow()
-    private var pendingPick: TfrSavedPick? = null
+internal class TfrListViewModel(application: Application, val browse: TfrBrowse) : AndroidViewModel(application) {
+    val facility = AirportRecord<Unit, AirportListDataModel>(viewModelScope)
+    val mapState = browse.map
+    private val current = MutableStateFlow(TfrListData(loading = true))
+    private var started = false
+    private var returning: String? = null
+    private var pendingVisit: TfrLiveVisit? = null
+    private var recording: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state = preview.flatMapLatest { selected ->
+    val state = browse.preview.flatMapLatest { selected ->
         if (selected == null) combine(current, flightTimeTicks) { data, live -> TfrListState(data, null, live) }
         else current.map { data -> TfrListState(data, selected) }
     }.flowOn(Dispatchers.Default).stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(),
-        TfrListState(TfrListData(loading = true), preview.value),
+        TfrListState(current.value, browse.preview.value),
     )
 
-    init {
-        saved.get<Bundle>("map")?.let { map ->
-            map.getDoubleArray("camera")?.takeIf { it.size == 3 }?.let {
-                mapState.camera = TfrCamera(GeoPoint(it[0], it[1]), it[2])
-            }
-            pendingPick = map.getString("pick")?.let { encoded ->
-                try {
-                    Json.decodeFromString<TfrSavedPick>(encoded)
-                } catch (_: IllegalArgumentException) {
-                    null
-                }
-            }
-        }
-        saved.setSavedStateProvider("map") {
-            Bundle().apply {
-                mapState.camera?.let {
-                    putDoubleArray("camera", doubleArrayOf(it.center.latitude, it.center.longitude, it.zoom))
-                }
-                (mapState.pick?.save() ?: pendingPick)?.let { putString("pick", Json.encodeToString(it)) }
-            }
-        }
-        load(force = false)
-    }
-
-    fun refresh() = load(force = true)
+    fun takeHighlight(): String? = returning.also { returning = null }
 
     fun selectTime(selection: FlightPreview?) {
-        pendingPick = null
+        browse.pendingPick = null
         mapState.pick = null
-        selectedTime.value = selection
+        browse.preview.value = selection
+        recordIfLive()
     }
 
-    private fun load(force: Boolean) {
-        if (current.value.loading) return
+    private fun recordIfLive() {
+        val pending = pendingVisit ?: return
+        if (browse.preview.value != null || current.value.loading) return
+        pendingVisit = null
+        val live = System.currentTimeMillis()
+        recording = viewModelScope.launch {
+            browse.baseline = withContext(Dispatchers.Default) { pending.record(live) }
+            browse.recorded = true
+        }
+    }
+
+    /** One load per overview, even when Android recreates the task on Details. A fixed origin
+     * is resolved by the airport host before entering here. Only nationwide can use a device fix. */
+    fun load(
+        airport: TfrAirport?, detailId: String?, force: Boolean,
+        fetch: suspend (Boolean) -> TfrFeed?,
+    ) {
+        if (detailId != null) returning = detailId
+        if (started && (!force || current.value.loading)) return
+        started = true
         val previous = current.value
-        // Keep the warning visible while retrying a saved feed.
         current.value = previous.copy(loading = true, failed = previous.cachedAt != null)
         viewModelScope.launch {
-            val fix = if (search == null) async { deviceLocation(getApplication()) } else null
-            val feed = TfrRepository.load(getApplication(), force)
-            // Keep the current fix, filters and map selection if we already show this copy.
-            if (feed == null || feed.refreshFailed && previous.updatedAt == feed.list.fetchTime) {
+            val fix = if (airport == null) async { deviceLocation(getApplication()) } else null
+            val feed = fetch(force || browse.retry)
+            if (feed == null || previous.keepCurrent(feed)) {
                 fix?.cancel()
-                current.value = previous.copy(failed = true)
+                browse.retry = true
+                pendingVisit = null
+                current.value = previous.copy(loading = false, failed = true)
                 return@launch
             }
-            val entries = feed.list.entries
-            val device = if (entries.isEmpty()) {
+            browse.retry = feed.refreshFailed
+            val device = if (feed.list.entries.isEmpty()) {
                 fix?.cancel()
                 null
             } else fix?.await()?.let(::TfrSearch)
-            val snapshot = withContext(Dispatchers.Default) { feed.resultsFor(visit, search, device) }
-            saved["visit"] = visit.baselineEntries()
-            pendingPick?.let { pick ->
-                val now = preview.value?.instant?.toEpochMilli() ?: System.currentTimeMillis()
-                val restored = withContext(Dispatchers.Default) { pick.resolve(snapshot.rowsAt(now), now) }
-                if (pendingPick == pick) mapState.pick = restored
-                pendingPick = null
+            recording?.join()
+            val firstPreview = !browse.recorded && browse.preview.value != null
+            val defer = !feed.refreshFailed && firstPreview && (detailId != null || !force)
+            val record = detailId == null && !feed.refreshFailed && !defer && (force || !browse.recorded)
+            val [snapshot, visit] = withContext(Dispatchers.Default) {
+                val visit = NotamSeenStore(getApplication(), "tfrs_seen").visit(
+                    tfrHistoryKey(airport?.code), restored = browse.baseline?.toSet(),
+                )
+                val results = feed.resultsFor(visit, airport?.search, device, recordVisit = record)
+                results to visit
             }
+            browse.baseline = visit.baselineEntries()
+            pendingVisit = if (defer) TfrLiveVisit(feed, visit, airport?.search) else null
+            if (record) browse.recorded = true
+            restorePick(snapshot)
             current.value = TfrListData(snapshot, failed = feed.refreshFailed, updatedAt = feed.list.fetchTime)
+            recordIfLive()
         }
+    }
+
+    private suspend fun restorePick(snapshot: TfrResults) {
+        val pick = mapState.pick?.save() ?: browse.pendingPick ?: return
+        val now = browse.preview.value?.instant?.toEpochMilli() ?: System.currentTimeMillis()
+        val restored = withContext(Dispatchers.Default) { pick.resolve(snapshot.rowsAt(now), now) }
+        // The user can dismiss the sheet or move to another overlap while a refresh is running.
+        if (pick == (mapState.pick?.save() ?: browse.pendingPick)) mapState.pick = restored
+        browse.pendingPick = null
     }
 }

@@ -386,7 +386,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Nearby Airports, Airport Details, its child pages and Switch airport.
   Keep the drawer and device location on home only. Open regular Search
   from home and Nearby Airports. Use the same host for Airport Charts,
-  airport-relative Obstacles, Airport and Navaid NOTAMs and the notice map.
+  airport-relative Obstacles, Airport and Navaid NOTAMs and the notice map,
+  Nearby TFRs and their TFR Details.
 - Share `afd/AirportsScreen.kt` between home and airport-relative results.
   Scope each list and search ViewModel to its own entry. Reuse a pending
   or completed lookup across rotation and return. Reread the radius on
@@ -526,6 +527,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   filters, folded sections, card selections and any key notice jump. Back
   leads to the new airport's Details. Keep switching off navaid NOTAMs
   and the single-notice map.
+  On **Nearby TFRs**, open the same picker from the title and chevron.
+  Keep the tab, exact preview instant and preset. Clear the search, change
+  filters, list position, camera and selected outlines for a different site.
+  Back leads to the new airport's Details. Omit switching on TFR Details.
   From runway, helipad, ILS and navaid screens open the new airport's Details.
   **Nearby Airports** uses regular Search and keeps the originating visit.
 - Save only destination keys and small UI state. Share the catalog, airport
@@ -562,8 +567,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   to elevation, or use 1,000 ft AGL and label the TPA estimated. Show
   closed status and expired airport data prominently. Keep the database
   dates in the footer and the offset from the city in Operations.
-- Keep **NOTAMs**, the conditional nearby **TFRs** count and **Charts**
-  in the header. **Charts** jumps to **Charts & publications** regardless
+- Keep **NOTAMs** and **Charts** in the header. Append the conditional nearby
+  **TFRs** count so its arrival cannot replace another action under the user's
+  finger. **Charts** jumps to **Charts & publications** regardless
   of which notices or weather reports are visible. Leave individual key
   notices tappable.
 - In the Communications preview, use the airport lists' `TowerFrequencies` rules.
@@ -1387,6 +1393,9 @@ its Details entry. Never fall back to an airport for a missing radio.
   `ui/NoticeToolbar.kt`. Share Search, Refresh and the pull gesture in
   `ui/NoticeSearch.kt`. Keep Search before Refresh. Focus the search
   field on opening. Keep it above the filters when they scroll away.
+  Leave 8 dp above and below the search field on both TFR and NOTAM
+  screens. On landscape phones, size the inline toolbar for the full
+  outlined field and floating label, including at enlarged font sizes.
   Back closes search before leaving the list. Preserve the query, filters,
   folds, scroll position and card selections on rotation and return from a map.
 - Pin the preview date, time and zone above the scrolling filters and on
@@ -1530,10 +1539,13 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## TFR behavior to preserve
 
-- Host both scopes in `tfr/TfrListActivity.kt` with one Navigation 3
-  `TfrHost` and an activity-scoped `TfrListViewModel`. Keep **List** and
-  **Map** on the overview and **Text** and **Map** in Details. Keep each
-  toolbar with its page. Put the drawer on the nationwide overview only.
+- Host **Nearby TFRs** and its **TFR Details** in the Airports Navigation 3
+  stack. Scope `TfrListViewModel` to the nearby overview entry and share it
+  with Details, including after process recreation. Keep nationwide TFRs
+  in `TfrListActivity` with `TfrHost` and an activity-scoped model. Use
+  `TfrDestination` for both hosts. Keep **List** and **Map** on the overview
+  and **Text** and **Map** in Details. Keep each toolbar with its page.
+  Put the drawer on the nationwide overview only.
   Pass just the NOTAM ID to Details. Resolve it from the full shared feed,
   including on restoration. Keep navigation independent of list order,
   filters and time. Never put notices, geometry or search indexes into
@@ -1543,7 +1555,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   comparison when restoring a visit. Reopen a map selection only when
   the notices and selected outlines still match. Show changes to an open
   notice and reset its old area references. Give a missing notice a way
-  back to the overview and offer Retry on load failure.
+  back to the overview and offer Retry on load failure. Preserve an unchanged
+  notice's view through Retry. On return to List highlight the card briefly
+  without moving the list. Restore a sheet only after Back completes.
 - Use `TfrListScreen` for both scopes.
   Pin one Material 3 toolbar above **List** and **Map**. Show **TFRs**
   with the drawer button nationwide. From Airport Details show Back and
@@ -1564,10 +1578,17 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Use `TfrSearch` in `tfr/NearbyTfrs.kt` for both the count and the list. It
   measures distance to the nearest point of the footprint, includes airports
   inside it and skips expired shapes. Show the nearest matches first.
+  Resolve the airport by site number and use `fixedOrigin()` for both screens,
+  including field elevation in meters for magnetic direction. Explain a missing
+  position and keep Back and Switch airport available. Never request device
+  location or substitute a nationwide search for a missing airport.
 - Nationwide and airport views share `TfrRepository`, the same list cards
   and the same map. The five-minute cache refreshes on demand. Replace
   cached JSON only after a complete, valid parse. A valid empty feed clears
-  earlier notices.
+  earlier notices. Join concurrent requests with `utils/FeedRequests.kt`, as
+  for NOTAMs. A manual refresh during a cache read upgrades the shared request.
+  Prevent a late or older response from replacing a newer one. Recompute the
+  live header count from the full feed after refreshing the nearby results.
 - Prepare `decodedText` and searchable text for every notice while loading
   the feed off the UI thread. Reuse the parsed feed in memory across screens.
   Honor file changes, expiry, manual refreshes and retries after a failure.
@@ -1575,7 +1596,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Prepare the detail text off the main thread without another feed request.
 - On refresh failure, keep the last readable TFRs available across screens
   and app restarts. Evaluate them at the live or preview time. Show a warning
-  with the original feed timestamp in Airport Details, both tabs and details.
+  with the original feed timestamp and Retry in Airport Details, both tabs,
+  an open map sheet and TFR Details.
   Preserve the file's age and retry on the next load. When a failed check
   leaves no usable nearby matches, offer a retry in Airport Details. A successful
   check with zero matches hides the TFR action.
@@ -1613,8 +1635,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Compare the published notice, including times, boundaries and altitudes,
   before applying search, filters or a time preview. Ignore clock ticks,
   distance, feed timestamps and whitespace changes. Failed refreshes must
-  never advance history.
-- Show **Since last visit** when there are changes or a change filter is
+  never advance history. Restoring a visit or reading Details leaves history
+  alone. After switching into a preview, wait for **Now** or a manual overview
+  refresh before recording that airport's live results.
+- Show **Since last visit** when there are matching changes or a change filter is
   selected. Count each kind independently with the other filters applied.
   Selecting both shows their union. Clear these selections on a new visit
   and leave the saved nationwide filters alone.
@@ -1625,10 +1649,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Recalculate from the full feed and the existing location fix. Keep the
   preview time and zone visible while scrolling, on both maps and in
   details. Keep the original feed timestamp on saved data warnings.
-  Preserve the preview across refreshes and rotation. **Now** restores
-  live results without clearing filters. A new visit and Airport Details
-  always start live. On wide screens put the time and filter rows side
-  by side to give the map more room. On a landscape
+  Preserve the preview across refreshes, rotation and Switch airport.
+  **Now** restores live results without clearing filters. Opening TFRs
+  from the drawer or Airport Details starts live. On wide screens put
+  the time and filter rows side by side to give the map more room. On a landscape
   phone, place Search beside the title. When height is limited, let the
   filters scroll together horizontally. Keep the keyboard closed when
   restoring a search.
@@ -1700,6 +1724,12 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   `onErrorContainer` for **Active**. Keep **Effective** and **Altitude**
   in the summary. Show the full **Reason** above **Authority** in
   **Additional information**.
+- On nearby TFR Details show the neutral distance and magnetic direction
+  from the airport, or **Over KTTN** when inside. Use the nearest eligible
+  footprint at the displayed instant. Keep the entire notice available
+  after a nearby area expires. Distinguish the entire TFR, a different
+  nearby schedule and the selected point. Combine identical subsets and
+  show exact times when a narrower area starts or ends at a different time.
 - Use `TfrSchedule.kt` for both area and shape times. Use the structured
   FAA day codes and every schedule group when available. Evaluate recurring
   windows in UTC, including overnight windows on their starting weekday.

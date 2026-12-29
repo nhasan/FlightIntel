@@ -19,7 +19,6 @@
 package com.nadmm.airports.tfr
 
 import android.annotation.SuppressLint
-import android.location.Location
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -96,11 +95,11 @@ internal fun List<TfrRow>.mappedAt(now: Long) = filter { row ->
 internal fun TfrMap(
     activity: ActivityBase,
     mapped: List<TfrRow>,
-    airport: String?,
-    location: Location?,
+    origin: TfrAirport?,
     state: TfrMapState,
     now: Long,
 ) {
+    val airport = origin?.code
     MapControls(
         recenter = { state.reset(forceFit = true) },
         recenterLabel = if (airport == null) "Fit matching TFRs" else "Fit TFRs near $airport",
@@ -110,7 +109,7 @@ internal fun TfrMap(
         mapKey = remember(mapped) { mapped.toSet() },
         factory = {
             TfrMapView(activity).apply {
-                renderer.drawOverview(mapped, airport, location?.let(::GeoPoint), state)
+                renderer.drawOverview(mapped, airport, origin?.location?.let(::GeoPoint), state)
             }
         },
         update = { it.renderer.updateOverview(state, state.pick?.current, now) },
@@ -126,6 +125,7 @@ internal fun TfrDetailMap(
     MapControls(
         recenter = recenter, recenterLabel = "Fit all TFR areas",
         legendLabel = "TFR area legend", legend = { TfrDetailLegend(it) },
+        mapKey = row.tfr,
         factory = { TfrMapView(activity).apply { renderer.drawDetail(row, state) { select(it) } } },
         update = { it.renderer.updateDetail(now, focused) },
     )
@@ -133,7 +133,8 @@ internal fun TfrDetailMap(
 
 @Composable
 internal fun TfrMapSheet(
-    activity: ActivityBase, pick: TfrPick, state: TfrListState, dismiss: () -> Unit, open: (Tfr) -> Unit,
+    activity: ActivityBase, pick: TfrPick, state: TfrListState, retry: () -> Unit,
+    dismiss: () -> Unit, open: (Tfr) -> Unit,
 ) {
     val pager = rememberPagerState(initialPage = pick.page) { pick.matches.size }
     LaunchedEffect(pager.currentPage) { pick.page = pager.currentPage }
@@ -149,7 +150,7 @@ internal fun TfrMapSheet(
         ) { index ->
             val hit = pick.matches[index]
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                state.cachedAt?.let { TfrCacheWarning(activity, it) }
+                state.cachedAt?.let { TfrCacheWarning(activity, it, state.loading, retry) }
                 TfrSummary(activity, hit.row, state.now, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), hit)
             }
         }
