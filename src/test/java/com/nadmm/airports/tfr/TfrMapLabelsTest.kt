@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType.AGL
 import com.nadmm.airports.tfr.TfrList.AltitudeType.MSL
+import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -229,7 +230,7 @@ class TfrMapLabelsTest {
         val outline = circle(0.1)
         fun area(name: String, start: Long) = TfrShape(
             outline.latitudes, outline.longitudes, Altitude(0, AGL), Altitude(4999, AGL),
-            activeTime = start, areaLabel = name,
+            activeTime = start, area = TfrArea(name, null, null, start, null, null, null, arrayListOf()),
         )
         val first = area("Area A", 1000)
         val last = area("Area C", 3000)

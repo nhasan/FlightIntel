@@ -38,6 +38,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +79,11 @@ internal class TfrFilterState(private val prefs: SharedPreferences) {
         selected = if (value == null) selected - field else selected + (field to value)
         prefs.edit { putString(field.prefKey, value) }
     }
+
+    fun clear() {
+        selected = emptyMap()
+        prefs.edit { TfrField.entries.forEach { remove(it.prefKey) } }
+    }
 }
 
 internal data class TfrChoice(val value: String?, val label: String, val count: Int)
@@ -95,6 +101,7 @@ internal class TfrFilters(
     val selected = selected.filter { [field, value] ->
         field != TfrField.STATUS || statusOptions.any { it.name == value }
     }
+    val filterCount get() = selected.size + changes.size
 
     private class Item(val row: TfrRow, val status: TfrStatus) {
         fun key(field: TfrField): String = when (field) {
@@ -156,9 +163,13 @@ internal fun TfrFilterBar(
     hasChanges: Boolean,
     choose: (TfrField, String?) -> Unit,
     onChanges: (Set<NotamChange>) -> Unit,
+    clearFilters: () -> Unit,
     timeChips: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Long state and center names can push a trailing action offscreen. Keep it on
+        // the first row, outside the scroller. Empty results have their own recovery action.
+        val clear = clearFilters.takeIf { filters.filterCount > 1 && filters.visible.isNotEmpty() }
         // Keep all the controls reachable on short maps, even with preview and saved data.
         val changeChips = @Composable {
             Text("Since last visit", style = MaterialTheme.typography.labelMedium,
@@ -166,35 +177,30 @@ internal fun TfrFilterBar(
             NoticeChangeChips(filters.changeCounts, filters.changes, onChanges)
         }
         val showChanges = hasChanges || filters.changes.isNotEmpty()
-        when {
-            maxHeight < 400.dp -> ChipRow {
+        val short = maxHeight < 400.dp
+        val inline = short || maxWidth >= 640.dp
+        Column {
+            ChipRow(clear) {
                 timeChips()
-                if (nationwide) FilterChoices(filters, choose)
-                if (showChanges) changeChips()
+                if (inline && nationwide) FilterChoices(filters, choose)
+                if (short && showChanges) changeChips()
             }
-            maxWidth >= 640.dp -> Column {
-                Row {
-                    ChipRow(timeChips)
-                    if (nationwide) ChipRow { FilterChoices(filters, choose) }
-                }
-                if (showChanges) ChipRow(changeChips)
-            }
-            else -> Column {
-                ChipRow(timeChips)
-                if (nationwide) ChipRow { FilterChoices(filters, choose) }
-                if (showChanges) ChipRow(changeChips)
-            }
+            if (!inline && nationwide) ChipRow { FilterChoices(filters, choose) }
+            if (!short && showChanges) ChipRow(content = changeChips)
         }
     }
 }
 
 @Composable
-private fun ChipRow(content: @Composable () -> Unit) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) { content() }
+private fun ChipRow(clear: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { content() }
+        if (clear != null) TextButton(onClick = clear) { Text("Clear filters") }
+    }
 }
 
 @Composable

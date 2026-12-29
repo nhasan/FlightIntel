@@ -171,15 +171,6 @@
                 android:value=".afd.AfdMainActivity" />
         </activity>
 
-        <activity
-            android:label=""
-            android:name=".tfr.TfrDetailActivity"
-            android:parentActivityName=".tfr.TfrListActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".tfr.TfrListActivity" />
-        </activity>
-
         <activity android:name=".utils.ExternalStorageActivity" />
 
         <activity

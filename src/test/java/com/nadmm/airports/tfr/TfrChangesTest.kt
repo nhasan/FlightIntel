@@ -36,6 +36,17 @@ class TfrChangesTest {
     private fun feed(vararg notices: Tfr, failed: Boolean = false) =
         TfrFeed(TfrList().apply { entries.addAll(notices) }, refreshFailed = failed)
 
+    @Test fun restoringAVisitKeepsTheOriginalComparisonButANewVisitStartsFresh() {
+        assertFalse(feed(notice("1")).resultsFor(visit(), null, null, 100).hasChanges)
+        val browsing = visit()
+        val next = feed(notice("1").apply { reason = "Fire" }, notice("2"))
+        val changes = next.resultsFor(browsing, null, null, 100).rowsAt(100).map { it.change }
+        assertEquals(listOf(MODIFIED, NEW), changes)
+        val restored = NotamVisit(browsing.baselineEntries()?.toSet()) {}
+        assertEquals(changes, next.resultsFor(restored, null, null, 120).rowsAt(120).map { it.change })
+        assertFalse(next.resultsFor(visit(), null, null, 120).hasChanges)
+    }
+
     @Test fun compareAgainstPreviousVisitThroughRefreshPreviewAndMapSelection() {
         val original = feed(notice("1"), notice("2"))
         assertFalse(original.resultsFor(visit(), null, null, 100).hasChanges)

@@ -1399,7 +1399,21 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## TFR behavior to preserve
 
-- Host both scopes in `tfr/TfrListActivity.kt` with `TfrListScreen`.
+- Host both scopes in `tfr/TfrListActivity.kt` with one Navigation 3
+  `TfrHost` and an activity-scoped `TfrListViewModel`. Keep **List** and
+  **Map** on the overview and **Text** and **Map** in Details. Keep each
+  toolbar with its page. Put the drawer on the nationwide overview only.
+  Pass just the NOTAM ID to Details. Resolve it from the full shared feed,
+  including on restoration. Keep navigation independent of list order,
+  filters and time. Never put notices, geometry or search indexes into
+  intents or saved state. Guard against repeated taps and cancelled Back.
+- Preserve the selected tab, search, filters, list position, map camera,
+  overlap page, preview, detail expansions and the original change
+  comparison when restoring a visit. Reopen a map selection only when
+  the notices and selected outlines still match. Show changes to an open
+  notice and reset its old area references. Give a missing notice a way
+  back to the overview and offer Retry on load failure.
+- Use `TfrListScreen` for both scopes.
   Pin one Material 3 toolbar above **List** and **Map**. Show **TFRs**
   with the drawer button nationwide. From Airport Details show Back and
   include the selected airport ID in the title, such as **TFRs near KTTN**.
@@ -1427,7 +1441,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   the feed off the UI thread. Reuse the parsed feed in memory across screens.
   Honor file changes, expiry, manual refreshes and retries after a failure.
   Keep the disk JSON, change history, Copy and Share based on published data.
-  Pass the decoded notice to details and leave the search index out of the intent.
+  Prepare the detail text off the main thread without another feed request.
 - On refresh failure, keep the last readable TFRs available across screens
   and app restarts. Evaluate them at the live or preview time. Show a warning
   with the original feed timestamp in Airport Details, both tabs and details.
@@ -1442,6 +1456,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Put the nationwide filters above the **List** and **Map** tabs. On the
   list use the shared NOTAM scroll behavior, keeping the tabs and any saved
   data warning visible. Keep the filters visible while panning the map.
+  Keep **Clear filters** visible outside the horizontal scroller for
+  multiple selections. Clear the nationwide
+  choices and change filters together without clearing search or preview.
+  On empty results offer the applicable actions to clear search, clear
+  filters, return to Now or retry.
   Share State, Center, Type and Status across both tabs. Offer only **All**,
   **Active** and **Upcoming** in Status. Include **Check schedule** notices
   under All and keep their warnings. Match the status on each notice's
@@ -1485,6 +1504,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Share `TfrSummary` between list cards and map sheets. Tapping a list card opens details.
   Show distance in NM and magnetic direction using `GeoUtils` at the device
   or selected airport. Keep map geometry and published radials unchanged.
+  Use neutral text beside the location when it fits.
   For a point inside the footprint show **Over your location** or
   **Over airport**. Share
   `TfrHeader` with the detail screen and one minute clock across visible cards.
@@ -1504,7 +1524,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   footprint. For overlaps, show one page per notice, active first. Include
   arrows and a page count only for overlaps. Swiping horizontally or using
   the arrows updates the highlight. Show preview time and saved data warnings
-  when applicable. **View details** opens the current notice. Preserve the
+  when applicable. **View details** opens the current notice. Identify timing
+  for the tapped point separately from timing for the entire TFR. Preserve the
   camera, sheet and page on rotation and return. Clear the selection on
   dismissal, filter changes or loss of a matching notice or area.
 - Reuse `TfrMapView` and `TfrMapRenderer` for the individual detail map.
@@ -1524,11 +1545,24 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Use schedule links before filtering geometry. Without links,
   use feed order only for matching area and outline counts. Leave area
   names off the nationwide and nearby overview maps.
-- In `TfrDetailActivity`, use Material 3 `enterAlwaysScrollBehavior` on
+- In `TfrDetailsPage`, use Material 3 `enterAlwaysScrollBehavior` on
   Text. Keep the tabs pinned as the title bar hides and returns. On Map,
   keep the title bar visible and let the map handle horizontal drags.
   Preserve scroll position and expanded sections across tab switches.
   Omit the tabs when there are no shapes.
+- Show the NOTAM ID in the subtitle after the summary scrolls away and
+  on Map. Include the focused area on Map. Link **Affected areas** and
+  **Original text** from the summary when present. Open the original
+  text on a jump. Keep Copy and Share in the overflow and with the
+  original notice. Pair summary and additional information on wide
+  screens when text fits. Keep restrictions and the original full width.
+- Offer **Show on map** only for reliably linked area cards. Fit every
+  linked outline together. Shade the selection more strongly and underline
+  its name. Keep the status colors and reserve the thicker outline for an
+  inner surface area. Recenter clears the focus. Tap an outline or label
+  for its text card. For overlaps offer the matching areas with status,
+  limits and timing. Reuse the parser's links for both directions and
+  never infer a match from a similar name or filtered list position.
 - In `TfrDetailScreen`, show city and state below the TFR name and leave
   them out of the app bar. Order the chips as status, TFR type, then
   countdown. Use the theme's muted red `errorContainer` and

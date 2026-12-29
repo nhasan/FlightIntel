@@ -50,6 +50,9 @@ internal class NotamVisit(
         entry.substringBefore('\t') to entry.substringAfter('\t', "")
     }
 
+    /** The comparison for a restored visit is independent of the next visit saved to preferences. */
+    fun baselineEntries(): ArrayList<String>? = baseline?.mapTo(arrayListOf()) { [id, hash] -> "$id\t$hash" }
+
     fun compare(current: Map<String, String>, successful: Boolean): Map<String, NotamChange> {
         val previous = baseline
         if (successful) {
@@ -79,11 +82,11 @@ internal class NotamSeenStore(context: Context, file: String = "notams_seen") {
     private val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
     private val retention = 30.days.inWholeMilliseconds
 
-    fun visit(location: String, previousKey: String? = null): NotamVisit {
+    fun visit(location: String, previousKey: String? = null, restored: Set<String>? = null): NotamVisit {
         val cutoff = System.currentTimeMillis() - retention
         fun history(key: String) =
             if (prefs.getLong(TIME + key, 0) >= cutoff) prefs.getStringSet(IDS + key, null) else null
-        val saved = history(location) ?: previousKey?.let(::history)
+        val saved = restored ?: history(location) ?: previousKey?.let(::history)
         return NotamVisit(saved) { entries -> save(location, entries) }
     }
 

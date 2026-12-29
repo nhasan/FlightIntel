@@ -92,10 +92,12 @@ internal fun TfrSummary(
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        TfrHeader(tfr, schedules.timingAt(now), now, compact = true, change = row.change)
-        row.distance?.let {
-            Text(it, style = typography.titleSmall, color = colors.primary)
+        if (hit?.isPartial == true) {
+            val areas = hit.shapes.linkedAreas().joinToString(", ") { it.label }
+            Text(if (areas.isEmpty()) "At selected point" else "At selected point · $areas",
+                style = typography.labelLarge, color = colors.onSurfaceVariant)
         }
+        TfrHeader(tfr, schedules.timingAt(now), now, compact = true, change = row.change, distance = row.distance)
         Column {
             val only = schedules.singleOrNull()
             val period = if (only != null && scopedShapes != null) {
@@ -140,6 +142,7 @@ private fun Badge(text: String, background: Color, foreground: Color, compact: B
 @Composable
 internal fun TfrHeader(
     tfr: Tfr, timing: TfrTiming, now: Long, compact: Boolean = false, change: NotamChange? = null,
+    distance: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -160,11 +163,20 @@ internal fun TfrHeader(
     }
     val name = tfr.displayName
     val location = tfr.formatLocation()
-    if (name != null || location.isNotBlank()) {
+    if (name != null || location.isNotBlank() || distance != null) {
         Column(verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp)) {
             if (name != null) Text(name, style = if (compact) typography.titleSmall else typography.titleMedium)
-            if (location.isNotBlank()) {
-                Text(location, style = typography.bodyMedium, color = colors.onSurfaceVariant)
+            if (location.isNotBlank() || distance != null) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.Start),
+                ) {
+                    if (location.isNotBlank()) {
+                        Text(location, Modifier.weight(1f, fill = distance != null),
+                            style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                    if (distance != null) Text(distance, style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
             }
         }
     }

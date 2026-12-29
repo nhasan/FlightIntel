@@ -55,6 +55,8 @@ internal fun TfrDetailLegend(dismiss: () -> Unit) {
         TfrStatusSymbols(includeExpired = true)
         Text("A thicker outline marks a surface area inside another area.")
         Text("Areas with the same outline list their limits and times together. A line connects a moved label to its area.")
+        Text("The selected area has darker shading and an underlined name.")
+        Text("Tap a linked outline or label to read its area. Recenter fits all areas and clears the highlight.")
     }
 }
 
