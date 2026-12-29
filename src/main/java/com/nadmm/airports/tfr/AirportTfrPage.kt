@@ -46,7 +46,7 @@ internal fun ActivityBase.AirportTfrPage(
 ) {
     val facility = airportResult(model.facility)
     val field = airport.current?.overview?.airport ?: facility.data
-    fun resolve() = model.facility.load(Unit, airport.catalog::identity)
+    fun resolve() = model.facility.load(Unit, airport.catalog.revision, airport.catalog::identity)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (field == null) resolve()
     }

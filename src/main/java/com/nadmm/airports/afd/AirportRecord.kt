@@ -33,24 +33,26 @@ import kotlinx.coroutines.withContext
 
 internal data class AirportResult<T : Any>(
     val data: T? = null, val loading: Boolean = true, val missingDatabase: Boolean = false,
+    val revision: Long = 0L,
 )
 
 /** Keep a pending or completed lookup for this destination. Superseded reads cannot publish. */
 internal class AirportRecord<K : Any, T : Any>(private val scope: CoroutineScope) {
     private val result = MutableStateFlow(AirportResult<T>())
     val state = result.asStateFlow()
-    private var key: K? = null
+    private var key: Pair<K, Long>? = null
     private var pending: Job? = null
 
-    fun load(request: K, query: () -> T?) {
-        if (key == request && (result.value.loading || result.value.data != null)) return
-        key = request
+    fun load(request: K, revision: Long = 0L, query: () -> T?) {
+        val next = request to revision
+        if (key == next && (result.value.loading || result.value.data != null)) return
+        key = next
         pending?.cancel()
-        result.value = AirportResult(data = result.value.data)
+        result.value = result.value.copy(loading = true, missingDatabase = false)
         pending = scope.launch {
             result.value = withContext(Dispatchers.IO) {
                 try {
-                    AirportResult(query(), loading = false)
+                    AirportResult(query(), loading = false, revision = revision)
                 } catch (_: DatabaseUnavailableException) {
                     // Only the foreground destination may redirect to storage recovery or Downloads.
                     AirportResult(loading = false, missingDatabase = true)

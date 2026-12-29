@@ -71,10 +71,13 @@ internal fun ActivityBase.AirportsScreen(
 ) {
     val model: AirportsViewModel = viewModel()
     val host = when (origin) {
-        AirportListOrigin.Device -> rememberLocationHost(
-            onPosition = { model.locate(it, prefNearbyRadius) },
-            onUnavailable = model::locationUnavailable,
-        )
+        AirportListOrigin.Device -> {
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resumeDevice() }
+            rememberLocationHost(
+                onPosition = { model.locate(it, prefNearbyRadius) },
+                onUnavailable = model::locationUnavailable,
+            )
+        }
         is AirportListOrigin.Fixed -> {
             // Settings can be reached through another airport's details.
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.loadFixed(origin, prefNearbyRadius) }

@@ -18,7 +18,6 @@
  */
 package com.nadmm.airports.dof
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -37,7 +36,6 @@ import com.nadmm.airports.afd.AirportListOrigin
 import com.nadmm.airports.afd.AirportRoute
 import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.permissions.rememberLocationHost
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.ui.InlineFeedback
@@ -58,7 +56,7 @@ internal sealed interface ObstacleSource {
 @Composable
 internal fun ActivityBase.AirportObstaclesPage(
     airport: AirportListDataModel?, initial: AirportRoute.Obstacles, back: () -> Unit,
-    retry: () -> Unit, switch: (AirportRoute.Obstacles) -> Unit,
+    retry: () -> Unit, downloads: () -> Unit, switch: (AirportRoute.Obstacles) -> Unit,
 ) {
     val origin = airport?.fixedOrigin()
     if (origin == null) {
@@ -74,12 +72,12 @@ internal fun ActivityBase.AirportObstaclesPage(
         }
         return
     }
-    ObstaclesPage(ObstacleSource.Airport(origin, airport.name, initial, switch), back)
+    ObstaclesPage(ObstacleSource.Airport(origin, airport.name, initial, switch), back, downloads)
 }
 
 /** viewModel() uses the current navigation entry, or the activity for the drawer screen. */
 @Composable
-internal fun ActivityBase.ObstaclesPage(source: ObstacleSource, navigate: () -> Unit) {
+internal fun ActivityBase.ObstaclesPage(source: ObstacleSource, navigate: () -> Unit, downloads: () -> Unit) {
     val airport = source as? ObstacleSource.Airport
     val prefs = applicationContext.flightPreferences
     val model = viewModel {
@@ -99,10 +97,7 @@ internal fun ActivityBase.ObstaclesPage(source: ObstacleSource, navigate: () -> 
         model.resume()
         onPauseOrDispose { model.pause() }
     }
-    ObstaclesScreen(
-        model, airport, host, navigate,
-        downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
-    ) { filters ->
+    ObstaclesScreen(model, airport, host, navigate, downloads) { filters ->
         prefs.saveObstacleFilters(filters)
         model.filter(filters)
     }

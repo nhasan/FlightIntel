@@ -30,9 +30,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +59,65 @@ import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.wx.staleColor
 
 @Composable
+internal fun RequestedDatabase(
+    focus: DatabaseFocus, airport: String?, view: DownloadDisplay, dates: DownloadDates,
+    download: (List<DatabaseFile>) -> Unit,
+) {
+    val offer = focus.offer
+    val current = focus.status == EditionStatus.CURRENT
+    val code = airport?.takeIf { it.isNotBlank() }
+    val purpose = when (focus.type) {
+        DatabaseType.PROCEDURES -> code?.let { "Procedure index for $it" } ?: focus.type.detail
+        DatabaseType.SUPPLEMENT -> code?.let { "Publication index for $it" } ?: focus.type.detail
+        DatabaseType.OBSTACLES -> code?.let { "Obstacles near $it" } ?: focus.type.detail
+        else -> focus.type.detail
+    }
+    Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(focus.type.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                when {
+                    focus.status == null -> Badge("Missing", MaterialTheme.colorScheme.onSurfaceVariant)
+                    focus.status == EditionStatus.EXPIRED && offer != null ->
+                        Badge("Installed copy expired", MaterialTheme.colorScheme.error)
+                    else -> StatusLabel(focus.status)
+                }
+            }
+            Secondary(if (offer != null && focus.status == EditionStatus.EXPIRED) "Replacement · $purpose" else purpose)
+            val cycle = (offer ?: focus.installed)?.cycle
+            if (cycle != null) {
+                if (dates.now < cycle.start) {
+                    Secondary(if (offer == null) "Upcoming edition installed. It isn’t effective yet."
+                        else "Only an upcoming edition is available. It won’t be usable until it takes effect.")
+                }
+                CycleDates(cycle, dates)
+            } else if (!view.checking && view.checked) {
+                Secondary("No current edition is available.")
+            }
+            if (offer != null) {
+                val label = when {
+                    view.retry == listOf(offer) -> view.retryLabel
+                    dates.now < offer.cycle.start -> "Download upcoming edition"
+                    focus.status == EditionStatus.DAMAGED -> "Download again"
+                    current -> "Download update"
+                    else -> "Download database"
+                }
+                Button(
+                    onClick = { download(listOf(offer)) }, enabled = !view.state.busy && !view.offline,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("$label · ${formatBytes(offer.size)}")
+                }
+            }
+            if (!view.showSummary) view.state.manifest?.let { Secondary("Last checked " + dates.checked(it.checked)) }
+        }
+    }
+}
+
+@Composable
 internal fun DownloadSummary(
     view: DownloadDisplay, dates: DownloadDates, wide: Boolean, download: () -> Unit,
     stop: () -> Unit, onContinue: () -> Unit,
@@ -79,13 +140,13 @@ internal fun DownloadSummary(
                         state.manifest?.let { Secondary("Last checked " + dates.checked(it.checked)) }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        view.summaryCycle?.let { CycleDates(it, dates) }
+                        view.summaryDates?.let { CycleDates(it, dates) }
                         SummaryActions(view, download, onContinue)
                     }
                 }
                 else -> {
                     SummaryHeading(view)
-                    view.summaryCycle?.let { CycleDates(it, dates) }
+                    view.summaryDates?.let { CycleDates(it, dates) }
                     SummaryActions(view, download, onContinue)
                     state.manifest?.let { Secondary("Last checked " + dates.checked(it.checked)) }
                 }
@@ -106,7 +167,7 @@ private fun SummaryHeading(view: DownloadDisplay) {
             else "Some databases couldn’t be opened. Download them again.")
     } else if (view.needsSetup) {
         Secondary("FlightIntel needs aviation data to show airports, procedures and obstacles offline.")
-    } else if (view.inventory.expiredInUse && view.files.isNotEmpty()) {
+    } else if (view.inventory.expiredInUse && view.files.isNotEmpty() && view.focus?.status != EditionStatus.EXPIRED) {
         Text("Some installed data has expired.", color = MaterialTheme.colorScheme.error)
     }
 }
@@ -119,12 +180,13 @@ private fun SummaryActions(view: DownloadDisplay, download: () -> Unit, onContin
         Button(
             onClick = download, modifier = Modifier.fillMaxWidth(),
             enabled = !view.offline && !view.state.busy,
+            colors = if (view.focus?.offer == null) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
         ) {
             Icon(painterResource(R.drawable.ic_outline_download_24), null, Modifier.size(20.dp))
             val label = when {
-                view.state.problem == DownloadProblem.STOPPED -> "Resume download"
-                view.state.failedFile != null -> "Retry download"
+                view.retry == view.files -> view.retryLabel
                 view.repairing -> "Download again"
+                view.files.size == 1 -> "Download database"
                 else -> "Download all"
             }
             Text(label, Modifier.padding(start = 8.dp))
@@ -166,8 +228,8 @@ private fun TransferSummary(progress: DownloadProgress, stopping: Boolean, stop:
 }
 
 @Composable
-internal fun AvailableFiles(view: DownloadDisplay, dates: DownloadDates) {
-    if (view.files.isEmpty()) return
+internal fun AvailableFiles(view: DownloadDisplay, dates: DownloadDates, download: (List<DatabaseFile>) -> Unit) {
+    if (view.files.isEmpty() || view.focusedOnly) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GroupHeading(if (view.needsSetup) "Available data" else "Available updates")
         for ([cycle, files] in view.available) {
@@ -178,7 +240,7 @@ internal fun AvailableFiles(view: DownloadDisplay, dates: DownloadDates) {
                 }
                 for ([index, file] in files.withIndex()) {
                     if (index > 0) RowDivider()
-                    key(file.id) { AvailableRow(file, view.state.progress) }
+                    key(file.id) { AvailableRow(file, view, dates) { download(listOf(file)) } }
                 }
             }
         }
@@ -186,33 +248,43 @@ internal fun AvailableFiles(view: DownloadDisplay, dates: DownloadDates) {
 }
 
 @Composable
-private fun AvailableRow(file: DatabaseFile, progress: DownloadProgress?) {
+private fun AvailableRow(file: DatabaseFile, view: DownloadDisplay, dates: DownloadDates, download: () -> Unit) {
+    val progress = view.state.progress
     val index = progress?.files?.indexOfFirst { it.id == file.id }
     val active = progress?.active?.id == file.id
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+    val individual = progress == null && view.files.size > 1 && file != view.focus?.offer
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = if (individual) 4.dp else 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(file.type.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            when {
-                progress == null -> Secondary(formatBytes(file.size))
-                index != null && index < progress.index -> Check()
-                !active -> Secondary("Waiting")
+        Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(file.type.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                when {
+                    progress == null -> Secondary(formatBytes(file.size))
+                    index != null && index < progress.index -> Check()
+                    !active -> Secondary("Waiting")
+                }
+            }
+            if (active) {
+                if (progress.installing) {
+                    Secondary("Installing…")
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    Secondary(formatBytes(progress.bytes) + " of " + formatBytes(file.size))
+                    LinearProgressIndicator(
+                        progress = { progress.bytes.toFloat() / file.size },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                }
+            } else Secondary(file.type.detail)
+        }
+        if (individual) {
+            val label = "Download ${file.type.title}, effective ${dates.at(file.cycle.start)}"
+            IconButton(onClick = download, enabled = !view.offline && !view.state.busy) {
+                Icon(painterResource(R.drawable.ic_outline_download_24), label)
             }
         }
-        if (active) {
-            if (progress.installing) {
-                Secondary("Installing…")
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else {
-                Secondary(formatBytes(progress.bytes) + " of " + formatBytes(file.size))
-                LinearProgressIndicator(
-                    progress = { progress.bytes.toFloat() / file.size },
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                )
-            }
-        } else Secondary(file.type.detail)
     }
 }
 
@@ -227,9 +299,9 @@ internal fun InstalledFiles(
             key(group.status, group.cycle) {
                 val current = group.status == EditionStatus.CURRENT
                 val simple = current && view.files.isEmpty() && group.cycle == view.summaryCycle
-                val expand = group.files.any { !it.readable } ||
+                val expand = group.damaged > 0 ||
                     view.files.isEmpty() && (current || view.inventory.expiredInUse && group.status == EditionStatus.EXPIRED)
-                val id = group.status.name + group.cycle.start
+                val id = "${group.status}:${group.cycle.start}/${group.cycle.end}"
                 val expanded = expansions[id] ?: expand
                 Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
                     if (!simple) {
@@ -245,7 +317,7 @@ internal fun InstalledFiles(
                             ) {
                                 StatusLabel(group.status)
                                 Text(
-                                    databaseCount(group.files.size), Modifier.weight(1f),
+                                    group.countLabel, Modifier.weight(1f),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Icon(

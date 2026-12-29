@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -56,7 +55,7 @@ import com.nadmm.airports.afd.ils.IlsDetailsScreen
 import com.nadmm.airports.afd.navaid.NavaidDetailsScreen
 import com.nadmm.airports.afd.navaid.NearbyNavaidsScreen
 import com.nadmm.airports.afd.runway.RunwayDetailsScreen
-import com.nadmm.airports.data.DownloadActivity
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.dof.AirportObstaclesPage
 import com.nadmm.airports.notams.NotamPage
 import com.nadmm.airports.notams.NotamSession
@@ -100,7 +99,7 @@ internal fun ActivityBase.AirportPage(
         AirportRoute.Procedures -> InstrumentProcedures(
             model = viewModel { DtppViewModel(application, catalog, airport.current?.overview) },
             localTime = localTime, back = navigate, airportSearch = search,
-            downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
+            downloads = { code -> open(AirportRoute.Downloads(DatabaseType.PROCEDURES, code)) },
         )
         is AirportRoute.Charts -> {
             val current = airport.current?.overview
@@ -117,7 +116,9 @@ internal fun ActivityBase.AirportPage(
             AirportRecordPage(Unit, { current ?: catalog.identity() }) { result, retry ->
                 val field = result.data ?: current
                 if (result.loading && field == null) AirportProgress()
-                else AirportObstaclesPage(field, page, navigate, retry) { destination ->
+                else AirportObstaclesPage(field, page, navigate, retry, downloads = {
+                    open(AirportRoute.Downloads(DatabaseType.OBSTACLES, field?.code))
+                }) { destination ->
                     open(AirportRoute.SwitchAirport(catalog.site, destination))
                 }
             }
@@ -191,7 +192,7 @@ internal fun <K : Any, T : Any> ActivityBase.AirportRecordPage(
 ) {
     val model = viewModel { AirportRecordViewModel<K, T>() }
     val result = airportResult(model.record)
-    fun load() = model.record.load(request, read)
+    fun load() = model.record.load(request, dbManager.airportRevision, read)
     key(request) { LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { load() } }
     content(result, ::load)
 }

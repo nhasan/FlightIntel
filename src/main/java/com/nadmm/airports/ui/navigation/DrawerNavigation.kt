@@ -42,7 +42,7 @@ internal fun ActivityBase.setDrawerContent(
     confirmExit: (DrawerDestination) -> Boolean = { false },
     content: @Composable (openDrawer: () -> Unit) -> Unit,
 ) = setContent {
-    FlightIntelTheme { DrawerContent(current, confirmExit, content) }
+    FlightIntelTheme { DrawerContent(current, confirmExit, content = content) }
 }
 
 /** A navigation host can put the drawer around just its root entry. */
@@ -50,9 +50,10 @@ internal fun ActivityBase.setDrawerContent(
 internal fun ActivityBase.DrawerContent(
     current: DrawerDestination,
     confirmExit: (DrawerDestination) -> Boolean = { false },
+    navigate: (DrawerDestination) -> Unit = ::openDestination,
     content: @Composable (openDrawer: () -> Unit) -> Unit,
 ) {
     FlightIntelDrawer(current, onSelect = { destination ->
-        if (destination.shouldOpenFrom(current, confirmExit)) openDestination(destination)
+        if (destination.shouldOpenFrom(current, confirmExit)) navigate(destination)
     }, content = content)
 }

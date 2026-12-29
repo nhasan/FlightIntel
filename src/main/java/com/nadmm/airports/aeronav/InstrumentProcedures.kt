@@ -84,12 +84,13 @@ import java.time.Instant
 @Composable
 internal fun InstrumentProcedures(
     model: DtppViewModel, localTime: Boolean, back: () -> Unit, airportSearch: () -> Unit,
-    downloads: () -> Unit,
+    downloads: (String?) -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifecycle == Lifecycle.State.RESUMED
     val catalog = state.catalog
+    val openDownloads = { downloads(state.page.airport?.airport?.code) }
     val feedback = rememberFeedback()
     val now = liveTimeMillis()
     val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
@@ -185,7 +186,7 @@ internal fun InstrumentProcedures(
                     is ProcedurePage.Unavailable -> ProcedureMessage(page.reason) {
                         Row {
                             TextButton(onClick = model::resume) { Text("Retry") }
-                            TextButton(onClick = downloads) { Text("Downloads") }
+                            TextButton(onClick = openDownloads) { Text("Downloads") }
                         }
                     }
                     is ProcedurePage.Ready -> Column {
@@ -195,7 +196,7 @@ internal fun InstrumentProcedures(
                             page.catalog, state, groups, if (finding) results else list, dates, wide,
                             offline = model.network == DownloadNetwork.OFFLINE, finding = finding, find = find,
                             folded = folded, toggle = { folded = if (it in folded) folded - it else folded + it },
-                            downloads = downloads, downloadAll = { model.downloadAll() }, retry = model::resume,
+                            downloads = openDownloads, downloadAll = { model.downloadAll() }, retry = model::resume,
                             terms = terms, highlighted = highlighted, open = model::open,
                         )
                     }

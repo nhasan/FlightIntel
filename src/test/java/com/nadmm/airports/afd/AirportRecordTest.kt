@@ -34,6 +34,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AirportRecordTest {
+    @Test fun repairedAirportDatabaseInvalidatesTheSameRequestButKeepsThePageReadable() = runBlocking {
+        val record = AirportRecord<Unit, String>(this)
+        record.load(Unit, 8) { "Old" }
+        assertEquals("Old", record.state.first { !it.loading }.data)
+        record.load(Unit, 8) { error("Unchanged catalog") }
+        record.load(Unit, 9) { "New" }
+        assertEquals("Old", record.state.value.data)
+        assertEquals(8L, record.state.value.revision)
+        assertEquals("New", record.state.first { !it.loading }.data)
+        assertEquals(9L, record.state.value.revision)
+    }
+
     @Test fun duplicateLoadsShareOneReadAndChangingPreferencesKeepsThePageVisible() = runBlocking {
         val record = AirportRecord<AirportDetailsOptions, String>(this)
         val original = AirportDetailsOptions("KPAO", 30)

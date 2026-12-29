@@ -73,7 +73,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.KeepScreenOn
@@ -83,15 +86,19 @@ import java.time.Instant
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DownloadScreen(
-    model: DownloadViewModel, setup: Boolean, localTime: Boolean, back: () -> Unit, onContinue: () -> Unit,
+    model: DownloadViewModel, setup: Boolean, localTime: Boolean, back: () -> Unit, onContinue: () -> Unit = {},
+    target: DatabaseType? = null, airport: String? = null, recovery: (() -> Unit)? = null,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycle == Lifecycle.State.RESUMED
     val now = liveTimeMillis()
     val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
     val inventory = remember(state.installed, state.manifest, now) { state.inventory(dates.now) }
-    val view = DownloadDisplay(state, inventory, model.network == DownloadNetwork.OFFLINE, setup)
+    val view = DownloadDisplay(state, inventory, model.network == DownloadNetwork.OFFLINE, setup, target)
     var wasOffline by remember { mutableStateOf(view.offline) }
-    LaunchedEffect(view.offline) {
+    LaunchedEffect(view.offline, resumed) {
+        if (!resumed) return@LaunchedEffect
         if (wasOffline && !view.offline) model.reconnected()
         if (view.offline) model.dismissMetered()
         wasOffline = view.offline
@@ -99,23 +106,39 @@ internal fun DownloadScreen(
     val behavior = TopAppBarDefaults.pinnedScrollBehavior()
     var delete by rememberSaveable { mutableStateOf(false) }
     var leave by rememberSaveable { mutableStateOf(false) }
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    var previousTransfer by rememberSaveable { mutableStateOf(view.transferring) }
     LaunchedEffect(view.transferring) {
         if (!view.transferring) leave = false
+        if (view.transferring && !previousTransfer) scroll.scrollTo(0)
+        previousTransfer = view.transferring
     }
     var expansions by rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
     val toggle: (String, Boolean) -> Unit = { id, open -> expansions = expansions + (id to open) }
+    val exit = view.exit(inAirports = recovery != null)
     val navigate: () -> Unit = {
-        if (view.transferring) leave = true else back()
+        if (resumed) when (exit) {
+            DownloadExit.BACK -> back()
+            DownloadExit.RECOVERY -> recovery?.invoke()
+            DownloadExit.CONFIRM_STOP -> leave = true
+            DownloadExit.WAIT -> leaving = true
+        }
+    }
+    // Reopen partial installs before the caller inspects its catalog. Never reveal stale rows after deletion.
+    val empty = exit == DownloadExit.RECOVERY && state.canRead && !state.busy && inventory.needsSetup &&
+        state.problem == null
+    LaunchedEffect(resumed, exit, leaving, empty) {
+        if (empty || leaving && (exit == DownloadExit.BACK || exit == DownloadExit.RECOVERY)) navigate()
     }
 
-    KeepScreenOn(view.transferring)
-    BackHandler(enabled = view.transferring, onBack = navigate)
+    KeepScreenOn(view.transferring && resumed)
+    BackHandler(enabled = resumed && (exit != DownloadExit.BACK || leaving), onBack = navigate)
     Scaffold(
         topBar = { DownloadsBar(view, behavior, navigate, model::refresh) { delete = true } },
         contentWindowInsets = WindowInsets.safeDrawing,
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
     ) { padding ->
-        val scroll = rememberScrollState()
         var pullFromTop by remember { mutableStateOf(true) }
         PullToRefreshBox(
             isRefreshing = view.checking && state.installed != null,
@@ -138,16 +161,21 @@ internal fun DownloadScreen(
                     Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    DownloadNotice(view, model::refresh) { delete = true }
+                    DownloadNotice(view, model::refresh, { model.download(view.retry) }) { delete = true }
                     if (state.canRead) {
-                        DownloadSummary(view, dates, wide, { model.download() }, model::stop, onContinue)
-                        if (wide && view.available.isNotEmpty() && view.installed.isNotEmpty()) {
+                        if (view.focus != null && (view.checking || !state.busy)) {
+                            RequestedDatabase(view.focus, airport, view, dates, model::download)
+                        }
+                        if (view.showSummary) {
+                            DownloadSummary(view, dates, wide, { model.download(view.files) }, model::stop, onContinue)
+                        }
+                        if (wide && !view.focusedOnly && view.available.isNotEmpty() && view.installed.isNotEmpty()) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Column(Modifier.weight(1f)) { AvailableFiles(view, dates) }
+                                Column(Modifier.weight(1f)) { AvailableFiles(view, dates, model::download) }
                                 Column(Modifier.weight(1f)) { InstalledFiles(view, dates, expansions, toggle) }
                             }
                         } else {
-                            AvailableFiles(view, dates)
+                            AvailableFiles(view, dates, model::download)
                             InstalledFiles(view, dates, expansions, toggle)
                         }
                     }
@@ -156,12 +184,13 @@ internal fun DownloadScreen(
         }
     }
 
-    if (state.confirmMetered) {
-        val size = formatBytes(view.files.sumOf { it.size })
+    if (state.confirmMetered.isNotEmpty()) {
+        val size = formatBytes(state.confirmMetered.sumOf { it.size })
+        val subject = state.confirmMetered.singleOrNull()?.type?.title ?: databaseCount(state.confirmMetered.size)
         DownloadConfirmation(
-            "Use metered data?", "Downloading these databases will use about $size on this connection.",
-            "Download", model::dismissMetered,
-        ) { model.download(approved = true) }
+            "Use metered data?", "Downloading $subject will use about $size on this connection.",
+            "Download", model::dismissMetered, confirm = model::approveMetered,
+        )
     }
     if (delete) {
         DownloadConfirmation(
@@ -180,8 +209,8 @@ internal fun DownloadScreen(
             "Stop and leave", { leave = false },
         ) {
             leave = false
+            leaving = true
             model.stop()
-            back()
         }
     }
 }
@@ -226,7 +255,7 @@ private fun DownloadsBar(
 }
 
 @Composable
-private fun DownloadNotice(view: DownloadDisplay, retry: () -> Unit, delete: () -> Unit) {
+private fun DownloadNotice(view: DownloadDisplay, retry: () -> Unit, retryTransfer: () -> Unit, delete: () -> Unit) {
     val problem = view.state.problem
     val message = when {
         !view.state.canRead -> problem?.message ?: return
@@ -248,7 +277,9 @@ private fun DownloadNotice(view: DownloadDisplay, retry: () -> Unit, delete: () 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(message, Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
-            if (view.offline || !view.state.canRead || problem == DownloadProblem.CHECK ||
+            if (view.retrySeparately && !view.offline && view.state.canRead) {
+                TextButton(onClick = retryTransfer) { Text(if (problem == DownloadProblem.STOPPED) "Resume" else "Retry") }
+            } else if (view.offline || !view.state.canRead || problem == DownloadProblem.CHECK ||
                 problem == DownloadProblem.DELETE || problem == DownloadProblem.CLEANUP ||
                 problem == DownloadProblem.SPACE && view.state.failedFile == null
             ) {

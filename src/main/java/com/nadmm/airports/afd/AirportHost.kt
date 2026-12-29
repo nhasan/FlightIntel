@@ -45,10 +45,15 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.data.DownloadScreen
 import com.nadmm.airports.notams.rememberNotamSession
+import com.nadmm.airports.settings.HomeAirportPicker
+import com.nadmm.airports.settings.SettingsScreen
+import com.nadmm.airports.settings.SettingsViewModel
 import com.nadmm.airports.tfr.rememberTfrModel
 import com.nadmm.airports.ui.navigation.DrawerContent
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.openDestination
 import com.nadmm.airports.wx.StationPicker
 import com.nadmm.airports.wx.WeatherSession
 import com.nadmm.airports.wx.chart.rememberWeatherCharts
@@ -61,6 +66,13 @@ internal fun ActivityBase.AirportHost() {
     }
     val stores = rememberViewModelStoreProvider()
     val entries = stack.airportEntries()
+    // The picker edits its own Settings entry, including when it is restored before Settings.
+    val settings = entries.lastOrNull { it.route == AirportRoute.Settings }?.let { entry ->
+        key(entry.key) {
+            val owner = rememberViewModelStoreOwner(entry.key, stores, savedStateRegistryOwner = null)
+            viewModel(owner) { SettingsViewModel(application, entry.visit?.site) }
+        }
+    }
     // Keep one saved visit above both destinations, including when Android restores a map first.
     val notices = entries.notamEntry()?.let { entry ->
         key(entry.list.key) { rememberNotamSession(entry, stores) }
@@ -104,9 +116,25 @@ internal fun ActivityBase.AirportHost() {
                 fun search() = open(AirportRoute.Search)
                 Surface(Modifier.fillMaxSize()) {
                     when (page) {
-                        AirportRoute.Home -> DrawerContent(DrawerDestination.AIRPORTS) { drawer ->
+                        AirportRoute.Home -> DrawerContent(DrawerDestination.AIRPORTS, navigate = { destination ->
+                            if (active()) destination.airportRoute()?.let(::open) ?: openDestination(destination)
+                        }) { drawer ->
                             AirportsScreen(AirportListOrigin.Device, drawer, ::search, ::choose)
                         }
+                        AirportRoute.Settings -> SettingsScreen(checkNotNull(settings), ::back) {
+                            open(AirportRoute.ChooseHomeAirport)
+                        }
+                        AirportRoute.ChooseHomeAirport -> HomeAirportPicker(::back) { code ->
+                            if (active()) {
+                                checkNotNull(settings).setHome(code)
+                                stack.popPage()
+                            }
+                        }
+                        is AirportRoute.Downloads -> DownloadScreen(
+                            model = viewModel(), setup = false, localTime = prefShowLocalTime,
+                            back = { if (active()) stack.popPage() }, target = page.target, airport = page.airport,
+                            recovery = { if (active()) showDatabaseUnavailable() },
+                        )
                         is AirportRoute.Nearby -> {
                             if (page.origin == null) MissingAirportOrigin(::back, ::search)
                             else AirportsScreen(page.origin, ::back, ::search, ::choose)

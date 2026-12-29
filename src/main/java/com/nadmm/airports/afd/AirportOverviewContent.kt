@@ -114,7 +114,7 @@ internal fun AirportWeatherSection(
     data: AirportDetailsData, now: Long, weather: AirportObservations, refreshing: Boolean, actions: AirportOverviewActions,
 ) {
     SectionHeading(stringResource(R.string.weather_stations)) {
-        if (data.weather.stations != null) Action("Nearby weather", actions.nearbyWeather, compact = true)
+        if (data.weather.stations != null) SectionAction("Nearby weather", actions.nearbyWeather)
     }
     AirportWeatherCards(data.weather, data.overview.stationId, weather, now, refreshing, actions)
 }
@@ -254,6 +254,11 @@ private fun Action(label: String, onClick: () -> Unit, compact: Boolean = false,
 }
 
 @Composable
+internal fun SectionAction(label: String, onClick: () -> Unit) {
+    Action(label, onClick, compact = true)
+}
+
+@Composable
 internal fun SectionHeading(title: String, action: @Composable () -> Unit = {}) {
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = 48.dp),
@@ -277,9 +282,9 @@ internal fun AirportCommunications(
     val frequencies = overview.frequencies
     SectionHeading(stringResource(R.string.communications)) {
         if (frequencies.isEmpty()) {
-            Action("Contacts", { actions.open(AirportDetailPage.CONTACTS) }, compact = true)
+            SectionAction("Contacts") { actions.open(AirportDetailPage.CONTACTS) }
         } else {
-            Action("All frequencies", { actions.open(AirportDetailPage.FREQUENCIES) }, compact = true)
+            SectionAction("All frequencies") { actions.open(AirportDetailPage.FREQUENCIES) }
         }
     }
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {

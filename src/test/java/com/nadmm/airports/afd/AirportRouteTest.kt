@@ -22,9 +22,11 @@ package com.nadmm.airports.afd
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import com.nadmm.airports.afd.chart.ChartLayer
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.dof.ObstacleOrder
 import com.nadmm.airports.tfr.nearbyTfrSwitch
 import com.nadmm.airports.ui.FlightPreview
+import com.nadmm.airports.ui.navigation.DrawerDestination
 import com.nadmm.airports.wx.WeatherOrder
 import com.nadmm.airports.wx.WeatherRoute
 import com.nadmm.airports.wx.WeatherTab
@@ -58,6 +60,66 @@ class AirportRouteTest {
         return Json.decodeFromString(serializer, Json.encodeToString(serializer, stack)).also {
             assertEquals(stack.toList(), it.toList())
         }
+    }
+
+    @Test fun onlySettingsAndDownloadsStayInsideTheAirportsDrawerHost() {
+        val destinations = DrawerDestination.entries.mapNotNull { it.airportRoute() }
+        assertEquals(listOf(AirportRoute.Settings, AirportRoute.Downloads()), destinations)
+        for (page in destinations) {
+            val stack = mutableListOf<AirportRoute>(home)
+            assertTrue(stack.openFrom(home, page))
+            assertFalse(stack.openFrom(home, page))
+            assertFalse(stack.openFrom(page, page))
+            assertEquals(null, stack.airportEntries().last().visit)
+            stack.popPage()
+            assertEquals(home, stack.single())
+        }
+    }
+
+    @Test fun homePickerBelongsToSettingsAndPickingNeverReplacesTheAirportVisit() {
+        val settings = AirportRoute.Settings
+        val choose = AirportRoute.ChooseHomeAirport
+        val stack = restore(area, other, settings, choose)
+        val entries = stack.airportEntries()
+        assertEquals(entries[2].visit, entries.last().visit)
+        assertNotEquals(entries.last().key, entries[3].key)
+        assertFalse(stack.openFrom(choose, settings))
+        assertFalse(stack.openFrom(settings, choose))
+        stack.chooseAirport(choose, airport.site)
+        assertEquals(entries, stack.airportEntries())
+        stack.popPage()
+        assertEquals(settings, stack.last())
+        stack.popPage()
+        assertEquals(other, stack.last())
+        assertFalse(stack.openFrom(other, choose))
+        assertFalse(mutableListOf<AirportRoute>(home).openFrom(home, choose))
+    }
+
+    @Test fun databaseLinksRestoreTheCatalogTargetAndExactCaller() {
+        val proceduresIndex = AirportRoute.Downloads(DatabaseType.PROCEDURES, "KSYR")
+        val supplement = AirportRoute.Downloads(DatabaseType.SUPPLEMENT, "KSYR")
+        val obstacles = AirportRoute.Obstacles(list = true, order = ObstacleOrder.TALLEST, zoom = 13.0)
+        val obstacleData = AirportRoute.Downloads(DatabaseType.OBSTACLES, "KSYR")
+        for (page in listOf(proceduresIndex, supplement)) {
+            val direct = restore(page)
+            direct.popPage()
+            assertEquals(airport, direct.single())
+        }
+        for ([caller, link] in listOf(procedures to proceduresIndex, obstacles to obstacleData)) {
+            val stack = restore(area, other, caller, link)
+            assertEquals(link, stack.last())
+            assertFalse(stack.openFrom(caller, link))
+            assertFalse(stack.openFrom(link, picker))
+            stack.popPage()
+            assertEquals(caller, stack.last())
+            assertFalse(stack.openFrom(caller, supplement))
+            assertFalse(stack.openFrom(caller, AirportRoute.Settings))
+            stack.popPage()
+            assertEquals(other, stack.last())
+            assertFalse(stack.openFrom(other, AirportRoute.Downloads()))
+            assertFalse(stack.openFrom(other, obstacleData))
+        }
+        assertFalse(mutableListOf<AirportRoute>(home).openFrom(home, proceduresIndex))
     }
 
     @Test fun directAndNearbyWeatherShareTheAirportVisitAndRestoreTheOriginalCaller() {
