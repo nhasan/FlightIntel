@@ -20,6 +20,7 @@ package com.nadmm.airports
 
 import android.app.Application
 import android.content.pm.PackageManager
+import com.nadmm.airports.about.AppVersion
 import com.nadmm.airports.checklists.ChecklistRepository
 
 class Application : Application() {
@@ -28,15 +29,17 @@ class Application : Application() {
     override fun onCreate() {
         super.onCreate()
         // Android can restore a screen in a new process without running the launcher.
-        version = try {
-            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        installedVersion = try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            AppVersion(info.versionName, info.longVersionCode)
         } catch (_: PackageManager.NameNotFoundException) {
-            "xx.yy"
+            AppVersion(null, 0)
         }
     }
 
     companion object {
-        var version = "xx.yy"
+        internal var installedVersion = AppVersion(null, 0)
             private set
+        val version get() = installedVersion.name ?: "xx.yy"
     }
 }

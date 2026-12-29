@@ -33,7 +33,7 @@ import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.data.searchTerm
-import com.nadmm.airports.permissions.NearbyQuery
+import com.nadmm.airports.permissions.FacilityQueries
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
 import com.nadmm.airports.ui.map.facilityMapSaver
@@ -44,7 +44,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -177,36 +176,27 @@ internal class AirportsViewModel(application: Application, saved: SavedStateHand
 
     val nearby by lazy { AirportPage(viewModelScope, AirportSource.NEARBY, saved) }
     val search by lazy { AirportPage(viewModelScope, AirportSource.SEARCH, saved) }
-    private val deviceQuery = NearbyQuery(distanceMeters = Location::distanceTo)
-    private val deviceRevision = MutableStateFlow(db.airportRevision)
-    private val favoriteLocation = MutableStateFlow<Location?>(null)
+    private val device = FacilityQueries(db.airportRevision, Location::distanceTo)
     val favorites by lazy {
         val page = AirportPage(viewModelScope, AirportSource.FAVORITES, saved)
         viewModelScope.launch {
-            combine(favoriteIds.filterNotNull(), favoriteLocation, deviceRevision) { sites, location, _ -> sites to location }
-                .collect { [sites, location] -> page.load { favoriteRows(sites, location) } }
+            device.favorites(favoriteIds).collect { [sites, location] ->
+                page.load { favoriteRows(sites, location) }
+            }
         }
         page
     }
 
-    /** Refresh Favorites even without location. Wait for a fresh or revalidated fix for Nearby. */
-    fun resumeDevice() {
-        val revision = db.airportRevision
-        if (deviceRevision.value == revision) return
-        deviceQuery.clear()
-        deviceRevision.value = revision
-    }
+    fun resumeDevice() = device.resume(db.airportRevision)
 
     fun locate(position: Location, radius: Int) {
-        if (!deviceQuery.update(position, radius)) return
         val location = Location(position)
-        favoriteLocation.value = location
+        if (!device.update(location, radius)) return
         loadNearby(location, radius, excludeSite = null)
     }
 
     fun locationUnavailable() {
-        deviceQuery.clear()
-        favoriteLocation.value = null
+        device.clear()
         nearby.reset()
     }
 

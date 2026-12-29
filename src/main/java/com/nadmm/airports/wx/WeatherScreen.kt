@@ -60,10 +60,13 @@ internal fun ActivityBase.WeatherScreen(
         WeatherViewModel(application, session, createSavedStateHandle(), airport?.initial?.order ?: WeatherOrder.DISTANCE)
     }
     val host = when (origin) {
-        WeatherOrigin.Device -> rememberLocationHost(
-            onPosition = { model.locate(it, prefNearbyRadius) },
-            onUnavailable = model::locationUnavailable,
-        )
+        WeatherOrigin.Device -> {
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resumeDevice() }
+            rememberLocationHost(
+                onPosition = { model.locate(it, prefNearbyRadius) },
+                onUnavailable = model::locationUnavailable,
+            )
+        }
         is WeatherOrigin.Fixed -> {
             key(origin) {
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.loadFixed(origin, airport?.stations) }

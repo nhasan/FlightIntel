@@ -57,12 +57,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.Application
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AboutScreen(version: AppVersion, back: () -> Unit) {
+internal fun AboutScreen(back: () -> Unit) {
+    val version = Application.installedVersion
     val links = rememberAboutLinks()
     val scroll = rememberLazyListState()
     val helpScroll = rememberScrollState()

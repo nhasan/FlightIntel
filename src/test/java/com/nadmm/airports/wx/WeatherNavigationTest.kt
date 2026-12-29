@@ -21,14 +21,20 @@ package com.nadmm.airports.wx
 
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.wx.WeatherRoute.About
+import com.nadmm.airports.wx.WeatherRoute.ChooseHomeAirport
+import com.nadmm.airports.wx.WeatherRoute.Downloads
 import com.nadmm.airports.wx.WeatherRoute.Home
 import com.nadmm.airports.wx.WeatherRoute.Nearby
 import com.nadmm.airports.wx.WeatherRoute.Search
+import com.nadmm.airports.wx.WeatherRoute.Settings
 import com.nadmm.airports.wx.WeatherRoute.Station
 import com.nadmm.airports.wx.WeatherRoute.SwitchStation
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,6 +46,44 @@ class WeatherNavigationTest {
     private fun restore(stack: NavBackStack<WeatherRoute>): NavBackStack<WeatherRoute> {
         val serializer = NavBackStackSerializer<WeatherRoute>()
         return Json.decodeFromString(serializer, Json.encodeToString(serializer, stack))
+    }
+
+    @Test fun drawerVisitsAreTemporaryUnscopedAndOnlyAvailableOnHome() {
+        val destinations = DrawerDestination.entries.mapNotNull(weatherDrawer::route)
+        assertEquals(listOf(Settings, Downloads, About), destinations)
+        assertNull(Downloads.target)
+        assertNull(Downloads.airport)
+        for (page in destinations) {
+            val stack = NavBackStack<WeatherRoute>(Home)
+            assertTrue(stack.openFrom(Home, page))
+            assertFalse(stack.openFrom(Home, page))
+            assertFalse(stack.openFrom(page, page))
+            stack.chooseStation(Home, station.id)
+            val restored = restore(stack)
+            assertEquals(listOf(Home, page), restored.toList())
+            restored.popPage()
+            assertEquals(Home, restored.single())
+            for (caller in listOf(Search, Nearby(origin), station, SwitchStation(station.id, WeatherTab.METAR))) {
+                assertFalse(NavBackStack<WeatherRoute>(Home, caller).openFrom(caller, page))
+            }
+        }
+    }
+
+    @Test fun restoredHomeAirportPickerReturnsThroughSettingsWithoutOpeningAStation() {
+        val stack = NavBackStack<WeatherRoute>(Home)
+        assertFalse(stack.openFrom(Home, ChooseHomeAirport))
+        assertTrue(stack.openFrom(Home, Settings))
+        assertTrue(stack.openFrom(Settings, ChooseHomeAirport))
+        assertFalse(stack.openFrom(Settings, ChooseHomeAirport))
+        val restored = restore(stack)
+        restored.chooseStation(ChooseHomeAirport, station.id)
+        assertFalse(restored.openFrom(ChooseHomeAirport, Search))
+        assertEquals(listOf(Home, Settings, ChooseHomeAirport), restored.toList())
+        restored.popPage()
+        assertEquals(Settings, restored.last())
+        restored.popPage()
+        assertFalse(restored.openFrom(Settings, ChooseHomeAirport))
+        assertEquals(Home, restored.single())
     }
 
     @Test fun ordinarySearchAndMapKeepTheirOriginAndReturnToTheSameResults() {

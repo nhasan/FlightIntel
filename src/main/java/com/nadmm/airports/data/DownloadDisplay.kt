@@ -94,11 +94,11 @@ internal class DownloadDisplay(
     val showSummary = !focusedOnly && !(upToDate && focus != null && summaryDates == null)
 
     /** A regular Back never has to wait for the online manifest. Local writes must finish first. */
-    fun exit(inAirports: Boolean) = when {
+    fun exit(requiresData: Boolean) = when {
         state.work == DownloadWork.DELETING || state.stopping -> DownloadExit.WAIT
         transferring -> DownloadExit.CONFIRM_STOP
-        inAirports && checking && state.installed == null -> DownloadExit.WAIT
-        inAirports && (!state.canRead || !inventory.ready) -> DownloadExit.RECOVERY
+        requiresData && checking && state.installed == null -> DownloadExit.WAIT
+        requiresData && (!state.canRead || !inventory.ready) -> DownloadExit.RECOVERY
         else -> DownloadExit.BACK
     }
 

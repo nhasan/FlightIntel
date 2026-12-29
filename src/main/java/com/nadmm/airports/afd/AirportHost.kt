@@ -19,15 +19,10 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSerializable
@@ -38,22 +33,18 @@ import androidx.lifecycle.viewmodel.ViewModelStoreProvider
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
-import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.data.DownloadScreen
 import com.nadmm.airports.notams.rememberNotamSession
-import com.nadmm.airports.settings.HomeAirportPicker
-import com.nadmm.airports.settings.SettingsScreen
-import com.nadmm.airports.settings.SettingsViewModel
 import com.nadmm.airports.tfr.rememberTfrModel
-import com.nadmm.airports.ui.navigation.DrawerContent
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.AppDestinationContent
+import com.nadmm.airports.ui.navigation.AppDrawerContent
+import com.nadmm.airports.ui.navigation.AppNavDisplay
 import com.nadmm.airports.ui.navigation.DrawerDestination
-import com.nadmm.airports.ui.navigation.openDestination
+import com.nadmm.airports.ui.navigation.appEntry
+import com.nadmm.airports.ui.navigation.rememberSettingsModel
 import com.nadmm.airports.wx.StationPicker
 import com.nadmm.airports.wx.WeatherSession
 import com.nadmm.airports.wx.chart.rememberWeatherCharts
@@ -66,13 +57,8 @@ internal fun ActivityBase.AirportHost() {
     }
     val stores = rememberViewModelStoreProvider()
     val entries = stack.airportEntries()
-    // The picker edits its own Settings entry, including when it is restored before Settings.
-    val settings = entries.lastOrNull { it.route == AirportRoute.Settings }?.let { entry ->
-        key(entry.key) {
-            val owner = rememberViewModelStoreOwner(entry.key, stores, savedStateRegistryOwner = null)
-            viewModel(owner) { SettingsViewModel(application, entry.visit?.site) }
-        }
-    }
+    val settingsEntry = entries.lastOrNull { it.route == AirportRoute.Settings }
+    val settings = rememberSettingsModel(stores, settingsEntry?.key, settingsEntry?.visit?.site)
     // Keep one saved visit above both destinations, including when Android restores a map first.
     val notices = entries.notamEntry()?.let { entry ->
         key(entry.list.key) { rememberNotamSession(entry, stores) }
@@ -88,75 +74,49 @@ internal fun ActivityBase.AirportHost() {
     val weatherCharts = entries.lastOrNull { it.route is AirportRoute.WeatherStation }?.let { entry ->
         key(entry.visit, entry.position) { rememberWeatherCharts() }
     }
-    NavDisplay(
-        backStack = entries,
-        modifier = Modifier.fillMaxSize(),
-        onBack = stack::popPage,
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(stores),
-        ),
-        transitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        popTransitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        entryProvider = { entry ->
-            NavEntry(entry, contentKey = entry.key) {
-                val page = entry.route
-                val lifecycle = LocalLifecycleOwner.current.lifecycle
-                fun active() = lifecycle.currentState == Lifecycle.State.RESUMED &&
-                    stack.lastIndex == entry.position && stack.last() == page
-                fun back() {
-                    if (active()) onBackPressedDispatcher.onBackPressed()
+    AppNavDisplay(entries, stores, stack::popPage) { entry ->
+        appEntry(entry, entry.key) {
+            val page = entry.route
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            fun active() = lifecycle.currentState == Lifecycle.State.RESUMED &&
+                stack.lastIndex == entry.position && stack.last() == page
+            fun back() {
+                if (active()) onBackPressedDispatcher.onBackPressed()
+            }
+            fun open(next: AirportRoute) {
+                if (active()) stack.openFrom(page, next)
+            }
+            fun choose(site: String) {
+                if (active()) stack.chooseAirport(page, site)
+            }
+            fun search() = open(AirportRoute.Search)
+            when (page) {
+                AirportRoute.Home -> AppDrawerContent(DrawerDestination.AIRPORTS, airportDrawer, ::active, ::open) { drawer ->
+                    AirportsScreen(AirportListOrigin.Device, drawer, ::search, ::choose)
                 }
-                fun open(next: AirportRoute) {
-                    if (active()) stack.openFrom(page, next)
+                is AppDestination -> AppDestinationContent(page, settings, ::active, stack::popPage) {
+                    open(AirportRoute.ChooseHomeAirport)
                 }
-                fun choose(site: String) {
-                    if (active()) stack.chooseAirport(page, site)
+                is AirportRoute.Nearby -> {
+                    if (page.origin == null) MissingAirportOrigin(::back, ::search)
+                    else AirportsScreen(page.origin, ::back, ::search, ::choose)
                 }
-                fun search() = open(AirportRoute.Search)
-                Surface(Modifier.fillMaxSize()) {
-                    when (page) {
-                        AirportRoute.Home -> DrawerContent(DrawerDestination.AIRPORTS, navigate = { destination ->
-                            if (active()) destination.airportRoute()?.let(::open) ?: openDestination(destination)
-                        }) { drawer ->
-                            AirportsScreen(AirportListOrigin.Device, drawer, ::search, ::choose)
-                        }
-                        AirportRoute.Settings -> SettingsScreen(checkNotNull(settings), ::back) {
-                            open(AirportRoute.ChooseHomeAirport)
-                        }
-                        AirportRoute.ChooseHomeAirport -> HomeAirportPicker(::back) { code ->
-                            if (active()) {
-                                checkNotNull(settings).setHome(code)
-                                stack.popPage()
-                            }
-                        }
-                        is AirportRoute.Downloads -> DownloadScreen(
-                            model = viewModel(), setup = false, localTime = prefShowLocalTime,
-                            back = { if (active()) stack.popPage() }, target = page.target, airport = page.airport,
-                            recovery = { if (active()) showDatabaseUnavailable() },
-                        )
-                        is AirportRoute.Nearby -> {
-                            if (page.origin == null) MissingAirportOrigin(::back, ::search)
-                            else AirportsScreen(page.origin, ::back, ::search, ::choose)
-                        }
-                        AirportRoute.Search -> AirportSearchScreen(viewModel(), ::back, ::choose)
-                        is AirportRoute.SwitchAirport -> {
-                            val airport = visitModel(entry, stores)
-                            AirportSearchScreen(viewModel(), ::back, ::choose) { CurrentAirport(airport, page) }
-                        }
-                        is AirportRoute.SwitchStation -> {
-                            StationPicker(visitModel(entry, stores).weatherSession, page.picker, ::back) { id ->
-                                if (active()) stack.chooseWeatherStation(page, id)
-                            }
-                        }
-                        is AirportRoute.Page -> AirportPage(
-                            visitModel(entry, stores), page, notices, tfrs, weatherCharts, ::back, ::open,
-                        )
+                AirportRoute.Search -> AirportSearchScreen(viewModel(), ::back, ::choose)
+                is AirportRoute.SwitchAirport -> {
+                    val airport = visitModel(entry, stores)
+                    AirportSearchScreen(viewModel(), ::back, ::choose) { CurrentAirport(airport, page) }
+                }
+                is AirportRoute.SwitchStation -> {
+                    StationPicker(visitModel(entry, stores).weatherSession, page.picker, ::back) { id ->
+                        if (active()) stack.chooseWeatherStation(page, id)
                     }
                 }
+                is AirportRoute.Page -> AirportPage(
+                    visitModel(entry, stores), page, notices, tfrs, weatherCharts, ::back, ::open,
+                )
             }
-        },
-    )
+        }
+    }
 }
 
 /** Share the Details store even if a child was restored first. NavDisplay clears it on pop.

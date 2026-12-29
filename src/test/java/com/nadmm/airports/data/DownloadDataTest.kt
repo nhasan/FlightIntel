@@ -38,11 +38,11 @@ class DownloadDataTest {
     private val manifest = DownloadManifest(files + future, start)
 
     @Test fun leavingDownloadsWaitsForLocalWritesButNotTheManifest() {
-        fun DownloadState.exit(airports: Boolean = true) =
-            DownloadDisplay(this, inventory(start), offline = false, setup = false).exit(airports)
+        fun DownloadState.exit(requiresData: Boolean = true) =
+            DownloadDisplay(this, inventory(start), offline = false, setup = false).exit(requiresData)
         val checking = DownloadState(work = DownloadWork.CHECKING)
         assertEquals(DownloadExit.WAIT, checking.exit())
-        assertEquals(DownloadExit.BACK, checking.exit(airports = false))
+        assertEquals(DownloadExit.BACK, checking.exit(requiresData = false))
         assertEquals(DownloadExit.BACK, checking.copy(installed = files).exit())
         val active = DownloadState(work = DownloadWork.TRANSFERRING, installed = files.take(3))
         assertEquals(DownloadExit.CONFIRM_STOP, active.exit())
@@ -51,7 +51,7 @@ class DownloadDataTest {
         assertEquals(DownloadExit.RECOVERY, DownloadState(installed = emptyList()).exit())
         assertEquals(DownloadExit.RECOVERY, DownloadState(installed = files.drop(1)).exit())
         assertEquals(DownloadExit.BACK, DownloadState(installed = files.take(4)).exit())
-        assertEquals(DownloadExit.BACK, DownloadState(installed = emptyList()).exit(airports = false))
+        assertEquals(DownloadExit.BACK, DownloadState(installed = emptyList()).exit(requiresData = false))
     }
 
     @Test fun requestedEditionPrioritizesTodayAndNeverOffersAPreloadAsARepair() {

@@ -31,13 +31,12 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
-import com.nadmm.airports.settings.HomeAirportPicker
-import com.nadmm.airports.settings.SettingsScreen
 import com.nadmm.airports.settings.SettingsViewModel
 import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.SettingsNavigation
 import kotlinx.serialization.Serializable
 
-/** Temporary Settings visit from outside Airports. Both hosts use the same pages and editing logic. */
+/** Standalone visit for callers that don't host the app destinations yet. */
 class PreferencesActivity : ActivityBase() {
     @Serializable private enum class Page : NavKey { SETTINGS, PICKER }
 
@@ -59,17 +58,11 @@ class PreferencesActivity : ActivityBase() {
                         NavEntry(page) {
                             val lifecycle = LocalLifecycleOwner.current.lifecycle
                             fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
-                            when (page) {
-                                Page.SETTINGS -> SettingsScreen(model, { if (active()) finish() }) {
-                                    if (active()) stack.add(Page.PICKER)
-                                }
-                                Page.PICKER -> HomeAirportPicker({ if (active()) stack.removeAt(stack.lastIndex) }) { code ->
-                                    if (active()) {
-                                        model.setHome(code)
-                                        stack.removeAt(stack.lastIndex)
-                                    }
-                                }
-                            }
+                            SettingsNavigation(
+                                model, page == Page.PICKER, ::active,
+                                back = { if (page == Page.SETTINGS) finish() else stack.removeAt(stack.lastIndex) },
+                                chooseHome = { stack.add(Page.PICKER) },
+                            )
                         }
                     },
                 )

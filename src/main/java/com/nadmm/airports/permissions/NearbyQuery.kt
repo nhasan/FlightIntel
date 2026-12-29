@@ -19,6 +19,11 @@
 
 package com.nadmm.airports.permissions
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+
 internal const val FACILITY_REFRESH_METERS = 500f
 
 /** Measure cumulative movement from the last query. A radius change also moves the anchor. */
@@ -42,5 +47,34 @@ internal class NearbyQuery<T : Any>(
     fun clear() {
         origin = null
         radiusNm = null
+    }
+}
+
+/** Airports and Weather share a movement threshold and use the same active NAS database. */
+internal class FacilityQueries<T : Any>(revision: Long, distanceMeters: (T, T) -> Float) {
+    private val nearby = NearbyQuery(distanceMeters = distanceMeters)
+    private val catalog = MutableStateFlow(revision)
+    private val location = MutableStateFlow<T?>(null)
+
+    fun favorites(ids: Flow<Set<String>?>) = combine(ids.filterNotNull(), location, catalog) { keys, origin, _ ->
+        keys to origin
+    }
+
+    /** Refresh Favorites even without location. Only query Nearby with a new or revalidated fix. */
+    fun resume(revision: Long) {
+        if (catalog.value == revision) return
+        nearby.clear()
+        catalog.value = revision
+    }
+
+    fun update(position: T, radius: Int): Boolean {
+        if (!nearby.update(position, radius)) return false
+        location.value = position
+        return true
+    }
+
+    fun clear() {
+        nearby.clear()
+        location.value = null
     }
 }

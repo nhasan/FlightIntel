@@ -178,8 +178,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - A main destination replaces the current activity. Settings, Downloads
   and About open temporarily and return to the same screen. Preserve
   the Clocks exit confirmation for Back and switches between main screens.
-  Open Settings and Downloads inside the Airports Navigation 3 host from
-  its drawer or child screens. Keep the standalone activities for other
+- Open Settings, its home airport picker, Downloads and About inside the
+  existing Airports or Weather Navigation 3 stack. Share their drawer
+  handling and screen content in `ui/navigation/`. Keep typed keys in
+  each host and scope the picker edit to its parent Settings entry.
+  Capture each entry's models through its exit animation. Only the current
+  resumed entry can navigate. Keep the standalone activities for other
   callers and initial setup.
 
 ## About and Disclaimer
@@ -194,7 +198,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the navigation bar. Only **I Agree** accepts and resumes normal startup.
   Back and **I Disagree** exit without acceptance. Preserve
   `FlightSettings.disclaimerAgreed` across upgrades.
-- Keep About read-only with respect to acceptance. Copy the installed
+- Share the installed version and build number across all About entries.
+  Keep About read-only with respect to acceptance. Copy the installed
   version and build number from the identity card. Offer the guide,
   issue tracker, developer email, Google Play and source code. Fall back
   to the Play website and offer to copy an address when no app opens it.
@@ -346,7 +351,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   **Set as home** for a different airport and **Choose another**.
   Keep an unresolved saved code until the user acts.
   Omit the shortcut from the drawer. Return to the original airport and
-  recheck the home airport, radius, time and location preferences.
+  recheck the home airport, radius, time and location preferences. Reread
+  preferences on entry resume. Apply startup choices on the next launch
+  without switching the current home screen or source.
 
 ## Time remaining
 
@@ -390,6 +397,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   active transfer. Reopen completed files before returning. Retry only
   outstanding editions from the selected transfer. After deletion, hand
   off to required setup before showing a page that needs the missing data.
+  Both Airports and Weather must wait for the local inventory before
+  returning. A pending manifest check alone must not block Back.
 - Stage downloads beside the final file, verify the transfer, SQLite
   integrity and expected tables, then register the edition. Never count
   preloaded data as active until its start. Reopen completed databases
@@ -408,7 +417,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   from home and Nearby Airports. Use the same host for Airport Charts,
   airport-relative Obstacles, Airport and Navaid NOTAMs and the notice map,
   Nearby TFRs and their TFR Details, Nearby Weather, Weather Station Details,
-  Settings, the home airport picker and Downloads. Recheck dependent data
+  Settings, the home airport picker, Downloads and About. Recheck dependent data
   on a completed return. Invalidate cached airport queries when the active
   database changes, including repairs with the same filename. Preserve
   controls and pending queries when the edition is unchanged.
@@ -1017,7 +1026,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 ## Weather lists and maps
 
 - Use the Navigation 3 host in `WxMainActivity` for Weather home, search,
-  station-relative results, station details and the station picker. Keep
+  station-relative results, station details, the station picker, Settings,
+  the home airport picker, Downloads and About. Keep
   the drawer and device location on home only. Use the same screens within
   `AfdMainActivity` for airport-relative weather. Rebuild the origin from
   the airport site number, using published coordinates and elevation in
@@ -1032,6 +1042,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `WeatherSession`. Join overlapping observation requests. A cache read
   must never block an explicit refresh. On return check the METAR cache
   and mobile data preference for the selected source.
+- Share `FacilityQueries` with Airports. When the active NAS database
+  changes, including a same-name repair, refresh Favorites even without
+  location. Requery Nearby on the next valid fix. Rebuild the station
+  index on demand and reuse observations by station ID. Keep the manual
+  camera and any valid selected plot. A pending or failed lookup must
+  not clear the selection. Preloads and unrelated updates leave the
+  current station queries alone.
 - Open Weather on **List**. Share a single-choice **Nearby** / **Favorites**
   segmented button across **List** and **Map**. Use the existing startup preference
   and start on Nearby if there are no favorites. Keep the scroll position,

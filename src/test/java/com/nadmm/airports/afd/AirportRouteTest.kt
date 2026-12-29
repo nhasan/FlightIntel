@@ -62,18 +62,22 @@ class AirportRouteTest {
         }
     }
 
-    @Test fun onlySettingsAndDownloadsStayInsideTheAirportsDrawerHost() {
-        val destinations = DrawerDestination.entries.mapNotNull { it.airportRoute() }
-        assertEquals(listOf(AirportRoute.Settings, AirportRoute.Downloads()), destinations)
+    @Test fun allThreeTemporaryPagesStayInsideTheAirportsDrawerHost() {
+        val destinations = DrawerDestination.entries.mapNotNull(airportDrawer::route)
+        assertEquals(listOf(AirportRoute.Settings, AirportRoute.Downloads(), AirportRoute.About), destinations)
         for (page in destinations) {
             val stack = mutableListOf<AirportRoute>(home)
             assertTrue(stack.openFrom(home, page))
             assertFalse(stack.openFrom(home, page))
             assertFalse(stack.openFrom(page, page))
+            val serializer = NavBackStackSerializer<AirportRoute>()
+            val visit = NavBackStack<AirportRoute>(home, page)
+            assertEquals(stack, Json.decodeFromString(serializer, Json.encodeToString(serializer, visit)).toList())
             assertEquals(null, stack.airportEntries().last().visit)
             stack.popPage()
             assertEquals(home, stack.single())
         }
+        assertFalse(mutableListOf<AirportRoute>(airport).openFrom(airport, AirportRoute.About))
     }
 
     @Test fun homePickerBelongsToSettingsAndPickingNeverReplacesTheAirportVisit() {

@@ -30,10 +30,11 @@ import androidx.lifecycle.viewmodel.compose.saveable
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.data.FavoriteKind
-import com.nadmm.airports.permissions.NearbyQuery
+import com.nadmm.airports.permissions.FacilityQueries
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
 import com.nadmm.airports.ui.map.facilityMapSaver
+import com.nadmm.airports.ui.map.mapPoint
 import com.nadmm.airports.wx.utils.NearbyWxCursor
 import com.nadmm.airports.wx.utils.favoriteWeatherStations
 import com.nadmm.airports.wx.utils.weatherStations
@@ -46,7 +47,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNot
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -71,6 +71,11 @@ internal data class StationQuery(
     val pending: Boolean = false,
 ) {
     val reportIds get() = stations?.mapTo(mutableSetOf(), WeatherStation::id).orEmpty()
+
+    /** A pending or failed lookup cannot decide whether a saved plot is still present. */
+    fun retainsPlot(id: String) = pending || stations == null || stations.any {
+        it.id == id && mapPoint(it.latitude, it.longitude) != null
+    }
 }
 
 /** A pending query may still display old rows. Movement can reorder the same set of stations. */
@@ -147,7 +152,11 @@ internal class WeatherPage(
             }
             query.value = if (result?.stations == null) {
                 StationQuery(message = "Weather station data is unavailable.", retry = true)
-            } else result
+            } else {
+                val selected = map.selectedId
+                if (selected != null && !result.retainsPlot(selected)) map.selectedId = null
+                result
+            }
         }
     }
 
@@ -184,14 +193,13 @@ internal class WeatherViewModel(
 ) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
-    private val favoriteLocation = MutableStateFlow<Location?>(null)
-    private val deviceQuery = NearbyQuery(distanceMeters = Location::distanceTo)
+    private val device = FacilityQueries(db.airportRevision, Location::distanceTo)
     private var fixedOrigin: WeatherOrigin.Fixed? = null
     val nearby = WeatherPage(viewModelScope, session, saved, nearby = true, initialOrder = initialOrder)
     val favorites by lazy {
         val page = WeatherPage(viewModelScope, session, saved, nearby = false)
         viewModelScope.launch {
-            combine(actions.favoriteIds.filterNotNull(), favoriteLocation, ::Pair).collect { [ids, origin] ->
+            device.favorites(actions.favoriteIds).collect { [ids, origin] ->
                 page.load {
                     if (ids.isEmpty()) emptyList()
                     else db.getDatabase(DatabaseManager.DB_FADDS)?.favoriteWeatherStations(ids, origin)
@@ -201,10 +209,11 @@ internal class WeatherViewModel(
         page
     }
 
+    fun resumeDevice() = device.resume(db.airportRevision)
+
     fun locate(location: Location, radius: Int) {
-        if (!deviceQuery.update(location, radius)) return
         val origin = Location(location)
-        favoriteLocation.value = origin
+        if (!device.update(origin, radius)) return
         loadNearby(origin, MapOrigin(origin.latitude, origin.longitude, radius), searchOriginId = null)
     }
 
@@ -236,8 +245,7 @@ internal class WeatherViewModel(
     }
 
     fun locationUnavailable() {
-        deviceQuery.clear()
-        favoriteLocation.value = null
+        device.clear()
         nearby.reset()
     }
 }

@@ -64,6 +64,7 @@ import com.nadmm.airports.tfr.TfrListViewModel
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.dial
+import com.nadmm.airports.ui.navigation.rememberLocalTimePreference
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.wx.AirportWeatherPage
@@ -76,8 +77,7 @@ internal fun ActivityBase.AirportPage(
 ) {
     val catalog = airport.catalog
     val search = { open(AirportRoute.SwitchAirport(catalog.site, page as? AirportRoute.Switchable)) }
-    var localTime by remember { mutableStateOf(prefShowLocalTime) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { localTime = prefShowLocalTime }
+    val localTime = rememberLocalTimePreference()
     val width = LocalWindowInfo.current.containerDpSize.width
     val fontScale = LocalDensity.current.fontScale
     when (page) {

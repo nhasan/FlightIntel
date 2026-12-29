@@ -20,6 +20,12 @@
 package com.nadmm.airports.permissions
 
 import kotlin.math.abs
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +34,43 @@ import org.junit.Test
 
 class NearbyQueryTest {
     private val query = NearbyQuery { current: Float, anchor: Float -> abs(current - anchor) }
+
+    @Test
+    fun aNewActiveCatalogAndRadiusTriggerOneNearbyLookupOnTheNextValidFix() {
+        val device = FacilityQueries(7) { current: Float, anchor: Float -> abs(current - anchor) }
+        assertTrue(device.update(0f, 30))
+        device.resume(7)
+        assertFalse(device.update(400f, 30))
+        device.resume(8)
+        assertTrue(device.update(400f, 30))
+        device.resume(9)
+        assertTrue(device.update(1_000f, 50))
+        device.resume(9)
+        assertFalse(device.update(1_000f, 50))
+        device.clear()
+        assertTrue(device.update(1_000f, 50))
+    }
+
+    @Test
+    fun favoritesRefreshWithoutALocationOnlyWhenTheCatalogOrIdsChange() = runBlocking {
+        val device = FacilityQueries(7) { current: Float, anchor: Float -> abs(current - anchor) }
+        val ids = MutableStateFlow(setOf("KTTN"))
+        val requests = Channel<Pair<Set<String>, Float?>>(Channel.UNLIMITED)
+        val collector = launch { device.favorites(ids).collect(requests::send) }
+        withTimeout(3_000) {
+            assertEquals(ids.value to null, requests.receive())
+            device.resume(8)
+            assertEquals(ids.value to null, requests.receive())
+            device.resume(8)
+            ids.value = setOf("KTTN", "KSYR")
+            assertEquals(ids.value to null, requests.receive())
+            device.update(200f, 30)
+            assertEquals(ids.value to 200f, requests.receive())
+            device.clear()
+            assertEquals(ids.value to null, requests.receive())
+        }
+        collector.cancelAndJoin()
+    }
 
     @Test
     fun stationaryFixesAndCumulativeMovementUseTheLastQueryAsTheAnchor() {

@@ -22,17 +22,14 @@ package com.nadmm.airports
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import com.nadmm.airports.about.AboutScreen
-import com.nadmm.airports.about.AppVersion
 import com.nadmm.airports.ui.FlightIntelTheme
 
 class AboutActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val info = packageManager.getPackageInfo(packageName, 0)
-        val version = AppVersion(info.versionName, info.longVersionCode)
         setContent {
             FlightIntelTheme {
-                AboutScreen(version, back = ::finish)
+                AboutScreen(back = ::finish)
             }
         }
     }
