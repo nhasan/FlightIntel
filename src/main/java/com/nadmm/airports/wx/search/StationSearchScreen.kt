@@ -46,12 +46,14 @@ import com.nadmm.airports.ui.FacilitySearch
 import com.nadmm.airports.ui.SearchMessage
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.wx.StationHeading
+import com.nadmm.airports.wx.WeatherRoute
 import com.nadmm.airports.wx.WeatherStationCard
 import com.nadmm.airports.wx.weatherSubtitle
 
 @Composable
 internal fun StationSearchScreen(
-    model: StationSearchViewModel, back: () -> Unit, open: (String) -> Unit, nearby: (SearchStation) -> Unit,
+    model: StationSearchViewModel, back: () -> Unit, open: (String) -> Unit,
+    nearby: ((SearchStation) -> Unit)? = null, switching: WeatherRoute.SwitchStation? = null,
 ) {
     val focus = LocalFocusManager.current
     fun select(station: SearchStation) {
@@ -60,7 +62,17 @@ internal fun StationSearchScreen(
     }
 
     FacilitySearch(
-        placeholder = stringResource(R.string.search_weather_stations),
+        placeholder = if (switching == null) stringResource(R.string.search_weather_stations) else "Switch station",
+        splitWhenShort = true,
+        pinned = {
+            if (switching != null) {
+                Text(
+                    "Current station · ${switching.current} · ${switching.tab.label}",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
         hint = "Search by station ID, airport name or city.",
         example = "Try KTTN, TTN or Trenton.",
         history = model.history,
@@ -96,7 +108,7 @@ internal fun StationSearchScreen(
                             station, station.id in ids,
                             favorite = { model.actions.setFavorite(station.id, it) },
                             open = { select(station); open(station.id) },
-                            nearby = { select(station); nearby(station) },
+                            nearby = nearby?.let { show -> { select(station); show(station) } },
                         )
                     }
                 }
@@ -107,12 +119,12 @@ internal fun StationSearchScreen(
 
 @Composable
 private fun StationResult(
-    station: SearchStation, selected: Boolean, favorite: (Boolean) -> Unit, open: () -> Unit, nearby: () -> Unit,
+    station: SearchStation, selected: Boolean, favorite: (Boolean) -> Unit, open: () -> Unit, nearby: (() -> Unit)?,
 ) {
     Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
         WeatherStationCard(station.id, selected, open, favorite, heading = {
             StationHeading(station.id, station.name, station.subtitle, Modifier.weight(1f).padding(top = 8.dp))
-            if (station.latitude != null && station.longitude != null) {
+            if (nearby != null && station.latitude != null && station.longitude != null) {
                 IconButton(onClick = nearby) {
                     Icon(painterResource(R.drawable.ic_outline_map_24), "Weather near ${station.id}")
                 }

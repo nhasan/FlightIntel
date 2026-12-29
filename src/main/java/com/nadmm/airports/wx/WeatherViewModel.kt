@@ -23,15 +23,17 @@ import android.app.Application
 import android.database.sqlite.SQLiteException
 import android.location.Location
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
+import androidx.lifecycle.viewmodel.compose.saveable
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.data.FavoriteKind
 import com.nadmm.airports.permissions.NearbyQuery
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
-import com.nadmm.airports.wx.metar.MetarRepository
-import com.nadmm.airports.wx.metar.StationReport
+import com.nadmm.airports.ui.map.facilityMapSaver
 import com.nadmm.airports.wx.utils.NearbyWxCursor
 import com.nadmm.airports.wx.utils.favoriteWeatherStations
 import com.nadmm.airports.wx.utils.weatherStations
@@ -80,21 +82,27 @@ internal fun Flow<StationQuery>.reportRequests() = filterNot { it.pending }
 /** Nearby and Favorites each own the state shared by their List and Map tabs. */
 internal class WeatherPage(
     private val scope: CoroutineScope,
-    private val application: Application,
-    private val reports: MutableStateFlow<Map<String, StationReport>>,
+    private val session: WeatherSession,
+    saved: SavedStateHandle,
     val nearby: Boolean,
 ) {
     private val query = MutableStateFlow(StationQuery())
-    private val order = MutableStateFlow(if (nearby) WeatherOrder.DISTANCE else WeatherOrder.NAME)
+    private val source = if (nearby) "nearby" else "favorites"
+    private val order = saved.getMutableStateFlow(
+        "$source.order", if (nearby) WeatherOrder.DISTANCE else WeatherOrder.NAME,
+    )
     private val refreshing = MutableStateFlow(false)
     private val cacheOnly = MutableStateFlow(false)
     private var stationsJob: Job? = null
     private var reportJob: Job? = null
     private var requested: Set<String> = emptySet()
     private var readStations: (() -> StationQuery)? = null
-    val map = FacilityMapState()
+    @OptIn(SavedStateHandleSaveableApi::class)
+    val map: FacilityMapState = saved.saveable("$source.map", saver = facilityMapSaver) { FacilityMapState() }
 
-    val state = combine(query, order, reports, refreshing, cacheOnly) { data, selection, weather, busy, savedOnly ->
+    val state = combine(
+        query, order, session.observations, refreshing, cacheOnly,
+    ) { data, selection, weather, busy, savedOnly ->
         WeatherPageState(
             results = data.stations?.let { WeatherResults(it, weather, selection) },
             origin = data.origin, message = data.message, retry = data.retry, refreshing = busy, cacheOnly = savedOnly,
@@ -163,10 +171,7 @@ internal class WeatherPage(
         refreshing.value = force
         reportJob = scope.launch {
             try {
-                val latest = MetarRepository.load(application, ids, force, savedOnly) { cached ->
-                    if (cached.isNotEmpty()) reports.update { cached + it }
-                }
-                reports.update { it.withReports(latest) }
+                session.loadObservations(ids, force, savedOnly)
             } finally {
                 if (reportJob == coroutineContext[Job]) refreshing.value = false
             }
@@ -174,29 +179,17 @@ internal class WeatherPage(
     }
 }
 
-/** Keep a last good in-memory report even if its file was unavailable or an older request finished late. */
-internal fun Map<String, StationReport>.withReports(latest: Map<String, StationReport>) = this +
-    latest.mapValues { [id, incoming] ->
-        val previous = get(id)
-        val report = incoming.keepingNewer(previous?.metar)
-        // A failed pull can leave a file younger than 30 minutes. Keep its saved label on return
-        // until a subsequent download confirms the observation, including for runway winds.
-        if (previous?.saved == true && report.status == ReportStatus.AVAILABLE &&
-            report.metar?.fetchTime == previous.metar?.fetchTime &&
-            report.metar?.observationTime == previous.metar?.observationTime
-        ) previous else report
-    }
-
-internal class WeatherViewModel(application: Application) : AndroidViewModel(application) {
+internal class WeatherViewModel(
+    application: Application, session: WeatherSession, saved: SavedStateHandle,
+) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
-    private val reports = MutableStateFlow<Map<String, StationReport>>(emptyMap())
     val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
     private val favoriteLocation = MutableStateFlow<Location?>(null)
     private val deviceQuery = NearbyQuery(distanceMeters = Location::distanceTo)
     private var fixedOrigin: WeatherOrigin.Fixed? = null
-    val nearby = WeatherPage(viewModelScope, application, reports, nearby = true)
+    val nearby = WeatherPage(viewModelScope, session, saved, nearby = true)
     val favorites by lazy {
-        val page = WeatherPage(viewModelScope, application, reports, nearby = false)
+        val page = WeatherPage(viewModelScope, session, saved, nearby = false)
         viewModelScope.launch {
             combine(actions.favoriteIds.filterNotNull(), favoriteLocation, ::Pair).collect { [ids, origin] ->
                 page.load {

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -72,13 +74,14 @@ internal fun MetarScreen(
         onRefresh = refresh,
         modifier = Modifier.fillMaxSize(),
     ) {
-        ScreenColumn {
+        // A short loading placeholder must not clamp the restored scroll position to zero.
+        ScreenColumn(scrollState = key(metar != null) { rememberScrollState() }) {
             header()
             if (metar == null) {
-                if (state.refreshing) {
+                if (state.refreshing || report == null) {
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
                 } else {
-                    val message = report?.status?.failure ?: "No METAR available for $id."
+                    val message = report.status.failure ?: "No METAR available for $id."
                     RetryMessage(message, refresh)
                 }
                 return@ScreenColumn

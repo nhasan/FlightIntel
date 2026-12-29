@@ -22,10 +22,8 @@ package com.nadmm.airports.wx.taf
 import android.app.Application
 import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.ReportStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,8 +39,7 @@ internal data class TafState(
     val stationError: String? = null,
 )
 
-internal class TafViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
-    val id = saved.get<String>(NoaaService.STATION_ID).orEmpty()
+internal class TafViewModel(application: Application, private val id: String) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     private val mutableState = MutableStateFlow(TafState())
     val state = mutableState.asStateFlow()

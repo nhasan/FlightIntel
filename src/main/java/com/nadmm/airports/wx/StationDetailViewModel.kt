@@ -32,6 +32,7 @@ import com.nadmm.airports.wx.utils.stationDetails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -47,20 +48,27 @@ internal data class StationDetailState(
     fun needsObservation(now: Long): Boolean {
         if (refreshing) return false
         val fetched = report?.metar?.fetchTime ?: return true
-        return now - fetched >= MetarRepository.maxAge
+        return now - fetched !in 0 until MetarRepository.maxAge
     }
 }
 
 /** One observation, contact record and favorite per reporting station. */
-internal class StationDetailViewModel(application: Application, val id: String) : AndroidViewModel(application) {
+internal class StationDetailViewModel(
+    application: Application, val id: String, private val session: WeatherSession,
+) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val favorite = db.favoriteWxIds.map { id in it }
     val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER, allowUndo = false)
-    private val mutableState = MutableStateFlow(StationDetailState())
+    private val mutableState = MutableStateFlow(StationDetailState(report = session.observations.value[id]))
     val state = mutableState.asStateFlow()
 
     init {
-        if (id.isNotBlank()) loadStation()
+        loadStation()
+        viewModelScope.launch {
+            session.observations.map { it[id] }.distinctUntilChanged().collect { report ->
+                mutableState.update { it.copy(report = report) }
+            }
+        }
     }
 
     suspend fun awaitStation(retry: Boolean = false): WeatherStation? {
@@ -98,12 +106,8 @@ internal class StationDetailViewModel(application: Application, val id: String) 
         mutableState.update { it.copy(refreshing = true) }
         viewModelScope.launch {
             // Opening a single station has always allowed a download on mobile data.
-            val latest = MetarRepository.load(getApplication(), listOf(id), force, cacheOnly = false) { cached ->
-                cached[id]?.let { saved ->
-                    mutableState.update { if (it.report?.metar == null) it.copy(report = saved) else it }
-                }
-            }.getValue(id)
-            mutableState.update { it.copy(report = latest.keepingNewer(it.report?.metar), refreshing = false) }
+            session.loadObservations(setOf(id), force, cacheOnly = false)
+            mutableState.update { it.copy(refreshing = false) }
         }
     }
 }

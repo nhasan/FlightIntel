@@ -35,7 +35,7 @@ internal class SearchStation(
     val subtitle = listOf(location, sensor).filter(String::isNotBlank).joinToString(" · ")
 }
 
-/** Index the installed catalog once per search screen, without looking up observations. */
+/** Search the indexed offline catalog without looking up observations. */
 internal class StationSearch(stations: List<SearchStation>) {
     private class Entry(val station: SearchStation) {
         val names = listOf(station.name, station.airportName, station.location)

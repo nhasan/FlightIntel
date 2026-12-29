@@ -30,16 +30,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -75,8 +72,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -89,6 +88,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.data.MIN_SEARCH_LENGTH
@@ -108,6 +108,7 @@ internal fun FacilitySearch(
     openRecent: (String) -> Unit = {},
     onQuery: (term: String?, submitted: Boolean) -> Unit,
     voiceSearch: Boolean = false,
+    splitWhenShort: Boolean = false,
     pinned: @Composable () -> Unit = {},
     matches: @Composable (term: String, submitted: Boolean, submit: () -> Unit) -> Unit,
 ) {
@@ -142,18 +143,19 @@ internal fun FacilitySearch(
     val voice = if (voiceSearch) rememberVoiceSearch(placeholder, feedback, ::repeatSearch) else null
     Scaffold(
         modifier = Modifier.imePadding(),
-        topBar = {
-            Column {
+        contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { FeedbackHost(feedback) },
+    ) { padding ->
+        SearchLayout(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), splitWhenShort,
+            controls = {
                 FacilitySearchField(
                     field, placeholder, back, showKeyboardOnFocus, { showKeyboardOnFocus = it },
                     voice = voice, submit = { submit(field.text.toString()) },
                 )
                 pinned()
-            }
-        },
-        snackbarHost = { FeedbackHost(feedback) },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            },
+        ) {
             when {
                 text.isEmpty() && history == null -> SearchMessage(hint, example)
                 text.isEmpty() && history != null -> {
@@ -178,12 +180,39 @@ internal fun FacilitySearch(
     }
 }
 
+/** Lay out the same field and list as the keyboard moves, keeping focus and scroll intact. */
+@Composable
+private fun SearchLayout(
+    modifier: Modifier, splitWhenShort: Boolean, controls: @Composable () -> Unit, results: @Composable () -> Unit,
+) {
+    Layout(
+        modifier = modifier,
+        content = {
+            Column { controls() }
+            Box { results() }
+        },
+    ) { children, bounds ->
+        val [field, list] = children
+        val split = splitWhenShort && bounds.maxWidth >= 600.dp.roundToPx() && bounds.maxHeight < 220.dp.roundToPx()
+        val width = if (split) bounds.maxWidth * 2 / 5 else bounds.maxWidth
+        val header = field.measure(bounds.copy(minWidth = width, maxWidth = width, minHeight = 0))
+        val start = if (split) header.width else 0
+        val top = if (split) 0 else header.height
+        val body = list.measure(bounds.offset(horizontal = -start, vertical = -top))
+        layout(bounds.maxWidth, bounds.maxHeight) {
+            header.placeRelative(0, 0)
+            body.placeRelative(start, top)
+        }
+    }
+}
+
 @Composable
 private fun FacilitySearchField(
     field: TextFieldState, placeholder: String, back: () -> Unit, showKeyboardOnFocus: Boolean,
     setShowKeyboard: (Boolean) -> Unit, voice: (() -> Unit)?, submit: () -> Unit,
 ) {
     val requester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val ime = WindowInsets.ime
     val density = LocalDensity.current
@@ -191,8 +220,13 @@ private fun FacilitySearchField(
     TextField(
         state = field,
         modifier = Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .padding(horizontal = 12.dp, vertical = 8.dp).focusRequester(requester),
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .focusRequester(requester)
+            .onFocusChanged {
+                // Selecting a result can remove the screen before the IME finishes hiding.
+                if (focused && !it.isFocused) setShowKeyboard(false)
+                focused = it.isFocused
+            },
         placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = {
             IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }

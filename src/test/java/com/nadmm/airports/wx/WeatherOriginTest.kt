@@ -59,6 +59,7 @@ class WeatherOriginTest {
         for (longitude in listOf(null, Double.POSITIVE_INFINITY, -180.1, 180.1)) {
             assertNull(fixedWeatherOrigin(40.0, longitude, 0.0, 30, null, "KTTN", "TTN"))
         }
+        assertNull(fixedWeatherOrigin(40.0, -74.0, Double.NaN, 30, "KTTN", null, null))
         assertNull(fixedWeatherOrigin(40.0, -74.0, 0.0, 0, null, "KTTN", "TTN"))
         assertNull(fixedWeatherOrigin(40.0, -74.0, 0.0, 30, null, " ", ""))
     }

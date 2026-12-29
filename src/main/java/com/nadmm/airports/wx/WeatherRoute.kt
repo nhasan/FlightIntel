@@ -1,0 +1,70 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.wx
+
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+
+@Serializable
+internal enum class WeatherTab(val label: String, val stationReport: Boolean = true) {
+    METAR("METAR"), TAF("TAF"), PIREP("PIREP"), WINDS_ALOFT("Winds Aloft"),
+    GFA("GFA", false), SIGMETS("SIGMETs", false), PROG_CHARTS("Prog Charts", false), ICING("Icing", false),
+}
+
+/** Only catalog identifiers, fixed origins and the starting report belong on the back stack. */
+@Serializable
+internal sealed interface WeatherRoute : NavKey {
+    @Serializable data object Home : WeatherRoute
+    @Serializable data class Nearby(val origin: WeatherOrigin.Fixed?) : WeatherRoute
+    @Serializable data object Search : WeatherRoute
+    @Serializable data class Station(val id: String, val initialTab: WeatherTab = WeatherTab.METAR) : WeatherRoute
+    @Serializable data class SwitchStation(val current: String, val tab: WeatherTab) : WeatherRoute
+}
+
+internal fun MutableList<WeatherRoute>.openFrom(from: WeatherRoute, next: WeatherRoute): Boolean {
+    if (lastOrNull() != from) return false
+    val allowed = when (next) {
+        WeatherRoute.Home -> false
+        WeatherRoute.Search -> from == WeatherRoute.Home
+        is WeatherRoute.Nearby -> from == WeatherRoute.Search
+        is WeatherRoute.SwitchStation -> from is WeatherRoute.Station && from.id.isNotBlank() &&
+            from.id == next.current && next.tab.stationReport
+        is WeatherRoute.Station -> next.id.isNotBlank() && next.initialTab == WeatherTab.METAR &&
+            (from == WeatherRoute.Home || from == WeatherRoute.Search || from is WeatherRoute.Nearby && from.origin != null)
+    }
+    return allowed && add(next)
+}
+
+/** Switching replaces the report entry. Ordinary search results stay below it for Back. */
+internal fun MutableList<WeatherRoute>.chooseStation(from: WeatherRoute, id: String) {
+    if (id.isBlank() || lastOrNull() != from) return
+    if (from !is WeatherRoute.SwitchStation) {
+        openFrom(from, WeatherRoute.Station(id))
+        return
+    }
+    val previous = getOrNull(lastIndex - 1) as? WeatherRoute.Station ?: return
+    if (previous.id != from.current || !from.tab.stationReport) return
+    if (previous.id != id) this[lastIndex - 1] = WeatherRoute.Station(id, from.tab)
+    removeAt(lastIndex)
+}
+
+internal fun MutableList<WeatherRoute>.popPage() {
+    if (size > 1) removeAt(lastIndex)
+}

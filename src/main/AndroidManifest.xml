@@ -83,30 +83,6 @@
         </activity>
 
         <activity
-            android:label=""
-            android:name=".wx.WxDetailActivity"
-            android:parentActivityName=".wx.WxMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".wx.WxMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/search_weather_stations"
-            android:name=".wx.search.StationSearchActivity"
-            android:parentActivityName=".wx.WxMainActivity"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:label="@string/nearby_wx"
-            android:name=".wx.NearbyWxActivity"
-            android:parentActivityName=".FlightIntel">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".FlightIntel" />
-        </activity>
-
-        <activity
             android:label="@string/instrument_procedures"
             android:name=".aeronav.DtppActivity"
             android:windowSoftInputMode="adjustResize"
@@ -129,6 +105,7 @@
         <activity
             android:label="@string/weather"
             android:name=".wx.WxMainActivity"
+            android:windowSoftInputMode="adjustResize"
             android:parentActivityName=".afd.AfdMainActivity">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"

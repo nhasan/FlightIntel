@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -90,11 +91,12 @@ import java.time.ZoneId
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WeatherChartScreen(
-    state: ChartState<Bitmap>, localTime: Boolean, select: (WeatherChart) -> Unit, refresh: () -> Unit,
+    state: ChartState<Bitmap>, viewport: MutableState<ChartViewport>, localTime: Boolean,
+    select: (WeatherChart) -> Unit, refresh: () -> Unit,
 ) {
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     val preview = rememberSaveableStateHolder()
-    val zoom = rememberChartZoom(state)
+    val zoom = rememberChartZoom(state, viewport)
     val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
     val fetched = state.image?.let { reportTime.format(Instant.ofEpochMilli(state.fetched).atZone(zone)) }
     if (fullScreen) {

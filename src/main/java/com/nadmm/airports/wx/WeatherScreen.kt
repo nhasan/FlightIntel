@@ -19,19 +19,20 @@
 
 package com.nadmm.airports.wx
 
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.permissions.rememberLocationHost
 import com.nadmm.airports.ui.map.MapOrigin
 import com.nadmm.airports.utils.NetworkUtils
-import com.nadmm.airports.wx.search.StationSearchActivity
+import kotlinx.serialization.Serializable
 
 internal sealed interface WeatherOrigin {
     data object Device : WeatherOrigin
 
+    @Serializable
     data class Fixed(
         val area: MapOrigin, val altitude: Double, val id: String, val isStation: Boolean,
     ) : WeatherOrigin
@@ -43,7 +44,7 @@ internal fun fixedWeatherOrigin(
     stationId: String?, icao: String?, faa: String?,
 ): WeatherOrigin.Fixed? {
     if (latitude == null || latitude !in -90.0..90.0 || longitude == null || longitude !in -180.0..180.0 ||
-        radius <= 0
+        radius <= 0 || !altitude.isFinite()
     ) return null
     val station = stationId?.trim()?.takeIf { it.isNotEmpty() }
     val id = station ?: icao?.trim()?.takeIf { it.isNotEmpty() } ?: faa?.trim()?.takeIf { it.isNotEmpty() }
@@ -51,10 +52,13 @@ internal fun fixedWeatherOrigin(
     return WeatherOrigin.Fixed(MapOrigin(latitude, longitude, radius), altitude, id, isStation = station != null)
 }
 
-/** Both entry points share the same activity-scoped pages, station actions and METAR cache policy. */
+/** Each list owns its query and positions. Only the device entry can request location. */
 @Composable
-internal fun ActivityBase.WeatherScreen(origin: WeatherOrigin, navigate: () -> Unit) {
-    val model: WeatherViewModel = viewModel()
+internal fun ActivityBase.WeatherScreen(
+    origin: WeatherOrigin, session: WeatherSession, navigate: () -> Unit, open: (String) -> Unit,
+    search: (() -> Unit)? = null,
+) {
+    val model = viewModel { WeatherViewModel(application, session, createSavedStateHandle()) }
     val host = when (origin) {
         WeatherOrigin.Device -> rememberLocationHost(
             onPosition = { model.locate(it, prefNearbyRadius) },
@@ -68,8 +72,7 @@ internal fun ActivityBase.WeatherScreen(origin: WeatherOrigin, navigate: () -> U
     WeatherLists(
         model, fixedOrigin = origin as? WeatherOrigin.Fixed, locationHost = host,
         alwaysNearby = prefAlwaysShowNearby, navigate = navigate,
-        search = { startActivity(Intent(this, StationSearchActivity::class.java)) },
+        search = search, open = open,
         savedOnly = { !NetworkUtils.canDownloadData(this) },
-        open = { id -> startActivity(Intent(this, WxDetailActivity::class.java).putExtra(NoaaService.STATION_ID, id)) },
     )
 }
