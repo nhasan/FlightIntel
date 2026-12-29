@@ -178,6 +178,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - A main destination replaces the current activity. Settings, Downloads
   and About open temporarily and return to the same screen. Preserve
   the Clocks exit confirmation for Back and switches between main screens.
+  Open Settings and Downloads inside the Airports Navigation 3 host from
+  its drawer or child screens. Keep the standalone activities for other
+  callers and initial setup.
 
 ## About and Disclaimer
 
@@ -335,7 +338,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   ranked suggestions after three trimmed characters. Keep recent searches
   and favorites out of the picker. Save ICAO with FAA fallback. Resolve
   either saved code and retain it if data is unavailable. Allow the exact
-  **TEST** code. Support clearing with **Undo**.
+  **TEST** code. Give the picker a separate Navigation 3 entry. Back
+  cancels it without changing the airport. A selection returns to Settings.
+  Offer **Undo** after setting, replacing or clearing the home airport.
+- Link to Settings from the **Home airport** section of Airport Details.
+  Show **Change home** when a saved airport is resolved. In Settings, offer
+  **Set as home** for a different airport and **Choose another**.
+  Keep an unresolved saved code until the user acts.
+  Omit the shortcut from the drawer. Return to the original airport and
+  recheck the home airport, radius, time and location preferences.
 
 ## Time remaining
 
@@ -365,11 +376,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   [time remaining](#time-remaining) rule. Use side-by-side lists when
   width and font size allow. Keep the last valid manifest on failure.
   Reuse it for ten minutes. Refresh and pull-to-refresh force a check.
-- **Download all** always asks before using a metered connection, even
-  when **Use mobile data** is enabled. Show total and per-file
+- From Airport Details, Instrument Procedures and airport-relative Obstacles,
+  show the requested database, airport, status, dates and download size
+  first. Prefer an effective edition and label a preload explicitly. Keep
+  the full inventory accessible. Offer individual updates alongside
+  **Download all** without repeating a single available action.
+- Always ask before downloading databases on a metered connection, even
+  when **Use mobile data** is enabled. Confirm the size of the exact
+  selection. Show total and per-file
   progress in compressed bytes. Track each database by type and version.
   Keep the screen awake and retain the queue across rotation. Stop or
-  leaving the screen keeps completed files. Retry only outstanding files.
+  leaving the screen keeps completed files. Confirm before leaving an
+  active transfer. Reopen completed files before returning. Retry only
+  outstanding editions from the selected transfer. After deletion, hand
+  off to required setup before showing a page that needs the missing data.
 - Stage downloads beside the final file, verify the transfer, SQLite
   integrity and expected tables, then register the edition. Never count
   preloaded data as active until its start. Reopen completed databases
@@ -387,7 +407,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep the drawer and device location on home only. Open regular Search
   from home and Nearby Airports. Use the same host for Airport Charts,
   airport-relative Obstacles, Airport and Navaid NOTAMs and the notice map,
-  Nearby TFRs and their TFR Details, Nearby Weather and Weather Station Details.
+  Nearby TFRs and their TFR Details, Nearby Weather, Weather Station Details,
+  Settings, the home airport picker and Downloads. Recheck dependent data
+  on a completed return. Invalidate cached airport queries when the active
+  database changes, including repairs with the same filename. Preserve
+  controls and pending queries when the edition is unchanged.
 - Share `afd/AirportsScreen.kt` between home and airport-relative results.
   Scope each list and search ViewModel to its own entry. Reuse a pending
   or completed lookup across rotation and return. Reread the radius on

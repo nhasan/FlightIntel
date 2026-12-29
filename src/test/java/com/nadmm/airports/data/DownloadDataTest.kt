@@ -37,6 +37,98 @@ class DownloadDataTest {
     private val future = files.map { it.copy(id = it.id.copy(version = 20270121), cycle = next) }
     private val manifest = DownloadManifest(files + future, start)
 
+    @Test fun leavingDownloadsWaitsForLocalWritesButNotTheManifest() {
+        fun DownloadState.exit(airports: Boolean = true) =
+            DownloadDisplay(this, inventory(start), offline = false, setup = false).exit(airports)
+        val checking = DownloadState(work = DownloadWork.CHECKING)
+        assertEquals(DownloadExit.WAIT, checking.exit())
+        assertEquals(DownloadExit.BACK, checking.exit(airports = false))
+        assertEquals(DownloadExit.BACK, checking.copy(installed = files).exit())
+        val active = DownloadState(work = DownloadWork.TRANSFERRING, installed = files.take(3))
+        assertEquals(DownloadExit.CONFIRM_STOP, active.exit())
+        assertEquals(DownloadExit.WAIT, active.copy(stopping = true).exit())
+        assertEquals(DownloadExit.WAIT, DownloadState(work = DownloadWork.DELETING, installed = files).exit())
+        assertEquals(DownloadExit.RECOVERY, DownloadState(installed = emptyList()).exit())
+        assertEquals(DownloadExit.RECOVERY, DownloadState(installed = files.drop(1)).exit())
+        assertEquals(DownloadExit.BACK, DownloadState(installed = files.take(4)).exit())
+        assertEquals(DownloadExit.BACK, DownloadState(installed = emptyList()).exit(airports = false))
+    }
+
+    @Test fun requestedEditionPrioritizesTodayAndNeverOffersAPreloadAsARepair() {
+        val type = DatabaseType.PROCEDURES
+        val index = files.single { it.type == type }
+        val preload = future.single { it.type == type }
+        val empty = DownloadInventory(emptyList(), manifest.copy(files = manifest.files.reversed()), start)
+        assertEquals(index, empty.forType(type).offer)
+        assertNull(empty.forType(type).installed)
+        val installed = DownloadInventory(listOf(index), manifest, start)
+        assertEquals(EditionStatus.CURRENT, installed.forType(type).status)
+        assertNull(installed.forType(type).offer)
+        assertTrue(preload in installed.updates)
+        val missing = DownloadInventory(listOf(preload), manifest, start)
+        assertNull(missing.forType(type).status)
+        assertEquals(index, missing.forType(type).offer)
+        val futureOnly = DownloadInventory(emptyList(), DownloadManifest(future, start), start)
+        assertEquals(preload, futureOnly.forType(type).offer)
+        assertFalse(start in futureOnly.forType(type).offer!!.cycle)
+    }
+
+    @Test fun targetStatusDistinguishesExpiredUnreadableAndUpcomingFiles() {
+        val current = files.single { it.type == DatabaseType.OBSTACLES }
+        val replacement = future.single { it.type == current.type }
+        val expired = DownloadInventory(listOf(current), manifest, cycle.end).forType(current.type)
+        assertEquals(EditionStatus.EXPIRED, expired.status)
+        assertEquals(replacement, expired.offer)
+        val damaged = DownloadInventory(listOf(current.copy(readable = false)), manifest, start).forType(current.type)
+        assertEquals(EditionStatus.DAMAGED, damaged.status)
+        assertEquals(current, damaged.offer)
+        val preloaded = DownloadInventory(listOf(replacement), null, start).forType(current.type)
+        assertNull(preloaded.status)
+        assertEquals(replacement, preloaded.installed)
+        assertNull(preloaded.offer)
+    }
+
+    @Test fun confirmationAndRetryKeepTheSelectedFileSizeAndVersion() {
+        val file = files.single { it.type == DatabaseType.SUPPLEMENT }
+        val selection = listOf(file)
+        val waiting = DownloadState(installed = emptyList(), manifest = manifest, confirmMetered = selection)
+        val inventory = waiting.inventory(start)
+        assertEquals(file.size, waiting.confirmMetered.sumOf { it.size })
+        assertEquals(selection, inventory.outstanding(waiting.confirmMetered))
+        assertTrue(waiting.inventory(cycle.end).outstanding(selection).isEmpty())
+        assertTrue(inventory.outstanding(listOf(file.copy(size = file.size + 1))).isEmpty())
+        val interrupted = waiting.copy(installed = listOf(files.first()), interrupted = listOf(files.first(), file))
+        val view = DownloadDisplay(interrupted, interrupted.inventory(start), offline = false, setup = false)
+        assertEquals(selection, view.retry)
+        assertTrue(view.retrySeparately)
+        assertTrue(view.files.size > view.retry.size)
+    }
+
+    @Test fun oneOutstandingTargetHasOnlyOneActionAndPreloadingKeepsItsOwnAction() {
+        val type = DatabaseType.PROCEDURES
+        val required = files.single { it.type == type }
+        val state = DownloadState(installed = files - required + future, manifest = manifest, interrupted = listOf(required))
+        val view = DownloadDisplay(state, state.inventory(start), false, false, type)
+        assertTrue(view.focusedOnly)
+        assertFalse(view.retrySeparately)
+        assertEquals(listOf(required), view.retry)
+        val others = state.copy(installed = files - required)
+        val multiple = DownloadDisplay(others, others.inventory(start), false, false, type)
+        assertFalse(multiple.focusedOnly)
+        assertFalse(multiple.retrySeparately)
+        assertEquals(required, multiple.focus?.offer)
+        assertTrue(multiple.files.containsAll(future))
+        val completed = state.copy(installed = files + future)
+        val ready = DownloadDisplay(completed, completed.inventory(start), false, false, type)
+        assertTrue(ready.retry.isEmpty())
+        assertNull(ready.focus?.offer)
+        assertEquals(EditionStatus.CURRENT, ready.focus?.status)
+        assertFalse(ready.showSummary)
+        assertNull(ready.summaryDates)
+        val deleting = completed.copy(work = DownloadWork.DELETING)
+        assertTrue(DownloadDisplay(deleting, deleting.inventory(start), false, false, type).showSummary)
+    }
+
     @Test fun effectiveIsInclusiveAndExpirationIsExclusive() {
         val inventory = DownloadInventory(files, manifest, start)
         assertEquals(files, inventory.current)
@@ -157,7 +249,20 @@ class DownloadDataTest {
         assertFalse(view.canContinue)
         assertEquals(listOf(files.first()), view.files)
         assertEquals(5, view.installed.single().files.size)
+        assertEquals("4 databases · 1 needs repair", view.installed.single().countLabel)
         assertEquals("Data needs repair", view.title)
+    }
+
+    @Test fun mixedCyclesCountOnlyReadableCopiesAsCurrent() {
+        val installed = files.mapIndexed { index, file -> file.copy(readable = index < 3) }
+        val state = DownloadState(installed = installed)
+        val group = DownloadDisplay(state, state.inventory(start), offline = true, setup = false).installed.single()
+        assertEquals(EditionStatus.CURRENT, group.status)
+        assertEquals("3 databases · 2 need repair", group.countLabel)
+        val damaged = state.copy(installed = installed.filterNot { it.readable })
+        val unreadable = DownloadDisplay(damaged, damaged.inventory(start), offline = true, setup = false).installed.single()
+        assertEquals(EditionStatus.DAMAGED, unreadable.status)
+        assertEquals("2 databases", unreadable.countLabel)
     }
 
     @Test fun offlineAndFailedChecksKeepTheCatalogWithoutClaimingThatItIsUpToDate() {

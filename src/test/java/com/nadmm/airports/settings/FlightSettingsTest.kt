@@ -21,12 +21,14 @@ package com.nadmm.airports.settings
 
 import android.content.SharedPreferences
 import com.nadmm.airports.appMessageTopics
+import com.nadmm.airports.afd.AirportListDataModel
 import java.lang.reflect.Proxy
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,6 +48,36 @@ class FlightSettingsTest {
         }
     } as SharedPreferences
     private val settings = FlightSettings(preferences)
+
+    @Test fun onlyAirportVisitsOfferAShortcutAndEitherExistingIdentifierHidesIt() {
+        val airport = AirportListDataModel(
+            siteNumber = "123A", icao = "KTTN", faa = "TTN", name = "Trenton Mercer", city = "Trenton", state = "NJ",
+            use = "PU", tower = "Y", status = "O", elevation = 190f, ctaf = "", unicom = "", fuel = "",
+        )
+        val drawer = SettingsState(settings.read())
+        assertNull(drawer.suggestion)
+        val details = drawer.copy(origin = airport)
+        assertEquals(airport, details.suggestion)
+        assertEquals("TTN", details.copy(origin = airport.copy(icao = null)).suggestion?.code)
+        for (code in listOf("TTN", "KTTN")) {
+            assertNull(details.copy(values = details.values.copy(homeAirport = code)).suggestion)
+        }
+        settings.homeAirport = "ZZZZ"
+        assertEquals("KTTN", details.copy(values = settings.read()).suggestion?.code)
+        assertEquals("ZZZZ", settings.homeAirport)
+    }
+
+    @Test fun undoRestoresAnUnresolvedHomeButNeverOverwritesANewerSelection() {
+        settings.homeAirport = "KTTN"
+        val edit = HomeChange("ZZZZ", "KTTN")
+        edit.undo(settings)
+        assertEquals("ZZZZ", settings.homeAirport)
+        settings.homeAirport = "KSJC"
+        edit.undo(settings)
+        assertEquals("KSJC", settings.homeAirport)
+        HomeChange("", "KSJC").undo(settings)
+        assertFalse("home_airport" in saved)
+    }
 
     @Test fun freshInstallUsesLocalTimeAndAccurateLocationWithoutWritingDefaults() {
         assertEquals(

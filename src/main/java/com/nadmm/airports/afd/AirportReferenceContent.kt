@@ -293,7 +293,11 @@ internal fun FactRow(label: String, value: String, note: String = "", onClick: (
 
 @Composable
 internal fun HomeAirportCard(home: AirportHome, open: (AirportDestination) -> Unit) {
-    SectionHeading(stringResource(R.string.home_airport))
+    SectionHeading(stringResource(R.string.home_airport)) {
+        if (home != AirportHome.Unset && home !is AirportHome.Missing) {
+            SectionAction("Change home") { open(AirportDetailPage.SETTINGS) }
+        }
+    }
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         when (home) {
             AirportHome.Unset -> LinkRow(AirportLink("Set home airport", AirportDetailPage.SETTINGS), open)

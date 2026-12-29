@@ -94,6 +94,7 @@ internal class AirportPage(
     private val data = MutableStateFlow(Data())
     private var job: Job? = null
     private var requestedArea: AirportArea? = null
+    private var loadedRevision = 0L
     private var retryLoad: (() -> Unit)? = null
 
     val state = combine(data, options) { loaded, selection ->
@@ -133,14 +134,16 @@ internal class AirportPage(
     }
 
     fun load(
-        request: AirportSearch? = null, area: AirportArea? = null, read: () -> List<AirportListDataModel>?,
+        request: AirportSearch? = null, area: AirportArea? = null, revision: Long = 0L,
+        read: () -> List<AirportListDataModel>?,
     ) {
         // Reuse a completed or in-flight query on return. Favorites can change without a change of area.
-        if (data.value.message == null) {
+        if (data.value.message == null && loadedRevision == revision) {
             if (request != null && request == data.value.request) return
             if (area != null && area == requestedArea) return
         }
         job?.cancel()
+        loadedRevision = revision
         requestedArea = area
         retryLoad = null
         if (request != null) {
@@ -149,7 +152,7 @@ internal class AirportPage(
             if (saved.get<String>("submitted") != term) options.value = initial
             saved["submitted"] = term
         }
-        if (request != null || data.value.rows == null) data.value = Data(request, origin = area?.origin)
+        if (request != data.value.request || data.value.rows == null) data.value = Data(request, origin = area?.origin)
         job = scope.launch {
             val airports = withContext(Dispatchers.IO) {
                 try {
@@ -159,7 +162,7 @@ internal class AirportPage(
                 }
             }
             data.value = if (airports == null) {
-                retryLoad = { load(request, area, read) }
+                retryLoad = { load(request, area, revision, read) }
                 Data(request, message = "Airport data is unavailable.", origin = area?.origin)
             } else Data(request, airports, origin = area?.origin)
         }
@@ -175,14 +178,23 @@ internal class AirportsViewModel(application: Application, saved: SavedStateHand
     val nearby by lazy { AirportPage(viewModelScope, AirportSource.NEARBY, saved) }
     val search by lazy { AirportPage(viewModelScope, AirportSource.SEARCH, saved) }
     private val deviceQuery = NearbyQuery(distanceMeters = Location::distanceTo)
+    private val deviceRevision = MutableStateFlow(db.airportRevision)
     private val favoriteLocation = MutableStateFlow<Location?>(null)
     val favorites by lazy {
         val page = AirportPage(viewModelScope, AirportSource.FAVORITES, saved)
         viewModelScope.launch {
-            combine(favoriteIds.filterNotNull(), favoriteLocation, ::Pair)
+            combine(favoriteIds.filterNotNull(), favoriteLocation, deviceRevision) { sites, location, _ -> sites to location }
                 .collect { [sites, location] -> page.load { favoriteRows(sites, location) } }
         }
         page
+    }
+
+    /** Refresh Favorites even without location. Wait for a fresh or revalidated fix for Nearby. */
+    fun resumeDevice() {
+        val revision = db.airportRevision
+        if (deviceRevision.value == revision) return
+        deviceQuery.clear()
+        deviceRevision.value = revision
     }
 
     fun locate(position: Location, radius: Int) {
@@ -214,7 +226,7 @@ internal class AirportsViewModel(application: Application, saved: SavedStateHand
 
     private fun loadNearby(location: Location, radius: Int, excludeSite: String?) {
         val area = AirportArea(MapOrigin(location.latitude, location.longitude, radius), excludeSite)
-        nearby.load(area = area) {
+        nearby.load(area = area, revision = db.airportRevision) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
             // As for nearby Navaids, allow for ellipsoidal distances at the edge of the spherical box.
             val box = DbUtils.getBoundingBoxSelection(
@@ -233,7 +245,7 @@ internal class AirportsViewModel(application: Application, saved: SavedStateHand
             return
         }
         val request = AirportSearch(term, submitted)
-        search.load(request) { db.getDatabase(DatabaseManager.DB_FADDS)?.let(request::find) }
+        search.load(request, revision = db.airportRevision) { db.getDatabase(DatabaseManager.DB_FADDS)?.let(request::find) }
     }
 
     fun setFavorite(airport: AirportListDataModel, favorite: Boolean) {

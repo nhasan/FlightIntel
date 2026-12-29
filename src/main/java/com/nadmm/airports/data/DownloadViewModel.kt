@@ -63,7 +63,8 @@ internal data class DownloadState(
     val failedFile: DatabaseType? = null,
     val progress: DownloadProgress? = null,
     val stopping: Boolean = false,
-    val confirmMetered: Boolean = false,
+    val confirmMetered: List<DatabaseFile> = emptyList(),
+    val interrupted: List<DatabaseFile> = emptyList(),
 ) {
     val busy get() = work != DownloadWork.IDLE
     val canRead get() = installed != null && problem != DownloadProblem.STORAGE && problem != DownloadProblem.CATALOG
@@ -92,14 +93,16 @@ internal class DownloadViewModel(application: Application) : AndroidViewModel(ap
     }
 
     fun reconnected() {
-        if (state.value.problem == null && state.value.manifest?.fresh(Instant.now()) != true) {
+        if (state.value.problem == null && state.value.confirmMetered.isEmpty() &&
+            state.value.manifest?.fresh(Instant.now()) != true
+        ) {
             checkForUpdates(force = false)
         }
     }
 
     private fun checkForUpdates(force: Boolean) = runWork(DownloadWork.CHECKING) {
         // Publish local data first. Losing the network must never hide the catalog.
-        refreshDatabases(cleanupExpired = true)
+        refreshDatabases()
         if (!readInstalled()) return@runWork
         val saved = repository.savedManifest() ?: state.value.manifest
         mutable.update { it.copy(manifest = saved) }
@@ -108,9 +111,9 @@ internal class DownloadViewModel(application: Application) : AndroidViewModel(ap
         mutable.update { it.copy(manifest = manifest) }
     }
 
-    private fun refreshDatabases(cleanupExpired: Boolean) {
+    private fun refreshDatabases() {
         try {
-            repository.refreshDatabases(cleanupExpired)
+            repository.refreshDatabases()
         } catch (e: Exception) {
             fail(e, DownloadProblem.CLEANUP)
         }
@@ -129,18 +132,24 @@ internal class DownloadViewModel(application: Application) : AndroidViewModel(ap
         repository.deleteAll()
     }
 
-    fun dismissMetered() = mutable.update { it.copy(confirmMetered = false) }
+    fun dismissMetered() = mutable.update { it.copy(confirmMetered = emptyList()) }
 
-    fun download(approved: Boolean = false) {
-        if (state.value.busy || !state.value.canRead) return
+    fun download(selection: List<DatabaseFile>) = transfer(selection, approved = false)
+
+    fun approveMetered() = transfer(state.value.confirmMetered, approved = true)
+
+    private fun transfer(selection: List<DatabaseFile>, approved: Boolean) {
+        val snapshot = state.value
+        if (snapshot.busy || !snapshot.canRead) return
+        val files = snapshot.inventory(Instant.now()).outstanding(selection)
+        if (files.isEmpty()) return dismissMetered()
         monitor.refresh()
         if (network == DownloadNetwork.OFFLINE) return dismissMetered()
         if (network == DownloadNetwork.METERED && !approved) {
-            mutable.update { it.copy(confirmMetered = true) }
+            mutable.update { it.copy(confirmMetered = files) }
             return
         }
-        runWork(DownloadWork.TRANSFERRING) {
-            val files = state.value.inventory(Instant.now()).updates
+        runWork(DownloadWork.TRANSFERRING, DownloadProgress(files)) {
             fun checkActive() {
                 coroutineContext.ensureActive()
                 if (state.value.stopping) throw CancellationException("Download stopped")
@@ -170,9 +179,14 @@ internal class DownloadViewModel(application: Application) : AndroidViewModel(ap
         mutable.update { if (it.work == DownloadWork.TRANSFERRING) it.copy(stopping = true) else it }
     }
 
-    private fun runWork(work: DownloadWork, action: CoroutineScope.() -> Unit) {
+    private fun runWork(work: DownloadWork, progress: DownloadProgress? = null, action: CoroutineScope.() -> Unit) {
         if (state.value.busy) return
-        mutable.update { it.copy(work = work, problem = null, failedFile = null, confirmMetered = false) }
+        mutable.update {
+            it.copy(
+                work = work, problem = null, failedFile = null, confirmMetered = emptyList(), progress = progress,
+                interrupted = emptyList(),
+            )
+        }
         viewModelScope.launch(Dispatchers.IO) {
             // A new activity may open while a previous transfer is still closing its files.
             databaseLock.withLock {
@@ -191,9 +205,14 @@ internal class DownloadViewModel(application: Application) : AndroidViewModel(ap
                     })
                 } finally {
                     // Still running on IO, even when the job is cancelled. Reopen completed files on partial success.
-                    if (work == DownloadWork.TRANSFERRING) refreshDatabases(cleanupExpired = complete)
+                    if (work == DownloadWork.TRANSFERRING) refreshDatabases()
                     if (work != DownloadWork.CHECKING) readInstalled()
-                    mutable.update { it.copy(work = DownloadWork.IDLE, progress = null, stopping = false) }
+                    mutable.update {
+                        it.copy(
+                            work = DownloadWork.IDLE, progress = null, stopping = false,
+                            interrupted = if (complete) emptyList() else progress?.files.orEmpty(),
+                        )
+                    }
                 }
             }
         }

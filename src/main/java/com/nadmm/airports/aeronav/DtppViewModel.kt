@@ -63,6 +63,7 @@ internal class DtppViewModel(
         set(value) { mutable.value = value }
 
     private var refresh: Job? = null
+    private var airportRevision = airport.revision
 
     override fun onCleared() = monitor.close()
 
@@ -77,10 +78,12 @@ internal class DtppViewModel(
         monitor.refresh()
         if (current.busy || refresh?.isActive == true) return
         refresh = viewModelScope.launch {
-            val overview = current.page.airport
+            val revision = airport.revision
+            val overview = current.page.airport.takeIf { revision == airportRevision }
             val page = withContext(Dispatchers.IO) {
                 airport.procedures(overview)
             }
+            airportRevision = revision
             if (page !is ProcedurePage.Ready) {
                 current = ProcedureState(page)
                 return@launch

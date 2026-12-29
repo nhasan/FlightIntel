@@ -71,7 +71,7 @@ internal class AirportDetailsViewModel(
     private val db = DatabaseManager.instance(application)
     val catalog = AirportCatalog(db, site)
     val details = AirportRecord<AirportDetailsOptions, AirportDetailsData>(viewModelScope)
-    val current get() = details.state.value.data
+    val current get() = details.state.value.takeIf { it.revision == catalog.revision }?.data
     val favoriteIds = db.favoriteAirportIds
     val stationActions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
     val airportActions = FavoriteActions(db, viewModelScope, FavoriteKind.AIRPORT, allowUndo = false)

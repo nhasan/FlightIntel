@@ -181,6 +181,19 @@ class AirportListOriginTest {
         assertEquals(AirportOptions(AirportOrder.CODE, setOf(AirportFilter.PUBLIC)), changed.results?.options)
     }
 
+    @Test fun aNewEditionUpdatesTheSameAreaWithoutResettingFiltersOrMap() = withPage {
+        val old = field.copy(name = "Old name")
+        sort(AirportOrder.CODE)
+        toggle(AirportFilter.PUBLIC)
+        map.selectedId = field.siteNumber
+        load(area = area, revision = 1) { listOf(old) }
+        state.first { it.results != null }
+        load(area = area, revision = 2) { listOf(field) }
+        val updated = state.first { it.results?.visible == listOf(field) }
+        assertEquals(AirportOptions(AirportOrder.CODE, setOf(AirportFilter.PUBLIC)), updated.results?.options)
+        assertEquals(field.siteNumber, map.selectedId)
+    }
+
     @Test fun aDifferentReferenceAtTheSamePointMustRunItsOwnQuery() = withPage {
         load(area = area) { emptyList() }
         state.first { it.results != null }

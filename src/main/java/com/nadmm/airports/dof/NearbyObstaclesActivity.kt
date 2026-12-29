@@ -21,6 +21,7 @@ package com.nadmm.airports.dof
 import android.os.Bundle
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.openDestination
 import com.nadmm.airports.ui.navigation.setDrawerContent
 
 /** Only the drawer destination follows the device. Airport visits live in the Airports stack. */
@@ -28,7 +29,7 @@ class NearbyObstaclesActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setDrawerContent(DrawerDestination.OBSTACLES) { drawer ->
-            ObstaclesPage(ObstacleSource.Device, drawer)
+            ObstaclesPage(ObstacleSource.Device, drawer) { openDestination(DrawerDestination.DOWNLOADS) }
         }
     }
 }

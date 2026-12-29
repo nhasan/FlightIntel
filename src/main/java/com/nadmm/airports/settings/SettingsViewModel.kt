@@ -29,8 +29,10 @@ import com.nadmm.airports.afd.airportRows
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -38,16 +40,43 @@ internal data class SettingsState(
     val values: SettingsValues,
     val airport: AirportListDataModel? = null,
     val resolving: Boolean = false,
-)
+    val origin: AirportListDataModel? = null,
+) {
+    val suggestion get() = origin?.takeIf {
+        it.code.isNotBlank() && it.siteNumber != airport?.siteNumber &&
+            (values.homeAirport.isEmpty() || values.homeAirport != it.code && values.homeAirport != it.faa)
+    }
+}
 
-internal class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+internal data class HomeChange(val previous: String, val selected: String) {
+    fun undo(settings: FlightSettings) {
+        if (settings.homeAirport == selected) settings.homeAirport = previous
+    }
+}
+
+internal class SettingsViewModel(application: Application, site: String? = null) : AndroidViewModel(application) {
     private val store = FlightSettings(application.flightPreferences)
     private val current = MutableStateFlow(SettingsState(store.read()))
     val state = current.asStateFlow()
+    private val changes = Channel<HomeChange>(Channel.CONFLATED)
+    val homeChanges = changes.receiveAsFlow()
 
     init {
         resolveHome()
+        if (site != null) viewModelScope.launch {
+            val origin = findAirport("a.${Airports.SITE_NUMBER} = ?", site)
+            current.value = current.value.copy(origin = origin)
+        }
     }
+
+    fun setHome(code: String) {
+        val previous = store.homeAirport
+        if (previous == code) return
+        change { homeAirport = code }
+        changes.trySend(HomeChange(previous, store.homeAirport))
+    }
+
+    fun undoHome(edit: HomeChange) = change { edit.undo(this) }
 
     fun change(write: FlightSettings.() -> Unit) {
         val previous = current.value
@@ -63,19 +92,19 @@ internal class SettingsViewModel(application: Application) : AndroidViewModel(ap
         current.value = current.value.copy(airport = null, resolving = lookup)
         if (!lookup) return
         viewModelScope.launch {
-            val airport = withContext(Dispatchers.IO) {
-                try {
-                    val db = DatabaseManager.instance(getApplication()).getDatabase(DatabaseManager.DB_FADDS)
-                    AirportsCursorHelper.query(
-                        db, "${Airports.ICAO_CODE} = ? OR ${Airports.FAA_CODE} = ?", arrayOf(code, code),
-                    ).airportRows().firstOrNull()
-                } catch (_: SQLiteException) {
-                    null
-                }
-            }
+            val airport = findAirport("${Airports.ICAO_CODE} = ? OR ${Airports.FAA_CODE} = ?", code, code)
             if (current.value.values.homeAirport == code) {
                 current.value = current.value.copy(airport = airport, resolving = false)
             }
+        }
+    }
+
+    private suspend fun findAirport(selection: String, vararg args: String) = withContext(Dispatchers.IO) {
+        try {
+            val db = DatabaseManager.instance(getApplication()).getDatabase(DatabaseManager.DB_FADDS)
+            AirportsCursorHelper.query(db, selection, arrayOf(*args)).airportRows().firstOrNull()
+        } catch (_: SQLiteException) {
+            null
         }
     }
 }

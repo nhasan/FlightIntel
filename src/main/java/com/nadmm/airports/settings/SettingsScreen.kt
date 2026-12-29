@@ -19,12 +19,12 @@
 
 package com.nadmm.airports.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,6 +40,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -53,13 +54,12 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -73,9 +73,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportIdentifier
+import com.nadmm.airports.afd.AirportName
 import com.nadmm.airports.afd.AirportPicker
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.facilityCardColors
@@ -87,26 +91,27 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@Composable
+internal fun HomeAirportPicker(back: () -> Unit, choose: (String) -> Unit) {
+    AirportPicker("Choose home airport", back = back, onTest = { choose("TEST") }) { choose(it.code) }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
+internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, chooseHome: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val behavior = TopAppBarDefaults.pinnedScrollBehavior()
-    var picking by rememberSaveable { mutableStateOf(false) }
-    BackHandler(picking) { picking = false }
-    if (picking) {
-        fun choose(code: String) {
-            model.change { homeAirport = code }
-            picking = false
-        }
-        AirportPicker("Choose home airport", back = { picking = false }, onTest = { choose("TEST") }) {
-            choose(it.code)
-        }
-        return
-    }
-
     val feedback = rememberFeedback()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(model, owner, feedback) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            model.homeChanges.collect { edit ->
+                val message = if (edit.selected.isEmpty()) "Home airport cleared" else "Home airport set to ${edit.selected}"
+                feedback.offer(message, "Undo", edit) { model.undoHome(edit) }
+            }
+        }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -127,13 +132,7 @@ internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
                 maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val spacing = Arrangement.spacedBy(14.dp)
             val personal: @Composable () -> Unit = {
-                HomeAirport(state, open = {
-                    picking = true
-                }, clear = {
-                    val code = values.homeAirport
-                    model.change { homeAirport = "" }
-                    feedback.offer("Home airport cleared", "Undo", code) { model.change { homeAirport = code } }
-                })
+                HomeAirport(state, chooseHome, model::setHome)
                 Startup(values, model::change)
                 DisplayTime(values.localTime) { model.change { localTime = it } }
             }
@@ -173,38 +172,53 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-private fun HomeAirport(state: SettingsState, open: () -> Unit, clear: () -> Unit) {
+private fun HomeAirport(state: SettingsState, open: () -> Unit, setHome: (String) -> Unit) {
     val code = state.values.homeAirport
     val airport = state.airport
+    val suggestion = state.suggestion
     SettingsGroup(stringResource(R.string.home_airport)) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Choose home airport", onClick = open)
-                .heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
-                when {
-                    airport != null -> {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AirportIdentifier(airport, Modifier.alignByBaseline())
-                            Text(airport.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
+        if (suggestion != null && code.isEmpty()) {
+            SupportingText("No home airport selected", Modifier.padding(start = 16.dp, top = 12.dp))
+        } else {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClickLabel = "Choose home airport", onClick = open)
+                    .heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                    when {
+                        airport != null -> {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AirportIdentifier(airport, Modifier.alignByBaseline())
+                                Text(airport.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
+                            }
+                            if (airport.location.isNotBlank()) SupportingText(airport.location)
                         }
-                        if (airport.location.isNotBlank()) SupportingText(airport.location)
-                    }
-                    code.isEmpty() -> Text("Choose home airport", style = MaterialTheme.typography.bodyLarge)
-                    else -> {
-                        Text(code, style = MaterialTheme.typography.titleMedium)
-                        if (!state.resolving) {
-                            SupportingText(if (code == "TEST") "Test messages" else "Airport details unavailable")
+                        code.isEmpty() -> Text("Choose home airport", style = MaterialTheme.typography.bodyLarge)
+                        else -> {
+                            Text(code, style = MaterialTheme.typography.titleMedium)
+                            if (!state.resolving) {
+                                SupportingText(if (code == "TEST") "Test messages" else "Airport details unavailable")
+                            }
                         }
                     }
                 }
+                if (code.isEmpty()) {
+                    Icon(painterResource(R.drawable.ic_outline_search_24), null, Modifier.padding(12.dp))
+                } else {
+                    IconButton(onClick = { setHome("") }) {
+                        Icon(painterResource(R.drawable.ic_outline_cancel_24), "Clear home airport")
+                    }
+                }
             }
-            if (code.isEmpty()) {
-                Icon(painterResource(R.drawable.ic_outline_search_24), null, Modifier.padding(12.dp))
-            } else {
-                IconButton(onClick = clear) {
-                    Icon(painterResource(R.drawable.ic_outline_cancel_24), "Clear home airport")
+        }
+        if (suggestion != null) {
+            if (code.isNotEmpty()) HorizontalDivider()
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AirportName(suggestion, compact = true)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { setHome(suggestion.code) }) { Text("Set as home") }
+                    TextButton(onClick = open) { Text("Choose another") }
                 }
             }
         }
@@ -265,8 +279,8 @@ private fun Location(values: SettingsValues, change: (FlightSettings.() -> Unit)
 }
 
 @Composable
-private fun SupportingText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SupportingText(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

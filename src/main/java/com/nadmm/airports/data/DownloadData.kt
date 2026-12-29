@@ -107,7 +107,37 @@ internal class DownloadInventory(
     val expiredInUse = expired.any { old -> current.none { it.type == old.type } }
     val missing = DatabaseType.entries.filter { type -> usable.none { it.type == type && now >= it.cycle.start } }
     val needsSetup = usable.none { now >= it.cycle.start }
+
+    /** Keep an explicit selection through confirmation and retry. Never substitute another edition. */
+    fun outstanding(selection: List<DatabaseFile>) = updates.filter { it in selection }
+
+    /** Prefer the edition the manager would open today. Never present a preload as a repair. */
+    fun forType(type: DatabaseType): DatabaseFocus {
+        val installedNow = current.filter { it.type == type }.maxByOrNull { it.cycle.end }
+        val available = updates.filter { it.type == type }
+        val update = available.filter { now in it.cycle }.maxByOrNull { it.cycle.end }
+        val status = when {
+            installedNow != null -> EditionStatus.CURRENT
+            damaged.any { it.type == type && now in it.cycle } -> EditionStatus.DAMAGED
+            expired.any { it.type == type } -> EditionStatus.EXPIRED
+            else -> null
+        }
+        val preload = upcoming.filter { it.type == type }.minByOrNull { it.cycle.start }
+        val offer = update ?: if (installedNow == null && preload == null) available.firstOrNull() else null
+        return DatabaseFocus(type, status, offer, installedNow ?: preload)
+    }
 }
+
+internal enum class EditionStatus(val label: String) {
+    CURRENT("Current"), UPCOMING("Upcoming"), EXPIRED("Expired"), DAMAGED("Needs repair")
+}
+
+internal data class DatabaseFocus(
+    val type: DatabaseType,
+    val status: EditionStatus?,
+    val offer: DatabaseFile?,
+    val installed: DatabaseFile?,
+)
 
 /** The list stays stable for a transfer, including rows already committed to the catalog. */
 internal data class DownloadProgress(

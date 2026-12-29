@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import android.content.Intent
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -35,11 +34,10 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
 import com.nadmm.airports.aeronav.PublicationViewModel
 import com.nadmm.airports.aeronav.PublicationViewer
-import com.nadmm.airports.data.DownloadActivity
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.ui.FavoriteFeedback
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.dial
@@ -63,7 +61,7 @@ internal fun ActivityBase.AirportDetailsPage(
 
     fun load() {
         val options = AirportDetailsOptions(prefHomeAirport, prefNearbyRadius)
-        model.details.load(options) { model.catalog.details(options) }
+        model.details.load(options, model.catalog.revision) { model.catalog.details(options) }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { load() }
     LifecycleStartEffect(publications) {
@@ -81,7 +79,10 @@ internal fun ActivityBase.AirportDetailsPage(
         // Only a completed return refreshes the feeds. A predictive Back preview can be cancelled.
         key(data) {
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-                if (data.homeCode == prefHomeAirport && data.radius == prefNearbyRadius) {
+                if (model.current !== data) {
+                    // Opening the catalog can itself activate a preloaded edition.
+                    load()
+                } else if (data.homeCode == prefHomeAirport && data.radius == prefNearbyRadius) {
                     publications.resume(data.overview.airport.faa, data.graphics)
                     model.start(data, prefShowLocalTime, savedWeatherOnly(), datisExpanded)
                 }
@@ -107,7 +108,9 @@ internal fun ActivityBase.AirportDetailsPage(
                     model.setDatisExpanded(datisExpanded)
                 }
             },
-            feedback, publications, downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
+            feedback, publications, downloads = {
+                open(AirportRoute.Downloads(DatabaseType.SUPPLEMENT, data.overview.airport.code))
+            },
             list = list,
         )
     }
@@ -140,11 +143,11 @@ private fun ActivityBase.actions(
                 AirportDetailPage.FREQUENCIES, AirportDetailPage.CONTACTS ->
                     open(AirportRoute.Communications(destination == AirportDetailPage.CONTACTS))
                 AirportDetailPage.PROCEDURES -> open(AirportRoute.Procedures)
-                AirportDetailPage.DOWNLOADS -> startActivity(Intent(this, DownloadActivity::class.java))
+                AirportDetailPage.DOWNLOADS -> open(AirportRoute.Downloads(DatabaseType.PROCEDURES, airport.code))
                 AirportDetailPage.CHARTS -> open(AirportRoute.Charts())
                 AirportDetailPage.AIRPORTS -> open(AirportRoute.Nearby(airport.fixedOrigin()))
                 AirportDetailPage.OBSTACLES -> open(AirportRoute.Obstacles())
-                AirportDetailPage.SETTINGS -> startActivity(Intent(this, PreferencesActivity::class.java))
+                AirportDetailPage.SETTINGS -> open(AirportRoute.Settings)
             }
         },
         toggleDatis = toggleDatis,

@@ -51,6 +51,8 @@ internal inline fun <T> SQLiteDatabase.withAirport(site: String, read: (Cursor) 
 
 /** Read on the IO dispatcher. A restored child can open before its parent has loaded. */
 internal class AirportCatalog(private val manager: DatabaseManager, val site: String) {
+    val revision get() = manager.airportRevision
+
     private fun database() = manager.getDatabase(DB_FADDS) ?: throw DatabaseUnavailableException(DB_FADDS)
 
     fun identity() = database().withAirport(site) { AirportRowReader(it).read() }

@@ -116,10 +116,10 @@ internal class DownloadRepository(context: Context) {
     }
 
     /** Select the effective editions before cleanup, even when checking offline. */
-    fun refreshDatabases(cleanupExpired: Boolean) = synchronized(manager) {
+    fun refreshDatabases() = synchronized(manager) {
         val folder = directory
         val files = manager.openDatabases(folder) ?: throw IOException("Cannot read the database catalog")
-        if (cleanupExpired) manager.deleteExpired(folder, files)
+        manager.deleteExpired(folder, files)
     }
 
     fun deleteAll() = synchronized(manager) {

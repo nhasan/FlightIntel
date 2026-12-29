@@ -85,6 +85,9 @@ class DatabaseManager private constructor(private val context: Context) {
     private val userDataDbHelper = UserDataDbOpenHelper(context)
     private val databases = mutableMapOf<DatabaseType, SQLiteDatabase>()
     private var nextCycle = Long.MAX_VALUE
+    /** Process-local identity for cached airport queries. A repair can reuse the same file name. */
+    @Volatile internal var airportRevision = 0L
+        private set
 
     object LocationColumns {
         const val LOCATION = "LOCATION"
@@ -779,7 +782,7 @@ class DatabaseManager private constructor(private val context: Context) {
                 else openCatalogFile(file, type)
             }
             if (active === old) continue
-            databases.remove(type)?.close()
+            closeDatabase(type)
             if (active != null) databases[type] = active
         }
         return files
@@ -829,14 +832,19 @@ class DatabaseManager private constructor(private val context: Context) {
     /** An open handle can still refer to the removed file after a repair with the same name. */
     @Synchronized
     internal fun fileReplaced(type: DatabaseType, file: File) {
-        if (databases[type]?.path == file.path) databases.remove(type)?.close()
+        if (databases[type]?.path == file.path) closeDatabase(type)
         nextCycle = 0
+    }
+
+    private fun closeDatabase(type: DatabaseType) {
+        val old = databases.remove(type) ?: return
+        old.close()
+        if (type == DatabaseType.AIRPORTS) airportRevision++
     }
 
     @Synchronized
     internal fun closeDatabases() {
-        databases.values.forEach { it.close() }
-        databases.clear()
+        DatabaseType.entries.forEach(::closeDatabase)
     }
 
     private class CatalogDbOpenHelper(context: Context) :

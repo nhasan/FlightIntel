@@ -45,19 +45,31 @@ internal class DownloadDates(val now: Instant, local: Boolean) {
     }
 }
 
-internal enum class EditionStatus(val label: String) {
-    CURRENT("Current"), UPCOMING("Upcoming"), EXPIRED("Expired"), DAMAGED("Needs repair")
-}
-
 internal data class InstalledGroup(
     val cycle: DataCycle, val status: EditionStatus, val files: List<DatabaseFile>,
-)
+) {
+    val damaged = files.count { !it.readable }
+    val countLabel = when (damaged) {
+        0, files.size -> databaseCount(files.size)
+        1 -> databaseCount(files.size - 1) + " · 1 needs repair"
+        else -> databaseCount(files.size - damaged) + " · $damaged need repair"
+    }
+}
+
+internal enum class DownloadExit { BACK, CONFIRM_STOP, WAIT, RECOVERY }
 
 /** Dates belong to an edition, never to the entire catalog when effective dates differ. */
 internal class DownloadDisplay(
     val state: DownloadState, val inventory: DownloadInventory, val offline: Boolean, val setup: Boolean,
+    target: DatabaseType? = null,
 ) {
     val files = state.progress?.files ?: inventory.updates
+    val focus = target?.let(inventory::forType)
+    val retry = inventory.outstanding(state.interrupted)
+    val retryLabel get() = if (state.problem == DownloadProblem.STOPPED) "Resume download" else "Retry download"
+    val focusedOnly = focus?.offer != null && files.singleOrNull() == focus.offer &&
+        (state.work == DownloadWork.IDLE || state.work == DownloadWork.CHECKING)
+    val retrySeparately = retry.isNotEmpty() && retry != files && retry != listOfNotNull(focus?.offer)
     val available = files.groupBy { it.cycle }
     val installed = inventory.installed.groupBy { it.cycle }.map { [cycle, files] ->
         val status = when {
@@ -75,9 +87,20 @@ internal class DownloadDisplay(
     val repairing = files.isNotEmpty() && files.all { file -> inventory.damaged.any { it.id == file.id } }
     val checked = !offline && state.problem != DownloadProblem.CHECK && state.manifest != null
     val upToDate = state.canRead && checked && inventory.currentComplete && files.isEmpty() &&
-        inventory.damaged.isEmpty() && !checking
+        inventory.damaged.isEmpty() && !state.busy
     val summaryCycle = if (files.isNotEmpty()) available.keys.singleOrNull()
         else inventory.current.map { it.cycle }.distinct().singleOrNull()
+    val summaryDates = summaryCycle?.takeUnless { it == (focus?.offer ?: focus?.installed)?.cycle }
+    val showSummary = !focusedOnly && !(upToDate && focus != null && summaryDates == null)
+
+    /** A regular Back never has to wait for the online manifest. Local writes must finish first. */
+    fun exit(inAirports: Boolean) = when {
+        state.work == DownloadWork.DELETING || state.stopping -> DownloadExit.WAIT
+        transferring -> DownloadExit.CONFIRM_STOP
+        inAirports && checking && state.installed == null -> DownloadExit.WAIT
+        inAirports && (!state.canRead || !inventory.ready) -> DownloadExit.RECOVERY
+        else -> DownloadExit.BACK
+    }
 
     val subtitle = when {
         checking -> "Checking for updates…"
