@@ -39,7 +39,6 @@ import com.nadmm.airports.aeronav.PublicationViewModel
 import com.nadmm.airports.aeronav.PublicationViewer
 import com.nadmm.airports.afd.chart.AirportChartsActivity
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.LocationColumns
 import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.notams.NotamActivity
@@ -51,9 +50,7 @@ import com.nadmm.airports.ui.openMap
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.wx.NearbyWxActivity
-import com.nadmm.airports.wx.NoaaService
-import com.nadmm.airports.wx.WxDetailActivity
+import com.nadmm.airports.wx.WxMainActivity
 
 @Composable
 internal fun ActivityBase.AirportDetailsPage(
@@ -129,19 +126,9 @@ private fun ActivityBase.actions(
         retry = { model.refresh(savedWeatherOnly(), it) },
         refresh = { model.refresh(savedWeatherOnly()) },
         stationActions = model.stationActions,
-        station = { id ->
-            startActivity(Intent(this, WxDetailActivity::class.java).apply {
-                putExtra(NoaaService.STATION_ID, id)
-                putExtra(Airports.SITE_NUMBER, site)
-            })
-        },
+        station = { id -> startActivity(WxMainActivity.station(this, id)) },
         nearbyWeather = {
-            startActivity(Intent(this, NearbyWxActivity::class.java).apply {
-                putExtra(LocationColumns.LOCATION, data.location)
-                putExtra(LocationColumns.RADIUS, data.radius)
-                putExtra(Airports.ICAO_CODE, airport.icao)
-                putExtra(Airports.FAA_CODE, airport.faa)
-            })
+            startActivity(WxMainActivity.nearAirport(this, airport.code, data.location, data.radius))
         },
         dial = feedback::dial,
         open = { destination ->

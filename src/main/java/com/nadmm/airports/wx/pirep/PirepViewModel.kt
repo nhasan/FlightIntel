@@ -22,9 +22,7 @@ package com.nadmm.airports.wx.pirep
 import android.app.Application
 import android.location.Location
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.WeatherStation
 import kotlinx.coroutines.Dispatchers
@@ -45,8 +43,7 @@ internal data class PirepState(
     }
 }
 
-internal class PirepViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
-    private val id = saved.get<String>(NoaaService.STATION_ID).orEmpty()
+internal class PirepViewModel(application: Application, private val id: String) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(PirepState())
     val state = mutableState.asStateFlow()
 

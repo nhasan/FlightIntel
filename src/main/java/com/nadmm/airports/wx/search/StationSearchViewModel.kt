@@ -42,9 +42,10 @@ internal sealed interface StationSearchState {
     data class Results(val query: String, val stations: List<SearchStation>) : StationSearchState
 }
 
-internal class StationSearchViewModel(application: Application) : AndroidViewModel(application) {
+internal class StationSearchViewModel(
+    application: Application, private val repository: StationSearchRepository,
+) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
-    private val repository = StationSearchRepository(db)
     val history = RecentSearches(application, RecentSearches.Source.WEATHER)
     val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
     private val query = MutableStateFlow<String?>(null)

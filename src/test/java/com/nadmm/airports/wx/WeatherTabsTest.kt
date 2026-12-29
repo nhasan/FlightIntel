@@ -43,6 +43,8 @@ class WeatherTabsTest {
         assertFalse(initial.copy(refreshing = true).needsObservation(fetched))
         val report = StationReport(Metar(stationId = "KDEN", fetchTime = fetched), ReportStatus.AVAILABLE)
         val ready = initial.copy(report = report)
+        assertTrue(ready.needsObservation(fetched - 1))
+        assertFalse(ready.needsObservation(fetched))
         assertFalse(ready.needsObservation(fetched + MetarRepository.maxAge - 1))
         assertTrue(ready.needsObservation(fetched + MetarRepository.maxAge))
         assertTrue(initial.copy(report = StationReport(null, ReportStatus.FAILED)).needsObservation(fetched))

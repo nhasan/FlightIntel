@@ -35,6 +35,7 @@ internal class WeatherChartViewModel(
 ) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(ChartState<Bitmap>(saved["chart"] ?: initial))
     val state = mutableState.asStateFlow()
+    val viewport = saved.chartViewport()
     private var download: Job? = null
 
     fun load(chart: WeatherChart = state.value.chart, force: Boolean = false) {
@@ -44,6 +45,7 @@ internal class WeatherChartViewModel(
         if (same && !force && current.status == ReportStatus.AVAILABLE && current.isFresh(System.currentTimeMillis())) return
 
         download?.cancel()
+        if (current.chart.zoomKey != chart.zoomKey) viewport.value = ChartViewport()
         saved["chart"] = chart
         val request = current.beginLoad(chart)
         mutableState.value = request

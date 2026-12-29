@@ -24,20 +24,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.wx.RetryMessage
+import com.nadmm.airports.wx.chart.ChartViewport
 import com.nadmm.airports.wx.chart.WeatherChartScreen
 
 @Composable
 internal fun ProgChartScreen(
-    state: ProgChartState, localTime: Boolean, select: (ProgChart) -> Unit, refresh: () -> Unit,
+    state: ProgChartState, viewport: MutableState<ChartViewport>, localTime: Boolean,
+    select: (ProgChart) -> Unit, refresh: () -> Unit,
 ) {
     val chart = state.chart
     if (chart != null) {
-        WeatherChartScreen(chart, localTime, select = { select(it as ProgChart) }, refresh = refresh)
+        WeatherChartScreen(chart, viewport, localTime, select = { select(it as ProgChart) }, refresh = refresh)
     } else {
         PullToRefreshBox(isRefreshing = false, onRefresh = refresh, modifier = Modifier.fillMaxSize()) {
             ScreenColumn {

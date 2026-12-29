@@ -86,7 +86,7 @@ internal fun WeatherLists(
     locationHost: LocationHost?,
     alwaysNearby: Boolean,
     navigate: () -> Unit,
-    search: () -> Unit,
+    search: (() -> Unit)?,
     savedOnly: () -> Boolean,
     open: (String) -> Unit,
 ) {
@@ -155,7 +155,7 @@ internal fun WeatherLists(
     ) { list, active ->
         when {
             location != null -> LocationPermissionContent(location, NearbyContent.WEATHER, locationHost.onAction, search)
-            results == null -> WeatherEmptyState(state, page, search.takeUnless { fixed })
+            results == null -> WeatherEmptyState(state, page, search)
             list -> WeatherList(results, scroll, state.refreshing, refresh) { StationCard(it, popup = false) }
             else -> key(page) {
                 WeatherMap(page.map, state.origin, originId, results.rows, now, state.refreshing, active) {
@@ -168,11 +168,11 @@ internal fun WeatherLists(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MissingWeatherOrigin(back: () -> Unit) {
+internal fun MissingWeatherOrigin(back: () -> Unit, missingStation: Boolean = false) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.nearby_wx)) },
+                title = { Text(stringResource(if (missingStation) R.string.weather else R.string.nearby_wx)) },
                 navigationIcon = {
                     IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
                 },
@@ -180,7 +180,8 @@ internal fun MissingWeatherOrigin(back: () -> Unit) {
         },
     ) { padding ->
         InlineFeedback(
-            "The selected airport or station location is unavailable.",
+            if (missingStation) "The weather station is unavailable."
+            else "The selected airport or station location is unavailable.",
             Modifier.padding(padding).padding(horizontal = 16.dp), actionLabel = "Go back", onAction = back,
         )
     }
@@ -190,7 +191,7 @@ internal fun MissingWeatherOrigin(back: () -> Unit) {
 @Composable
 private fun WeatherToolbar(
     fixed: Boolean, subtitle: String, navigate: () -> Unit,
-    search: () -> Unit, refresh: (() -> Unit)?, refreshing: Boolean, behavior: TopAppBarScrollBehavior?,
+    search: (() -> Unit)?, refresh: (() -> Unit)?, refreshing: Boolean, behavior: TopAppBarScrollBehavior?,
     sortable: WeatherResults?, sort: (WeatherOrder) -> Unit,
 ) {
     TopAppBar(
@@ -210,7 +211,7 @@ private fun WeatherToolbar(
             }
         },
         actions = {
-            if (!fixed) {
+            if (search != null) {
                 IconButton(onClick = search) {
                     Icon(painterResource(R.drawable.ic_outline_search_24),
                         stringResource(R.string.search_weather_stations))

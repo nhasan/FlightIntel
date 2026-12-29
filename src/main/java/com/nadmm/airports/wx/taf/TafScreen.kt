@@ -86,7 +86,7 @@ internal fun TafScreen(
     val station = state.station
     val report = state.report
     val taf = report?.taf
-    val scroll = rememberScrollState()
+    val scroll = key(taf != null) { rememberScrollState() }
     val positions = remember(taf) { ForecastPositions() }
     PullToRefreshBox(
         isRefreshing = state.refreshing && taf != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),

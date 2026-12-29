@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.search
 
+import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
@@ -30,9 +31,16 @@ import kotlinx.coroutines.withContext
 
 /** Stations without a US sensor record are searchable, including Canadian stations. */
 internal class StationSearchRepository(private val db: DatabaseManager) {
-    suspend fun load(): StationSearch? = withContext(Dispatchers.IO) {
-        try {
-            val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@withContext null
+    private var index: Pair<SQLiteDatabase, StationSearch>? = null
+
+    suspend fun load(): StationSearch? = withContext(Dispatchers.IO) { readCatalog() }
+
+    // Search and Switch station can outlive each other. Rebuild when a new database takes effect.
+    @Synchronized
+    private fun readCatalog(): StationSearch? {
+        return try {
+            val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return null
+            index?.let { [source, catalog] -> if (database === source) return catalog }
             val columns = arrayOf(
                 Wxs.STATION_ID, Wxs.STATION_NAME, Wxs.STATION_STATE, Wxs.STATION_COUNTRY,
                 "x.${Wxs.STATION_LATITUDE_DEGREES}", "x.${Wxs.STATION_LONGITUDE_DEGREES}",
@@ -72,7 +80,7 @@ internal class StationSearchRepository(private val db: DatabaseManager) {
                     }
                 }
             }
-            StationSearch(stations)
+            StationSearch(stations).also { index = database to it }
         } catch (_: SQLiteException) {
             null
         }

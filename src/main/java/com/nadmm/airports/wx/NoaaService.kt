@@ -18,8 +18,7 @@
  */
 package com.nadmm.airports.wx
 
-/** Shared endpoint and station argument used by the weather screens. */
+/** Shared endpoint for weather reports and charts. */
 internal object NoaaService {
     const val AWC_HOST = "aviationweather.gov"
-    const val STATION_ID = "STATION_ID"
 }

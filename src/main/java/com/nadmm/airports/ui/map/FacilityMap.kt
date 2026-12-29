@@ -40,8 +40,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
 import org.osmdroid.util.GeoPoint
 
+@Serializable
 internal data class MapOrigin(val latitude: Double, val longitude: Double, val radiusNm: Int)
 internal data class MapCamera(val center: GeoPoint, val zoom: Double)
 
@@ -59,7 +61,7 @@ internal class FacilityMapState {
 }
 
 /** An untouched map fits the current window. Retain an open marker even without a manual camera. */
-private val detailMapSaver = mapSaver(
+internal val facilityMapSaver = mapSaver(
     save = { state: FacilityMapState ->
         buildMap {
             state.camera?.let { put("camera", doubleArrayOf(it.center.latitude, it.center.longitude, it.zoom)) }
@@ -75,7 +77,7 @@ private val detailMapSaver = mapSaver(
 )
 
 @Composable
-internal fun rememberDetailMapState() = rememberSaveable(saver = detailMapSaver) { FacilityMapState() }
+internal fun rememberDetailMapState() = rememberSaveable(saver = facilityMapSaver) { FacilityMapState() }
 
 @Composable
 internal fun <M : FacilityMarker> FacilityMap(

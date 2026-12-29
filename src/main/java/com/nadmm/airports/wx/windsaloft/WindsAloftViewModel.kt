@@ -21,9 +21,7 @@ package com.nadmm.airports.wx.windsaloft
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.WeatherStation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,8 +34,7 @@ internal data class WindsAloftState(
     val stationUnavailable: Boolean = false,
 )
 
-internal class WindsAloftViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
-    private val id = saved.get<String>(NoaaService.STATION_ID).orEmpty()
+internal class WindsAloftViewModel(application: Application, private val id: String) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(WindsAloftState())
     val state = mutableState.asStateFlow()
 

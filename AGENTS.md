@@ -157,7 +157,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 ## Navigation drawer
 
 - Share the Material 3 modal drawer in `ui/navigation/` across all ten
-  main destinations using `setDrawerContent`. Keep the Back arrow and omit
+  main destinations using `setDrawerContent` or `DrawerContent` in the
+  home entry of a Navigation 3 host. Keep the Back arrow and omit
   the drawer for a fixed origin, including nearby results from Airport
   Details, station search and airport-relative TFRs.
 - Keep the compact FlightIntel logo, title and close button above a
@@ -912,17 +913,26 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   all matching airport cards with filters and sorting. Rank exact FAA
   and ICAO codes first, then code prefixes, then name and city matches.
   Fetch radio and runway details only for full results. Weather keeps
-  its live station results with favorite and map actions.
+  its live station results with favorite and map actions. In a short,
+  wide Weather search window, put results beside the field so the
+  keyboard leaves room to choose a station.
 
 ## Weather lists and maps
 
-- Host Weather directly in Compose. Use `WxMainActivity` for the device
-  and `NearbyWxActivity` for a fixed airport or searched station. Share
-  `wx/WeatherScreen.kt` and keep the pages in the activity's ViewModel.
-  Reuse the station query across rotation. On return check the METAR
-  cache and mobile data preference for the selected source. For an invalid
-  fixed origin show an inline message and Back. Never substitute the
-  device location or offer permissions on those child screens.
+- Use one Navigation 3 host in `WxMainActivity` for Weather home, search,
+  fixed-origin results, station details and the station picker. Keep the
+  drawer and device location on home only. Airport Details opens the
+  selected station or nearby results directly. For an invalid origin
+  show an inline message and Back. Never substitute the device location.
+- Keep only IDs, the starting tab and fixed origin data on the back stack.
+  Use a separate ViewModel for each list or search entry. Preserve the
+  source, tab, sort, scroll, map camera, selection and search state on
+  return and recreation. Keep tab changes out of Back history. Guard
+  against repeated taps and cancelled Back gestures.
+- Share the offline station index and METARs by station ID through
+  `WeatherSession`. Join overlapping observation requests. A cache read
+  must never block an explicit refresh. On return check the METAR cache
+  and mobile data preference for the selected source.
 - Open Weather on **List**. Share a single-choice **Nearby** / **Favorites**
   segmented button across **List** and **Map**. Use the existing startup preference
   and start on Nearby if there are no favorites. Keep the scroll position,
@@ -1019,7 +1029,18 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep the Compose pager in order from **METAR**, **TAF**, **PIREP** and
   **Winds Aloft** through **GFA**, **SIGMETs**, **Prog Charts** and **Icing**.
   Tap directly to a page or swipe between neighbors. Only the settled
-  page starts loads. Preserve each page's scroll position and selections.
+  page in the resumed entry starts automatic loads. Preserve each page's
+  scroll position and selections.
+- Open stations on **METAR**. On the first four tabs show **Weather · KTTN**
+  with the selected ID and a **Switch weather station** search action.
+  Keep the ID when space is tight. A different TAF issuer belongs in the
+  report header. On the four chart tabs show **Weather** alone.
+- In **Switch station**, show the current station and report. Reuse the
+  offline search, recents and hearts with an independent query and no
+  nearby map shortcut. Choosing the same station or cancelling leaves
+  the report intact. A new station replaces the current details on the
+  same report tab. Keep chart selections and zoom across station changes.
+  Back returns directly to the original results, map card or airport.
 - Put the reporting station's header first in the scrollable content of
   **METAR** and **TAF** only. Share the observation and favorite when both
   reports use the same station. Keep the heart in sync with Weather favorites.

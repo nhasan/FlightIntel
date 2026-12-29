@@ -26,6 +26,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.chart.ChartState
+import com.nadmm.airports.wx.chart.chartViewport
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,7 @@ internal class ProgChartViewModel(application: Application, private val saved: S
     AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(ProgChartState())
     val state = mutableState.asStateFlow()
+    val viewport = saved.chartViewport()
     private var download: Job? = null
 
     fun load(selection: ProgChart? = null, force: Boolean = false) {

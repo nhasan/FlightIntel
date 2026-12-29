@@ -46,7 +46,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -67,6 +66,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
+import androidx.lifecycle.viewmodel.compose.saveable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -76,10 +78,15 @@ private val viewportSaver = Saver<ChartViewport, FloatArray>(
     restore = { ChartViewport(IntSize(it[0].toInt(), it[1].toInt()), it[2], Offset(it[3], it[4])) },
 )
 
-/** Keep the position with the tab, outside the full-screen dialog and its portrait/landscape layouts. */
+/** Save the position with the chart, independent of the station entry and the full-screen dialog. */
+@OptIn(SavedStateHandleSaveableApi::class)
+internal fun SavedStateHandle.chartViewport(): MutableState<ChartViewport> =
+    saveable("viewport", stateSaver = viewportSaver) { mutableStateOf(ChartViewport()) }
+
 @Composable
-internal fun rememberChartZoom(state: ChartState<Bitmap>): ChartZoom = key(state.chart.product, state.chart.zoomKey) {
-    val saved = rememberSaveable(stateSaver = viewportSaver) { mutableStateOf(ChartViewport()) }
+internal fun rememberChartZoom(
+    state: ChartState<Bitmap>, saved: MutableState<ChartViewport>,
+): ChartZoom = key(state.chart.zoomKey) {
     val scope = rememberCoroutineScope()
     val zoom = remember(scope, saved) { ChartZoom(saved, scope) }
     state.image?.let { image ->
