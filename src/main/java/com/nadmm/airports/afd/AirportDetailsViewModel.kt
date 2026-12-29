@@ -34,9 +34,8 @@ import com.nadmm.airports.tfr.TfrAirport
 import com.nadmm.airports.tfr.TfrFeed
 import com.nadmm.airports.tfr.TfrRepository
 import com.nadmm.airports.ui.flightTimeTicks
-import com.nadmm.airports.wx.metar.MetarRepository
+import com.nadmm.airports.wx.WeatherSession
 import com.nadmm.airports.wx.metar.StationReport
-import com.nadmm.airports.wx.withReports
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +65,9 @@ internal data class AirportObservations(
 private class TfrCheck(val airport: TfrAirport?, val feed: TfrFeed?)
 
 /** One visit owns the catalog and in-flight feeds, including the observations shown on runways. */
-internal class AirportDetailsViewModel(application: Application, site: String) : AndroidViewModel(application) {
+internal class AirportDetailsViewModel(
+    application: Application, site: String, val weatherSession: WeatherSession,
+) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val catalog = AirportCatalog(db, site)
     val details = AirportRecord<AirportDetailsOptions, AirportDetailsData>(viewModelScope)
@@ -76,8 +77,9 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
     val airportActions = FavoriteActions(db, viewModelScope, FavoriteKind.AIRPORT, allowUndo = false)
 
     private val notamRepository = NotamRepository(application)
-    private val observations = MutableStateFlow(AirportObservations())
-    val weather = observations.asStateFlow()
+    private val weatherCacheOnly = MutableStateFlow(false)
+    val weather = combine(weatherSession.observations, weatherCacheOnly, ::AirportObservations)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AirportObservations())
     private val datisState = MutableStateFlow(DatisState())
     val datis = datisState.asStateFlow()
     private val notices = MutableStateFlow<AirportNotams?>(null)
@@ -85,7 +87,7 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
     private val restrictions = MutableStateFlow<TfrCheck?>(null)
     private var tfrRequest = 0L
     private var appliedRequest = 0L
-    private val loading = mutableSetOf<AirportFeed>()
+    private val loading = mutableListOf<AirportFeed>()
     private val manual = MutableStateFlow(false)
     val refreshing = manual.asStateFlow()
 
@@ -104,10 +106,9 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
 
     /** Android may restore a runway before the airport overview is visible. */
     fun restoreRunwayWeather(station: String) {
-        if (current != null || station in observations.value.reports) return
+        if (current != null || station in weatherSession.observations.value) return
         viewModelScope.launch {
-            val cached = MetarRepository.load(getApplication(), listOf(station), force = false, cacheOnly = true)
-            observations.update { it.copy(reports = cached + it.reports) }
+            weatherSession.loadObservations(setOf(station), force = false, cacheOnly = true)
         }
     }
 
@@ -131,8 +132,9 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
 
     private fun load(data: AirportDetailsData, cacheOnly: Boolean, force: Boolean, only: AirportFeed? = null) {
         val requested = data.overview.requestedFeeds(datis.value.expanded, only)
-        // Track the entire batch before launching. A field with no stations can finish synchronously.
-        val pending = requested.filterNot(loading::contains)
+        // WeatherSession joins matching work by station. Let a refresh through even during
+        // a cache read, and count both callers until they finish. Empty batches finish inline.
+        val pending = requested.filter { it == AirportFeed.WEATHER || it !in loading }
         if (pending.isEmpty()) return
         loading.addAll(pending)
         if (force && only != AirportFeed.DATIS) manual.value = true
@@ -193,11 +195,7 @@ internal class AirportDetailsViewModel(application: Application, site: String) :
     }
 
     private suspend fun loadWeather(weather: AirportWeather, force: Boolean, cacheOnly: Boolean) {
-        if (weather.preview.isEmpty()) return
-        val ids = weather.preview.map { it.id }
-        val latest = MetarRepository.load(getApplication(), ids, force, cacheOnly) { cached ->
-            observations.update { AirportObservations(cached + it.reports, cacheOnly) }
-        }
-        observations.update { AirportObservations(it.reports.withReports(latest), cacheOnly) }
+        weatherCacheOnly.value = cacheOnly
+        if (weather.preview.isNotEmpty()) weatherSession.loadObservations(weather.previewIds, force, cacheOnly)
     }
 }

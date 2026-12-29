@@ -47,7 +47,7 @@ import com.nadmm.airports.ui.openMap
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.wx.WxMainActivity
+import com.nadmm.airports.wx.WeatherRoute
 
 @Composable
 internal fun ActivityBase.AirportDetailsPage(
@@ -130,10 +130,8 @@ private fun ActivityBase.actions(
         retry = { model.refresh(savedWeatherOnly(), it) },
         refresh = { model.refresh(savedWeatherOnly()) },
         stationActions = model.stationActions,
-        station = { id -> startActivity(WxMainActivity.station(this, id)) },
-        nearbyWeather = {
-            startActivity(WxMainActivity.nearAirport(this, airport.code, data.location, data.radius))
-        },
+        station = { id -> open(AirportRoute.WeatherStation(WeatherRoute.Station(id))) },
+        nearbyWeather = { open(AirportRoute.NearbyWeather()) },
         dial = feedback::dial,
         open = { destination ->
             when (destination) {

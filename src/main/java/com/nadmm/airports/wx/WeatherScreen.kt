@@ -20,7 +20,9 @@
 package com.nadmm.airports.wx
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
@@ -38,41 +40,41 @@ internal sealed interface WeatherOrigin {
     ) : WeatherOrigin
 }
 
-/** A malformed child intent must never turn into a request for the user's position. */
+/** A missing fixed origin must never turn into a request for the user's position. */
 internal fun fixedWeatherOrigin(
-    latitude: Double?, longitude: Double?, altitude: Double, radius: Int,
-    stationId: String?, icao: String?, faa: String?,
+    id: String, latitude: Double?, longitude: Double?, radius: Int, isStation: Boolean, altitudeMeters: Double = 0.0,
 ): WeatherOrigin.Fixed? {
-    if (latitude == null || latitude !in -90.0..90.0 || longitude == null || longitude !in -180.0..180.0 ||
-        radius <= 0 || !altitude.isFinite()
+    if (id.isBlank() || latitude == null || latitude !in -90.0..90.0 ||
+        longitude == null || longitude !in -180.0..180.0 || radius <= 0 || !altitudeMeters.isFinite()
     ) return null
-    val station = stationId?.trim()?.takeIf { it.isNotEmpty() }
-    val id = station ?: icao?.trim()?.takeIf { it.isNotEmpty() } ?: faa?.trim()?.takeIf { it.isNotEmpty() }
-        ?: return null
-    return WeatherOrigin.Fixed(MapOrigin(latitude, longitude, radius), altitude, id, isStation = station != null)
+    return WeatherOrigin.Fixed(MapOrigin(latitude, longitude, radius), altitudeMeters, id.trim(), isStation)
 }
 
 /** Each list owns its query and positions. Only the device entry can request location. */
 @Composable
 internal fun ActivityBase.WeatherScreen(
     origin: WeatherOrigin, session: WeatherSession, navigate: () -> Unit, open: (String) -> Unit,
-    search: (() -> Unit)? = null,
+    airport: AirportWeatherList? = null, search: (() -> Unit)? = null,
 ) {
-    val model = viewModel { WeatherViewModel(application, session, createSavedStateHandle()) }
+    val model = viewModel {
+        WeatherViewModel(application, session, createSavedStateHandle(), airport?.initial?.order ?: WeatherOrder.DISTANCE)
+    }
     val host = when (origin) {
         WeatherOrigin.Device -> rememberLocationHost(
             onPosition = { model.locate(it, prefNearbyRadius) },
             onUnavailable = model::locationUnavailable,
         )
         is WeatherOrigin.Fixed -> {
-            LaunchedEffect(model, origin) { model.loadFixed(origin) }
+            key(origin) {
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.loadFixed(origin, airport?.stations) }
+            }
             null
         }
     }
     WeatherLists(
         model, fixedOrigin = origin as? WeatherOrigin.Fixed, locationHost = host,
         alwaysNearby = prefAlwaysShowNearby, navigate = navigate,
-        search = search, open = open,
+        search = search, open = open, airport = airport,
         savedOnly = { !NetworkUtils.canDownloadData(this) },
     )
 }

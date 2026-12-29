@@ -21,7 +21,6 @@ package com.nadmm.airports.afd
 
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
-import android.location.Location
 import com.nadmm.airports.afd.navaid.navaidFrequency
 import com.nadmm.airports.afd.navaid.outletFrequencies
 import com.nadmm.airports.data.DatabaseManager.Com
@@ -83,10 +82,8 @@ internal fun fssOutlet(
 
 /** COM identifies an associated navaid by ID only. Preserve the outlet when that ID is ambiguous. */
 internal fun SQLiteDatabase.nearbyFssOutlets(field: AirportField, radius: Int): List<FssOutlet>? {
-    val airport = field.overview.airport
-    if (airport.latitude == null || airport.longitude == null) return null
-    // Airport Details keeps elevation in feet. The magnetic field model takes meters.
-    val origin = AirportOrigin(Location(field.location).apply { altitude *= 0.3048 })
+    val location = field.location ?: return null
+    val origin = AirportOrigin(location)
     val tables = "${Com.TABLE_NAME} c LEFT JOIN ${Nav1.TABLE_NAME} n ON n._id = (" +
         "SELECT CASE WHEN COUNT(*) = 1 THEN MIN(_id) END FROM ${Nav1.TABLE_NAME} " +
         "WHERE ${Nav1.NAVAID_ID} = c.${Com.ASSOC_NAVAID_ID} AND ${Nav1.NAVAID_TYPE} <> 'VOT')"
@@ -98,7 +95,7 @@ internal fun SQLiteDatabase.nearbyFssOutlets(field: AirportField, radius: Int): 
     return try {
         DbUtils.getBoundingBoxCursor(
             this, tables, columns, Com.COMM_OUTLET_LATITUDE_DEGREES, Com.COMM_OUTLET_LONGITUDE_DEGREES,
-            field.location, radius + 1,
+            location, radius + 1,
         ).use { cursor ->
             fun text(column: String) = cursor.getString(cursor.getColumnIndexOrThrow(column)).orEmpty().trim()
             val latitude = cursor.getColumnIndexOrThrow(Com.COMM_OUTLET_LATITUDE_DEGREES)

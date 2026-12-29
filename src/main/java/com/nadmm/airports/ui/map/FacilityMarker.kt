@@ -53,6 +53,7 @@ internal interface FacilityPainter<M : FacilityMarker> {
     fun layout(
         visible: List<M>, viewport: Rect, zoom: Double, origin: Offset?, selected: String?, card: Rect?,
     )
+    fun drawOrigin(canvas: Canvas) {}
     fun draw(canvas: Canvas, marker: M, selected: Boolean)
 }
 

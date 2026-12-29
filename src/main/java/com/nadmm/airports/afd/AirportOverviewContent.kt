@@ -86,7 +86,7 @@ internal fun AirportFlightDetails(
 ) {
     val overview = data.overview
     if (overview.runways.isNotEmpty()) {
-        val current = if (overview.airport.operational) {
+        val current = if (overview.airport.operational && data.field.location != null) {
             weather.reports[overview.stationId]?.runwayWind(overview.stationId, data.declination, now)
         } else null
         SectionHeading(stringResource(R.string.runways)) {
@@ -114,7 +114,7 @@ internal fun AirportWeatherSection(
     data: AirportDetailsData, now: Long, weather: AirportObservations, refreshing: Boolean, actions: AirportOverviewActions,
 ) {
     SectionHeading(stringResource(R.string.weather_stations)) {
-        if (data.weather.hasMore) Action("Nearby weather", actions.nearbyWeather, compact = true)
+        if (data.weather.stations != null) Action("Nearby weather", actions.nearbyWeather, compact = true)
     }
     AirportWeatherCards(data.weather, data.overview.stationId, weather, now, refreshing, actions)
 }

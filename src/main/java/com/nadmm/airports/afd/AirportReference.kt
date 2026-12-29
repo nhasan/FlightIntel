@@ -70,7 +70,7 @@ internal fun AirportListDataModel.chartLinks(
 }
 
 internal fun AirportListDataModel.operationFacts(
-    timeZone: String?, airspace: AirportFact?, radar: String, declination: Float, text: (String) -> String,
+    timeZone: String?, airspace: AirportFact?, radar: String, declination: Float?, text: (String) -> String,
 ): List<AirportFact> = buildList {
     fun fact(label: String, value: String) {
         if (value.isNotBlank()) add(AirportFact(label, value))
@@ -103,14 +103,13 @@ internal fun AirportListDataModel.operationFacts(
 
     val direction = text(Airports.MAGNETIC_VARIATION_DIRECTION)
     val degrees = text(Airports.MAGNETIC_VARIATION_DEGREES).toIntOrNull()
-    val variation = if (direction.isNotBlank() && degrees != null) {
+    if (direction.isNotBlank() && degrees != null) {
         val year = text(Airports.MAGNETIC_VARIATION_YEAR)
-        "$degrees° $direction" + if (year.isBlank()) "" else " ($year)"
-    } else {
+        fact("Magnetic variation", "$degrees° $direction" + if (year.isBlank()) "" else " ($year)")
+    } else if (declination != null) {
         val actual = declination.roundToInt()
-        "${abs(actual)}° ${if (actual >= 0) "W" else "E"} (actual)"
+        fact("Magnetic variation", "${abs(actual)}° ${if (actual >= 0) "W" else "E"} (actual)")
     }
-    fact("Magnetic variation", variation)
     flag("International entry", Airports.INTL_ENTRY_AIRPORT)
     flag("Customs landing rights", Airports.CUSTOMS_LANDING_RIGHTS_AIRPORT)
     flag("Civil/military joint use", Airports.CIVIL_MILITARY_JOINT_USE)

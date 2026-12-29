@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.permissions.LocationHost
@@ -71,18 +75,22 @@ import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.wx.map.WeatherMap
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WeatherLists(
     model: WeatherViewModel,
     fixedOrigin: WeatherOrigin.Fixed?,
+    airport: AirportWeatherList?,
     locationHost: LocationHost?,
     alwaysNearby: Boolean,
     navigate: () -> Unit,
@@ -106,9 +114,11 @@ internal fun WeatherLists(
     locationHost?.ObserveSource(nearby, ids.isNotEmpty(), loaded = state.results != null)
     val location = locationHost?.state?.takeIf { nearby && it != LocationPermissionState.READY }
     val results = state.results?.takeIf { location == null && it.ids.isNotEmpty() }
+    val owner = LocalLifecycleOwner.current
+    val phase by owner.lifecycle.currentStateAsState()
+    val interactive = phase == Lifecycle.State.RESUMED
     // Observe only the visible source. In-flight refreshes stay in the ViewModel through rotation.
     if (location == null) {
-        val owner = LocalLifecycleOwner.current
         LaunchedEffect(owner, page) {
             owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { page.observeReports(savedOnly) }
         }
@@ -119,6 +129,18 @@ internal fun WeatherLists(
     val now = liveTimeMillis()
     val wide = booleanResource(R.bool.facility_wide_layout)
     val refresh = { page.refresh(savedOnly()) }
+    var returning by rememberSaveable { mutableStateOf<String?>(null) }
+    var highlighted by remember { mutableStateOf<String?>(null) }
+    // Wait for a completed Back and the restored rows. Keep the original list position.
+    LaunchedEffect(interactive, state.results != null) {
+        highlighted = null
+        if (interactive && state.results != null) {
+            highlighted = returning ?: return@LaunchedEffect
+            returning = null
+            delay(2.seconds)
+            highlighted = null
+        }
+    }
     val choose: ((Boolean) -> Unit)? = if (fixed) null else { source ->
         if (source != nearby) {
             page.map.selectedId = null
@@ -126,27 +148,49 @@ internal fun WeatherLists(
         }
     }
 
+    fun switchAirport(list: Boolean): (() -> Unit)? {
+        val target = airport ?: return null
+        return { target.switchAirport(map = !list, order = page.selectedOrder) }
+    }
+
     @Composable
     fun StationCard(row: WeatherRow, popup: Boolean) {
         val id = row.station.id
         WeatherStationCard(
             row, wide && !popup, now, favorite = id in ids,
-            open = { open(id) }, dial = feedback::dial, popup = popup, originId = originId,
+            open = {
+                if (interactive) {
+                    if (airport != null && !popup) returning = id
+                    open(id)
+                }
+            },
+            dial = feedback::dial, popup = popup, originId = originId, highlighted = !popup && id == highlighted,
         ) { model.actions.setFavorite(id, it) }
     }
 
     FacilityPager(
-        nearby, choose, scroll, feedback, startOnMap = fixedOrigin?.isStation == true,
+        nearby, choose, scroll, feedback, startOnMap = airport?.initial?.map ?: (fixedOrigin?.isStation == true),
         toolbar = { list, behavior ->
-            WeatherToolbar(
-                fixed, weatherSubtitle(state.results?.rows?.size.takeIf { location == null }, originId, fixedRadius),
-                navigate, search, refresh.takeIf { location == null }, state.refreshing, behavior,
-                results.takeIf { list },
+            val count = state.results?.rows?.size.takeIf { location == null }
+            @Composable
+            fun Actions() = WeatherActions(
+                search, refresh.takeIf { location == null },
+                canRefresh = !state.refreshing && (results != null || state.retry), sortable = results.takeIf { list },
             ) { order ->
                 if (order != results?.order) {
                     page.select(order)
                     scroll.requestScrollToItem(0)
                 }
+            }
+            if (airport != null && fixedOrigin != null) {
+                NoticeToolbar(
+                    title = "Weather near ${fixedOrigin.id}",
+                    subtitle = nearbyWeatherSubtitle(count, fixedOrigin.area.radiusNm),
+                    navigate = navigate, lifted = list && scroll.canScrollBackward,
+                    switchAirport = switchAirport(list),
+                ) { Actions() }
+            } else {
+                WeatherToolbar(fixed, weatherSubtitle(count, originId, fixedRadius), navigate, behavior) { Actions() }
             }
         },
         status = {
@@ -155,13 +199,16 @@ internal fun WeatherLists(
     ) { list, active ->
         when {
             location != null -> LocationPermissionContent(location, NearbyContent.WEATHER, locationHost.onAction, search)
-            results == null -> WeatherEmptyState(state, page, search)
-            list -> WeatherList(results, scroll, state.refreshing, refresh) { StationCard(it, popup = false) }
-            else -> key(page) {
-                WeatherMap(page.map, state.origin, originId, results.rows, now, state.refreshing, active) {
+            !list && (results != null || airport != null && state.results != null) -> key(page) {
+                WeatherMap(
+                    page.map, state.origin, originId, results?.rows.orEmpty(), now, state.refreshing,
+                    active && interactive, airport = airport != null,
+                ) {
                     StationCard(it, popup = true)
                 }
             }
+            results == null -> WeatherEmptyState(state, page, search, switchAirport(list))
+            else -> WeatherList(results, scroll, state.refreshing, refresh) { StationCard(it, popup = false) }
         }
     }
 }
@@ -191,8 +238,7 @@ internal fun MissingWeatherOrigin(back: () -> Unit, missingStation: Boolean = fa
 @Composable
 private fun WeatherToolbar(
     fixed: Boolean, subtitle: String, navigate: () -> Unit,
-    search: (() -> Unit)?, refresh: (() -> Unit)?, refreshing: Boolean, behavior: TopAppBarScrollBehavior?,
-    sortable: WeatherResults?, sort: (WeatherOrder) -> Unit,
+    behavior: TopAppBarScrollBehavior?, actions: @Composable () -> Unit,
 ) {
     TopAppBar(
         title = {
@@ -210,34 +256,40 @@ private fun WeatherToolbar(
                 else Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
             }
         },
-        actions = {
-            if (search != null) {
-                IconButton(onClick = search) {
-                    Icon(painterResource(R.drawable.ic_outline_search_24),
-                        stringResource(R.string.search_weather_stations))
-                }
-            }
-            if (sortable != null) {
-                FacilitySortMenu(
-                    WeatherOrder.entries, sortable.order, WeatherOrder::label,
-                    enabled = { it != WeatherOrder.DISTANCE || sortable.hasDistance }, select = sort,
-                ) { expand ->
-                    IconButton(
-                        onClick = expand,
-                        modifier = Modifier.semantics { stateDescription = sortable.order.label },
-                    ) {
-                        Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort stations")
-                    }
-                }
-            }
-            if (refresh != null) {
-                IconButton(onClick = refresh, enabled = !refreshing) {
-                    Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
-                }
-            }
-        },
+        actions = { actions() },
         scrollBehavior = behavior,
     )
+}
+
+@Composable
+private fun WeatherActions(
+    search: (() -> Unit)?, refresh: (() -> Unit)?, canRefresh: Boolean,
+    sortable: WeatherResults?, sort: (WeatherOrder) -> Unit,
+) {
+    if (search != null) {
+        IconButton(onClick = search) {
+            Icon(painterResource(R.drawable.ic_outline_search_24),
+                stringResource(R.string.search_weather_stations))
+        }
+    }
+    if (sortable != null) {
+        FacilitySortMenu(
+            WeatherOrder.entries, sortable.order, WeatherOrder::label,
+            enabled = { it != WeatherOrder.DISTANCE || sortable.hasDistance }, select = sort,
+        ) { expand ->
+            IconButton(
+                onClick = expand,
+                modifier = Modifier.semantics { stateDescription = sortable.order.label },
+            ) {
+                Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort stations")
+            }
+        }
+    }
+    if (refresh != null) {
+        IconButton(onClick = refresh, enabled = canRefresh) {
+            Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
+        }
+    }
 }
 
 @Composable
@@ -269,9 +321,11 @@ private fun WeatherList(
 }
 
 @Composable
-private fun WeatherEmptyState(state: WeatherPageState, page: WeatherPage, search: (() -> Unit)?) {
+private fun WeatherEmptyState(
+    state: WeatherPageState, page: WeatherPage, search: (() -> Unit)?, switchAirport: (() -> Unit)?,
+) {
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(24.dp),
+        Modifier.fillMaxSize().windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
@@ -291,6 +345,9 @@ private fun WeatherEmptyState(state: WeatherPageState, page: WeatherPage, search
         }
         if (search != null && state.results != null) {
             TextButton(onClick = search) { Text(stringResource(R.string.search_weather_stations)) }
+        }
+        if (switchAirport != null && state.results != null) {
+            TextButton(onClick = switchAirport) { Text("Switch airport") }
         }
     }
 }

@@ -47,9 +47,9 @@ import com.nadmm.airports.wx.search.StationSearchScreen
 import com.nadmm.airports.wx.search.StationSearchViewModel
 
 @Composable
-internal fun ActivityBase.WeatherHost(start: WeatherRoute, session: WeatherSession, localTime: Boolean) {
+internal fun ActivityBase.WeatherHost(session: WeatherSession, localTime: Boolean) {
     val stack = rememberSerializable(serializer = NavBackStackSerializer<WeatherRoute>()) {
-        NavBackStack<WeatherRoute>(start)
+        NavBackStack<WeatherRoute>(WeatherRoute.Home)
     }
     val useLocalTime by rememberUpdatedState(localTime)
     // Charts belong to the details visit, even when the picker replaces the station.
@@ -88,14 +88,11 @@ internal fun ActivityBase.WeatherHost(start: WeatherRoute, session: WeatherSessi
                         }
                         WeatherRoute.Search -> StationSearchScreen(searchModel(session), ::back, ::station, nearby = { site ->
                             val origin = fixedWeatherOrigin(
-                                site.latitude, site.longitude, 0.0, prefNearbyRadius,
-                                stationId = site.id, icao = null, faa = null,
+                                site.id, site.latitude, site.longitude, prefNearbyRadius, isStation = true,
                             )
                             open(WeatherRoute.Nearby(origin))
                         })
-                        is WeatherRoute.SwitchStation -> StationSearchScreen(
-                            searchModel(session), ::back, ::station, switching = page,
-                        )
+                        is WeatherRoute.SwitchStation -> StationPicker(session, page, ::back, ::station)
                         is WeatherRoute.Station -> {
                             if (page.id.isBlank()) MissingWeatherOrigin(::back, missingStation = true)
                             else WeatherDetailsScreen(
@@ -108,6 +105,13 @@ internal fun ActivityBase.WeatherHost(start: WeatherRoute, session: WeatherSessi
             }
         },
     )
+}
+
+@Composable
+internal fun ActivityBase.StationPicker(
+    session: WeatherSession, picker: WeatherRoute.SwitchStation, back: () -> Unit, choose: (String) -> Unit,
+) {
+    StationSearchScreen(searchModel(session), back, choose, switching = picker)
 }
 
 @Composable

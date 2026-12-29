@@ -85,12 +85,12 @@ internal class WeatherPage(
     private val session: WeatherSession,
     saved: SavedStateHandle,
     val nearby: Boolean,
+    initialOrder: WeatherOrder = if (nearby) WeatherOrder.DISTANCE else WeatherOrder.NAME,
 ) {
     private val query = MutableStateFlow(StationQuery())
     private val source = if (nearby) "nearby" else "favorites"
-    private val order = saved.getMutableStateFlow(
-        "$source.order", if (nearby) WeatherOrder.DISTANCE else WeatherOrder.NAME,
-    )
+    private val order = saved.getMutableStateFlow("$source.order", initialOrder)
+    val selectedOrder get() = order.value
     private val refreshing = MutableStateFlow(false)
     private val cacheOnly = MutableStateFlow(false)
     private var stationsJob: Job? = null
@@ -180,14 +180,14 @@ internal class WeatherPage(
 }
 
 internal class WeatherViewModel(
-    application: Application, session: WeatherSession, saved: SavedStateHandle,
+    application: Application, session: WeatherSession, saved: SavedStateHandle, initialOrder: WeatherOrder,
 ) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
     val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
     private val favoriteLocation = MutableStateFlow<Location?>(null)
     private val deviceQuery = NearbyQuery(distanceMeters = Location::distanceTo)
     private var fixedOrigin: WeatherOrigin.Fixed? = null
-    val nearby = WeatherPage(viewModelScope, session, saved, nearby = true)
+    val nearby = WeatherPage(viewModelScope, session, saved, nearby = true, initialOrder = initialOrder)
     val favorites by lazy {
         val page = WeatherPage(viewModelScope, session, saved, nearby = false)
         viewModelScope.launch {
@@ -208,22 +208,30 @@ internal class WeatherViewModel(
         loadNearby(origin, MapOrigin(origin.latitude, origin.longitude, radius), searchOriginId = null)
     }
 
-    fun loadFixed(origin: WeatherOrigin.Fixed) {
+    fun loadFixed(origin: WeatherOrigin.Fixed, stations: List<WeatherStation>?) {
         if (fixedOrigin == origin) return
+        if (fixedOrigin != null) nearby.reset()
         fixedOrigin = origin
+        if (stations != null) {
+            nearby.load(origin.area) { stations }
+            return
+        }
         val location = Location("").apply {
             latitude = origin.area.latitude
             longitude = origin.area.longitude
             altitude = origin.altitude
         }
-        loadNearby(location, origin.area, searchOriginId = origin.id.takeIf { origin.isStation })
+        loadNearby(location, origin.area, searchOriginId = origin.id.takeIf { origin.isStation },
+            includeAlternate = !origin.isStation)
     }
 
-    private fun loadNearby(origin: Location, area: MapOrigin, searchOriginId: String?) {
+    private fun loadNearby(
+        origin: Location, area: MapOrigin, searchOriginId: String?, includeAlternate: Boolean = false,
+    ) {
         nearby.load(area) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
             NearbyWxCursor(database, origin, area.radiusNm, includeUnlistedSensors = searchOriginId != null)
-                .weatherStations(searchOriginId = searchOriginId)
+                .weatherStations(includeAlternate = includeAlternate, searchOriginId = searchOriginId)
         }
     }
 

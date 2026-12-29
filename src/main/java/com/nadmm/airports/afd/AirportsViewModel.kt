@@ -199,12 +199,7 @@ internal class AirportsViewModel(application: Application, saved: SavedStateHand
     }
 
     fun loadFixed(origin: AirportListOrigin.Fixed, radius: Int) {
-        val location = Location("").apply {
-            latitude = origin.latitude
-            longitude = origin.longitude
-            altitude = origin.altitudeMeters
-        }
-        loadNearby(location, radius, origin.siteNumber)
+        loadNearby(origin.location(), radius, origin.siteNumber)
     }
 
     private fun favoriteRows(sites: Set<String>, location: Location?): List<AirportListDataModel>? {

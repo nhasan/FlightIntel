@@ -39,7 +39,7 @@ internal class RunwayDetails(
 ) {
     fun wind(report: StationReport?, now: Long): RunwayWind? {
         val airport = field.overview.airport
-        if (area.helipad || !airport.operational || airport.latitude == null || airport.longitude == null ||
+        if (area.helipad || !airport.operational || field.location == null ||
             ends.none { it.heading != null }
         ) return null
         return report?.runwayWind(field.overview.stationId, field.declination, now)

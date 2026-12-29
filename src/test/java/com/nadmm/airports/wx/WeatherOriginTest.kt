@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx
 
+import com.nadmm.airports.afd.fixedAirportOrigin
 import com.nadmm.airports.ui.map.MapOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +30,8 @@ import org.junit.Test
 class WeatherOriginTest {
     @Test
     fun airportDetailsUsesThePublishedAirportCodeAndSuppliedSearchArea() {
-        val airport = requireNotNull(fixedWeatherOrigin(40.25, -74.81, 65.0, 10, null, " KTTN ", "TTN"))
+        val field = requireNotNull(fixedAirportOrigin("123A", " KTTN ", "TTN", 40.25, -74.81, 65.0))
+        val airport = requireNotNull(field.weatherOrigin(10))
         assertEquals("KTTN", airport.id)
         assertFalse(airport.isStation)
         assertEquals(MapOrigin(40.25, -74.81, 10), airport.area)
@@ -38,14 +40,15 @@ class WeatherOriginTest {
 
     @Test
     fun anAirportWithoutIcaoUsesTheFaaIdAndOpensTheList() {
-        val airport = requireNotNull(fixedWeatherOrigin(0.0, 0.0, 0.0, 30, " ", " ", " 39N "))
+        val field = requireNotNull(fixedAirportOrigin("234A", " ", " 39N ", 0.0, 0.0, 0.0))
+        val airport = requireNotNull(field.weatherOrigin(30))
         assertFalse(airport.isStation)
         assertEquals("39N", airport.id)
     }
 
     @Test
-    fun aSearchedStationTakesPrecedenceAndOpensTheMap() {
-        val station = requireNotNull(fixedWeatherOrigin(40.0, -74.0, 0.0, 50, " KFZY ", "KSYR", "SYR"))
+    fun aSearchedStationOpensItsOwnMap() {
+        val station = requireNotNull(fixedWeatherOrigin(" KFZY ", 40.0, -74.0, 50, isStation = true))
         assertTrue(station.isStation)
         assertEquals("KFZY", station.id)
         assertEquals(MapOrigin(40.0, -74.0, 50), station.area)
@@ -54,13 +57,13 @@ class WeatherOriginTest {
     @Test
     fun invalidChildLaunchesCannotSelectTheDevice() {
         for (latitude in listOf(null, Double.NaN, -90.1, 90.1)) {
-            assertNull(fixedWeatherOrigin(latitude, -74.0, 0.0, 30, "KTTN", null, null))
+            assertNull(fixedWeatherOrigin("KTTN", latitude, -74.0, 30, isStation = true))
         }
         for (longitude in listOf(null, Double.POSITIVE_INFINITY, -180.1, 180.1)) {
-            assertNull(fixedWeatherOrigin(40.0, longitude, 0.0, 30, null, "KTTN", "TTN"))
+            assertNull(fixedWeatherOrigin("KTTN", 40.0, longitude, 30, isStation = false))
         }
-        assertNull(fixedWeatherOrigin(40.0, -74.0, Double.NaN, 30, "KTTN", null, null))
-        assertNull(fixedWeatherOrigin(40.0, -74.0, 0.0, 0, null, "KTTN", "TTN"))
-        assertNull(fixedWeatherOrigin(40.0, -74.0, 0.0, 30, null, " ", ""))
+        assertNull(fixedWeatherOrigin("KTTN", 40.0, -74.0, 30, isStation = false, altitudeMeters = Double.NaN))
+        assertNull(fixedWeatherOrigin("KTTN", 40.0, -74.0, 0, isStation = false))
+        assertNull(fixedWeatherOrigin(" ", 40.0, -74.0, 30, isStation = true))
     }
 }

@@ -21,6 +21,7 @@ package com.nadmm.airports.afd
 
 import androidx.lifecycle.SavedStateHandle
 import com.nadmm.airports.ui.map.MapOrigin
+import com.nadmm.airports.wx.weatherOrigin
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -54,6 +55,23 @@ class AirportListOriginTest {
         assertEquals(AirportListOrigin.Fixed("234A", "39N", 0.0, 0.0, -4.0), fallback)
         val missingElevation = fixedAirportOrigin("123A", "KSJC", "SJC", 37.36, -121.93, Double.NaN)
         assertEquals(0.0, requireNotNull(missingElevation).altitudeMeters, 0.0)
+    }
+
+    @Test fun nearbyWeatherUsesTheFieldElevationInMetersAndTheSelectedAirportAsItsOrigin() {
+        val high = field.copy(latitude = 37.36, longitude = -121.93, elevation = 5280f)
+        val origin = requireNotNull(high.fixedOrigin())
+        val weather = requireNotNull(origin.weatherOrigin(30))
+        assertFalse(weather.isStation)
+        assertEquals("KSJC", weather.id)
+        assertEquals(1609.344, weather.altitude, .001)
+        assertEquals(area.origin, weather.area)
+        val low = high.copy(icao = "", faa = "39N", elevation = -30f)
+        val fallback = requireNotNull(low.fixedOrigin()?.weatherOrigin(50))
+        assertEquals("39N", fallback.id)
+        assertEquals(-9.144, fallback.altitude, .001)
+        assertEquals(MapOrigin(37.36, -121.93, 50), fallback.area)
+        assertNull(origin.weatherOrigin(0))
+        assertNull(high.copy(latitude = Double.NaN).fixedOrigin()?.weatherOrigin(30))
     }
 
     @Test fun nearbyFavoritesAndFullSearchRestoreTheirOwnControlsWithoutRowsOrLocation() = runBlocking {

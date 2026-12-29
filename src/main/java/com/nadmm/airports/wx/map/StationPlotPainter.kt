@@ -37,7 +37,9 @@ import com.nadmm.airports.ui.map.FacilityPainter
 import com.nadmm.airports.wx.utils.WindBarb
 
 /** Draw in dp, with a light halo so roads and terrain don't obscure the station model. */
-internal class StationPlotPainter(private val context: Context) : FacilityPainter<PlotMarker> {
+internal class StationPlotPainter(
+    private val context: Context, private val airportId: String? = null,
+) : FacilityPainter<PlotMarker> {
     private val icons = mutableMapOf<Long, Drawable>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
@@ -47,10 +49,28 @@ internal class StationPlotPainter(private val context: Context) : FacilityPainte
     }
     private val staff = Path()
     private val flags = Path()
+    private var airportBounds: Rect? = null
 
     override fun layout(
         visible: List<PlotMarker>, viewport: Rect, zoom: Double, origin: Offset?, selected: String?, card: Rect?,
-    ) = layoutPlots(visible, viewport, zoom, popup = selected != null, card = card)
+    ) {
+        val airport = origin.takeIf { airportId != null }
+        layoutPlots(visible, viewport, zoom, selected != null, card, airport)
+        airportBounds = if (airport != null && airportId != null) {
+            airportLabel(airportId, airport, visible, viewport, selected != null, card)
+        } else null
+    }
+
+    override fun drawOrigin(canvas: Canvas) {
+        val id = airportId ?: return
+        val box = airportBounds ?: return
+        paint.style = Paint.Style.FILL
+        paint.color = Color.WHITE
+        canvas.drawRoundRect(box.left - 1, box.top - 1, box.right + 1, box.bottom + 1, 6f, 6f, paint)
+        paint.color = INK
+        canvas.drawRoundRect(box.left, box.top, box.right, box.bottom, 5f, 5f, paint)
+        canvas.label(id, box.center.x, box.center.y, Color.WHITE, halo = false)
+    }
 
     override fun draw(canvas: Canvas, marker: PlotMarker, selected: Boolean) = canvas.withTranslation(
         marker.center.x, marker.center.y,

@@ -35,7 +35,16 @@ internal sealed interface WeatherRoute : NavKey {
     @Serializable data class Nearby(val origin: WeatherOrigin.Fixed?) : WeatherRoute
     @Serializable data object Search : WeatherRoute
     @Serializable data class Station(val id: String, val initialTab: WeatherTab = WeatherTab.METAR) : WeatherRoute
-    @Serializable data class SwitchStation(val current: String, val tab: WeatherTab) : WeatherRoute
+    @Serializable data class SwitchStation(val current: String, val tab: WeatherTab) : WeatherRoute {
+        fun matches(station: Station) = current.isNotBlank() && current == station.id && tab.stationReport
+
+        /** Both navigation hosts replace just the station, leaving the original caller below it. */
+        fun selection(station: Station, id: String): Station? = when {
+            id.isBlank() || !matches(station) -> null
+            station.id == id -> station
+            else -> Station(id, tab)
+        }
+    }
 }
 
 internal fun MutableList<WeatherRoute>.openFrom(from: WeatherRoute, next: WeatherRoute): Boolean {
@@ -43,9 +52,8 @@ internal fun MutableList<WeatherRoute>.openFrom(from: WeatherRoute, next: Weathe
     val allowed = when (next) {
         WeatherRoute.Home -> false
         WeatherRoute.Search -> from == WeatherRoute.Home
-        is WeatherRoute.Nearby -> from == WeatherRoute.Search
-        is WeatherRoute.SwitchStation -> from is WeatherRoute.Station && from.id.isNotBlank() &&
-            from.id == next.current && next.tab.stationReport
+        is WeatherRoute.Nearby -> from == WeatherRoute.Search && next.origin?.isStation != false
+        is WeatherRoute.SwitchStation -> from is WeatherRoute.Station && next.matches(from)
         is WeatherRoute.Station -> next.id.isNotBlank() && next.initialTab == WeatherTab.METAR &&
             (from == WeatherRoute.Home || from == WeatherRoute.Search || from is WeatherRoute.Nearby && from.origin != null)
     }
@@ -60,8 +68,8 @@ internal fun MutableList<WeatherRoute>.chooseStation(from: WeatherRoute, id: Str
         return
     }
     val previous = getOrNull(lastIndex - 1) as? WeatherRoute.Station ?: return
-    if (previous.id != from.current || !from.tab.stationReport) return
-    if (previous.id != id) this[lastIndex - 1] = WeatherRoute.Station(id, from.tab)
+    val selected = from.selection(previous, id) ?: return
+    if (selected != previous) this[lastIndex - 1] = selected
     removeAt(lastIndex)
 }
 

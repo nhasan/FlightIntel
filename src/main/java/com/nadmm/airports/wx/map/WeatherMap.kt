@@ -46,18 +46,19 @@ internal fun stationPlots(rows: List<WeatherRow>, now: Long) = rows.mapNotNull {
 @Composable
 internal fun WeatherMap(
     state: FacilityMapState, origin: MapOrigin?, originId: String?, rows: List<WeatherRow>, now: Long,
-    refreshing: Boolean, active: Boolean, popup: @Composable (WeatherRow) -> Unit,
+    refreshing: Boolean, active: Boolean, airport: Boolean, popup: @Composable (WeatherRow) -> Unit,
 ) {
     val stations = remember(rows, now) { stationPlots(rows, now) }
-    if (stations.isEmpty()) {
+    val airportId = originId.takeIf { airport }
+    if (stations.isEmpty() && airportId == null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center) {
             Text("No station coordinates available.")
         }
         return
     }
     FacilityMap(
-        state, origin, originId, stations, active, ::StationPlotPainter,
+        state, origin, originId, stations, active, { StationPlotPainter(it, airportId) },
         fitFavorites = "Fit all favorite stations", legendLabel = "Station plot legend",
-        legend = { StationPlotLegend(it) }, refreshing = refreshing,
+        legend = { StationPlotLegend(airportId, it) }, refreshing = refreshing,
     ) { popup(it.plot.row) }
 }

@@ -387,7 +387,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep the drawer and device location on home only. Open regular Search
   from home and Nearby Airports. Use the same host for Airport Charts,
   airport-relative Obstacles, Airport and Navaid NOTAMs and the notice map,
-  Nearby TFRs and their TFR Details.
+  Nearby TFRs and their TFR Details, Nearby Weather and Weather Station Details.
 - Share `afd/AirportsScreen.kt` between home and airport-relative results.
   Scope each list and search ViewModel to its own entry. Reuse a pending
   or completed lookup across rotation and return. Reread the radius on
@@ -531,6 +531,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep the tab, exact preview instant and preset. Clear the search, change
   filters, list position, camera and selected outlines for a different site.
   Back leads to the new airport's Details. Omit switching on TFR Details.
+  On **Nearby Weather**, the title and chevron open **Switch airport**.
+  Identify Nearby Weather in the picker. Keep List or Map and the sort
+  order when changing sites. Reset the scroll position, camera and selected
+  station. Back leads to the new airport's Details. Use **Switch station**
+  from a station report. Changing stations keeps the airport visit intact.
   From runway, helipad, ILS and navaid screens open the new airport's Details.
   **Nearby Airports** uses regular Search and keeps the originating visit.
 - Save only destination keys and small UI state. Share the catalog, airport
@@ -607,9 +612,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   through the shared Weather cache and honor the mobile data setting.
   Measure from the airport. Show **On-site** for its own station or zero
   distance. Keep alternate frequencies and the Weather favorite action.
-  Tap the phone for the dialer or the card for station details. When there
-  are additional stations, **Nearby weather** beside the heading opens the
-  full airport-relative list and map.
+  Tap the phone for the dialer or the card for station details. Offer
+  **Nearby weather** beside the heading whenever the airport has a valid
+  position, even with three or fewer stations. Explain missing coordinates
+  in place of the preview. Keep the complete station list for the same
+  radius. Share a visit's `WeatherSession` across the preview, runway winds,
+  Nearby Weather, station reports and station picker.
 - Start a pull at the top to refresh weather, NOTAMs and nearby TFRs
   together. Include D-ATIS only while expanded. A swipe back to the top
   must leave the feeds alone. Keep the last readable results on failure,
@@ -984,11 +992,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Weather lists and maps
 
-- Use one Navigation 3 host in `WxMainActivity` for Weather home, search,
-  fixed-origin results, station details and the station picker. Keep the
-  drawer and device location on home only. Airport Details opens the
-  selected station or nearby results directly. For an invalid origin
-  show an inline message and Back. Never substitute the device location.
+- Use the Navigation 3 host in `WxMainActivity` for Weather home, search,
+  station-relative results, station details and the station picker. Keep
+  the drawer and device location on home only. Use the same screens within
+  `AfdMainActivity` for airport-relative weather. Rebuild the origin from
+  the airport site number, using published coordinates and elevation in
+  meters. Recheck the radius on resume. For an invalid airport origin show
+  an inline message, Back and Switch airport. Never substitute device location.
 - Keep only IDs, the starting tab and fixed origin data on the back stack.
   Use a separate ViewModel for each list or search entry. Preserve the
   source, tab, sort, scroll, map camera, selection and search state on
@@ -1003,7 +1013,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and start on Nearby if there are no favorites. Keep the scroll position,
   sort order and map camera independent for each source. In Airport Details,
   **Nearby weather** beside Weather stations opens the same tabs for the selected
-  airport with its radius and subtitle and no source selector.
+  airport without a source selector. Start on List with nearest first.
+  Show **Weather near KTTN** with the airport's ICAO or FAA identifier
+  and the station count and radius below. When no stations are in range
+  offer **Switch airport** on List and keep the radius ring on Map.
+  Disable **Refresh** until there are reports to request or a lookup to retry.
 - Open **Search** from either Weather home tab and offer a shortcut when
   Nearby or Favorites is empty. Search the installed
   station catalog in `wx/search/` without GPS or report downloads. Match
@@ -1047,7 +1061,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   below the toolbar, or in the toolbar when the width and font size allow.
   Show the selected source's full count in the toolbar subtitle on both
   tabs, including stations without reports and those outside the map view.
-  Keep the airport ID and radius beside the count in Nearby Weather.
+  For a map opened from station search keep the station ID and radius
+  beside the count.
 - Keep **Sort** beside **Refresh** in the toolbar on **List** when there
   are results. Mark the current order. Keep **Refresh** on both tabs.
   Offer **Nearest first**, **Station name**, **Flight category** and
@@ -1068,6 +1083,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   hours **Stale** in amber.
 - Keep station plots in `wx/map/`. Fit Nearby to the device or airport
   and its dashed radius ring. Fit Favorites to all station locations.
+  Label the airport in a clear space without covering station symbols,
+  duplicating an on-site ID or interfering with map controls and cards.
   Keep the shared map controls clear of the station card and scale.
   Let the user swipe from List to Map and reserve map gestures for panning
   and zooming. Tapping a station opens a card clear of the symbol. Tapping
@@ -1106,12 +1123,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the report intact. A new station replaces the current details on the
   same report tab. Keep chart selections and zoom across station changes.
   Back returns directly to the original results, map card or airport.
+  On return to the airport-relative list, briefly outline the station
+  that opened details and keep the scroll position. On Map restore the
+  original card and camera. Back dismisses the card before leaving Map.
 - Put the reporting station's header first in the scrollable content of
   **METAR** and **TAF** only. Share the observation and favorite when both
   reports use the same station. Keep the heart in sync with Weather favorites.
   Put the observed flight category at the left of the contact row. Group
   the available frequencies next to the tappable phone on the right.
   Keep the phone right-aligned even without a frequency.
+- On **METAR** opened from Airports, show **On-site** or the distance,
+  direction and magnetic initial course from the selected airport in
+  neutral text. Keep that reference after switching to any station,
+  even outside the nearby radius. Omit it without a valid position.
+  Measure a different **TAF** issuer from the METAR station as usual.
 - Include the selected station ID in the **PIREP** search radius.
   Above **Winds Aloft**, keep the station name, ID and labeled elevation
   on one line when they fit. Allow wrapping for long names and large text.
