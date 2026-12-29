@@ -20,7 +20,6 @@
 package com.nadmm.airports.notams
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -95,6 +95,9 @@ internal class NotamResults(private val index: NotamIndex, query: String, val fi
     val showChanges = filters.changes.isNotEmpty() || NotamChange.entries.any { it in changeCounts }
     val seriousCount = timed.count { it.item.restriction?.serious == true && it.matchesChange() }
     val groups = ofSubject.filter { it.passes(filters.status) }.groupBy({ it.item.subject }, { it.item })
+
+    /** A truly empty feed has nothing to narrow. Always leave a way to undo the current choices. */
+    fun showFilters(preview: Boolean) = index.current.isNotEmpty() || preview || term.isNotBlank() || filters.applied
 
     /** Account for the filter bar, each section header and only the rows in expanded groups. */
     fun jumpTo(key: String, folded: Set<String>): NotamJump? {
@@ -188,12 +191,7 @@ private fun SubjectMenu(results: NotamResults, select: (NotamSubject?) -> Unit) 
             onClick = { expanded = true },
             label = { Text(subject?.title ?: "Subject") },
             trailingIcon = {
-                if (subject == null) {
-                    Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), "Choose subject", Modifier.size(18.dp))
-                } else {
-                    Icon(painterResource(R.drawable.ic_cancel_24), "Clear subject filter",
-                        Modifier.size(18.dp).clickable { select(null) })
-                }
+                Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), "Choose subject", Modifier.size(18.dp))
             },
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -201,12 +199,20 @@ private fun SubjectMenu(results: NotamResults, select: (NotamSubject?) -> Unit) 
                 val count = if (choice == null) results.subjectCounts.values.sum() else results.subjectCounts[choice] ?: 0
                 DropdownMenuItem(
                     text = { Text("${choice?.title ?: "All subjects"} ($count)") },
+                    trailingIcon = if (choice == subject) {
+                        { Icon(painterResource(R.drawable.ic_outline_check_24), "Selected") }
+                    } else null,
                     onClick = {
                         expanded = false
                         select(choice)
                     },
                 )
             }
+        }
+    }
+    if (subject != null) {
+        IconButton(onClick = { select(null) }) {
+            Icon(painterResource(R.drawable.ic_cancel_24), "Clear subject filter", Modifier.size(20.dp))
         }
     }
 }

@@ -20,8 +20,6 @@
 package com.nadmm.airports.notams
 
 import androidx.compose.runtime.mutableStateOf
-import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -56,19 +54,11 @@ class NotamNavigationTest {
         icaoText = "A0049/26 NOTAMN\nQ) KZOA/QOLAS/IV/M/AE/000/011/3727N12159W002"
     }
 
-    @Test fun restoredStackHoldsOnlyOneNoticeKeyAndCannotPopTheList() {
-        val stack = NavBackStack<NotamRoute>(NotamRoute.List)
-        stack.openMap(null)
-        stack.openMap(" ")
-        stack.openMap("DOM:12/049")
-        stack.openMap("FDC:12/050")
-        val serializer = NavBackStackSerializer<NotamRoute>()
-        val encoded = Json.encodeToString(serializer, stack)
-        val restored = Json.decodeFromString(serializer, encoded)
-        assertEquals(listOf(NotamRoute.List, NotamRoute.Map("DOM:12/049")), restored.toList())
-        restored.closeMap()
-        restored.closeMap()
-        assertEquals(NotamRoute.List, restored.single())
+    @Test fun checkpointStoresOriginalComparisonAndFailureIndependentlyOfTheMap() {
+        val before = NotamCheckpoint(listOf("DOM:12/049\told"), live.toEpochMilli(), "Offline")
+        val restored = Json.decodeFromString<NotamCheckpoint>(Json.encodeToString(before))
+        assertEquals(before, restored)
+        assertEquals(NotamCheckpoint(), Json.decodeFromString<NotamCheckpoint>("{}"))
     }
 
     @Test fun cardTogglesAreIndependentPerNoticeAndOnlyNonDefaultsAreSaved() {
@@ -99,7 +89,7 @@ class NotamNavigationTest {
         assertNull(runway.mapKey)
         assertNull(state.mappedNotice(runway.key))
         assertEquals(target.airport, state.target.airport)
-        assertEquals(target.label, state.target.label)
+        assertEquals(target.mapLabel, state.target.mapLabel)
         assertEquals(target.zone, state.target.displayZone(local = true))
         assertNull(state.target.displayZone(local = false))
         assertEquals(NotamChange.MODIFIED, state.changes[tower.key])
@@ -135,7 +125,8 @@ class NotamNavigationTest {
         assertNull(state.mappedNotice("DOM:12/049"))
         assertEquals(live, state.savedAt)
         assertEquals("Saved · 3 min ago", NotamDisplay.subtitle("Saved", state.savedAt, live.plusSeconds(180)))
-        assertEquals("San Jose VOR/DME", state.target.label)
+        assertEquals("SJC · San Jose", state.target.mapLabel)
+        assertEquals("VOR/DME", state.target.navaidType)
         assertEquals(NotamSubject.NAVAIDS, item.subject)
         assertEquals("12/051", item.number)
         assertEquals("Offline", state.error)

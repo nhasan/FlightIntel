@@ -40,7 +40,6 @@ import com.nadmm.airports.R
 import com.nadmm.airports.aeronav.PublicationViewModel
 import com.nadmm.airports.aeronav.PublicationViewer
 import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.notams.NotamActivity
 import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.ui.FavoriteFeedback
 import com.nadmm.airports.ui.Feedback
@@ -126,8 +125,8 @@ private fun ActivityBase.actions(
     return AirportOverviewActions(
         favorite = { model.airportActions.setFavorite(site, it, airport.code) },
         map = feedback::openMap,
-        notams = { openAirportNotams(site) },
-        keyNotam = { openAirportNotams(site, it) },
+        notams = { open(AirportRoute.Notams()) },
+        keyNotam = { open(AirportRoute.Notams(initialKey = it)) },
         tfrs = { startActivity(TfrListActivity.nearAirport(this, airport.code, data.location)) },
         retry = { model.refresh(savedWeatherOnly(), it) },
         refresh = { model.refresh(savedWeatherOnly()) },
@@ -154,8 +153,4 @@ private fun ActivityBase.actions(
         toggleDatis = toggleDatis,
         runway = { open(AirportRoute.Runway(it)) },
     )
-}
-
-internal fun ActivityBase.openAirportNotams(site: String, noticeKey: String? = null) {
-    startActivity(NotamActivity.airport(this, site, noticeKey))
 }

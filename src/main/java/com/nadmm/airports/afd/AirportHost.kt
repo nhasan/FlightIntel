@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -44,6 +45,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.notams.rememberNotamSession
 import com.nadmm.airports.ui.navigation.DrawerContent
 import com.nadmm.airports.ui.navigation.DrawerDestination
 
@@ -54,8 +56,13 @@ internal fun ActivityBase.AirportHost() {
         NavBackStack(AirportRoute.Home)
     }
     val stores = rememberViewModelStoreProvider()
+    val entries = stack.airportEntries()
+    // Keep one saved visit above both destinations, including when Android restores a map first.
+    val notices = entries.notamEntry()?.let { entry ->
+        key(entry.list.key) { rememberNotamSession(entry, stores) }
+    }
     NavDisplay(
-        backStack = stack.airportEntries(),
+        backStack = entries,
         modifier = Modifier.fillMaxSize(),
         onBack = stack::popPage,
         entryDecorators = listOf(
@@ -94,7 +101,7 @@ internal fun ActivityBase.AirportHost() {
                             val airport = visitModel(entry, stores)
                             AirportSearchScreen(viewModel(), ::back, ::choose) { CurrentAirport(airport, page) }
                         }
-                        is AirportRoute.Page -> AirportPage(visitModel(entry, stores), page, ::back, ::open)
+                        is AirportRoute.Page -> AirportPage(visitModel(entry, stores), page, notices, ::back, ::open)
                     }
                 }
             }

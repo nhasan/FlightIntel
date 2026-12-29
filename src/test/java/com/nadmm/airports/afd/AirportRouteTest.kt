@@ -82,6 +82,85 @@ class AirportRouteTest {
         assertEquals(nearby, fromNearby.last())
     }
 
+    @Test fun airportNotamsAndMapReturnToTheActualCallerWithTheSameVisit() {
+        val map = AirportRoute.NotamMap("DOM:12/049")
+        for (stack in listOf(
+            restore(AirportRoute.Notams(), map), restore(AirportRoute.Notams("DOM:12/049"), map),
+            restore(runway, system, AirportRoute.Notams(), map),
+        )) {
+            val visit = requireNotNull(stack.airportEntries().notamEntry())
+            assertEquals(null, visit.station)
+            assertEquals(map, stack.last())
+            assertFalse(stack.openFrom(map, map.copy(key = "DOM:12/050")))
+            assertFalse(stack.openFrom(map, picker))
+            stack.popPage()
+            assertEquals(visit, stack.airportEntries().notamEntry())
+            assertEquals(visit.list.route, stack.last())
+            stack.popPage()
+            assertEquals(null, stack.airportEntries().notamEntry())
+            assertEquals(if (stack.size == 1) airport else system, stack.last())
+        }
+    }
+
+    @Test fun navaidNotamsResolveTheSelectedRadioViaFssOrNearbyAndCannotSwitchAirports() {
+        val list = AirportRoute.NavaidNotams
+        val map = AirportRoute.NotamMap("DOM:12/049")
+        for (stack in listOf(restore(navaid, list, map), restore(nearby, navaid, list, map))) {
+            val entry = requireNotNull(stack.airportEntries().notamEntry())
+            assertEquals(navaid.station, entry.station)
+            assertEquals(list, entry.list.route)
+            stack.popPage()
+            assertFalse(stack.openFrom(list, picker))
+            assertFalse(stack.openFrom(list, picker.copy(returnTo = AirportRoute.Notams())))
+            assertFalse(stack.openFrom(list, AirportRoute.Notams()))
+            stack.popPage()
+            assertEquals(navaid, stack.last())
+            stack.popPage()
+            assertEquals(if (stack.size == 1) airport else nearby, stack.last())
+        }
+    }
+
+    @Test fun notamSwitchCarriesOnlyTheFixedTimeAndPreservesTheOuterAirportAndSearch() {
+        val original = AirportRoute.Notams("DOM:12/049")
+        val next = AirportRoute.Notams(previewMillis = 1_893_499_200_000L, presetHours = 6)
+        val change = AirportRoute.SwitchAirport(other.site, next)
+        val stack = restore(area, search, other, original, change)
+        val before = stack.airportEntries()
+        stack.chooseAirport(change, other.site)
+        assertEquals(before.dropLast(1), stack.airportEntries())
+        assertTrue(stack.openFrom(original, change))
+        stack.popPage()
+        assertEquals(before.notamEntry(), stack.airportEntries().notamEntry())
+        assertFalse(stack.openFrom(original, change.copy(returnTo = original)))
+        assertTrue(stack.openFrom(original, change))
+        stack.chooseAirport(change, airport.site)
+        assertEquals(listOf(airport, area, search, airport, next), stack.toList())
+        assertNotEquals(before.notamEntry()?.list?.key, stack.airportEntries().notamEntry()?.list?.key)
+        stack.popPage()
+        assertEquals(airport, stack.last())
+        stack.popPage()
+        assertEquals(before.take(3), stack.airportEntries())
+    }
+
+    @Test fun notamSwitchFromIlsReplacesRunwayAndLandingSystemAndInvalidLaunchesAreIgnored() {
+        val list = AirportRoute.Notams()
+        val switch = picker.copy(returnTo = list)
+        val stack = restore(runway, system, list, switch)
+        stack.chooseAirport(switch, other.site)
+        assertEquals(listOf(other, list), stack.toList())
+        assertFalse(stack.openFrom(list, AirportRoute.NotamMap(" ")))
+        assertFalse(stack.openFrom(list, list))
+        assertFalse(stack.openFrom(list, picker))
+        assertFalse(stack.openFrom(list, switch))
+        assertFalse(stack.openFrom(list, procedurePicker.copy(site = other.site)))
+        assertFalse(restore().openFrom(airport, AirportRoute.NavaidNotams))
+        assertFalse(restore().openFrom(airport, AirportRoute.NotamMap("key")))
+        assertFalse(restore().openFrom(airport, AirportRoute.Notams(" ")))
+        assertFalse(restore(runway, system).openFrom(system, AirportRoute.Notams("key")))
+        assertFalse(restore(navaid).openFrom(navaid, list))
+        assertFalse(restore(nearby).openFrom(nearby, list))
+    }
+
     @Test fun doubleTapsAndOutgoingCallbacksCannotPushAnotherEntry() {
         val stack = mutableListOf<AirportRoute>(airport)
         assertTrue(stack.openFrom(airport, runway))

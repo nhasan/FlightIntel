@@ -28,10 +28,21 @@ internal class NotamTarget(
     val navaidType: String? = null,
     val zone: ZoneId? = null,
     val airport: NotamPosition? = null,
+    val displayCode: String = location,
 ) {
     fun displayZone(local: Boolean): ZoneId? = if (local) zone ?: ZoneId.systemDefault() else null
 
-    val label = listOfNotNull(name, navaidType).filter(String::isNotBlank).joinToString(" ")
+    fun emptyMessage(empty: Boolean, saved: Boolean, searching: Boolean, filtered: Boolean, preview: Boolean) = when {
+        empty && saved -> "No matching NOTAMs in the saved data"
+        empty && preview -> "No NOTAMs in this preview"
+        empty && navaidType != null -> "No NOTAMs for this $navaidType"
+        empty -> "No current NOTAMs for $displayCode"
+        searching && filtered -> "No NOTAMs match your search and filters"
+        searching -> "No NOTAMs match your search"
+        else -> "No NOTAMs match the filters"
+    }
+
+    val mapLabel = listOfNotNull(displayCode, name).filter(String::isNotBlank).joinToString(NotamDisplay.SEPARATOR)
     // Earlier versions shared a visit between all the navaids at an identifier.
     val previousSeenKey = navaidType?.let { "$location/NAVAIDS" }
     val seenKey = if (navaidType == null) location else "$previousSeenKey/$navaidType"

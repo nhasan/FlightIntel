@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,12 +38,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +68,7 @@ import com.nadmm.airports.R
 internal fun NoticeToolbar(
     title: String, subtitle: String?, navigate: () -> Unit, drawer: Boolean = false,
     detail: String? = null, age: String? = null, lifted: Boolean = false,
+    switchAirport: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -71,14 +79,33 @@ internal fun NoticeToolbar(
         ) {
             // Leave space for navigation, the toolbar actions and their margins. Use the full width
             // for the subtitle on narrow screens or with enlarged text.
-            val narrow = maxWidth - 160.dp < 166.dp * LocalDensity.current.fontScale
+            val available = maxWidth - if (switchAirport != null) 184.dp else 160.dp
+            val narrow = available < 166.dp * LocalDensity.current.fontScale
             Column {
                 TopAppBar(
                     title = {
-                        Text(
-                            title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            style = if (narrow) MaterialTheme.typography.titleMedium else LocalTextStyle.current,
-                        )
+                        val style = if (narrow) MaterialTheme.typography.titleMedium else LocalTextStyle.current
+                        if (switchAirport == null) {
+                            Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
+                        } else {
+                            val label = "Switch airport"
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+                                tooltip = { PlainTooltip { Text(label) } },
+                                state = rememberTooltipState(),
+                            ) {
+                                Row(
+                                    Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = switchAirport),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        title, Modifier.weight(1f, fill = false), maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis, style = style,
+                                    )
+                                    Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), null)
+                                }
+                            }
+                        }
                     },
                     subtitle = { if (!narrow) NoticeSubtitle(subtitle, detail, age) },
                     navigationIcon = {

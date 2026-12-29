@@ -56,6 +56,15 @@ class NotamFiltersTest {
         filters: NotamFilters = NotamFilters(), query: String = "", index: NotamIndex = current,
     ) = NotamResults(index, query, filters)
 
+    @Test fun zeroCountRowsHideOnlyWhenThereIsNothingToFilterOrReset() {
+        val empty = NotamIndex(emptyList(), now, emptyMap())
+        assertFalse(results(index = empty).showFilters(preview = false))
+        assertTrue(results(index = empty).showFilters(preview = true))
+        assertTrue(results(index = empty, query = "VOR").showFilters(preview = false))
+        assertTrue(results(NotamFilters(serious = true), index = empty).showFilters(preview = false))
+        assertTrue(results(query = "none").showFilters(preview = false))
+    }
+
     @Test fun eachCountUsesTheOtherSelectionsAndEitherSelectedChangeMatches() {
         val selected = NotamFilters(
             status = NotamFilter.ACTIVE, serious = true, subject = NotamSubject.RUNWAYS,

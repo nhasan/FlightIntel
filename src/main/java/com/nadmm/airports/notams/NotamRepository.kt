@@ -21,7 +21,6 @@ package com.nadmm.airports.notams
 
 import android.content.Context
 import android.text.format.DateUtils
-import android.util.Log
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.SystemUtils
 import java.io.File
@@ -33,49 +32,122 @@ import java.net.URL
 import java.net.UnknownHostException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** What [NotamRepository.load] got */
 sealed interface NotamResult {
     /** [notams] as of [fetchedAt]; [error] says why newer ones couldn't be had, when they couldn't */
-    data class Loaded(val notams: List<Notam>, val fetchedAt: Instant, val error: String? = null) : NotamResult
+    data class Loaded(val notams: List<Notam>, val fetchedAt: Instant, val error: String? = null) : NotamResult {
+        // Details and the list can decode the same large airport at once. Only share the
+        // complete airport rows. Each navaid must apply its own equipment and ID checks.
+        private var airport: Pair<String, List<NotamItem>>? = null
+
+        @Synchronized
+        internal fun items(target: NotamTarget): List<NotamItem> {
+            if (target.navaidType != null) return target.items(notams)
+            airport?.takeIf { it.first == target.location }?.let { return it.second }
+            return target.items(notams).also { airport = target.location to it }
+        }
+    }
 
     /** None could be had, for the reason in [error] */
     data class Failed(val error: String) : NotamResult
 }
 
-/**
- * NOTAMs for a location from FlightIntel-api, kept on the device a while:
- * a copy younger than [MAX_AGE] serves unless a refresh is asked for, and
- * an older one serves when no newer one can be had.
- */
-class NotamRepository(private val context: Context) {
+/** Join concurrent reads by location. A manual refresh arriving during a disk read upgrades it
+ * to a download. Only the caller doing the blocking IO owns the request, never a waiting screen. */
+internal class NotamRequests {
+    private class Request(var force: Boolean) {
+        val result = CompletableDeferred<NotamResult>()
+    }
+
+    private val pending = mutableMapOf<String, Request>()
+
+    suspend fun load(
+        location: String, force: Boolean, cached: () -> NotamResult.Loaded?, download: () -> NotamResult,
+    ): NotamResult {
+        val request = Request(force)
+        val active = synchronized(pending) {
+            pending.getOrPut(location) { request }.also { if (force) it.force = true }
+        }
+        if (active !== request) return active.result.await()
+        try {
+            val saved = if (force) null else cached()
+            // Commit a cache hit and stop accepting new waiters in the same critical section.
+            val useSaved = saved != null && synchronized(pending) {
+                !request.force && pending.remove(location, request)
+            }
+            val result = if (useSaved) checkNotNull(saved) else download()
+            request.result.complete(result)
+            return result
+        } catch (e: Throwable) {
+            request.result.completeExceptionally(e)
+            throw e
+        } finally {
+            synchronized(pending) { pending.remove(location, request) }
+        }
+    }
+}
+
+/** All disk and network requests run off the main thread, including the first cache lookup. */
+internal class NotamRepository(private val context: Context) {
+    private val cache = NotamCache()
+
     suspend fun load(location: String, force: Boolean): NotamResult = withContext(Dispatchers.IO) {
-        // Found again on each load: the app cache stands in while shared storage is unavailable
-        val dir = SystemUtils.getCacheDir(context, DIR_NAME)
+        try {
+            // Resolve the directory on every access, including a retry after storage recovery.
+            cache.load(SystemUtils.getCacheDir(context, "notam"), location, force) { file ->
+                val url = URL("https://api.flightintel.com/notams/$location")
+                NetworkUtils.doHttpGet(context, url, file, null, null, null)
+            }
+        } catch (_: SecurityException) {
+            NotamResult.Failed("Check available storage and try again.")
+        }
+    }
+}
+
+/** Reuse one parsed copy per airport visit. Match the file before trusting its contents or age. */
+internal class NotamCache {
+    private class Snapshot(val file: File, val feed: NotamResult.Loaded) {
+        private val size = file.length()
+
+        fun matches(saved: File) = saved == file && saved.isFile && saved.length() == size &&
+            saved.lastModified() == feed.fetchedAt.toEpochMilli()
+    }
+
+    @Volatile private var latest: Snapshot? = null
+
+    suspend fun load(dir: File, location: String, force: Boolean, download: (File) -> Boolean): NotamResult {
         removeOld(dir)
         val file = File(dir, "NOTAM_$location.json")
-        val age = System.currentTimeMillis() - file.lastModified()
-        if (!force && file.exists() && age < MAX_AGE) {
-            readOrNull(file)?.let { return@withContext it }
+        return requests.load(file.absolutePath, force, cached = {
+            saved(file, MAX_AGE)?.takeIf { it.error == null }
+        }) {
+            refresh(file, download).also { if (it is NotamResult.Loaded) latest = Snapshot(file, it) }
         }
-        fun failed(reason: String) = readOrNull(file)?.copy(error = reason) ?: NotamResult.Failed(reason)
-        // Airport Details and the list may be refreshing the same airport at once.
+    }
+
+    private fun saved(file: File, maxAge: Long): NotamResult.Loaded? {
+        if (!file.isFile || System.currentTimeMillis() - file.lastModified() !in 0 until maxAge) return null
+        latest?.takeIf { it.matches(file) }?.let { return it.feed }
+        return readOrNull(file)?.also { latest = Snapshot(file, it) }
+    }
+
+    private fun refresh(file: File, fetch: (File) -> Boolean): NotamResult {
+        fun failed(reason: String) = saved(file, MAX_KEEP)?.copy(error = reason) ?: NotamResult.Failed(reason)
         val download = try {
-            File.createTempFile("NOTAM_$location-", ".part", dir)
+            File.createTempFile(file.name, ".part", file.parentFile)
         } catch (_: IOException) {
-            return@withContext failed("Check available storage and try again.")
+            return failed("Check available storage and try again.")
         } catch (_: SecurityException) {
-            return@withContext failed("Check available storage and try again.")
+            return failed("Check available storage and try again.")
         }
-        try {
-            val url = URL("https://api.flightintel.com/notams/$location")
-            if (!NetworkUtils.doHttpGet(context, url, download, null, null, null)) {
-                return@withContext failed("No internet connection.")
-            }
-            val loaded = readOrNull(download) ?: return@withContext failed("The response couldn’t be read.")
-            if (!download.renameTo(file)) return@withContext failed("Check available storage and try again.")
+        return try {
+            if (!fetch(download)) return failed("No internet connection.")
+            val loaded = readOrNull(download) ?: return failed("The response couldn’t be read.")
+            if (!download.renameTo(file)) return failed("Check available storage and try again.")
             loaded
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -89,8 +161,9 @@ class NotamRepository(private val context: Context) {
     private fun readOrNull(file: File): NotamResult.Loaded? = try {
         if (!file.exists()) null
         else NotamResult.Loaded(file.inputStream().use(NotamParser::parse), Instant.ofEpochMilli(file.lastModified()))
-    } catch (e: Exception) {
-        Log.w("NotamRepository", "Couldn't read ${file.name}", e)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
         null
     }
 
@@ -101,7 +174,7 @@ class NotamRepository(private val context: Context) {
     }
 
     companion object {
-        private const val DIR_NAME = "notam"
+        private val requests = NotamRequests()
         private const val MAX_AGE = 15 * DateUtils.MINUTE_IN_MILLIS
         private const val MAX_KEEP = DateUtils.DAY_IN_MILLIS
     }

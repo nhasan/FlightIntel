@@ -385,8 +385,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Use one Navigation 3 host in `AfdMainActivity` for Airports home, Search,
   Nearby Airports, Airport Details, its child pages and Switch airport.
   Keep the drawer and device location on home only. Open regular Search
-  from home and Nearby Airports. Use the same host for Airport Charts
-  and airport-relative Obstacles.
+  from home and Nearby Airports. Use the same host for Airport Charts,
+  airport-relative Obstacles, Airport and Navaid NOTAMs and the notice map.
 - Share `afd/AirportsScreen.kt` between home and airport-relative results.
   Scope each list and search ViewModel to its own entry. Reuse a pending
   or completed lookup across rotation and return. Reread the radius on
@@ -520,6 +520,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   at the new airport. In **Nearby Obstacles**, center the map on the new
   airport and start its list at the top. Keep the tab, zoom, filters and
   sort order. Back leads to that airport's Details.
+  On an airport NOTAM list, the title and chevron open **Switch airport**.
+  Show **NOTAMs** in the picker. Keep the fixed preview instant and preset
+  when switching. Open the entire new list at the top, clearing the query,
+  filters, folded sections, card selections and any key notice jump. Back
+  leads to the new airport's Details. Keep switching off navaid NOTAMs
+  and the single-notice map.
   From runway, helipad, ILS and navaid screens open the new airport's Details.
   **Nearby Airports** uses regular Search and keeps the originating visit.
 - Save only destination keys and small UI state. Share the catalog, airport
@@ -1323,9 +1329,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## NOTAM behavior to preserve
 
-Airport and navaid notices use one `notams/NotamActivity.kt` and one
-Navigation 3 stack in `NotamHost.kt`. See the NOTAMs section of
-`docs/airports.md` for the shipped behavior.
+Keep the airport and navaid lists and the single-notice map in the Airports
+Navigation 3 stack. Use `notams/NotamPage.kt` with the list entry's ViewModel
+for each visit. Resolve an airport from its parent visit or the offline
+catalog after recreation. Resolve the navaid from the selected station on
+its Details entry. Never fall back to an airport for a missing radio.
 
 - Keep the facility, parsed notices, visit comparison and fixed preview
   in the same host across List and the single-notice Map. Pass only the
@@ -1333,12 +1341,16 @@ Navigation 3 stack in `NotamHost.kt`. See the NOTAMs section of
   of the visible rows. Keep notices with missing or duplicate identifiers
   readable without direct jumps, map links or change badges.
 - Accept only one map at a time. Back dismisses a sheet, returns to the
-  list, closes search and then returns to the caller. Preserve the stack,
+  list, closes search and then returns to the caller. Briefly highlight
+  the returning notice without moving the list or changing folded groups.
+  Consume jumps and return highlights only on resume. Preserve the stack,
   camera, sheet and original visit baseline across rotation and process
   recreation. Refit changed geometry and tell the user when the notice
   changes. For a missing notice or map, offer **Back to NOTAMs**.
-- Share the complete cached feed by location. Airport NOTAMs keep the full
-  response. In Navaid Details, match the selected identifier and equipment
+- Share in-flight requests, the complete cached feed and decoded airport
+  rows by location. A manual refresh must reach the network even when a
+  cache lookup is pending. Refresh Key NOTAMs from the full response and
+  ignore older results. In Navaid Details, match the selected identifier and equipment
   before computing counts and visit history. Include applicable component
   notices, such as VOR and DME for a VOR/DME. Keep airport landing systems,
   receiver checkpoints, satellite notices and other stations out of that
@@ -1362,9 +1374,14 @@ Navigation 3 stack in `NotamHost.kt`. See the NOTAMs section of
   **Clear filters** keeps the search and preview. **Now** keeps other
   selections. Tapping an already selected **All** resets search, filters,
   preview and folded groups.
+  Check the selected subject in the menu and give its clear action a
+  48 dp target. Omit the filter rows on an empty live feed with no
+  selections to clear. Name the airport or navaid type in the empty state.
 - Pin the Material 3 toolbar on both NOTAM lists. Show the facility ID
   in the title and the name, navaid type when applicable and fetch age
-  below it. Shorten the name first. Keep counts in the filter chips.
+  below it. Use ICAO with FAA fallback for airport titles. Keep the FAA
+  code for requests, history and published map references. Shorten the
+  name first. Keep counts in the filter chips.
   Pull to refresh only on a gesture started at the top.
 - Share the Material 3 toolbar and preview indicator with TFRs through
   `ui/NoticeToolbar.kt`. Share Search, Refresh and the pull gesture in
