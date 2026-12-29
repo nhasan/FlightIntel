@@ -20,7 +20,6 @@
 package com.nadmm.airports.afd
 
 import android.database.Cursor
-import android.location.Location
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
@@ -118,16 +117,6 @@ internal data class AirportListDataModel(
     private val altitudeMeters get() = (elevation?.takeIf(Float::isFinite) ?: 0f) * 0.3048
 
     fun fixedOrigin() = fixedAirportOrigin(siteNumber, icao, faa, latitude, longitude, altitudeMeters)
-
-    fun referenceLocation(): Location? {
-        val lat = latitude ?: return null
-        val lon = longitude ?: return null
-        return Location("").apply {
-            latitude = lat
-            longitude = lon
-            altitude = altitudeMeters
-        }
-    }
 }
 
 /** Reading SQLite REAL coordinates as strings rounds them to six significant digits on Android. */

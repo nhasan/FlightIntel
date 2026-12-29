@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.afd
 
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,10 +46,11 @@ internal fun AirportToolbar(
     home: Boolean = false,
     behavior: TopAppBarScrollBehavior? = null,
     switchAirport: Boolean = false,
+    titleAutoSize: TextAutoSize? = null,
     actions: @Composable () -> Unit = {},
 ) {
     TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = titleAutoSize) },
         subtitle = {
             if (!subtitle.isNullOrBlank()) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },

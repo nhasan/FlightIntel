@@ -385,7 +385,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Use one Navigation 3 host in `AfdMainActivity` for Airports home, Search,
   Nearby Airports, Airport Details, its child pages and Switch airport.
   Keep the drawer and device location on home only. Open regular Search
-  from home and Nearby Airports. Use the same host for Airport Charts.
+  from home and Nearby Airports. Use the same host for Airport Charts
+  and airport-relative Obstacles.
 - Share `afd/AirportsScreen.kt` between home and airport-relative results.
   Scope each list and search ViewModel to its own entry. Reuse a pending
   or completed lookup across rotation and return. Reread the radius on
@@ -516,7 +517,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Instrument Procedures show the destination in the picker and open the
   new airport's procedures directly, even when none are published. From
   Airport Charts show the active layer in the picker and open that layer
-  at the new airport. Back leads to that airport's Details.
+  at the new airport. In **Nearby Obstacles**, center the map on the new
+  airport and start its list at the top. Keep the tab, zoom, filters and
+  sort order. Back leads to that airport's Details.
   From runway, helipad, ILS and navaid screens open the new airport's Details.
   **Nearby Airports** uses regular Search and keeps the originating visit.
 - Save only destination keys and small UI state. Share the catalog, airport
@@ -537,7 +540,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   away, show the identifier and airport name in the subtitle. Clear it
   when the header returns.
 - On airport detail sub-screens, keep the screen title in the app bar.
-  Pin one compact heading from `afd/AirportSummary.kt` below the app bar
+  For **Nearby Obstacles**, include the airport identifier in the title
+  and leave room for the map by omitting the separate heading.
+  Elsewhere pin one compact heading from `afd/AirportSummary.kt` below the app bar
   and above any tabs, pager or scrolling content. Show the tower-colored
   identifier and full airport name. Let the name wrap and omit the divider
   below it.
@@ -1263,27 +1268,36 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Obstacles behavior to preserve
 
-- Host both entry points directly in `dof/NearbyObstaclesActivity.kt`.
-  Only the drawer entry listens for device location. For Airport Details
-  use the published coordinates and elevation in meters, with the airport
-  name on the map. A missing or invalid airport position offers Back and
-  never starts a device lookup.
+- Open `AirportRoute.Obstacles` from Airport Details. Use the current
+  airport or restore it by site number. Use the same validated origin as
+  Nearby Airports, with elevation in meters and the airport name on the
+  map. Offer Back and **Switch airport** even without coordinates. Only
+  the drawer's `dof/NearbyObstaclesActivity.kt` listens for device location.
+  Share the same screen and scope the ViewModel to each destination.
+- Keep the tab, filters, list order and position, camera and selection
+  across rotation, picker visits and process recreation. Save only small
+  values. Reacquire device fixes and reload rows after process death.
+  Verify the FAA OAS code and coordinates before restoring a selection.
+  SQLite IDs are local to an edition.
 - Let the actual map bounds drive both tabs, including the first load.
-  Keep the camera, selection, list order, buffered rows and in-flight
-  lookup in the activity ViewModel across rotation. Reuse the area on
+  Fit a 5 NM radius on first open and recenter. Retain buffered rows and
+  pending reads across rotation and picker visits. Reuse the area on
   short pans, filtering and sorting. Include both sides of the date line.
   Move the device marker with every fresh fix and update the reference
   after 50 m of movement from the last query. Cancel obsolete reads and
   clear the area on location loss. For unavailable obstacle data, offer
-  **Retry** and **Downloads** on both tabs and recheck on return.
+  **Retry** and **Downloads** on both tabs. Distinguish missing and
+  unreadable data from an empty view. Recheck on resume even after a
+  successful lookup and invalidate cached areas on replacement.
 - Open on **Map** with **List** second and no startup hint. Pin the
   Material 3 toolbar, Height, Lighting and Type filters and tabs. Show
   **Obstacles** with the drawer. From Airport Details, use Back and include
   the airport ID in the title, for example **Obstacles near KTTN**.
   Show the count in view and the total when filtered.
-  Put the checked **Sort** action on List only. Use the shared lower-right
-  **Legend** and **Recenter** controls on Map. Draw legend examples with
-  the same symbols as the map.
+  Put the checked **Sort** action on List only. Disable it while empty.
+  Label heights AGL and elevations MSL. Check the active filter choices.
+  Use the shared lower-right **Legend** and **Recenter** controls on Map.
+  Draw legend examples with the same symbols as the map.
 - Use the same map viewport and saved filters on both tabs. Count each menu
   choice with the other filters applied. Include unknown lighting under
   Unlit and identify it as unknown on the card. Offer **Clear filters** on
@@ -1302,7 +1316,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   units on narrow screens. Keep the selection on rotation and the list
   position across tab switches, location updates and temporary loss of
   location. A filter or sort change restarts the list at the top.
-  Dismissal clears the selection.
+  Keep the selected symbol above the sheet when space allows. Leave the
+  saved camera and query bounds alone. Dismissal clears the selection.
+  If Android takes over an edge drag for Back, undo any partial pan and
+  preserve whether the map was following the reference position.
 
 ## NOTAM behavior to preserve
 

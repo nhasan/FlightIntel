@@ -19,13 +19,13 @@
 
 package com.nadmm.airports.dof
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -34,49 +34,59 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
+import com.nadmm.airports.afd.AirportRoute
+import com.nadmm.airports.afd.AirportSortAction
+import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.permissions.LocationHost
 import com.nadmm.airports.permissions.LocationPermissionContent
 import com.nadmm.airports.permissions.LocationPermissionState
 import com.nadmm.airports.permissions.NearbyContent
 import com.nadmm.airports.ui.FacilityList
-import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.screenSideInsets
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ObstaclesScreen(
     model: NearbyObstaclesViewModel,
-    placeName: String?,
+    airport: ObstacleSource.Airport?,
     host: LocationHost?,
     navigate: () -> Unit,
     downloads: () -> Unit,
@@ -85,16 +95,24 @@ internal fun ObstaclesScreen(
     val nearby = model.nearby.collectAsStateWithLifecycle().value
     val position by model.position.collectAsStateWithLifecycle()
     val map = model.map
+    val selected = map.selected
+    var sheetHeight by remember(selected) { mutableIntStateOf(0) }
     val filters = model.filters
     val order = model.order
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState(initialPage = if (airport?.initial?.list == true) 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
     val onList = pager.currentPage == 1
-    val airport = placeName?.substringBefore(" - ")?.takeIf(String::isNotBlank)
     val prompt = host?.state?.takeUnless { it == LocationPermissionState.READY }
-    val results = nearby?.results?.takeIf { prompt == null && !model.unavailable }
+    val problem = model.problem
+    val results = nearby?.results?.takeIf { prompt == null && problem == null }
     // Only a new sort or filter starts at the top. A temporary loss of position can remove all rows.
-    val scroll = key(filters, order) { rememberLazyListState() }
+    val scroll = rememberLazyListState()
+    val behavior = TopAppBarDefaults.pinnedScrollBehavior(scroll, canScroll = { pager.settledPage == 1 })
+    fun filter(next: Map<ObstacleField, String>) {
+        if (next == filters) return
+        scroll.requestScrollToItem(0)
+        onFilters(next)
+    }
     val status = when {
         results == null -> "Loading obstacles…"
         results.inView == 0 -> "No obstacles in view"
@@ -102,30 +120,40 @@ internal fun ObstaclesScreen(
         else -> null
     }
     val clearFilters: (() -> Unit)? = if (results?.filteredEmpty == true) {
-        { onFilters(emptyMap()) }
+        { filter(emptyMap()) }
     } else null
-    Surface {
-        Column(Modifier.fillMaxSize()) {
-            NoticeToolbar(
-                title = airport?.let { "Obstacles near $it" } ?: "Obstacles",
-                subtitle = results?.countLabel,
-                navigate = navigate,
-                drawer = host != null,
-                lifted = onList && scroll.canScrollBackward,
-            ) {
-                if (onList && status == null) {
-                    FacilitySortMenu(ObstacleOrder.entries, order, ObstacleOrder::title, { true }, model::sort) { expand ->
-                        IconButton(
-                            onClick = expand, modifier = Modifier.semantics { stateDescription = order.title },
-                        ) {
-                            Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort obstacles")
-                        }
-                    }
+    val sort = @Composable {
+        if (onList) {
+            val selected = order.takeIf { status == null }
+            AirportSortAction("Sort obstacles", ObstacleOrder.entries, selected, ObstacleOrder::title) {
+                if (it != order) {
+                    scroll.requestScrollToItem(0)
+                    model.sort(it)
                 }
+            }
+        }
+    }
+    Surface {
+        Column(Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection)) {
+            if (airport != null) {
+                // Reserve space for Sort on both tabs so switching pages keeps the same title.
+                val width = LocalWindowInfo.current.containerDpSize.width
+                val compact = width < 160.dp + 218.dp * LocalDensity.current.fontScale
+                AirportToolbar(
+                    title = if (compact) "${airport.code} obstacles" else "Obstacles near ${airport.code}",
+                    titleAutoSize = if (compact) remember { TextAutoSize.StepBased(14.sp, 19.sp, 1.sp) } else null,
+                    subtitle = results?.countLabel, navigate = navigate, switchAirport = true,
+                    search = { airport.switch(AirportRoute.Obstacles(onList, order, map.zoom.takeIf { it > 0.0 })) },
+                    behavior = behavior.takeIf { onList }, actions = sort,
+                )
+            } else {
+                NoticeToolbar(
+                    "Obstacles", results?.countLabel, navigate, drawer = true, lifted = onList && scroll.canScrollBackward,
+                ) { sort() }
             }
             if (prompt == null) Box(Modifier.windowInsetsPadding(screenSideInsets)) {
                 FilterBar(filters, results?.choices.orEmpty()) { field, value ->
-                    onFilters(if (value == null) filters - field else filters + (field to value))
+                    filter(if (value == null) filters - field else filters + (field to value))
                 }
             }
             PrimaryTabRow(
@@ -149,17 +177,20 @@ internal fun ObstaclesScreen(
             ) { page ->
                 if (prompt != null) {
                     LocationPermissionContent(prompt, NearbyContent.OBSTACLES, host.onAction)
-                } else if (model.unavailable) {
+                } else if (problem != null) {
                     Column(
                         Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(16.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        InlineFeedback("Obstacle data is unavailable.", onAction = model::retry)
+                        InlineFeedback(problem.message, onAction = model::retry)
                         TextButton(onClick = downloads) { Text("Downloads") }
                     }
                 } else if (page == 0) {
-                    ObstacleMap(nearby, status, clearFilters, position, placeName, map, model::onViewportChanged)
+                    ObstacleMap(
+                        nearby, status, clearFilters, position, airport, map, model.refreshing,
+                        sheetHeight, model::onViewportChanged,
+                    )
                 } else if (status != null) {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(16.dp),
                         contentAlignment = Alignment.Center) {
@@ -176,15 +207,17 @@ internal fun ObstaclesScreen(
                                 }
                             }
                         }
+                        if (model.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
             }
         }
     }
-    val selected = map.selected
     if (prompt == null && pager.settledPage == 0 && selected != null && nearby != null) {
         val details = remember(nearby, selected) { nearby.describe(selected) }
-        ObstacleSheet(details, selected in nearby.highlights.near) { map.selected = null }
+        ObstacleSheet(details, selected in nearby.highlights.near, Modifier.onSizeChanged { sheetHeight = it.height }) {
+            map.selected = null
+        }
     }
 }
 
@@ -220,9 +253,12 @@ private fun FilterBar(
                             Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24),
                                 "Choose ${field.title.lowercase()}", Modifier.size(18.dp))
                         } else {
-                            Icon(painterResource(R.drawable.ic_cancel_24),
-                                "Clear ${field.title.lowercase()} filter",
-                                Modifier.size(18.dp).clickable { onChoose(field, null) })
+                            IconButton(onClick = { onChoose(field, null) }, modifier = Modifier.size(32.dp)) {
+                                Icon(
+                                    painterResource(R.drawable.ic_cancel_24), "Clear ${field.title.lowercase()} filter",
+                                    Modifier.size(20.dp),
+                                )
+                            }
                         }
                     },
                 )
@@ -230,6 +266,9 @@ private fun FilterBar(
                     for ([key, label, count] in choices[field].orEmpty()) {
                         DropdownMenuItem(
                             text = { Text("$label ($count)") },
+                            trailingIcon = if (key == selected[field]) {
+                                { Icon(painterResource(R.drawable.ic_outline_check_24), "Selected") }
+                            } else null,
                             onClick = {
                                 expanded = false
                                 onChoose(field, key)

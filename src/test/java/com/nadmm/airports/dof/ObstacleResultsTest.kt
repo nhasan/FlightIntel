@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.dof
 
+import androidx.lifecycle.SavedStateHandle
 import com.nadmm.airports.dof.ObstacleField.HEIGHT
 import com.nadmm.airports.dof.ObstacleField.LIGHTING
 import com.nadmm.airports.dof.ObstacleField.TYPE
@@ -93,7 +94,7 @@ class ObstacleResultsTest {
 
     @Test fun losingLocationClearsTheOldViewportAndSelectionButKeepsTheListOrder() {
         val filters = mapOf(HEIGHT to "200")
-        val model = NearbyObstaclesViewModel(filters) { null }
+        val model = NearbyObstaclesViewModel(filters, SavedStateHandle()) { null }
         model.sort(ObstacleOrder.NEAREST)
         val oldView = BoundingBox(40.4, -74.6, 40.2, -74.8)
         model.map.viewport = oldView
