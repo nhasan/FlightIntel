@@ -22,6 +22,7 @@ package com.nadmm.airports.afd
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import com.nadmm.airports.afd.chart.ChartLayer
+import com.nadmm.airports.dof.ObstacleOrder
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -122,6 +123,46 @@ class AirportRouteTest {
             stack.popPage()
             assertEquals(root, stack.single())
         }
+    }
+
+    @Test fun switchingObstaclesCarriesTheChosenViewAndReplacesOnlyTheLatestVisit() {
+        val initial = AirportRoute.Obstacles()
+        assertEquals(AirportRoute.Obstacles(false, ObstacleOrder.TALLEST, null), initial)
+        for (list in listOf(false, true)) for (order in ObstacleOrder.entries) {
+            val next = AirportRoute.Obstacles(list, order, 12.75)
+            val change = AirportRoute.SwitchAirport(other.site, next)
+            val stack = restore(area, search, other, initial, change)
+            val before = stack.airportEntries()
+            stack.chooseAirport(change, airport.site)
+            stack.chooseAirport(change, other.site)
+            assertEquals(listOf(airport, area, search, airport, next), stack.toList())
+            val after = stack.airportEntries()
+            assertNotEquals(before[4].key, after.last().key)
+            assertEquals(after[3].key, after.last().visit?.key)
+            stack.popPage()
+            assertEquals(airport, stack.last())
+            stack.popPage()
+            assertEquals(before.take(3), stack.airportEntries())
+        }
+    }
+
+    @Test fun obstaclePickerCannotChangeTheVisitOnCancelSameSiteOrAnOutgoingCallback() {
+        val initial = AirportRoute.Obstacles()
+        val change = picker.copy(returnTo = AirportRoute.Obstacles(true, ObstacleOrder.NEAREST, 11.5))
+        val stack = restore(initial, change)
+        val before = stack.airportEntries().dropLast(1)
+        stack.chooseAirport(change, airport.site)
+        assertEquals(before, stack.airportEntries())
+        assertTrue(stack.openFrom(initial, change))
+        assertFalse(stack.openFrom(initial, change))
+        stack.popPage()
+        stack.chooseAirport(change, other.site)
+        assertEquals(before, stack.airportEntries())
+        for (wrong in listOf(search, picker, procedurePicker, change.copy(site = other.site), initial)) {
+            assertFalse(stack.openFrom(initial, wrong))
+        }
+        assertFalse(mutableListOf<AirportRoute>(home).openFrom(home, initial))
+        assertFalse(mutableListOf<AirportRoute>(airport, procedures).openFrom(procedures, change))
     }
 
     @Test fun switchingChartsFollowsTheLiveLayerAndScaleThenReturnsToTheNewDetailsAndOriginalResults() {

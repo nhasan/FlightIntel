@@ -21,6 +21,7 @@ package com.nadmm.airports.afd
 
 import androidx.navigation3.runtime.NavKey
 import com.nadmm.airports.afd.chart.ChartLayer
+import com.nadmm.airports.dof.ObstacleOrder
 import kotlinx.serialization.Serializable
 
 /** Save the path through the catalog, never airport records, feeds or device positions. */
@@ -39,6 +40,10 @@ internal sealed interface AirportRoute : NavKey {
     @Serializable data object Procedures : Switchable
     /** A switch carries the layer and scale. Only the current entry owns the panned coordinates. */
     @Serializable data class Charts(val layer: ChartLayer = ChartLayer.SECTIONAL, val zoom: Int = 10) : Switchable
+    /** Filters are shared preferences. A new airport gets its own center, selection and scroll position. */
+    @Serializable data class Obstacles(
+        val list: Boolean = false, val order: ObstacleOrder = ObstacleOrder.TALLEST, val zoom: Double? = null,
+    ) : Switchable
     @Serializable data class Runway(val id: String) : Page
     @Serializable data class Ils(val end: String, val system: String) : Page
     @Serializable data object NearbyNavaids : Page
@@ -78,6 +83,7 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
             when (from) {
                 is AirportRoute.Communications -> next.returnTo is AirportRoute.Communications
                 is AirportRoute.Charts -> next.returnTo is AirportRoute.Charts
+                is AirportRoute.Obstacles -> next.returnTo is AirportRoute.Obstacles
                 AirportRoute.Procedures -> next.returnTo == AirportRoute.Procedures
                 else -> next.returnTo == null
             } &&

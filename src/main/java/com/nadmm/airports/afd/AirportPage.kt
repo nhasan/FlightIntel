@@ -57,6 +57,7 @@ import com.nadmm.airports.afd.navaid.NavaidDetailsScreen
 import com.nadmm.airports.afd.navaid.NearbyNavaidsScreen
 import com.nadmm.airports.afd.runway.RunwayDetailsScreen
 import com.nadmm.airports.data.DownloadActivity
+import com.nadmm.airports.dof.AirportObstaclesPage
 import com.nadmm.airports.notams.NotamActivity
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
@@ -104,6 +105,16 @@ internal fun ActivityBase.AirportPage(
                 val overview = result.data ?: current
                 if (result.loading && overview == null) AirportProgress()
                 else AirportChartsPage(overview, page, navigate, switch, retry)
+            }
+        }
+        is AirportRoute.Obstacles -> {
+            val current = airport.current?.overview?.airport
+            AirportRecordPage(Unit, { current ?: catalog.identity() }) { result, retry ->
+                val field = result.data ?: current
+                if (result.loading && field == null) AirportProgress()
+                else AirportObstaclesPage(field, page, navigate, retry) { destination ->
+                    open(AirportRoute.SwitchAirport(catalog.site, destination))
+                }
             }
         }
         is AirportRoute.Runway -> AirportPageLayout(page.title(), navigate, search) {

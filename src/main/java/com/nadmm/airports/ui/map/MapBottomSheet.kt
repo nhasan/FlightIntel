@@ -37,8 +37,11 @@ import androidx.compose.ui.Modifier
 /** Use the content height, with no intermediate stop that could hide part of a short summary. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MapBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun MapBottomSheet(
+    onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit,
+) {
     ModalBottomSheet(
+        modifier = modifier,
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),

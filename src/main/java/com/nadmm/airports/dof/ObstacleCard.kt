@@ -65,8 +65,8 @@ internal fun ObstacleCard(
 }
 
 @Composable
-internal fun ObstacleSheet(details: DofListDataModel, highlighted: Boolean, onDismiss: () -> Unit) {
-    MapBottomSheet(onDismiss) {
+internal fun ObstacleSheet(details: DofListDataModel, highlighted: Boolean, modifier: Modifier, onDismiss: () -> Unit) {
+    MapBottomSheet(onDismiss, modifier) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
             ObstacleSummary(details, highlighted, ObstacleOrder.TALLEST)
             HorizontalDivider(Modifier.padding(vertical = 12.dp))

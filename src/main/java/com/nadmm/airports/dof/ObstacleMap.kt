@@ -23,7 +23,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.view.MotionEvent
-import android.view.ViewConfiguration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,26 +30,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.view.doOnLayout
 import androidx.core.view.isInvisible
+import androidx.lifecycle.LifecycleOwner
 import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.ui.map.MapControls
 import com.nadmm.airports.ui.map.mapBounds
 import com.nadmm.airports.utils.GeoUtils
-import kotlin.math.hypot
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.TileSystem
 import org.osmdroid.views.MapView
+import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polygon
 
@@ -59,53 +56,32 @@ private fun startBox(position: GeoPoint): BoundingBox {
     return checkNotNull(mapBounds(Polygon.pointsAsCircle(position, meters)))
 }
 
-/** Retain the view and selection across rotation without retaining an Android View. */
-internal class ObstacleMapState {
-    var viewport: BoundingBox? = null
-    var center: GeoPoint? = null
-    var zoom = 0.0
-    var following = true
-    var selected by mutableStateOf<ObstacleRow?>(null)
-    var recenterRequest by mutableIntStateOf(0)
-        private set
-
-    fun recenter() {
-        selected = null
-        following = true
-        recenterRequest++
-    }
-
-    fun reset() {
-        viewport = null
-        center = null
-        zoom = 0.0
-        recenter()
-    }
-}
-
 @Composable
 internal fun ObstacleMap(
     nearby: NearbyObstacles?,
     status: String?,
     clearFilters: (() -> Unit)?,
     position: Location?,
-    placeName: String?,
+    airport: ObstacleSource.Airport?,
     state: ObstacleMapState,
+    refreshing: Boolean,
+    sheetHeight: Int,
     onViewport: (BoundingBox) -> Unit,
 ) {
-    val reference = placeName?.substringBefore(" - ") ?: "my location"
+    val reference = airport?.code ?: "my location"
     MapControls(
         recenter = state::recenter,
         recenterLabel = "Recenter on $reference",
-        useLocation = placeName == null,
+        useLocation = airport == null,
         legendLabel = "Obstacle map legend",
         legend = { ObstacleLegend(reference, it) },
-        showControls = nearby != null,
-        factory = { ObstacleMapView(it, state, placeName, onViewport) },
-        update = { it.show(nearby, position, state.selected, state.recenterRequest) },
+        showControls = position != null,
+        refreshing = refreshing && nearby != null,
+        factory = { ObstacleMapView(it, state, airport?.label, onViewport) },
+        update = { it.show(nearby, position, state.selected, state.recenterRequest, sheetHeight) },
     ) { buttons ->
         if (status != null) {
-            if (nearby == null) {
+            if (position == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ObstacleStatus(status, null) }
             } else {
                 val right = if (buttons.top < 96f) (buttons.width + 24).dp else 12.dp
@@ -122,6 +98,23 @@ internal fun ObstacleMap(
     }
 }
 
+/** Shift only the projection while the sheet is open, keeping the query and saved camera unchanged. */
+internal fun obstacleSheetOffset(position: Int, available: Int, margin: Int): Int {
+    if (available < 4 * margin) return 0
+    return position.coerceIn(3 * margin, available - margin) - position
+}
+
+/** osmdroid floors projected coordinates. Restoring a pixel's edge can drift one pixel per visit. */
+internal fun TileSystem.obstacleCameraCenter(x: Long, y: Long, world: Double) = GeoPoint(
+    getLatitudeFromY01((y + 0.5) / world, true),
+    getLongitudeFromX01((x + 0.5) / world, true),
+)
+
+private fun Projection.cameraCenter(): GeoPoint {
+    val pixel = toMercatorPixels(screenCenterX, screenCenterY, null)
+    return MapView.getTileSystem().obstacleCameraCenter(pixel.x, pixel.y, worldMapSize)
+}
+
 @SuppressLint("ViewConstructor")
 private class ObstacleMapView(
     context: Context, private val state: ObstacleMapState, placeName: String?,
@@ -131,12 +124,44 @@ private class ObstacleMapView(
     private var positioned = false
     private var request = state.recenterRequest
     private var lastPosition: Location? = null
+    private var selection: ObstacleRow? = null
+    private var sheet = 0
     private val padding = (16 * resources.displayMetrics.density).toInt()
     private val settled = Runnable {
         if (positioned && map.width > 0 && map.height > 0) {
-            state.center = GeoPoint(map.mapCenter)
-            state.zoom = map.zoomLevelDouble
-            onViewport(map.boundingBox.clone())
+            saveCamera()
+            val viewport = unshiftedProjection()
+            onViewport(viewport.boundingBox.clone())
+            positionSelection()
+        }
+    }
+
+    private fun saveCamera() {
+        if (!positioned || !map.isLaidOut) return
+        state.center = map.projection.cameraCenter()
+        state.zoom = map.zoomLevelDouble
+    }
+
+    private fun unshiftedProjection() = map.projection.let {
+        if (map.mapCenterOffsetX == 0 && map.mapCenterOffsetY == 0) it
+        else Projection(
+            it.zoomLevel, it.width, it.height, it.cameraCenter(), map.mapOrientation,
+            map.isHorizontalMapRepetitionEnabled, map.isVerticalMapRepetitionEnabled, 0, 0,
+        )
+    }
+
+    private fun positionSelection() {
+        val item = selection
+        var dx = 0
+        var dy = 0
+        if (item != null && sheet > 0 && map.isLaidOut) {
+            val pixel = unshiftedProjection().toPixels(GeoPoint(item.latitude, item.longitude), null)
+            dx = obstacleSheetOffset(pixel.x, map.width, padding)
+            dy = obstacleSheetOffset(pixel.y, map.height - sheet, padding)
+        }
+        if (map.mapCenterOffsetX != dx || map.mapCenterOffsetY != dy) {
+            map.setMapCenterOffset(dx, dy)
+            map.invalidate()
         }
     }
 
@@ -144,15 +169,24 @@ private class ObstacleMapView(
         map.minZoomLevel = 9.0
         overlay.centerLabel = placeName
         map.overlays.add(overlay)
-        map.overlays.add(DragWatcher(ViewConfiguration.get(context).scaledTouchSlop) { state.following = false })
+        map.overlays.add(DragWatcher(state))
         map.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = changed()
-            override fun onZoom(event: ZoomEvent?) = changed()
+            override fun onZoom(event: ZoomEvent?): Boolean {
+                // Switch airport can open before the debounced viewport update.
+                if (positioned && map.isLaidOut) state.zoom = map.zoomLevelDouble
+                return changed()
+            }
         })
         map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> changed() }
     }
 
     override val zoomCenter get() = overlay.center?.takeIf { state.following } ?: super.zoomCenter
+
+    override fun onPause(owner: LifecycleOwner) {
+        saveCamera()
+        super.onPause(owner)
+    }
 
     override fun release() {
         positioned = false
@@ -168,26 +202,22 @@ private class ObstacleMapView(
         return true
     }
 
-    fun show(nearby: NearbyObstacles?, position: Location?, selected: ObstacleRow?, recenter: Int) {
-        map.isInvisible = nearby == null
+    fun show(nearby: NearbyObstacles?, position: Location?, selected: ObstacleRow?, recenter: Int, sheetHeight: Int) {
+        map.isInvisible = position == null
         // Measure the real map before the first lookup, including when List is the restored tab.
         if (position == null) return
         val point = GeoPoint(position.latitude, position.longitude)
         overlay.center = point
         if (nearby != null) overlay.setObstacles(nearby.obstacles, nearby.highlights, selected)
+        else overlay.setObstacles(emptyList(), ObstacleHighlights(), null)
         when {
             !positioned -> {
                 positioned = true
                 val center = state.center
                 map.doOnLayout {
-                    if (center != null) {
+                    if (state.zoom in map.minZoomLevel..map.maxZoomLevel) {
                         map.controller.setZoom(state.zoom)
-                        map.controller.setCenter(center)
-                        // A narrower viewport after rotation can put the selection off screen.
-                        state.selected?.let { row ->
-                            val target = GeoPoint(row.latitude, row.longitude)
-                            if (!map.boundingBox.contains(target)) map.controller.setCenter(target)
-                        }
+                        map.controller.setCenter(center ?: point)
                     } else {
                         map.zoomToBoundingBox(startBox(point), false, padding)
                     }
@@ -202,24 +232,43 @@ private class ObstacleMapView(
                 (position.latitude != lastPosition?.latitude || position.longitude != lastPosition?.longitude) ->
                 map.controller.animateTo(point)
         }
+        selection = selected
+        sheet = sheetHeight
+        positionSelection()
         lastPosition = position
         map.invalidate()
     }
 }
 
-/** One finger dragging stops following. A tap or a pinch leaves it alone. */
-private class DragWatcher(private val slop: Int, private val onDrag: () -> Unit) : Overlay() {
-    private var downX = 0f
-    private var downY = 0f
+/** Android can take over an edge swipe for Back after the map has already scrolled. */
+private class DragWatcher(private val state: ObstacleMapState) : Overlay() {
+    private var singleFinger = false
+    private var start: GeoPoint? = null
+    private var wasFollowing = false
 
     override fun onTouchEvent(event: MotionEvent, mapView: MapView): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = event.x
-                downY = event.y
+            MotionEvent.ACTION_DOWN -> singleFinger = true
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.actionMasked == MotionEvent.ACTION_CANCEL) start?.let {
+                    state.following = wasFollowing
+                    mapView.controller.setCenter(it)
+                }
+                singleFinger = false
+                start = null
             }
-            MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1 &&
-                hypot(event.x - downX, event.y - downY) > slop) onDrag()
+        }
+        return false
+    }
+
+    // osmdroid calls this before applying the drag, after its own touch threshold.
+    override fun onScroll(
+        first: MotionEvent?, current: MotionEvent, dx: Float, dy: Float, mapView: MapView,
+    ): Boolean {
+        if (singleFinger && start == null) {
+            start = mapView.projection.cameraCenter()
+            wasFollowing = state.following
+            state.following = false
         }
         return false
     }

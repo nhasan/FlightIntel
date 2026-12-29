@@ -40,7 +40,6 @@ import com.nadmm.airports.R
 import com.nadmm.airports.aeronav.PublicationViewModel
 import com.nadmm.airports.aeronav.PublicationViewer
 import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.notams.NotamActivity
 import com.nadmm.airports.tfr.TfrListActivity
 import com.nadmm.airports.ui.FavoriteFeedback
@@ -148,7 +147,7 @@ private fun ActivityBase.actions(
                 AirportDetailPage.DOWNLOADS -> startActivity(Intent(this, DownloadActivity::class.java))
                 AirportDetailPage.CHARTS -> open(AirportRoute.Charts())
                 AirportDetailPage.AIRPORTS -> open(AirportRoute.Nearby(airport.fixedOrigin()))
-                AirportDetailPage.OBSTACLES -> startActivity(NearbyObstaclesActivity.nearAirport(this, airport))
+                AirportDetailPage.OBSTACLES -> open(AirportRoute.Obstacles())
                 AirportDetailPage.SETTINGS -> startActivity(Intent(this, PreferencesActivity::class.java))
             }
         },

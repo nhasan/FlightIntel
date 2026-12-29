@@ -22,6 +22,7 @@ package com.nadmm.airports.dof
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
 internal enum class ObstacleField(val title: String, val prefKey: String) {
     HEIGHT("Height", "dof_filter_height"),
@@ -29,7 +30,7 @@ internal enum class ObstacleField(val title: String, val prefKey: String) {
     TYPE("Type", "dof_filter_type");
 
     fun label(value: String): String = when (this) {
-        HEIGHT -> "$value ft+"
+        HEIGHT -> "$value ft+ AGL"
         LIGHTING -> if (value == "lighted") "Lighted" else "Unlit"
         TYPE -> value
     }
@@ -92,7 +93,7 @@ internal class ObstacleResults(rows: List<ObstacleRow>, val selected: Map<Obstac
         fun all(count: Int) = ObstacleChoice(null, "All", count)
         choices = mapOf(
             ObstacleField.HEIGHT to listOf(all(allHeights)) + heights.map { [height, count] ->
-                ObstacleChoice(height.toString(), "$height ft+", count)
+                ObstacleChoice(height.toString(), ObstacleField.HEIGHT.label(height.toString()), count)
             },
             ObstacleField.LIGHTING to listOf(
                 all(lighted + unlit), ObstacleChoice("lighted", "Lighted", lighted),
@@ -115,8 +116,9 @@ internal class ObstacleHighlights(
 }
 
 /** Only the List tab changes order. The overlay always needs descending AGL, even for distance ties. */
+@Serializable
 internal enum class ObstacleOrder(val title: String) {
-    TALLEST("Tallest first"), NEAREST("Nearest first"), HIGHEST("Highest elevation");
+    TALLEST("Tallest first (AGL)"), NEAREST("Nearest first"), HIGHEST("Highest elevation (MSL)");
 
     fun arrange(rows: List<ObstacleRow>, distance: (ObstacleRow) -> Float): List<ObstacleRow> = when (this) {
         TALLEST -> rows

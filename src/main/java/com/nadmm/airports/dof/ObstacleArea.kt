@@ -48,6 +48,7 @@ class ObstacleRow(
     // The FAA's codes for how far off its position and height may be
     val horizontalAccuracy: String?,
     val verticalAccuracy: String?,
+    val oasCode: String? = null,
 ) {
     val isLighted = DofListDataModel.isLighted(lightingCode)
     val typeName = DofListDataModel.typeName(type)
@@ -91,7 +92,7 @@ internal class ObstacleArea(val box: BoundingBox, private val rows: List<Obstacl
                 arrayOf(DOF.LATITUDE_DEGREES, DOF.LONGITUDE_DEGREES, DOF.HEIGHT_AGL,
                     DOF.HEIGHT_MSL, DOF.OBSTACLE_TYPE, DOF.COUNT, DOF.LIGHTING_TYPE,
                     DOF.MARKING_TYPE, DOF.VERIFICATION_STATUS, DOF.ACCURACY_HOR,
-                    DOF.ACCURACY_VER, BaseColumns._ID),
+                    DOF.ACCURACY_VER, BaseColumns._ID, DOF.OAS_CODE),
                 "${DOF.LATITUDE_DEGREES} BETWEEN ? AND ? AND $longitudeRange",
                 arrayOf(box.latSouth.toString(), box.latNorth.toString(),
                     box.lonWest.toString(), box.lonEast.toString()),
@@ -104,7 +105,8 @@ internal class ObstacleArea(val box: BoundingBox, private val rows: List<Obstacl
                         c.getLong(11), c.getDouble(0), c.getDouble(1), c.getInt(2), c.getInt(3),
                         share(c.getString(4)).orEmpty(), c.getInt(5),
                         share(c.getString(6)), share(c.getString(7)),
-                        share(c.getString(8)), share(c.getString(9)), share(c.getString(10))))
+                        share(c.getString(8)), share(c.getString(9)), share(c.getString(10)),
+                        c.getString(12)?.trim()?.takeIf(String::isNotEmpty)))
                 }
             }
             context.ensureActive()

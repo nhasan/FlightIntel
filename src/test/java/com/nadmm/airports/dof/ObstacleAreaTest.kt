@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.dof
 
+import com.nadmm.airports.afd.AirportListDataModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -40,20 +41,26 @@ class ObstacleAreaTest {
     private val shifted = BoundingBox(37.6, -121.9, 37.4, -122.1)
     private val distant = BoundingBox(40.4, -74.6, 40.2, -74.8)
 
-    @Test fun anAirportReferenceKeepsItsFullLabelAndElevationInMeters() {
-        val origin = fixedObstacleOrigin(" KPAO - Palo Alto ", 37.46, -122.11, 1.8288)
-        assertEquals(ObstacleOrigin("KPAO - Palo Alto", 37.46, -122.11, 1.8288), origin)
-        assertEquals(ObstacleOrigin("39N", 0.0, 0.0, -4.0), fixedObstacleOrigin("39N", 0.0, 0.0, -4.0))
-        assertEquals(0.0, requireNotNull(fixedObstacleOrigin("PAO", 37.46, -122.11, Double.NaN)).altitudeMeters, 0.0)
+    private val field = AirportListDataModel(
+        "123A", "KPAO", "PAO", "Palo Alto", "Palo Alto", "CA", "PU", "Y", "O", 6f, "", "", "",
+        latitude = 37.46, longitude = -122.11,
+    )
+
+    @Test fun theAirportReferenceUsesTheCatalogIdentifierAndElevationInMeters() {
+        val origin = requireNotNull(field.fixedOrigin())
+        assertEquals("KPAO", origin.code)
+        assertEquals(1.8288, origin.altitudeMeters, 0.0001)
+        assertEquals("PAO", field.copy(icao = null).fixedOrigin()?.code)
+        assertEquals(0.0, requireNotNull(field.copy(elevation = null).fixedOrigin()).altitudeMeters, 0.0)
     }
 
     @Test fun incompleteAndInvalidAirportReferencesAreRejected() {
-        for (name in listOf(null, "  ")) assertNull(fixedObstacleOrigin(name, 37.46, -122.11, 0.0))
+        assertNull(field.copy(icao = null, faa = " ").fixedOrigin())
         for (lat in listOf(null, 90.01, -90.01, Double.NaN)) {
-            assertNull(fixedObstacleOrigin("KPAO", lat, -122.11, 0.0))
+            assertNull(field.copy(latitude = lat).fixedOrigin())
         }
         for (lon in listOf(null, -180.01, 180.01, Double.POSITIVE_INFINITY)) {
-            assertNull(fixedObstacleOrigin("KPAO", 37.46, lon, 0.0))
+            assertNull(field.copy(longitude = lon).fixedOrigin())
         }
     }
 

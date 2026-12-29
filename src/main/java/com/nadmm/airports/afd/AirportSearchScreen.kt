@@ -108,6 +108,7 @@ internal fun ActivityBase.CurrentAirport(airport: AirportDetailsViewModel, picke
     val destination = when (val page = picker.returnTo) {
         is AirportRoute.Communications -> if (page.contacts) "Contacts" else "Frequencies"
         is AirportRoute.Charts -> page.layer.title
+        is AirportRoute.Obstacles -> "Nearby Obstacles"
         AirportRoute.Procedures -> stringResource(R.string.instrument_procedures)
         null -> null
     }
