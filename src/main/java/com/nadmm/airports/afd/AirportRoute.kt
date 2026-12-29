@@ -20,6 +20,7 @@
 package com.nadmm.airports.afd
 
 import androidx.navigation3.runtime.NavKey
+import com.nadmm.airports.afd.chart.ChartLayer
 import kotlinx.serialization.Serializable
 
 /** Save the path through the catalog, never airport records, feeds or device positions. */
@@ -36,6 +37,8 @@ internal sealed interface AirportRoute : NavKey {
     @Serializable data class Details(val site: String) : Page
     @Serializable data class Communications(val contacts: Boolean) : Switchable
     @Serializable data object Procedures : Switchable
+    /** A switch carries the layer and scale. Only the current entry owns the panned coordinates. */
+    @Serializable data class Charts(val layer: ChartLayer = ChartLayer.SECTIONAL, val zoom: Int = 10) : Switchable
     @Serializable data class Runway(val id: String) : Page
     @Serializable data class Ils(val end: String, val system: String) : Page
     @Serializable data object NearbyNavaids : Page
@@ -74,6 +77,7 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
         is AirportRoute.SwitchAirport -> from is AirportRoute.Page && next.site.isNotBlank() &&
             when (from) {
                 is AirportRoute.Communications -> next.returnTo is AirportRoute.Communications
+                is AirportRoute.Charts -> next.returnTo is AirportRoute.Charts
                 AirportRoute.Procedures -> next.returnTo == AirportRoute.Procedures
                 else -> next.returnTo == null
             } &&

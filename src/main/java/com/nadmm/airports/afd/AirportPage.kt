@@ -50,6 +50,7 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.aeronav.DtppViewModel
 import com.nadmm.airports.aeronav.InstrumentProcedures
+import com.nadmm.airports.afd.chart.AirportChartsPage
 import com.nadmm.airports.afd.communications.CommunicationsScreen
 import com.nadmm.airports.afd.ils.IlsDetailsScreen
 import com.nadmm.airports.afd.navaid.NavaidDetailsScreen
@@ -95,6 +96,16 @@ internal fun ActivityBase.AirportPage(
             localTime = localTime, back = navigate, airportSearch = search,
             downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
         )
+        is AirportRoute.Charts -> {
+            val current = airport.current?.overview
+            val switch = { chart: AirportRoute.Charts -> open(AirportRoute.SwitchAirport(catalog.site, chart)) }
+            // Use the same saveable call site when Details hasn't loaded after process recreation.
+            AirportRecordPage(Unit, { current ?: catalog.overview() }) { result, retry ->
+                val overview = result.data ?: current
+                if (result.loading && overview == null) AirportProgress()
+                else AirportChartsPage(overview, page, navigate, switch, retry)
+            }
+        }
         is AirportRoute.Runway -> AirportPageLayout(page.title(), navigate, search) {
             AirportContent(
                 "Landing area details unavailable.", { catalog.runway(page.id, airport.current?.field) },

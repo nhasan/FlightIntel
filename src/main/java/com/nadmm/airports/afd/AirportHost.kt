@@ -48,10 +48,10 @@ import com.nadmm.airports.ui.navigation.DrawerContent
 import com.nadmm.airports.ui.navigation.DrawerDestination
 
 @Composable
-internal fun ActivityBase.AirportHost(start: AirportRoute) {
+internal fun ActivityBase.AirportHost() {
     // A sealed key serializer also works after minification without looking up classes by name.
     val stack = rememberSerializable(serializer = NavBackStackSerializer<AirportRoute>()) {
-        NavBackStack<AirportRoute>(start)
+        NavBackStack(AirportRoute.Home)
     }
     val stores = rememberViewModelStoreProvider()
     NavDisplay(

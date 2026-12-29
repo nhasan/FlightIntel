@@ -22,11 +22,13 @@ package com.nadmm.airports.afd.chart
 import android.os.Parcelable
 import com.nadmm.airports.afd.AirportListDataModel
 import kotlinx.parcelize.Parcelize
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.URI
 import java.net.URISyntaxException
 
 /** VFRmap's Sectionals and Hybrid VFR are distinct layers. Its links accept zoom 1 through 12. */
+@Serializable
 internal enum class ChartLayer(val key: String, val title: String, val maxZoom: Int) {
     SECTIONAL("sectc", "VFR sectional", 11),
     LOW_IFR("ifrlc", "Low IFR", 11),
@@ -49,7 +51,9 @@ internal data class AirportChart(
 ) : Parcelable {
     val url get() = "https://vfrmap.com/?type=${layer.key}&lat=$latitude&lon=$longitude&zoom=$zoom"
 
-    fun centeredOn(airport: AirportChart) = airport.copy(layer = layer, zoom = zoom)
+    fun withLayer(layer: ChartLayer, zoom: Int) = copy(layer = layer, zoom = zoom.coerceIn(1, layer.maxZoom))
+
+    fun centeredOn(airport: AirportChart) = airport.withLayer(layer, zoom)
 
     /** The site's layer selector and pan gestures update local storage without changing the URL. */
     fun withViewport(result: String?): AirportChart {
@@ -62,13 +66,13 @@ internal data class AirportChart(
         if (values.size != 4) return this
         val [key, level, lat, lon] = values
         val selected = ChartLayer.entries.find { it.key == key } ?: return this
-        val scale = (level?.toIntOrNull() ?: zoom).coerceIn(1, selected.maxZoom)
+        val chart = withLayer(selected, level?.toIntOrNull() ?: zoom)
         val centerLat = lat?.toDoubleOrNull()
         val centerLon = lon?.toDoubleOrNull()
         return if (centerLat != null && centerLat in -90.0..90.0 && centerLon != null && centerLon in -180.0..180.0) {
-            AirportChart(centerLat, centerLon, selected, scale)
+            chart.copy(latitude = centerLat, longitude = centerLon)
         } else {
-            copy(layer = selected, zoom = scale)
+            chart
         }
     }
 }

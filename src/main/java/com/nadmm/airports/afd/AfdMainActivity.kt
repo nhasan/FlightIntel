@@ -19,8 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import com.nadmm.airports.ActivityBase
@@ -29,14 +27,6 @@ import com.nadmm.airports.ui.FlightIntelTheme
 class AfdMainActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val start = if (intent.getBooleanExtra(SEARCH, false)) AirportRoute.Search else AirportRoute.Home
-        setContent { FlightIntelTheme { AirportHost(start) } }
-    }
-
-    companion object {
-        private const val SEARCH = "airport_search"
-
-        /** The VFR and IFR chart viewer remains directly beneath Search in the task. */
-        internal fun search(context: Context) = Intent(context, AfdMainActivity::class.java).putExtra(SEARCH, true)
+        setContent { FlightIntelTheme { AirportHost() } }
     }
 }

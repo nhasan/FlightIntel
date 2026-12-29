@@ -21,6 +21,7 @@ package com.nadmm.airports.afd
 
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import com.nadmm.airports.afd.chart.ChartLayer
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,10 +110,10 @@ class AirportRouteTest {
         assertFalse(mutableListOf<AirportRoute>(empty).openFrom(empty, nearby))
     }
 
-    @Test fun normalAndDirectSearchReturnToTheirActualCaller() {
-        for (root in listOf(home, search)) {
+    @Test fun searchesStartedFromHomeAndNearbyReturnToTheirCaller() {
+        for (root in listOf(home, area)) {
             val stack = NavBackStack<AirportRoute>(root)
-            if (root == home) assertTrue(stack.openFrom(home, search))
+            assertTrue(stack.openFrom(root, search))
             stack.chooseAirport(search, airport.site)
             stack.chooseAirport(search, other.site)
             assertEquals(airport, stack.last())
@@ -121,6 +122,48 @@ class AirportRouteTest {
             stack.popPage()
             assertEquals(root, stack.single())
         }
+    }
+
+    @Test fun switchingChartsFollowsTheLiveLayerAndScaleThenReturnsToTheNewDetailsAndOriginalResults() {
+        val initial = AirportRoute.Charts()
+        assertEquals(AirportRoute.Charts(ChartLayer.SECTIONAL, 10), initial)
+        for (layer in ChartLayer.entries) {
+            val selected = AirportRoute.Charts(layer, 8)
+            val switch = AirportRoute.SwitchAirport(other.site, selected)
+            val stack = restore(area, search, other, initial, switch)
+            val before = stack.airportEntries()
+            stack.chooseAirport(switch, airport.site)
+            stack.chooseAirport(switch, other.site)
+            assertEquals(listOf(airport, area, search, airport, selected), stack.toList())
+            val after = stack.airportEntries()
+            assertNotEquals(before[4].key, after.last().key)
+            assertEquals(after[3].key, after.last().visit?.key)
+            stack.popPage()
+            assertEquals(airport, stack.last())
+            stack.popPage()
+            assertEquals(before.take(3), stack.airportEntries())
+        }
+    }
+
+    @Test fun restoredChartPickerKeepsTheOriginalEntryOnCancelOrSameSite() {
+        val initial = AirportRoute.Charts()
+        val switch = picker.copy(returnTo = AirportRoute.Charts(ChartLayer.LOW_IFR, 9))
+        val stack = restore(initial, switch)
+        val before = stack.airportEntries().take(2)
+        stack.chooseAirport(switch, airport.site)
+        assertEquals(before, stack.airportEntries())
+        assertTrue(stack.openFrom(initial, switch))
+        assertFalse(stack.openFrom(initial, switch))
+        stack.popPage()
+        stack.chooseAirport(switch, other.site)
+        assertEquals(before, stack.airportEntries())
+        assertFalse(stack.openFrom(initial, search))
+        assertFalse(stack.openFrom(initial, procedurePicker))
+        assertFalse(stack.openFrom(initial, picker))
+        assertFalse(stack.openFrom(initial, switch.copy(site = other.site)))
+        stack.popPage()
+        assertFalse(stack.openFrom(airport, switch))
+        assertFalse(mutableListOf<AirportRoute>(home).openFrom(home, initial))
     }
 
     @Test fun explorationCanRevisitTheSameSiteWithIndependentStateAndTheOriginalBackPath() {
