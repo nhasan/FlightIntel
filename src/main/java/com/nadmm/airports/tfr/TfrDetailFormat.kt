@@ -70,6 +70,23 @@ internal class TfrDetailText(tfr: Tfr) {
     val decoded = tfr.decodedText?.operatingRestrictions(tfr)?.withoutEffectiveRange(tfr)
 }
 
+/** Prepare the decoded body once, off the UI thread. The summary is always the first list item. */
+internal class TfrDetailContent(val tfr: Tfr) {
+    val version = tfr.selectionVersion
+    val text = TfrDetailText(tfr)
+    val paragraphs = text.decoded?.tfrParagraphs().orEmpty()
+    val schedules = tfr.schedules()
+    val mappedAreas = tfr.shapes.linkedAreas().toSet()
+    val hasRestrictions = text.restrictions.isNotEmpty() || paragraphs.isNotEmpty()
+    val areaHeading = if (hasRestrictions) 2 else 1
+    val firstArea = areaHeading + 1
+
+    fun originalIndex(separateInformation: Boolean): Int {
+        val afterAreas = if (tfr.areas.isEmpty()) areaHeading else firstArea + tfr.areas.size
+        return if (separateInformation) afterAreas + 1 else afterAreas
+    }
+}
+
 private val faaMinute = DateTimeFormatter.ofPattern("yyMMddHHmm", Locale.US).withZone(ZoneOffset.UTC)
 private val validityFooter = Regex("""(?<!\S)(\d{10})-(\d{10}|PERMANENT)\s*$""")
 

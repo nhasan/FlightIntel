@@ -20,6 +20,7 @@ package com.nadmm.airports.tfr
 
 import android.app.Application
 import android.location.Location
+import android.os.Bundle
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -35,6 +36,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -42,6 +44,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import org.osmdroid.util.GeoPoint
 import java.time.Instant
 
 internal data class TfrRow(
@@ -65,6 +69,9 @@ internal class TfrResults(
     private val changes: Map<String, NotamChange> = emptyMap(),
 ) {
     val hasChanges get() = changes.isNotEmpty()
+
+    // Use the full feed so a time tick or a scoped filter cannot replace the notice being read.
+    fun notice(id: String) = entries.singleOrNull { it.notamId == id }
 
     fun rowsAt(now: Long): List<TfrRow> {
         val rows = if (airport != null) airport.nearby(entries, now).map { TfrRow(it.tfr, it) }
@@ -110,17 +117,21 @@ internal class TfrListState(data: TfrListData, val preview: FlightPreview?, live
     }
 }
 
-internal class TfrListViewModel(application: Application, saved: SavedStateHandle) :
+internal class TfrListViewModel(application: Application, private val saved: SavedStateHandle) :
     AndroidViewModel(application) {
     val airport = saved.get<String>(TfrListActivity.AIRPORT)
     val location = saved.get<Location>(TfrListActivity.LOCATION)
     val mapState = TfrMapState()
     private val search = location?.let(::TfrSearch)
+    private val restoredBaseline = saved.get<ArrayList<String>>("visit")?.toSet()
     private val visit by lazy {
-        NotamSeenStore(application, "tfrs_seen").visit(tfrHistoryKey(airport))
+        NotamSeenStore(application, "tfrs_seen").visit(tfrHistoryKey(airport), restored = restoredBaseline)
     }
     private val current = MutableStateFlow(TfrListData())
-    private val preview = saved.getMutableStateFlow<FlightPreview?>("preview", null)
+    val feed = current.asStateFlow()
+    private val selectedTime = saved.getMutableStateFlow<FlightPreview?>("preview", null)
+    val preview = selectedTime.asStateFlow()
+    private var pendingPick: TfrSavedPick? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = preview.flatMapLatest { selected ->
@@ -132,14 +143,35 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
     )
 
     init {
+        saved.get<Bundle>("map")?.let { map ->
+            map.getDoubleArray("camera")?.takeIf { it.size == 3 }?.let {
+                mapState.camera = TfrCamera(GeoPoint(it[0], it[1]), it[2])
+            }
+            pendingPick = map.getString("pick")?.let { encoded ->
+                try {
+                    Json.decodeFromString<TfrSavedPick>(encoded)
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+            }
+        }
+        saved.setSavedStateProvider("map") {
+            Bundle().apply {
+                mapState.camera?.let {
+                    putDoubleArray("camera", doubleArrayOf(it.center.latitude, it.center.longitude, it.zoom))
+                }
+                (mapState.pick?.save() ?: pendingPick)?.let { putString("pick", Json.encodeToString(it)) }
+            }
+        }
         load(force = false)
     }
 
     fun refresh() = load(force = true)
 
     fun selectTime(selection: FlightPreview?) {
+        pendingPick = null
         mapState.pick = null
-        preview.value = selection
+        selectedTime.value = selection
     }
 
     private fun load(force: Boolean) {
@@ -162,7 +194,13 @@ internal class TfrListViewModel(application: Application, saved: SavedStateHandl
                 null
             } else fix?.await()?.let(::TfrSearch)
             val snapshot = withContext(Dispatchers.Default) { feed.resultsFor(visit, search, device) }
-            mapState.pick = null
+            saved["visit"] = visit.baselineEntries()
+            pendingPick?.let { pick ->
+                val now = preview.value?.instant?.toEpochMilli() ?: System.currentTimeMillis()
+                val restored = withContext(Dispatchers.Default) { pick.resolve(snapshot.rowsAt(now), now) }
+                if (pendingPick == pick) mapState.pick = restored
+                pendingPick = null
+            }
             current.value = TfrListData(snapshot, failed = feed.refreshFailed, updatedAt = feed.list.fetchTime)
         }
     }

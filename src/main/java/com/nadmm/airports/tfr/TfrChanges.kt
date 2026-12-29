@@ -101,7 +101,7 @@ internal fun TfrFeed.resultsFor(
     // Use the live scope before search, filters or preview. Never mark other airports' TFRs as seen.
     val notices = if (airport != null) airport.nearby(list.entries, live).map { it.tfr }
     else list.entries.filter { it.statusAt(live) != TfrStatus.EXPIRED }
-    val current = notices.associate { requireNotNull(it.notamId) to it.fingerprint() }
+    val current = notices.associate { requireNotNull(it.notamId) to it.publishedVersion }
     val changes = visit.compare(current, successful = !refreshFailed)
     return TfrResults(list.entries, airport, device, changes)
 }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,6 +98,7 @@ internal fun TfrListScreen(
     model: TfrListViewModel,
     state: TfrListState,
     localTime: Boolean,
+    interactive: Boolean,
     navigate: () -> Unit,
     open: (Tfr) -> Unit,
 ) {
@@ -143,7 +146,7 @@ internal fun TfrListScreen(
     fun dismissOrNavigate() {
         if (query != null) search(null) else navigate()
     }
-    BackHandler(enabled = query != null, onBack = ::dismissOrNavigate)
+    BackHandler(enabled = interactive && query != null, onBack = ::dismissOrNavigate)
 
     fun selectTime(selection: FlightPreview?) {
         model.selectTime(selection)
@@ -152,6 +155,11 @@ internal fun TfrListScreen(
     fun resetResults() {
         model.mapState.reset()
         scroll.requestScrollToItem(0)
+    }
+    fun clearFilters() {
+        filterState?.clear()
+        changes = emptySet()
+        resetResults()
     }
     val range = "within $TFR_RADIUS_NM NM"
     val emptyMessage = when {
@@ -164,6 +172,19 @@ internal fun TfrListScreen(
         preview != null -> "No matching TFRs in this preview. New notices may be published later."
         airport != null -> "No TFRs $range of $airport"
         else -> "No TFRs found"
+    }
+    val emptyContent = @Composable {
+        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(emptyMessage)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.failed) TextButton(onClick = model::refresh, enabled = !state.loading) { Text("Retry") }
+                if (!rows.isNullOrEmpty()) {
+                    if (appliedTerm.isNotEmpty()) TextButton(onClick = { search(null) }) { Text("Clear search") }
+                    if (filters.filterCount > 0) TextButton(onClick = ::clearFilters) { Text("Clear filters") }
+                }
+                if (preview != null) TextButton(onClick = { selectTime(null) }) { Text("Return to Now") }
+            }
+        }
     }
     Surface {
         Column(Modifier.fillMaxSize()) {
@@ -188,6 +209,7 @@ internal fun TfrListScreen(
                             changes = it
                             resetResults()
                         },
+                        clearFilters = ::clearFilters,
                         timeChips = chips,
                     )
                 }, select = ::selectTime)
@@ -203,9 +225,9 @@ internal fun TfrListScreen(
                         Modifier.fillMaxSize().padding(top = inset), contentAlignment = Alignment.Center,
                     ) {
                         when {
-                            visible.isEmpty() -> Text(
-                                emptyMessage, Modifier.windowInsetsPadding(screenInsets).padding(16.dp),
-                            )
+                            visible.isEmpty() -> Box(
+                                Modifier.windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()),
+                            ) { emptyContent() }
                             mapped.isEmpty() -> TfrMessage("No TFRs with mapped areas", "View list") {
                                 scope.launch { pager.animateScrollToPage(0) }
                             }
@@ -223,10 +245,12 @@ internal fun TfrListScreen(
                             contentPadding = PaddingValues(8.dp, inset + 8.dp, 8.dp, 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (visible.isEmpty()) item {
-                                Text(emptyMessage, Modifier.padding(16.dp))
+                            if (visible.isEmpty()) item("empty") {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { emptyContent() }
                             }
-                            items(visible) { row -> TfrCard(activity, row, now) { open(row.tfr) } }
+                            items(visible, key = { requireNotNull(it.tfr.notamId) }) { row ->
+                                TfrCard(activity, row, now) { open(row.tfr) }
+                            }
                         }
                     }
                 }
@@ -234,12 +258,14 @@ internal fun TfrListScreen(
         }
     }
     val pick = model.mapState.pick
-    if (onMap && pick != null) {
+    if (interactive && onMap && pick != null && rows != null) {
         if (pick.validAt(mapped, now)) {
             TfrMapSheet(activity, pick, state, dismiss = { model.mapState.pick = null }, open)
         } else {
-            // Also clear the selection when the very last mapped notice expires.
-            LaunchedEffect(pick) { model.mapState.pick = null }
+            // A refresh can replace every row object while keeping the selected restriction.
+            LaunchedEffect(pick, mapped, now) {
+                if (model.mapState.pick === pick) model.mapState.pick = pick.save().resolve(mapped, now)
+            }
         }
     }
 }

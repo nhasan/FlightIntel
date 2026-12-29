@@ -32,14 +32,18 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
 import android.util.DisplayMetrics
 import android.util.TypedValue
+import android.view.MotionEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.withTranslation
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapCameraController
@@ -78,8 +82,8 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
     private var detail: DetailLabels? = null
     private var detailCamera: MapCameraController? = null
 
-    fun updateDetail(now: Long) {
-        detail?.update(now)
+    fun updateDetail(now: Long, focused: TfrArea?) {
+        detail?.update(now, focused)
         detailCamera?.update()
     }
 
@@ -135,7 +139,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         }
     }
 
-    fun drawDetail(selected: TfrRow, state: FacilityMapState) {
+    fun drawDetail(selected: TfrRow, state: FacilityMapState, onAreas: (List<TfrArea>) -> Unit) {
         val bounds = mutableListOf<GeoPoint>()
         val shapes = selected.shapes
         val surface = shapes.filter { it.minAltitude?.feet == 0 }
@@ -156,45 +160,74 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         val tfr = selected.tfr
         val title = titleText(tfr, tfr.formatTimeRange(activityBase))
             ?.let { MapLabel(it, metrics, TITLE_COLOR) }
-        detail = DetailLabels(tfr, polygons, title).also { map.overlays.add(it) }
+        val labels = DetailLabels(selected, polygons, title, onAreas)
+        detail = labels
+        map.overlays.add(labels)
         val box = mapBounds(bounds) ?: return
         detailCamera = MapCameraController(map, state) {
             val titleHeight = (title?.height ?: 0) + 2 * TITLE_MARGIN_DP * density
             val margin = maxOf(ZOOM_PADDING_DP * density, titleHeight)
             val padding = minOf(margin.toInt(), minOf(map.width, map.height) / 3)
-            map.zoomToBoundingBox(box, false, padding)
+            val target = labels.focused?.let { area ->
+                mapBounds(tfr.shapesFor(area).flatMap { shape ->
+                    shape.latitudes.indices.map { GeoPoint(shape.latitudes[it], shape.longitudes[it]) }
+                })
+            }
+            map.zoomToBoundingBox(target ?: box, false, padding)
         }
     }
 
     /** Keep geometry, label positions and camera intact across time changes. */
     private inner class DetailLabels(
-        private val tfr: Tfr,
+        row: TfrRow,
         private val polygons: Map<List<TfrShape>, Polygon>,
         private val title: MapLabel?,
+        private val onAreas: (List<TfrArea>) -> Unit,
     ) : Overlay() {
+        private val tfr = row.tfr
+        private val footprints = row.shapes.map { TfrFootprint(row, it) }
         private val schedules = polygons.keys.flatten().associateWith { tfr.schedules(it) }
         private val positions = TfrMapLabels.place(schedules.keys.toList())
         private var labels = emptyList<MapLabel>()
+        private var visible = emptyList<MapLabel>()
         private var displayedTime: Long? = null
+        var focused: TfrArea? = null
+            private set
 
-        fun update(now: Long) {
-            if (displayedTime == now) return
+        fun update(now: Long, area: TfrArea?) {
+            if (displayedTime == now && focused == area) return
             displayedTime = now
+            focused = area
             val statuses = schedules.mapValues { it.value.timingAt(now).status }
             for ([group, polygon] in polygons) {
+                val highlight = area != null && group.any { it.area === area }
                 val color = map.context.tfrAreaColor(group.minOf { statuses.getValue(it) })
                 polygon.outlinePaint.color = color
+                // The thicker outline is reserved for the surface area, even during selection.
                 polygon.fillPaint.color = color
-                polygon.fillPaint.alpha = FILL_ALPHA
+                polygon.fillPaint.alpha = if (highlight) FOCUSED_ALPHA else FILL_ALPHA
             }
             labels = positions.mapNotNull { label ->
-                val text = areaText(label, statuses) { shape ->
+                val text = areaText(label, statuses, area?.label) { shape ->
                     formatAreaTimes(shape, tfr, schedules.getValue(shape), now)
                 } ?: return@mapNotNull null
                 val color = map.context.tfrAreaColor(label.shapes.minOf { statuses.getValue(it) })
-                MapLabel(text, metrics, color, GeoPoint(label.latitude, label.longitude))
+                MapLabel(text, metrics, color, GeoPoint(label.latitude, label.longitude), label.shapes.linkedAreas())
             }
             map.invalidate()
+        }
+
+        override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
+            val point = Offset(e.x, e.y)
+            if (point in map.actionBounds() || title?.bounds?.contains(point) == true) return false
+            val label = visible.lastOrNull { point in it.bounds }
+            val matches = label?.areas ?: run {
+                for (area in footprints) area.project(map.projection)
+                footprints.areasAt(e.x, e.y, 8 * density)
+            }
+            if (matches.isEmpty()) return false
+            onAreas(matches)
+            return true
         }
 
         override fun draw(canvas: Canvas, projection: Projection) {
@@ -209,17 +242,19 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
                 it.bounds = Rect(x, margin, x + it.width, margin + it.height)
             }
             for (label in labels) label.project(projection)
+            // A focused area can move other anchors outside the viewport. Don't show clipped fragments.
+            visible = labels.filter { it.bounds.center in safe }
             val available = Rect(safe.left + margin, margin, safe.right - margin,
                 safe.bottom - SCALE_MARGIN_DP * density - halo)
             val boxes = TfrMapLabels.layout(
-                labels.map { it.bounds }, safe, available, title?.bounds?.inflate(halo), buttons, halo, margin,
+                visible.map { it.bounds }, safe, available, title?.bounds?.inflate(halo), buttons, halo, margin,
             )
-            labels.forEachIndexed { index, label ->
+            visible.forEachIndexed { index, label ->
                 label.bounds = boxes[index]
                 label.drawLeader(canvas)
             }
             title?.draw(canvas)
-            for (label in labels) label.draw(canvas)
+            for (label in visible) label.draw(canvas)
         }
     }
 
@@ -290,6 +325,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
 
     companion object {
         private const val FILL_ALPHA = 0x40
+        private const val FOCUSED_ALPHA = 0x70
         private const val OUTLINE_WIDTH_DP = 2f
         private const val SURFACE_OUTLINE_WIDTH_DP = 4f
         private const val ZOOM_PADDING_DP = 48f
@@ -320,11 +356,15 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         private fun areaText(
             label: TfrMapLabels.Label,
             statuses: Map<TfrShape, TfrStatus>,
+            selected: String?,
             times: (TfrShape) -> List<String>,
         ): CharSequence? {
             val text = SpannableStringBuilder()
             for (section in label.sections(statuses, times)) {
-                section.name?.let { text.appendLine(it, StyleSpan(Typeface.BOLD)) }
+                section.name?.let {
+                    if (it == selected) text.appendLine(it, StyleSpan(Typeface.BOLD), UnderlineSpan())
+                    else text.appendLine(it, StyleSpan(Typeface.BOLD))
+                }
                 for (line in section.lines) text.appendLine(line, RelativeSizeSpan(SMALL_SCALE))
             }
             return text.takeIf { it.isNotEmpty() }
@@ -356,7 +396,8 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         text: CharSequence,
         private val metrics: DisplayMetrics,
         textColor: Int,
-        private val position: GeoPoint? = null
+        private val position: GeoPoint? = null,
+        val areas: List<TfrArea> = emptyList(),
     ) {
         var bounds = Rect.Zero
         private val fillLayout: StaticLayout

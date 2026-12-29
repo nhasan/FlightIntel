@@ -20,6 +20,7 @@ package com.nadmm.airports.tfr
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,10 +51,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
@@ -68,75 +73,97 @@ import com.nadmm.airports.utils.TimeUtils
 @Composable
 internal fun TfrDetailScreen(
     activity: ActivityBase,
-    tfr: Tfr,
+    content: TfrDetailContent,
     now: Long,
+    scroll: LazyListState,
+    hit: TfrHit?,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    onMap: (TfrArea) -> Unit,
 ) {
-    val schedules = remember(tfr) { tfr.schedules() }
-    (val restrictions, val decoded, val original) = remember(tfr) { TfrDetailText(tfr) }
+    (val tfr, val text, val paragraphs, val mappedAreas) = content
+    (val restrictions, val original) = text
     val metadata = remember(tfr, activity.prefShowLocalTime) { metadata(activity, tfr) }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item("summary") { Summary(activity, tfr, schedules, now) }
-        if (restrictions.isNotEmpty() || decoded != null) item("restrictions") {
-            Section("Operating restrictions") {
-                restrictions.forEachIndexed { index, paragraph ->
-                    if (index > 0) Divider()
-                    Text(paragraph, style = MaterialTheme.typography.bodyMedium)
-                }
-                if (decoded != null) {
-                    if (restrictions.isNotEmpty()) Divider()
-                    DecodedNotice(decoded)
-                }
-            }
+    var information by rememberSaveable { mutableStateOf(true) }
+    var operating by rememberSaveable { mutableStateOf(true) }
+    var originalOpen by rememberSaveable { mutableStateOf(false) }
+    val info = @Composable {
+        Section("Additional information", information, { information = !information }) {
+            for ([label, value] in metadata) Field(label, value)
         }
-        if (tfr.areas.isNotEmpty()) {
-            item("areas") {
-                Text("Affected areas", Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium)
-            }
-            itemsIndexed(tfr.areas, key = { index, _ -> "area-$index" }) { _, area ->
-                val areaSchedules = remember(tfr, area) { tfr.schedules(area) }
-                AreaCard(activity, area, areaSchedules, now)
-            }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = metadata.isNotEmpty() && maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val separateInfo = !wide && metadata.isNotEmpty()
+        val summary = @Composable {
+            Summary(activity, content, now, hit, jump = scroll::requestScrollToItem, original = {
+                originalOpen = true
+                scroll.requestScrollToItem(content.originalIndex(separateInfo))
+            })
         }
-        if (metadata.isNotEmpty()) item("information") {
-            Section("Additional information") {
-                for ([label, value] in metadata) Field(label, value)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = scroll,
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item("summary") {
+                if (wide) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) { summary() }
+                    Column(Modifier.weight(1f)) { info() }
+                } else summary()
             }
-        }
-        if (original != null) item("original") {
-            Section("Original TFR text", initiallyExpanded = false, actions = {
-                val tint = MaterialTheme.colorScheme.onSurfaceVariant
-                IconButton(onClick = { onCopy(original) }) {
-                    Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy original TFR text", tint = tint)
-                }
-                IconButton(onClick = { onShare(original) }) {
-                    Icon(painterResource(R.drawable.ic_outline_share_24), "Share original TFR text", tint = tint)
-                }
-            }) {
-                SelectionContainer {
-                    Text(original, style = MaterialTheme.typography.bodyMedium)
+            if (content.hasRestrictions) item("restrictions") {
+                Section("Operating restrictions", operating, { operating = !operating }) {
+                    restrictions.forEachIndexed { index, paragraph ->
+                        if (index > 0) Divider()
+                        Text(paragraph, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (paragraphs.isNotEmpty()) {
+                        if (restrictions.isNotEmpty()) Divider()
+                        DecodedNotice(paragraphs)
+                    }
                 }
             }
-        }
-        item("warning") {
-            Text(stringResource(R.string.tfr_warning),
-                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (tfr.areas.isNotEmpty()) {
+                item("areas") {
+                    Text("Affected areas", Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium)
+                }
+                itemsIndexed(tfr.areas, key = { index, _ -> "area-$index" }) { _, area ->
+                    val areaSchedules = remember(tfr, area) { tfr.schedules(area) }
+                    AreaCard(activity, area, areaSchedules, now, if (area in mappedAreas) ({ onMap(area) }) else null)
+                }
+            }
+            if (separateInfo) item("information") { info() }
+            if (original != null) item("original") {
+                Section("Original TFR text", originalOpen, { originalOpen = !originalOpen }, actions = {
+                    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    IconButton(onClick = { onCopy(original) }) {
+                        Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy original TFR text", tint = tint)
+                    }
+                    IconButton(onClick = { onShare(original) }) {
+                        Icon(painterResource(R.drawable.ic_outline_share_24), "Share original TFR text", tint = tint)
+                    }
+                }) {
+                    SelectionContainer {
+                        Text(original, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            item("warning") {
+                Text(stringResource(R.string.tfr_warning),
+                    Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
 
 @Composable
-private fun DecodedNotice(notice: String) {
+private fun DecodedNotice(paragraphs: List<TfrParagraph>) {
     val typography = MaterialTheme.typography
-    val paragraphs = remember(notice) { notice.tfrParagraphs() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (paragraph in paragraphs) {
             (val marker, val heading, val text) = paragraph
@@ -155,10 +182,16 @@ private fun DecodedNotice(notice: String) {
 }
 
 @Composable
-private fun Summary(activity: ActivityBase, tfr: Tfr, schedules: List<TfrSchedule>, now: Long) {
+private fun Summary(
+    activity: ActivityBase, content: TfrDetailContent, now: Long, hit: TfrHit?,
+    jump: (Int) -> Unit, original: () -> Unit,
+) {
+    (val tfr, val schedules) = content
+    val scoped = hit?.takeIf { it.isPartial }
     val colors = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (scoped != null) Label("Entire TFR")
             TfrHeader(tfr, schedules.timingAt(now), now)
             Divider()
             Field("Effective", tfr.formatTimeRange(activity))
@@ -173,6 +206,33 @@ private fun Summary(activity: ActivityBase, tfr: Tfr, schedules: List<TfrSchedul
             if (tfr.minAltitudeFeet != Int.MAX_VALUE || tfr.maxAltitudeFeet != Int.MAX_VALUE) {
                 Field("Altitude", tfr.formatAltitudeRange())
             }
+            if (scoped != null) {
+                Divider()
+                val timing = scoped.timingAt(now)
+                val areas = scoped.shapes.linkedAreas()
+                val label = areas.joinToString(", ") { it.label }
+                Label(if (label.isBlank()) "At selected point" else "At selected point · $label")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically) {
+                    StatusBadge(timing.status, compact = true)
+                    CountdownBadge(timing, now, compact = true)
+                    areas.singleOrNull()?.let { area ->
+                        TextButton(onClick = { jump(content.firstArea + tfr.areas.indexOf(area)) }) {
+                            Text("View ${area.label}")
+                        }
+                    }
+                }
+            }
+            if (tfr.areas.isNotEmpty() || content.text.original != null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (tfr.areas.isNotEmpty()) {
+                        TextButton(onClick = { jump(content.areaHeading) }) {
+                            Text("Affected areas (${tfr.areas.size})")
+                        }
+                    }
+                    if (content.text.original != null) TextButton(onClick = original) { Text("Original text") }
+                }
+            }
         }
     }
 }
@@ -180,14 +240,14 @@ private fun Summary(activity: ActivityBase, tfr: Tfr, schedules: List<TfrSchedul
 @Composable
 private fun Section(
     title: String,
-    initiallyExpanded: Boolean = true,
+    expanded: Boolean,
+    toggle: () -> Unit,
     actions: @Composable () -> Unit = {},
     body: @Composable ColumnScope.() -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     CardSurface {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ExpandHeader(title, expanded, Modifier.weight(1f)) { expanded = !expanded }
+            ExpandHeader(title, expanded, Modifier.weight(1f), toggle)
             actions()
         }
         if (expanded) {
@@ -249,23 +309,26 @@ private fun ScheduleFields(activity: ActivityBase, schedules: List<TfrSchedule>,
 
 @Composable
 private fun AreaCard(
-    activity: ActivityBase, area: TfrArea, schedules: List<TfrSchedule>, now: Long,
+    activity: ActivityBase, area: TfrArea, schedules: List<TfrSchedule>, now: Long, onMap: (() -> Unit)?,
 ) {
     val timing = schedules.timingAt(now)
-    val singleCircle = area.parts.singleOrNull { !it.excluded }?.circle
     val hasDetails = area.parts.any { it.circle == null || it.circle?.fix != null }
     var expanded by rememberSaveable { mutableStateOf(false) }
     CardSurface {
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(area.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                StatusBadge(timing.status, compact = true)
-                CountdownBadge(timing, now, compact = true)
-                singleCircle?.radius?.let {
-                    Text("${TfrAreaFormat.formatNm(it)} radius", color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(area.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                    StatusBadge(timing.status, compact = true)
+                    CountdownBadge(timing, now, compact = true)
+                }
+                if (onMap != null) {
+                    TextButton(
+                        onClick = onMap,
+                        modifier = Modifier.semantics { onClick(label = "Show ${area.label} on map", action = null) },
+                    ) { Text("Show on map") }
                 }
             }
             TfrAreaFormat.formatAltitudeRange(area.minAltitude, area.maxAltitude)?.let { Field("Altitude", it) }
@@ -294,7 +357,7 @@ private fun AreaCard(
                         style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 }
                 if (circle != null) {
-                    val radius = circle.radius?.takeIf { !part.excluded && singleCircle == null }
+                    val radius = circle.radius?.takeUnless { part.excluded }
                     Label(radius?.let { "Center · ${TfrAreaFormat.formatNm(it)} radius" } ?: "Center")
                     Coordinates(circle, showFix = expanded)
                 } else if (expanded) {

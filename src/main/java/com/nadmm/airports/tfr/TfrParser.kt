@@ -41,6 +41,9 @@ internal object TfrParser {
     fun parse(file: File): TfrList {
         val feed = json.decodeFromString<Feed>(file.readText())
         require(feed.count == feed.tfrs.size)
+        // An ambiguous ID cannot safely identify a list row or a restored detail destination.
+        val ids = mutableSetOf<String>()
+        require(feed.tfrs.all { ids.add(it.notamId.trim()) })
         return TfrList().apply {
             fetchTime = feed.loaded?.let { requireNotNull(timestamp(it)) } ?: file.lastModified()
             feed.tfrs.mapTo(entries) { it.notice() }
@@ -140,8 +143,8 @@ internal object TfrParser {
         }
         parsedAreas.filterNotNullTo(tfr.areas)
         shapes.mapIndexedNotNullTo(tfr.shapes) { i, shape ->
-            val label = shapeAreas[i]?.let { parsedAreas[it]?.label }
-            shape.shape(shapeTimes[i].orEmpty(), label)
+            val area = shapeAreas[i]?.let { parsedAreas[it] }
+            shape.shape(shapeTimes[i].orEmpty(), area)
         }
         // A missing or unusable outline must not lose the timing of the notice.
         if (allWindows.isNotEmpty()) {
@@ -219,14 +222,14 @@ internal object TfrParser {
         val parts: List<Part> = emptyList(),
         val points: List<List<Double>> = emptyList(),
     ) {
-        fun shape(windows: List<TfrWindow>, areaLabel: String?): TfrShape? {
+        fun shape(windows: List<TfrWindow>, area: TfrArea?): TfrShape? {
             val valid = points.filter { it.size == 2 && validCoordinates(it[0], it[1]) }
             if (valid.size < 3) return null
             val times = Times(active, expires, dailyStart, dailyEnd)
             return TfrShape(
                 DoubleArray(valid.size) { valid[it][0] }, DoubleArray(valid.size) { valid[it][1] },
                 minAltitude?.altitude(), maxAltitude?.altitude(),
-                times.start, times.end, times.from, times.to, times.invalid, windows, areaLabel,
+                times.start, times.end, times.from, times.to, times.invalid, windows, area,
             )
         }
 

@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -24,16 +24,11 @@ import android.location.Location
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FlightIntelTheme
-import com.nadmm.airports.ui.navigation.DrawerDestination
-import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class TfrListActivity : ActivityBase() {
     private val model: TfrListViewModel by viewModels()
@@ -41,18 +36,7 @@ class TfrListActivity : ActivityBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val content: @Composable (() -> Unit) -> Unit = { navigate ->
-            val state by model.state.collectAsStateWithLifecycle()
-            TfrListScreen(
-                this, model, state, localTime, navigate = navigate,
-                open = { open(it, state) },
-            )
-        }
-        if (intent.hasExtra(LOCATION)) {
-            setContent { FlightIntelTheme { content(::finish) } }
-        } else {
-            setDrawerContent(DrawerDestination.TFRS, content = content)
-        }
+        setContent { FlightIntelTheme { TfrHost(model, localTime) } }
     }
 
     override fun onResume() {
@@ -60,17 +44,7 @@ class TfrListActivity : ActivityBase() {
         localTime = prefShowLocalTime
     }
 
-    private fun open(tfr: Tfr, state: TfrListState) {
-        val intent = Intent(this, TfrDetailActivity::class.java).putExtra(EXTRA_TFR, tfr)
-        if (state.preview != null) intent.putExtra(EXTRA_PREVIEW_AT, state.now)
-        state.cachedAt?.let { intent.putExtra(EXTRA_CACHED_AT, it) }
-        startActivity(intent)
-    }
-
     companion object {
-        const val EXTRA_TFR = "TFR"
-        internal const val EXTRA_CACHED_AT = "cachedAt"
-        internal const val EXTRA_PREVIEW_AT = "previewAt"
         internal const val AIRPORT = "airport"
         internal const val LOCATION = "location"
 

@@ -19,6 +19,7 @@
 package com.nadmm.airports.tfr
 
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.tfr.TfrList.TfrArea
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
@@ -96,7 +97,24 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
  * the tap contribute to the sheet's status and countdown. */
 internal class TfrHit(val row: TfrRow, val shapes: List<TfrShape>) {
     val schedules = row.tfr.schedules(shapes)
+    // Even a tap on every outline can omit a schedule without geometry.
+    val isPartial = shapes.size < row.tfr.shapes.size || schedules.size < row.tfr.schedules().size
+
     fun timingAt(now: Long) = schedules.timingAt(now)
+}
+
+/** Detail maps also show expired outlines. A direct hit takes priority over an adjacent outline. */
+internal fun List<TfrFootprint>.areasAt(x: Float, y: Float, tolerance: Float): List<TfrArea> {
+    var nearest = tolerance * tolerance
+    val matches = linkedSetOf<TfrArea>()
+    for (footprint in this) {
+        val distance = footprint.distanceSquared(x, y, tolerance)
+        if (distance > nearest) continue
+        if (distance < nearest) matches.clear()
+        nearest = distance
+        footprint.shape.area?.let(matches::add)
+    }
+    return matches.toList()
 }
 
 /** Collect all overlapping notices, once per notice regardless of altitude blocks.

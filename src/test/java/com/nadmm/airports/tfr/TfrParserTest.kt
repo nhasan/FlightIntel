@@ -42,7 +42,7 @@ class TfrParserTest {
         fun fingerprint(json: String) = parse(json).entries.single().fingerprint()
         val initial = fingerprint(fields)
         assertEquals(initial, fingerprint(fields.replace("\"MON\",\"FRI\"", "\"FRI\",\"MON\"")))
-        for ((from, to) in listOf(
+        for ([from, to] in listOf(
             "MON" to "TUE", "BASE" to "SUBTR", "13:00:00" to "14:00:00",
             "15:00:00" to "16:00:00", "-77.1" to "-77.2", "radiusNm\":1" to "radiusNm\":2",
         )) {
@@ -65,6 +65,20 @@ class TfrParserTest {
         assertEquals(utc("2026-12-22T11:00:00Z"), tfr.timingAt(now).start)
     }
 
+    @Test fun movingLinksBetweenAreasResetsTheSelectionWithoutChangingVisitHistory() {
+        fun linked(first: Int) = parse("""
+            "shapes":[{$points},{$points}],"areas":[{$circle},{$circle}],
+            "schedules":[{"areaIndex":0,"shapeIndices":[$first],"windows":[{$times}]},
+                {"areaIndex":1,"shapeIndices":[${1 - first}],"windows":[{$times}]}]
+        """).entries.single()
+        val initial = linked(0)
+        val updated = linked(1)
+        assertEquals(initial.publishedVersion, updated.publishedVersion)
+        assertNotEquals(initial.selectionVersion, updated.selectionVersion)
+        val pick = TfrPick(listOf(TfrHit(TfrRow(initial), initial.shapes))).save()
+        assertNull(pick.resolve(listOf(TfrRow(updated)), utc("2026-12-22T11:00:00Z")))
+    }
+
     @Test fun structuredDaysOverrideTextAndUseOriginalGeometryIndexes() {
         val tfr = parse("""
             "shapes":[{"points":[]},{$times,$points},{$times,$points}],
@@ -76,6 +90,8 @@ class TfrParserTest {
         val expected = tfr.schedules(tfr.areas.single())
         assertEquals(2, tfr.shapes.size)
         assertEquals(listOf("Area B", "Area B"), tfr.shapes.map { it.areaLabel })
+        assertEquals(tfr.shapes, tfr.shapesFor(tfr.areas.single()))
+        assertEquals(tfr.areas, tfr.shapes.linkedAreas())
         assertTrue(tfr.shapes.all { tfr.schedules(it) == expected })
         assertEquals(expected, tfr.schedules())
         assertEquals(TfrStatus.UPCOMING, tfr.statusAt(utc("2026-12-20T12:00:00Z")))
@@ -114,6 +130,9 @@ class TfrParserTest {
                 {"areaIndex":1,"shapeIndices":[1]},{"areaIndex":0,"shapeIndices":[2]}]
         """).entries.single()
         assertEquals(listOf("Area C", null, "Area A"), notice.shapes.map { it.areaLabel })
+        assertEquals(listOf(notice.shapes[2]), notice.shapesFor(notice.areas.first()))
+        assertEquals(listOf(notice.shapes[0]), notice.shapesFor(notice.areas.last()))
+        assertNull(notice.shapes[1].area)
     }
 
     @Test fun mapOmitsAmbiguousLabelsButKeepsTheOutlines() {
@@ -121,6 +140,7 @@ class TfrParserTest {
             "areas":[{$circle},{$circle}],"shapes":[{$points}]
         """).entries.single()
         assertNull(notice.shapes.single().areaLabel)
+        assertTrue(TfrDetailContent(notice).mappedAreas.isEmpty())
     }
 
     @Test fun areaLabelsUseOriginalPositionsEvenWithMissingNamesAndInvalidGeometry() {

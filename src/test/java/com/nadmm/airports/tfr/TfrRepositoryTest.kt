@@ -10,13 +10,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
 
 class TfrRepositoryTest {
     @get:Rule val folder = TemporaryFolder()
@@ -78,14 +76,16 @@ class TfrRepositoryTest {
         assertEquals(entry.fingerprint(), restored.fingerprint())
     }
 
-    @Test fun detailTransferKeepsBothVersionsOfTheNoticeWithoutTheSearchIndex() {
+    @Test fun detailsUseTheSharedNoticeAndRestoreBothTextsFromCacheUsingOnlyTheId() {
         val entry = checkNotNull(load { it.writeText(notice); true }).list.entries.single()
-        val bytes = ByteArrayOutputStream()
-        ObjectOutputStream(bytes).use { it.writeObject(entry) }
-        val data = bytes.toByteArray()
-        assertFalse(data.toString(Charsets.UTF_8).contains("aircraft below"))
-        val copy = ObjectInputStream(data.inputStream()).use { it.readObject() as TfrList.Tfr }
-        val details = TfrDetailText(copy)
+        val route = TfrRoute.Details(requireNotNull(entry.notamId))
+        assertSame(entry, TfrResults(listOf(entry)).notice(route.id))
+        val encoded = Json.encodeToString(route)
+        assertEquals("""{"id":"6/1234"}""", encoded)
+        val restored = Json.decodeFromString<TfrRoute.Details>(encoded)
+        val cache = TfrCache().load(folder.root, false) { throw AssertionError("Unexpected download") }
+        val copy = checkNotNull(TfrResults(checkNotNull(cache).list.entries).notice(restored.id))
+        val details = TfrDetailContent(copy).text
         assertEquals(entry.text, details.original)
         assertEquals(entry.decodedText, details.decoded)
         assertEquals(entry.searchText, copy.searchText)
@@ -158,6 +158,12 @@ class TfrRepositoryTest {
         checkFallback { it.writeText(feed.dropLast(1)); true }
         checkFallback { it.writeText("<html/>"); true }
         checkFallback { it.writeText(feed.replace("6/1234", " ")); true }
+        checkFallback {
+            it.writeText("""
+                {"loaded":null,"count":2,"tfrs":[{"notamId":"1/1234"},{"notamId":" 1/1234 "}]}
+            """.trimIndent())
+            true
+        }
         checkFallback { it.writeText(feed.replace(":1,", ":2,")); true }
         checkFallback { it.writeText(feed.replace("2026-12-18", "2026-14-31")); true }
     }

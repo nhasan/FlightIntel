@@ -41,7 +41,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapBottomSheet
 import com.nadmm.airports.ui.map.MapContainer
@@ -64,8 +67,9 @@ internal class TfrPick(val matches: List<TfrHit>) {
     var page by mutableIntStateOf(0)
     val current get() = matches[page]
 
-    fun validAt(mapped: List<TfrRow>, now: Long) =
-        matches.all { it.row in mapped && it.timingAt(now).status != TfrStatus.EXPIRED }
+    fun validAt(mapped: List<TfrRow>, now: Long) = matches.all { hit ->
+        hit.row in mapped && hit.shapes.all { hit.row.tfr.schedules(it).timingAt(now).status != TfrStatus.EXPIRED }
+    }
 }
 
 /** Retain browsing state across tab switches and rotation without retaining the map view. */
@@ -102,7 +106,8 @@ internal fun TfrMap(
         recenterLabel = if (airport == null) "Fit matching TFRs" else "Fit TFRs near $airport",
         legendLabel = "TFR map legend",
         legend = { TfrLegend(airport, it) },
-        mapKey = mapped,
+        // A time change can reorder equal-distance rows without changing any geometry.
+        mapKey = remember(mapped) { mapped.toSet() },
         factory = {
             TfrMapView(activity).apply {
                 renderer.drawOverview(mapped, airport, location?.let(::GeoPoint), state)
@@ -113,12 +118,16 @@ internal fun TfrMap(
 }
 
 @Composable
-internal fun TfrDetailMap(activity: ActivityBase, row: TfrRow, now: Long, state: FacilityMapState) {
+internal fun TfrDetailMap(
+    activity: ActivityBase, row: TfrRow, now: Long, state: FacilityMapState,
+    focused: TfrArea?, recenter: () -> Unit, onAreas: (List<TfrArea>) -> Unit,
+) {
+    val select by rememberUpdatedState(onAreas)
     MapControls(
-        recenter = state::recenter, recenterLabel = "Fit all TFR areas",
+        recenter = recenter, recenterLabel = "Fit all TFR areas",
         legendLabel = "TFR area legend", legend = { TfrDetailLegend(it) },
-        factory = { TfrMapView(activity).apply { renderer.drawDetail(row, state) } },
-        update = { it.renderer.updateDetail(now) },
+        factory = { TfrMapView(activity).apply { renderer.drawDetail(row, state) { select(it) } } },
+        update = { it.renderer.updateDetail(now, focused) },
     )
 }
 
@@ -150,7 +159,10 @@ internal fun TfrMapSheet(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             if (pager.pageCount > 1) OverlapControls(pager)
-            Button(onClick = { open(pick.matches[pager.currentPage].row.tfr) }) { Text("View details") }
+            Button(onClick = {
+                pick.page = pager.currentPage
+                open(pick.current.row.tfr)
+            }) { Text("View details") }
         }
     }
 }

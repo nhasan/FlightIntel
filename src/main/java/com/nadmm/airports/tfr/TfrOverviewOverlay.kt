@@ -78,19 +78,11 @@ internal class TfrOverviewOverlay(
     override fun draw(canvas: Canvas, projection: Projection) {
         for (outline in outlines) {
             val area = outline.area
-            project(area, projection)
+            area.project(projection)
             if (area.right < 0 || area.left > projection.width ||
                 area.bottom < 0 || area.top > projection.height) continue
             drawArea(canvas, area, colors.getValue(outline.status), outline.focused)
         }
-    }
-
-    private fun project(area: TfrFootprint, projection: Projection) {
-        for (i in area.x.indices) {
-            area.x[i] = projection.getLongPixelXFromLongitude(area.shape.longitudes[i], true).toFloat()
-            area.y[i] = projection.getLongPixelYFromLatitude(area.shape.latitudes[i], false).toFloat()
-        }
-        area.updateBounds(projection.worldMapSize.toFloat())
     }
 
     private fun drawArea(canvas: Canvas, area: TfrFootprint, color: Int, focused: Boolean) {
@@ -128,7 +120,7 @@ internal class TfrOverviewOverlay(
 
     override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
         val projection = mapView.projection
-        for (area in areas) project(area, projection)
+        for (area in areas) area.project(projection)
         val matches = areas.matchesAt(e.x, e.y, 12 * density, now, dotRadius)
         state.pick = matches.takeIf { it.isNotEmpty() }?.let(::TfrPick)
         return true
@@ -142,4 +134,12 @@ internal class TfrOverviewOverlay(
         state.camera = TfrCamera(GeoPoint(map.mapCenter), map.zoomLevelDouble)
         return false
     }
+}
+
+internal fun TfrFootprint.project(projection: Projection) {
+    for (i in x.indices) {
+        x[i] = projection.getLongPixelXFromLongitude(shape.longitudes[i], true).toFloat()
+        y[i] = projection.getLongPixelYFromLatitude(shape.latitudes[i], false).toFloat()
+    }
+    updateBounds(projection.worldMapSize.toFloat())
 }
