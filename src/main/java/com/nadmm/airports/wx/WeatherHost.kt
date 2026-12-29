@@ -19,92 +19,77 @@
 
 package com.nadmm.airports.wx
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSerializable
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
-import androidx.navigation3.ui.NavDisplay
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.ui.navigation.DrawerContent
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.AppDestinationContent
+import com.nadmm.airports.ui.navigation.AppDrawerContent
+import com.nadmm.airports.ui.navigation.AppNavDisplay
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.appEntry
+import com.nadmm.airports.ui.navigation.rememberLocalTimePreference
+import com.nadmm.airports.ui.navigation.rememberSettingsModel
 import com.nadmm.airports.wx.chart.rememberWeatherCharts
 import com.nadmm.airports.wx.search.StationSearchScreen
 import com.nadmm.airports.wx.search.StationSearchViewModel
 
 @Composable
-internal fun ActivityBase.WeatherHost(session: WeatherSession, localTime: Boolean) {
+internal fun ActivityBase.WeatherHost(session: WeatherSession) {
     val stack = rememberSerializable(serializer = NavBackStackSerializer<WeatherRoute>()) {
         NavBackStack<WeatherRoute>(WeatherRoute.Home)
     }
-    val useLocalTime by rememberUpdatedState(localTime)
+    val stores = rememberViewModelStoreProvider()
+    val settings = rememberSettingsModel(stores, stack.lastOrNull { it == WeatherRoute.Settings }?.toString())
     // Charts belong to the details visit, even when the picker replaces the station.
     val charts = if (stack.any { it is WeatherRoute.Station }) rememberWeatherCharts() else null
-    NavDisplay(
-        backStack = stack,
-        modifier = Modifier.fillMaxSize(),
-        onBack = stack::popPage,
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
-        ),
-        transitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        popTransitionSpec = { fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(60)) },
-        entryProvider = { route ->
-            NavEntry(route) { page ->
-                val lifecycle = LocalLifecycleOwner.current.lifecycle
-                fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
-                fun back() {
-                    if (active()) onBackPressedDispatcher.onBackPressed()
+    AppNavDisplay(stack, stores, stack::popPage) { page ->
+        appEntry(page) {
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            fun active() = stack.last() == page && lifecycle.currentState == Lifecycle.State.RESUMED
+            fun back() {
+                if (active()) onBackPressedDispatcher.onBackPressed()
+            }
+            fun open(next: WeatherRoute) {
+                if (active()) stack.openFrom(page, next)
+            }
+            fun station(id: String) {
+                if (active()) stack.chooseStation(page, id)
+            }
+            when (page) {
+                WeatherRoute.Home -> AppDrawerContent(DrawerDestination.WEATHER, weatherDrawer, ::active, ::open) { drawer ->
+                    WeatherScreen(WeatherOrigin.Device, session, drawer, ::station) { open(WeatherRoute.Search) }
                 }
-                fun open(next: WeatherRoute) {
-                    if (active()) stack.openFrom(page, next)
+                is AppDestination -> AppDestinationContent(page, settings, ::active, stack::popPage) {
+                    open(WeatherRoute.ChooseHomeAirport)
                 }
-                fun station(id: String) {
-                    if (active()) stack.chooseStation(page, id)
+                is WeatherRoute.Nearby -> {
+                    if (page.origin == null) MissingWeatherOrigin(::back)
+                    else WeatherScreen(page.origin, session, ::back, ::station)
                 }
-                Surface(Modifier.fillMaxSize()) {
-                    when (page) {
-                        WeatherRoute.Home -> DrawerContent(DrawerDestination.WEATHER) { drawer ->
-                            WeatherScreen(WeatherOrigin.Device, session, drawer, ::station) { open(WeatherRoute.Search) }
-                        }
-                        is WeatherRoute.Nearby -> {
-                            if (page.origin == null) MissingWeatherOrigin(::back)
-                            else WeatherScreen(page.origin, session, ::back, ::station)
-                        }
-                        WeatherRoute.Search -> StationSearchScreen(searchModel(session), ::back, ::station, nearby = { site ->
-                            val origin = fixedWeatherOrigin(
-                                site.id, site.latitude, site.longitude, prefNearbyRadius, isStation = true,
-                            )
-                            open(WeatherRoute.Nearby(origin))
-                        })
-                        is WeatherRoute.SwitchStation -> StationPicker(session, page, ::back, ::station)
-                        is WeatherRoute.Station -> {
-                            if (page.id.isBlank()) MissingWeatherOrigin(::back, missingStation = true)
-                            else WeatherDetailsScreen(
-                                page, session, checkNotNull(charts), useLocalTime, ::back,
-                                switch = { tab -> open(WeatherRoute.SwitchStation(page.id, tab)) },
-                            )
-                        }
-                    }
+                WeatherRoute.Search -> StationSearchScreen(searchModel(session), ::back, ::station, nearby = { site ->
+                    val origin = fixedWeatherOrigin(
+                        site.id, site.latitude, site.longitude, prefNearbyRadius, isStation = true,
+                    )
+                    open(WeatherRoute.Nearby(origin))
+                })
+                is WeatherRoute.SwitchStation -> StationPicker(session, page, ::back, ::station)
+                is WeatherRoute.Station -> {
+                    if (page.id.isBlank()) MissingWeatherOrigin(::back, missingStation = true)
+                    else WeatherDetailsScreen(
+                        page, session, checkNotNull(charts), rememberLocalTimePreference(), ::back,
+                        switch = { tab -> open(WeatherRoute.SwitchStation(page.id, tab)) },
+                    )
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable

@@ -20,6 +20,8 @@
 package com.nadmm.airports.wx
 
 import androidx.navigation3.runtime.NavKey
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.AppDrawerNavigation
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -32,6 +34,10 @@ internal enum class WeatherTab(val label: String, val stationReport: Boolean = t
 @Serializable
 internal sealed interface WeatherRoute : NavKey {
     @Serializable data object Home : WeatherRoute
+    @Serializable data object Settings : WeatherRoute, AppDestination.Settings
+    @Serializable data object ChooseHomeAirport : WeatherRoute, AppDestination.ChooseHomeAirport
+    @Serializable data object Downloads : WeatherRoute, AppDestination.Downloads
+    @Serializable data object About : WeatherRoute, AppDestination.About
     @Serializable data class Nearby(val origin: WeatherOrigin.Fixed?) : WeatherRoute
     @Serializable data object Search : WeatherRoute
     @Serializable data class Station(val id: String, val initialTab: WeatherTab = WeatherTab.METAR) : WeatherRoute
@@ -47,11 +53,16 @@ internal sealed interface WeatherRoute : NavKey {
     }
 }
 
+internal val weatherDrawer = AppDrawerNavigation<WeatherRoute>(
+    WeatherRoute.Settings, WeatherRoute.Downloads, WeatherRoute.About,
+)
+
 internal fun MutableList<WeatherRoute>.openFrom(from: WeatherRoute, next: WeatherRoute): Boolean {
     if (lastOrNull() != from) return false
     val allowed = when (next) {
         WeatherRoute.Home -> false
-        WeatherRoute.Search -> from == WeatherRoute.Home
+        WeatherRoute.Search, WeatherRoute.Settings, WeatherRoute.Downloads, WeatherRoute.About -> from == WeatherRoute.Home
+        WeatherRoute.ChooseHomeAirport -> from == WeatherRoute.Settings
         is WeatherRoute.Nearby -> from == WeatherRoute.Search && next.origin?.isStation != false
         is WeatherRoute.SwitchStation -> from is WeatherRoute.Station && next.matches(from)
         is WeatherRoute.Station -> next.id.isNotBlank() && next.initialTab == WeatherTab.METAR &&

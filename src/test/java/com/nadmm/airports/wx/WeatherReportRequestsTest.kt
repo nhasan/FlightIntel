@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeatherReportRequestsTest {
@@ -32,6 +34,19 @@ class WeatherReportRequestsTest {
     )
     private val nearby = StationQuery(listOf(station))
     private val wider = StationQuery(listOf(station, station.copy(id = "KSFO")))
+
+    @Test
+    fun aCatalogChangeKeepsOnlyPlotsStillOnTheMap() {
+        val updated = station.copy(name = "New name", latitude = 37.36, longitude = -121.93)
+        val changed = StationQuery(listOf(updated))
+        assertTrue(changed.retainsPlot(station.id))
+        assertFalse(changed.retainsPlot("KSFO"))
+        assertFalse(nearby.retainsPlot(station.id)) // missing coordinates
+        assertFalse(StationQuery(listOf(updated.copy(latitude = 90.0))).retainsPlot(station.id))
+        assertFalse(StationQuery(emptyList()).retainsPlot(station.id))
+        assertTrue(StationQuery(pending = true).retainsPlot(station.id))
+        assertTrue(StationQuery(retry = true).retainsPlot(station.id))
+    }
 
     @Test
     fun resumingDuringARadiusChangeSkipsTheStillVisibleOldRows() = runBlocking {

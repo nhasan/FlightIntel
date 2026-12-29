@@ -23,7 +23,8 @@ import androidx.navigation3.runtime.NavKey
 import com.nadmm.airports.afd.chart.ChartLayer
 import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.dof.ObstacleOrder
-import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.AppDrawerNavigation
 import com.nadmm.airports.wx.WeatherOrder
 import com.nadmm.airports.wx.WeatherRoute
 import com.nadmm.airports.wx.WeatherTab
@@ -34,9 +35,12 @@ import kotlinx.serialization.Serializable
 internal sealed interface AirportRoute : NavKey {
     @Serializable data object Home : AirportRoute
     @Serializable data object Search : AirportRoute
-    @Serializable data object Settings : AirportRoute
-    @Serializable data object ChooseHomeAirport : AirportRoute
-    @Serializable data class Downloads(val target: DatabaseType? = null, val airport: String? = null) : AirportRoute
+    @Serializable data object Settings : AirportRoute, AppDestination.Settings
+    @Serializable data object ChooseHomeAirport : AirportRoute, AppDestination.ChooseHomeAirport
+    @Serializable data class Downloads(
+        override val target: DatabaseType? = null, override val airport: String? = null,
+    ) : AirportRoute, AppDestination.Downloads
+    @Serializable data object About : AirportRoute, AppDestination.About
     @Serializable data class Nearby(val origin: AirportListOrigin.Fixed?) : AirportRoute
     @Serializable data class SwitchAirport(val site: String, val returnTo: Switchable? = null) : AirportRoute
     @Serializable data class SwitchStation(val picker: WeatherRoute.SwitchStation) : AirportRoute
@@ -101,17 +105,16 @@ internal fun List<AirportRoute>.airportEntries(): List<AirportEntry> {
     }
 }
 
-internal fun DrawerDestination.airportRoute(): AirportRoute? = when (this) {
-    DrawerDestination.SETTINGS -> AirportRoute.Settings
-    DrawerDestination.DOWNLOADS -> AirportRoute.Downloads()
-    else -> null
-}
+internal val airportDrawer = AppDrawerNavigation<AirportRoute>(
+    AirportRoute.Settings, AirportRoute.Downloads(), AirportRoute.About,
+)
 
 /** Reject double taps and callbacks from the outgoing page during a transition. */
 internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: AirportRoute): Boolean {
     if (lastOrNull() != from || from is AirportRoute.Details && from.site.isBlank()) return false
     val valid = when (next) {
         AirportRoute.Home -> false
+        AirportRoute.About -> from == AirportRoute.Home
         AirportRoute.Settings -> from == AirportRoute.Home || from is AirportRoute.Details
         AirportRoute.ChooseHomeAirport -> from == AirportRoute.Settings
         is AirportRoute.Downloads -> when (next.target) {

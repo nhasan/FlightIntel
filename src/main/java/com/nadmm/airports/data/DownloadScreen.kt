@@ -116,7 +116,7 @@ internal fun DownloadScreen(
     }
     var expansions by rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
     val toggle: (String, Boolean) -> Unit = { id, open -> expansions = expansions + (id to open) }
-    val exit = view.exit(inAirports = recovery != null)
+    val exit = view.exit(requiresData = recovery != null)
     val navigate: () -> Unit = {
         if (resumed) when (exit) {
             DownloadExit.BACK -> back()
