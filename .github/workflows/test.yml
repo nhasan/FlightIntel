@@ -17,6 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test the data cycle scripts
+        run: python3 -m unittest discover tool/t
+
       # The app compiles to Java 25
       - uses: actions/setup-java@v6
         with:

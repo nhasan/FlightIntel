@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+
+#/*
+# * FlightIntel for Pilots
+# *
+# * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+# *
+# * This program is free software: you can redistribute it and/or modify
+# * it under the terms of the GNU General Public License as published by
+# * the Free Software Foundation, either version 3 of the License, or
+# * (at your option) any later version.
+# *
+# * This program is distributed in the hope that it will be useful,
+# * but WITHOUT ANY WARRANTY; without even the implied warranty of
+# * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# * GNU General Public License for more details.
+# *
+# * You should have received a copy of the GNU General Public License
+# * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# */
+
+"""Publishes a checked cycle to Google Storage.
+
+Everything the manifest points to is uploaded and verified before the manifest
+changes, and old files are deleted only after that, so the app never sees a
+manifest entry without its file. build_data.sh runs the checks first.
+"""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+
+from check_data import NAMES, unpack
+from data_cycle import Cycle
+
+HERE = Path(__file__).resolve().parent
+BUCKET = "flightintel"
+MANIFEST = "database/manifest.xml"
+# Type and description of each database, as the app reads them from the manifest.
+TYPES = {
+    "fadds": ("FADDS", "National Airspace System (FAA)"),
+    "dcs": ("DAFD", "AeroNav d-CS (FAA)"),
+    "dtpp": ("DTPP", "AeroNav d-TPP (FAA)"),
+    "dof": ("DOF", "Obstacle Data (DOF)"),
+    "library": ("LIBRARY", "Documents Library"),
+}
+
+
+class PublishError(Exception):
+    pass
+
+
+def md5(content):
+    return base64.b64encode(hashlib.md5(content).digest()).decode()
+
+
+class Store:
+    """The bucket. Published objects are public, listing and writing need a gcloud login."""
+
+    api = f"https://storage.googleapis.com/storage/v1/b/{BUCKET}/o"
+
+    def __init__(self):
+        self.token = None
+
+    def _gcloud(self, *args):
+        # Objects assembled from parallel uploads have no MD5 to compare.
+        env = {**os.environ, "CLOUDSDK_STORAGE_PARALLEL_COMPOSITE_UPLOAD_ENABLED": "False"}
+        result = subprocess.run(["gcloud", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env)
+        if result.returncode:
+            raise PublishError(f"gcloud {' '.join(args[:2])} failed: {result.stderr.strip()[:500]}")
+        return result.stdout.strip()
+
+    def _get(self, url, headers=None):
+        for attempt in range(3):
+            try:
+                request = urllib.request.Request(url, headers=headers or {})
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    return response.read()
+            except urllib.error.HTTPError as error:
+                if error.code < 500 or attempt == 2:
+                    raise
+            except urllib.error.URLError:
+                if attempt == 2:
+                    raise
+            time.sleep(2 ** attempt)
+
+    def read(self, name):
+        """Reads the object itself, never a cached copy."""
+        return self._get(f"{self.api}/{urllib.parse.quote(name, safe='')}?alt=media")
+
+    def download(self, name):
+        """Reads the object the way the app does, possibly from Google's cache."""
+        return self._get(f"https://commondatastorage.googleapis.com/{BUCKET}/{urllib.parse.quote(name)}")
+
+    def list(self, prefix):
+        """Returns {name: (size, md5)}."""
+        self.token = self.token or self._gcloud("auth", "print-access-token")
+        found, page = {}, ""
+        while page is not None:
+            query = {"prefix": prefix, "fields": "nextPageToken,items(name,size,md5Hash)", "pageToken": page}
+            body = json.loads(self._get(f"{self.api}?{urllib.parse.urlencode(query)}",
+                                        {"Authorization": f"Bearer {self.token}"}))
+            for item in body.get("items", []):
+                found[item["name"]] = (int(item["size"]), item.get("md5Hash"))
+            page = body.get("nextPageToken")
+        return found
+
+    def upload(self, file, name):
+        # Databases and the manifest can be replaced under the same name. A cached
+        # copy would not match the other, so ask Google not to keep one.
+        fresh = ["--cache-control=no-cache"] if name.startswith("database/") else []
+        self._gcloud("storage", "cp", str(file), f"gs://{BUCKET}/{name}", "--predefined-acl=publicRead", *fresh)
+
+    def delete(self, name):
+        self._gcloud("storage", "rm", f"gs://{BUCKET}/{name}")
+
+
+# --- Manifest --------------------------------------------------------------
+
+def entry(name, cycle, size):
+    kind, description = TYPES[name]
+    return {"type": kind, "desc": description, "version": f"{cycle.day:%Y%m%d}",
+            "filename": f"{name}_{cycle.data}.db", "size": str(size),
+            "start": f"{cycle.start:%Y-%m-%dT%H:%M:%SZ}", "end": f"{cycle.end:%Y-%m-%dT%H:%M:%SZ}"}
+
+
+def read_manifest(content):
+    return [{field.tag: (field.text or "").strip() for field in item} for item in ET.fromstring(content)]
+
+
+def write_manifest(entries):
+    root = ET.Element("manifest")
+    for fields in entries:
+        item = ET.SubElement(root, "datafile")
+        for tag, text in fields.items():
+            ET.SubElement(item, tag).text = text
+    ET.indent(root)
+    return b"<?xml version='1.0' standalone='yes'?>\n" + ET.tostring(root) + b"\n"
+
+
+# --- Plan ------------------------------------------------------------------
+
+def books(database):
+    """The storage names of the PDFs listed in a compressed library database."""
+    with tempfile.TemporaryDirectory(prefix="flightintel-") as temp:
+        with closing(sqlite3.connect(unpack(database, temp))) as db:
+            return {f"library/{category}/{book}.gz"
+                    for category, book in db.execute("SELECT CATEGORY_CODE, BOOK_NAME FROM library")}
+
+
+class Plan:
+    """What has to change in the bucket to publish a cycle."""
+
+    def __init__(self, store, data, cycle, now):
+        data = Path(data)
+        if cycle.end <= now:
+            raise PublishError(f"Cycle {cycle.data} has already ended.")
+        remote = {**store.list("database/"), **store.list("library/")}
+
+        self.uploads, self.replaced, self.kept = [], [], []
+        entries, needed = [], set()
+
+        # Keep the other published editions that haven't ended, usually the current cycle.
+        ours = {f"{name}_{cycle.data}.db" for name in NAMES}
+        for fields in read_manifest(store.read(MANIFEST)) if MANIFEST in remote else []:
+            file = fields["filename"]
+            ends = datetime.fromisoformat(fields["end"])
+            if file in ours or ends <= now:
+                continue
+            name = f"database/{file}.gz"
+            if name not in remote:
+                raise PublishError(f"The live manifest lists {file}, which isn't in the bucket.")
+            entries.append({**fields, "size": str(remote[name][0])})
+            self.kept.append(file)
+            if fields["type"] == TYPES["library"][0]:
+                with tempfile.TemporaryDirectory(prefix="flightintel-") as temp:
+                    copy = Path(temp) / f"{file}.gz"
+                    copy.write_bytes(store.read(name))
+                    needed |= books(copy)
+
+        listed = books(data / "database" / f"library_{cycle.data}.db.gz")
+        needed |= listed
+        for name in sorted(listed):
+            self._add(data / name, name, remote)
+        for name in TYPES:
+            file = data / "database" / f"{name}_{cycle.data}.db.gz"
+            stored = f"database/{file.name}"
+            if self._add(file, stored, remote) and stored in remote:
+                self.replaced.append(file.name)
+            entries.append(entry(name, cycle, file.stat().st_size))
+
+        order = [kind for kind, _ in TYPES.values()]
+        entries.sort(key=lambda fields: (order.index(fields["type"]), fields["start"]))
+        self.manifest = write_manifest(entries)
+
+        # Only delete what the manifest no longer leads to. Leave files of any other kind alone.
+        live = {f"database/{fields['filename']}.gz" for fields in entries}
+        old = {name for name in remote if self._ended(name, now)} - live
+        old |= {name for name in remote if name.startswith("library/") and name.endswith(".pdf.gz")} - needed
+        self.deletes = sorted(old)
+
+    def _add(self, file, name, remote):
+        content = file.read_bytes()
+        digest = md5(content)
+        if remote.get(name) == (len(content), digest):
+            return False
+        self.uploads.append((file, name, len(content), digest))
+        return True
+
+    @staticmethod
+    def _ended(name, now):
+        match = re.fullmatch(rf"database/(?:{'|'.join(TYPES)})_(\d{{6}})\.db\.gz", name)
+        try:
+            return bool(match) and Cycle.parse(match[1]).end <= now
+        except ValueError:
+            return False
+
+    def show(self):
+        print(f"\n  Upload {len(self.uploads)} files, {sum(u[2] for u in self.uploads) / 1e6:,.1f} MB")
+        for _, name, size, _ in self.uploads:
+            print(f"    + {name}  {size:,}")
+        print(f"  Then publish the manifest, keeping {', '.join(self.kept) or 'no other editions'}")
+        print(f"  Then delete {len(self.deletes)} old files")
+        for name in self.deletes:
+            print(f"    - {name}")
+        if self.replaced:
+            print(f"\n  ! {', '.join(self.replaced)} already published. The app won't offer the new copy\n"
+                  "    to anyone who has installed that edition.")
+
+
+def run(store, plan, say=print):
+    for file, name, size, digest in plan.uploads:
+        say(f"  Uploading {name}")
+        store.upload(file, name)
+    found = {**store.list("database/"), **store.list("library/")}
+    for _, name, size, digest in plan.uploads:
+        if found.get(name) != (size, digest):
+            raise PublishError(f"{name} didn't upload correctly. The manifest was not changed.")
+
+    say("  Publishing the manifest")
+    with tempfile.TemporaryDirectory(prefix="flightintel-") as temp:
+        file = Path(temp) / "manifest.xml"
+        file.write_bytes(plan.manifest)
+        store.upload(file, MANIFEST)
+    if store.read(MANIFEST) != plan.manifest:
+        raise PublishError("The published manifest isn't the one uploaded. No old files were deleted.")
+
+    say("  Checking the published databases")
+    late = []
+    if store.download(MANIFEST) != plan.manifest:
+        late.append("manifest.xml")
+    for _, name, _, digest in plan.uploads:
+        if name.startswith("database/") and md5(store.download(name)) != digest:
+            late.append(name)
+    for name in plan.deletes:
+        say(f"  Deleting {name}")
+        store.delete(name)
+    if late:
+        say(f"  ! Google still serves an older cached copy of {', '.join(late)}. This can take an hour.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("cycle", help="YYMMDD")
+    parser.add_argument("--data", default=HERE / "data", type=Path)
+    parser.add_argument("--dry-run", action="store_true", help="only show what would change")
+    parser.add_argument("--yes", action="store_true", help="don't ask before publishing")
+    args = parser.parse_args()
+    store = Store()
+    try:
+        plan = Plan(store, args.data, Cycle.parse(args.cycle), datetime.now(timezone.utc))
+        plan.show()
+        if args.dry_run:
+            return
+        if not args.yes:
+            if not sys.stdin.isatty():
+                raise PublishError("Nothing was published. Use --yes to publish without a prompt.")
+            if input(f"\nPublish cycle {args.cycle} to users? [y/N] ").strip().lower() not in ("y", "yes"):
+                raise PublishError("Nothing was published.")
+        run(store, plan)
+    except (PublishError, OSError, ValueError, KeyError, sqlite3.Error) as error:
+        sys.exit(str(error))
+    print(f"  ✔ Cycle {args.cycle} is live")
+
+
+if __name__ == "__main__":
+    main()

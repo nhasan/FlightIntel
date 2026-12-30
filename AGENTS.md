@@ -1912,6 +1912,28 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Run `.venv/bin/mkdocs build --strict` from the root after guide changes.
   The guide publishes automatically on relevant pushes to `master`.
 
+## Data cycle updates
+
+- Build the downloadable databases with `tool/build_data.sh`. It defaults to
+  the next 28-day cycle and only builds and checks. Use `--cycle current` or
+  a start date as YYMMDD for another one. `tool/data_cycle.py` derives the
+  FADDS, d-TPP and Chart Supplement names, so no cycle is configured by hand.
+- Publishing needs `--publish` and the user's explicit approval for the exact
+  cycle. `tool/publish_data.py` uploads and verifies the files, then replaces
+  the manifest and only then deletes ended editions and unlisted PDFs. Keep
+  documents listed by any library edition in the manifest. Never upload to
+  the bucket by other means.
+- Look into each difference that `tool/check_data.py` marks with `!` in the FAA
+  source before using `--accept-changes`. Never loosen a check to get a
+  cycle through. For a changed record layout, check the offsets in
+  `load_fadds.pl` before running `--update-layouts`.
+- A loader change rebuilds the affected database. The app won't offer a new
+  copy of an edition to anyone who has installed it, so get loader changes in
+  before a cycle is published. Refresh the obstacle file close to the
+  start of the cycle with `--refresh dof`.
+- Run `python3 -m unittest discover tool/t` and `prove tool/t` after changes
+  under `tool/`. In a worktree, point `FLIGHTINTEL_DATA` at a data directory.
+
 ## Reliability and Android vitals
 
 - For crash and ANR reviews, use the designated read-only reporting account.
