@@ -18,25 +18,14 @@
  */
 package com.nadmm.airports.tfr
 
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.map.wrappedX
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.round
 
 /** Different altitude blocks can share exactly the same outline. */
 internal val TfrShape.outlineKey get() = latitudes.asList() to longitudes.asList()
-
-/** Keep a footprint or search ring together across the map's wrap seam. */
-internal fun wrappedX(x: Float, anchor: Float, worldWidth: Float) =
-    x - round((x - anchor) / worldWidth) * worldWidth
-
-/** A ring segment can cross the whole screen with both endpoints offscreen. */
-internal fun Rect.mayShowSegment(a: Offset, b: Offset) =
-    max(a.x, b.x) >= left && min(a.x, b.x) <= right &&
-        max(a.y, b.y) >= top && min(a.y, b.y) <= bottom
 
 /** Screen coordinates shared by drawing and hit testing. The feed's SHAPE
  * outlines already trace cutouts, including exclusions along the perimeter. */

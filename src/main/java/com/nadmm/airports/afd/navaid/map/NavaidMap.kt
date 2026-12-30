@@ -20,14 +20,9 @@
 package com.nadmm.airports.afd.navaid.map
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,35 +42,27 @@ internal fun NavaidMap(data: NearbyNavaids, state: FacilityMapState, active: Boo
     FacilityMap(
         state, data.origin, code, markers, active, rememberSectionalPainter(NavaidSymbolRenderer),
         fitFavorites = "Fit all navaids", legendLabel = "Navaid symbols",
-        legend = { NavaidLegend(code, data.origin.radiusNm, it) },
+        legend = { NavaidLegend(code) },
     ) { marker ->
         NavaidCard(marker.navaid, wide = false, popup = true) { open(marker.navaid) }
     }
 }
 
 @Composable
-private fun NavaidLegend(code: String, radius: Int, dismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = dismiss, title = { Text("Navaid symbols") },
-        confirmButton = { TextButton(onClick = dismiss) { Text("Done") } },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("The center dot marks $code. The dashed circle shows the $radius NM search radius.")
-                for (kind in NavaidSymbol.entries) {
-                    if (kind == NavaidSymbol.OTHER) continue
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        NavaidIcon(kind)
-                        Text(kind.label)
-                    }
-                }
-                Text("Reading a label", style = MaterialTheme.typography.titleSmall)
-                Text("Zoom in for frequency or channel, name and Morse code. NDB frequencies are in kHz. Other frequencies are in MHz.")
-                Text("Tap overlapping symbols again to cycle through facilities.")
-                Text("Check current charts, the Chart Supplement and NOTAMs for limitations.")
-            }
-        },
-    )
+private fun NavaidLegend(code: String) {
+    Text("The center dot marks $code.")
+    for (kind in NavaidSymbol.entries) {
+        if (kind == NavaidSymbol.OTHER) continue
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            NavaidIcon(kind)
+            Text(kind.label)
+        }
+    }
+    Text("Reading a label", style = MaterialTheme.typography.titleSmall)
+    Text("Zoom in for frequency or channel, name and Morse code. NDB frequencies are in kHz. Other frequencies are in MHz.")
+    Text("Tap overlapping symbols again to cycle through facilities.")
+    Text("Check current charts, the Chart Supplement and NOTAMs for limitations.")
 }

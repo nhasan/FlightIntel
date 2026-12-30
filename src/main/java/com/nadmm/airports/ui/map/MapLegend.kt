@@ -34,10 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun MapLegend(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun MapLegend(
+    title: String, dismiss: () -> Unit, spacing: Dp = 12.dp, content: @Composable ColumnScope.() -> Unit,
+) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(title) },
@@ -45,11 +48,20 @@ internal fun MapLegend(title: String, dismiss: () -> Unit, content: @Composable 
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing),
                 content = content,
             )
         },
     )
+}
+
+/** Favorites have no search area, even when device coordinates are available for sorting. */
+internal fun MapOrigin?.searchRadiusLabel(originId: String?): String? =
+    this?.let { "${it.radiusNm} NM search radius around ${originId ?: "your location"}" }
+
+@Composable
+internal fun SearchRadiusLegend(label: String, radius: SearchRadiusRenderer) {
+    LegendSymbol(label) { radius.drawExample(this) }
 }
 
 @Composable

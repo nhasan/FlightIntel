@@ -23,6 +23,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.map.mayShowSegment
+import com.nadmm.airports.ui.map.wrappedX
 import com.nadmm.airports.utils.longitudeBounds
 import kotlin.math.abs
 import org.junit.Assert.assertEquals

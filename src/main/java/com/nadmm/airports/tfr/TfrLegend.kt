@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.map.LegendSymbol
 import com.nadmm.airports.ui.map.MapLegend
+import com.nadmm.airports.ui.map.SearchRadiusLegend
 
 private val currentStatuses = listOf(TfrStatus.ACTIVE, TfrStatus.UPCOMING, TfrStatus.CHECK)
 
@@ -38,7 +39,7 @@ internal fun TfrLegend(airport: String?, symbols: TfrOverviewRenderer, dismiss: 
         LegendSymbol("Selected area") { symbols.drawExample(this, TfrStatus.ACTIVE, focused = true) }
         if (airport != null) {
             LegendSymbol("Reference airport · $airport") { symbols.drawAirportPoint(this, center) }
-            LegendSymbol("$TFR_RADIUS_NM NM search radius") { symbols.drawRingExample(this) }
+            SearchRadiusLegend("$TFR_RADIUS_NM NM search radius", symbols.radius)
         }
         Text("Tap an area or dot to see the restriction.")
         Text("Swipe left or right in the sheet or use the arrows to browse overlapping TFRs.")

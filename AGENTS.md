@@ -86,6 +86,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   unchanged content and release the layers with the map. Keep sectional
   symbols and labels in separate layers so a label can move or disappear
   independently. Use the same Compose text layouts for measuring and drawing.
+- Share `ui/map/SearchRadiusRing.kt` across Airports, Navaids, Weather
+  and nearby TFRs. Fit and draw the same geographic perimeter, including
+  across the date line. Draw the passive dashed ring beneath the map
+  symbols. Reuse its renderer in `MapLegend`. Name the origin and active
+  radius in the facility legends. Omit the ring and legend row in
+  Favorites.
 - Keep Airports, Navaids and Weather map popup backgrounds at 15% transparency
   using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Keep text and controls opaque.
   Use the shared Material 3 `ui/map/MapBottomSheet.kt` for NOTAMs, Obstacles
@@ -1840,8 +1846,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   `TfrHeader` with the detail screen and one minute clock across visible cards.
 - Start both overview maps without a selection, fixed title or selector bar.
   Use Compose Canvas in `tfr/TfrOverviewRenderer.kt` for the projected
-  areas, dots, selection, airport marker, label and radius ring. Reuse
-  the same drawing functions in the overview legend. Share projected
+  areas, dots, selection, airport marker and label. Use the shared
+  radius ring with the TFR search's distance calculation. Reuse the
+  same drawing functions in the overview legend. Share projected
   footprints and dot sizes with tap handling. Fit the same unexpired
   outlines and ring points that the map draws.
   Draw active areas in red, upcoming ones in purple and uncertain schedules

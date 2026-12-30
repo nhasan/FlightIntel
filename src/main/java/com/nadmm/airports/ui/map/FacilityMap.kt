@@ -21,6 +21,7 @@ package com.nadmm.airports.ui.map
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -36,7 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.R
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -88,11 +91,14 @@ internal fun <M : FacilityMarker> FacilityMap(
     painter: FacilityPainter<M>,
     fitFavorites: String,
     legendLabel: String,
-    legend: @Composable (dismiss: () -> Unit) -> Unit,
+    legendTitle: String = legendLabel,
+    legend: @Composable ColumnScope.() -> Unit,
     refreshing: Boolean = false,
     popup: @Composable (M) -> Unit,
 ) {
     val selected = markers.firstOrNull { it.marker.id == state.selectedId }?.marker
+    val line = colorResource(R.color.dashed_line)
+    val radius = remember(line) { SearchRadiusRenderer(line, unitsPerDp = 1f) }
     var anchor by remember { mutableStateOf(Offset.Unspecified) }
     var cardBounds by remember(selected?.id) { mutableStateOf<Rect?>(null) }
     BackHandler(enabled = active && selected != null && !LocalDrawerOpen.current) { state.selectedId = null }
@@ -102,10 +108,16 @@ internal fun <M : FacilityMarker> FacilityMap(
         else -> "Recenter on my location"
     }
     MapControls(
-        recenter = state::recenter, recenterLabel = label, legendLabel = legendLabel, legend = legend,
+        recenter = state::recenter, recenterLabel = label, legendLabel = legendLabel,
+        legend = { dismiss ->
+            MapLegend(legendTitle, dismiss, spacing = 8.dp) {
+                origin.searchRadiusLabel(originId)?.let { SearchRadiusLegend(it, radius) }
+                legend()
+            }
+        },
         useLocation = origin != null && originId == null, popup = selected != null, refreshing = refreshing,
         mapKey = painter,
-        factory = { context -> FacilityMapView(context, state, painter) { anchor = it } },
+        factory = { context -> FacilityMapView(context, state, painter, radius) { anchor = it } },
         update = { it.show(markers, origin, selected?.id, cardBounds) },
     ) { buttons ->
         if (selected != null && anchor != Offset.Unspecified) key(selected.id) {

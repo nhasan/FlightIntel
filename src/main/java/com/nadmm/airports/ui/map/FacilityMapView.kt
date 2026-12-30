@@ -22,7 +22,6 @@ package com.nadmm.airports.ui.map
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.DashPathEffect
 import android.graphics.Point
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
@@ -33,41 +32,27 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.core.content.ContextCompat
-import com.nadmm.airports.R
-import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
 import kotlin.math.log2
-import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.TileSystem
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
-import org.osmdroid.views.overlay.Polyline
 
 /** The view owns its tiles and drawables. Each source retains only its camera and selected ID. */
 @SuppressLint("ViewConstructor") // Created exclusively by AndroidView with a painter and camera.
 internal class FacilityMapView<M : FacilityMarker>(
     context: Context, state: FacilityMapState,
-    private val painter: FacilityPainter<M>, onAnchor: (Offset) -> Unit,
+    private val painter: FacilityPainter<M>, radius: SearchRadiusRenderer, onAnchor: (Offset) -> Unit,
 ) : MapContainer(context) {
     private val density = resources.displayMetrics.density
-    private val overlay = FacilityOverlay(map, state, painter) { onAnchor(it.copy(x = it.x - paddingLeft)) }
-    private val ring = Polyline(map).apply {
-        outlinePaint.color = ContextCompat.getColor(context, R.color.dashed_line)
-        outlinePaint.strokeWidth = 2 * density
-        outlinePaint.pathEffect = DashPathEffect(floatArrayOf(7 * density, 5 * density), 0f)
-        infoWindow = null
-    }
-    private var radiusPoints = emptyList<GeoPoint>()
-    private var origin: MapOrigin? = null
+    private val overlay = FacilityOverlay(map, state, painter, radius) { onAnchor(it.copy(x = it.x - paddingLeft)) }
     private val camera: MapCameraController
 
     init {
         map.setVerticalMapRepetitionEnabled(false)
         val tiles = MapView.getTileSystem()
         map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, 0)
-        map.overlays.add(ring)
         map.overlays.add(overlay)
         map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val size = maxOf(map.width, map.height)
@@ -76,7 +61,7 @@ internal class FacilityMapView<M : FacilityMarker>(
         camera = MapCameraController(map, state, selectedPoint = { id ->
             overlay.markers.firstOrNull { it.marker.id == id }?.point
         }) {
-            val points = radiusPoints.ifEmpty { overlay.markers.map { it.point } }
+            val points = overlay.area?.ring ?: overlay.markers.map { it.point }
             val box = mapBounds(points) ?: return@MapCameraController
             val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
             map.zoomToBoundingBox(box, false, margin, 11.0, null)
@@ -86,17 +71,8 @@ internal class FacilityMapView<M : FacilityMarker>(
     fun show(
         markers: List<MappedFacility<M>>, area: MapOrigin?, selected: String?, cardBounds: Rect?,
     ) {
-        val changed = origin != area
-        if (changed) {
-            origin = area
-            overlay.origin = area?.let { GeoPoint(it.latitude, it.longitude) }
-            radiusPoints = if (area == null) emptyList() else {
-                val center = GeoPoint(area.latitude, area.longitude)
-                val radius = area.radiusNm * GeoUtils.METERS_PER_NAUTICAL_MILE.toDouble()
-                (0..360 step 3).map { center.destinationPoint(radius, it.toDouble()) }
-            }
-            ring.setPoints(radiusPoints)
-        }
+        val changed = overlay.area?.origin != area
+        if (changed) overlay.area = area?.let(::FacilitySearchArea)
         val refit = changed || (area == null && !markers.sameLocationsAs(overlay.markers))
         overlay.markers = markers
         overlay.selected = selected
@@ -115,9 +91,10 @@ private class FacilityOverlay<M : FacilityMarker>(
     private val map: MapView,
     private val state: FacilityMapState,
     private val painter: FacilityPainter<M>,
+    private val radius: SearchRadiusRenderer,
     private val onAnchor: (Offset) -> Unit,
 ) : Overlay() {
-    var origin: GeoPoint? = null
+    var area: FacilitySearchArea? = null
     var markers = emptyList<MappedFacility<M>>()
     var selected: String? = null
     var cardBounds: Rect? = null
@@ -141,8 +118,9 @@ private class FacilityOverlay<M : FacilityMarker>(
                 onAnchor(Offset(pixel.x.toFloat(), pixel.y.toFloat()))
             } else visible.add(marker)
         }
-        val originPoint = origin?.let {
-            projection.toPixels(it, pixel)
+        val search = area
+        val originPoint = search?.let {
+            projection.toPixels(it.center, pixel)
             Offset(pixel.x / density, pixel.y / density)
         }
         val card = cardBounds?.translate(viewport.topLeft)
@@ -151,7 +129,13 @@ private class FacilityOverlay<M : FacilityMarker>(
         val accelerated = canvas.isHardwareAccelerated
         holder.drawInto(canvas) {
             scope.draw(FacilityMapDensity, LayoutDirection.Ltr, this, viewport.size) {
-                scale(this@FacilityOverlay.density, Offset.Zero) { drawMarkers(originPoint, accelerated) }
+                val pixelsPerDp = this@FacilityOverlay.density
+                scale(pixelsPerDp, Offset.Zero) {
+                    if (search != null && originPoint != null) {
+                        radius.draw(this, projection, search.ring, originPoint.x, pixelsPerDp)
+                    }
+                    drawMarkers(originPoint, accelerated)
+                }
             }
         }
     }
