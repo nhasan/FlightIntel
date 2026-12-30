@@ -19,6 +19,8 @@
 
 package com.nadmm.airports.checklists
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.lifecycle.Lifecycle
@@ -45,11 +47,13 @@ import com.nadmm.airports.ui.navigation.appEntry
 import com.nadmm.airports.ui.navigation.rememberSettingsModel
 
 @Composable
-internal fun ActivityBase.ChecklistHost(
-    list: ChecklistListViewModel,
-    onImport: () -> Unit,
-    onSaveToFile: (ChecklistSummary) -> Unit,
-) {
+internal fun ActivityBase.ChecklistHost() {
+    // Keep both launchers registered across child entries and task restoration.
+    val list = viewModel<ChecklistListViewModel>()
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(list::import)
+    }
+    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain"), list::saveTo)
     val stack = rememberSerializable(serializer = NavBackStackSerializer<ChecklistRoute>()) {
         NavBackStack<ChecklistRoute>(ChecklistRoute.List)
     }
@@ -79,8 +83,15 @@ internal fun ActivityBase.ChecklistHost(
                         onEditImported = { draft ->
                             active() && stack.openFrom(page, ChecklistRoute.Editor(draft = draft, imported = true))
                         },
-                        onImport = { if (active()) onImport() },
-                        onSaveToFile = { if (active()) onSaveToFile(it) },
+                        onImport = {
+                            if (active()) importFile.launch(arrayOf("text/*", "application/octet-stream"))
+                        },
+                        onSaveToFile = { (val id, val name) ->
+                            if (active()) {
+                                list.savingId = id
+                                saveFile.launch(ChecklistFiles.fileName(name))
+                            }
+                        },
                         onShare = { if (active()) startActivity(it) },
                     )
                 }

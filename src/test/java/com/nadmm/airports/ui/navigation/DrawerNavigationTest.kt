@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.ui.navigation
 
+import com.nadmm.airports.AppRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,10 +52,10 @@ class DrawerNavigationTest {
     }
 
     @Test
-    fun onlyTheTenMainDestinationsCanLaunchActivities() {
+    fun onlyTheTenMainDestinationsCanReplaceTheRoot() {
         val main = DrawerDestination.entries.filter { it.section != DrawerSection.APP }
-        assertEquals(10, main.mapNotNull { it.activity }.distinct().size)
-        assertTrue(DrawerDestination.sections.getValue(DrawerSection.APP).all { it.activity == null })
+        assertEquals(AppRoute.entries.filter { it.isMain }, main.map { it.route })
+        assertTrue(DrawerDestination.sections.getValue(DrawerSection.APP).all { it.route == null })
     }
 
     @Test

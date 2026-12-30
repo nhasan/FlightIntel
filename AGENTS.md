@@ -29,7 +29,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - The app module is at the repository root. Kotlin sources live under
   `src/main/java/com/nadmm/airports/`. Paths below are relative to that package
   unless they start at the repository root.
-- Use `ComponentActivity` hosts and `setContent { FlightIntelTheme { … } }`.
+- Use one `ComponentActivity` with `setContent { FlightIntelTheme { … } }`.
   Keep View Binding disabled. The app has no fragment hosts or XML screen
   layouts. Let Android handle Back at the root unless a screen has an exit
   condition. Let the activity supply Compose's view tree owners.
@@ -37,12 +37,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and the AndroidX splash in sync with `FlightIntelTheme`. Keep Material 3
   screen colors in Compose and avoid AppCompat and Material Components for
   Views. Let Compose supply the tint for shared action icons.
-- Use `FlightIntel` only to route startup. Install the splash before
+- Host the root Navigation 3 display in `FlightIntel`. Install the splash before
   `super.onCreate` and let the destination draw the first frame. Check
   local data off the main thread once across rotation. Route once while
   resumed, with no fixed delay or network wait. Prioritize the disclaimer,
   then storage recovery, database setup and the preferred home screen.
-  Run a fresh check after acceptance, retry or setup.
+  Run a fresh check after acceptance, retry or setup. Restore the current
+  root and its feature stack after process death. Repeat an interrupted check.
 - When adding or migrating UI, check for icon library imports and dependencies.
   Replace library icons with shared XML vector drawables in `src/main/res/drawable/`.
   Reuse an existing drawable first. For a missing icon, download the Android
@@ -175,13 +176,14 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and drawing keep their gestures. Open Scratch Pad's drawer with the
   menu button. Tapping the active row just closes the drawer. Wait for
   the close animation before navigating once.
-- A main destination replaces the current activity. Settings, Downloads
-  and About open temporarily and return to the same screen. Preserve
+- A main destination replaces the single `AppRoute` in `AppNavigationViewModel`.
+  Scope feature stacks and their models to that root entry. Back must
+  never reopen an earlier main destination or a startup page. Preserve
   the Clocks exit confirmation for Back and switches between main screens.
 - Open Settings, its home airport picker, Downloads and About inside the
-  current Navigation 3 stack in all ten main destinations. Only the ten
-  main rows launch activities. Use `DownloadActivity` solely for
-  initial setup and database recovery.
+  current Navigation 3 stack in all ten main destinations. Return to
+  the same screen. Use `AppRoute.SETUP` only for initial setup and
+  database recovery.
   Reuse `AppNavDisplay`, `appEntry`, `AppDrawerContent` and
   `AppDestinationContent` in `ui/navigation/`. Keep typed keys in each
   host and scope the picker edit to its parent Settings entry.
@@ -237,7 +239,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 ## Checklists
 
 - Keep the list, viewer and editor under `checklists/` in one
-  `ChecklistsActivity` using Navigation 3. Put the drawer on the list
+  Navigation 3 `ChecklistHost`. Put the drawer on the list
   only. Edit returns to its caller. Saving a new or imported checklist
   replaces the editor with its viewer. Preserve the current tab, open
   sections and scroll positions across editing, rotation and return.
@@ -260,7 +262,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   alongside the text on wide screens. Save only valid, changed text and
   confirm before discarding edits. Keep large drafts in private storage
   outside Android backup. Pass only IDs and a draft key through navigation.
-- Register the document launchers with the activity. Keep a pending import's
+- Register document launchers above the checklist stack for the whole
+  Checklists visit. Keep a pending import's
   draft key until the resumed list opens its editor. Defer list events
   while the drawer is open. Keep file pickers and sharing off other pages.
   Preserve checklist data and progress across visits to Downloads.
@@ -457,7 +460,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Airport lists and maps
 
-- Use one Navigation 3 host in `AfdMainActivity` for Airports home, Search,
+- Use one Navigation 3 host in `AirportHost` for Airports home, Search,
   Nearby Airports, Airport Details, its child pages and Switch airport.
   Keep the drawer and device location on home only. Open regular Search
   from home and Nearby Airports. Use the same host for Airport Charts,
@@ -1077,11 +1080,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Weather lists and maps
 
-- Use the Navigation 3 host in `WxMainActivity` for Weather home, search,
+- Use the Navigation 3 host in `WeatherHost` for Weather home, search,
   station-relative results, station details, the station picker, Settings,
   the home airport picker, Downloads and About. Keep
   the drawer and device location on home only. Use the same screens within
-  `AfdMainActivity` for airport-relative weather. Rebuild the origin from
+  `AirportHost` for airport-relative weather. Rebuild the origin from
   the airport site number, using published coordinates and elevation in
   meters. Recheck the radius on resume. For an invalid airport origin show
   an inline message, Back and Switch airport. Never substitute device location.
@@ -1402,7 +1405,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   airport or restore it by site number. Use the same validated origin as
   Nearby Airports, with elevation in meters and the airport name on the
   map. Offer Back and **Switch airport** even without coordinates. Only
-  the drawer's `dof/NearbyObstaclesActivity.kt` listens for device location.
+  the drawer's `ObstacleSource.Device` entry listens for device location.
   Share the same screen and scope the ViewModel to each destination.
 - Keep the tab, filters, list order and position, camera and selection
   across rotation, picker visits and process recreation. Save only small
@@ -1671,7 +1674,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Host **Nearby TFRs** and its **TFR Details** in the Airports Navigation 3
   stack. Scope `TfrListViewModel` to the nearby overview entry and share it
   with Details, including after process recreation. Keep nationwide TFRs
-  in `TfrListActivity` with `TfrHost` and an activity-scoped model. Use
+  in `TfrHost` with a model scoped to the nationwide root entry. Use
   `TfrDestination` for both hosts. Keep **List** and **Map** on the overview
   and **Text** and **Map** in Details. Keep each toolbar with its page.
   Put the drawer on the nationwide overview only.
@@ -1975,7 +1978,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Mounted storage can still have an unavailable app database directory.
   Treat this separately from an empty catalog. Resolve the directory again
   on retry so the existing databases can be used. See `data/DatabaseManager.kt`
-  and `utils/ExternalStorageActivity.kt`.
+  and `AppRoute.STORAGE` in `FlightIntel.kt`.
 - `SystemUtils.getExternalDir` returns null while shared storage is unavailable.
   Look it up again on each use. Caches that can be downloaded again use
   `SystemUtils.getCacheDir`. Never save user data or `FileProvider` files
@@ -1996,9 +1999,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   each authority's roots from its first use, so a share during an outage
   must not affect the provider for PDFs and checklists. Keep cache paths
   out of `filepaths.xml`.
-- Call `ActivityBase.getDatabase` only inside a coroutine. When a database
-  can't be opened, it redirects the screen and cancels the query with
-  `DatabaseUnavailableException` rather than crashing.
+- When a required database cannot be opened, cancel the query with
+  `DatabaseUnavailableException`. Only the resumed entry can request
+  recovery through `ActivityBase.showDatabaseUnavailable`.
 - Write weather caches atomically and treat unreadable copies as missing
   so they are downloaded again. See `wx/utils/WxCache.kt`.
 

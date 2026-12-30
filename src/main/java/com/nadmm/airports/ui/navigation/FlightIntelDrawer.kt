@@ -107,7 +107,7 @@ internal fun FlightIntelDrawer(
         scope.launch {
             try {
                 drawer.close()
-                // A cancelled close (for example on rotation) must never launch a second activity.
+                // A cancelled close (for example on rotation) must never navigate twice.
                 if (destination != null) onSelect(destination)
             } finally {
                 closing = false

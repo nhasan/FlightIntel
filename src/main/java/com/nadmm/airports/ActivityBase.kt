@@ -20,20 +20,19 @@
 package com.nadmm.airports
 
 import android.content.Intent
-import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.core.app.ActivityOptionsCompat
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Companion.instance
-import com.nadmm.airports.data.DatabaseUnavailableException
-import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.settings.FlightSettings
 import com.nadmm.airports.settings.flightPreferences
-import com.nadmm.airports.utils.ExternalStorageActivity
 
 abstract class ActivityBase : ComponentActivity() {
+
+    internal val appNavigation by viewModels<AppNavigationViewModel>()
 
     lateinit var dbManager: DatabaseManager
         private set
@@ -43,7 +42,9 @@ abstract class ActivityBase : ComponentActivity() {
     val prefHomeAirport get() = settings.homeAirport
     val prefUseGps get() = settings.useGps
     val prefNearbyRadius get() = settings.radiusNm
-    val prefDisclaimerAgreed get() = settings.disclaimerAgreed
+    protected var prefDisclaimerAgreed: Boolean
+        get() = settings.disclaimerAgreed
+        set(value) { settings.disclaimerAgreed = value }
     val prefShowLocalTime get() = settings.localTime
     internal val prefHomeScreen get() = settings.homeScreen
     val prefAlwaysShowNearby get() = settings.alwaysNearby
@@ -65,27 +66,7 @@ abstract class ActivityBase : ComponentActivity() {
         startActivity(intent, options.toBundle())
     }
 
-    /**
-     * The database of [type], for a query a screen runs in a coroutine, often
-     * off the main thread. When it can't be opened, this screen gives way to
-     * the storage retry dialog or to Download, and the query is cancelled with
-     * [DatabaseUnavailableException] rather than crashing the app.
-     */
-    fun getDatabase(type: String): SQLiteDatabase =
-        dbManager.getDatabase(type) ?: run {
-            runOnUiThread(::showDatabaseUnavailable)
-            throw DatabaseUnavailableException(type)
-        }
-
     internal fun showDatabaseUnavailable() {
-        // Several queries can fail together; the first one redirects
-        if (isFinishing || isDestroyed) return
-        val intent = if (dbManager.databaseDirectory == null) {
-            Intent(this, ExternalStorageActivity::class.java)
-        } else {
-            Intent(this, DownloadActivity::class.java)
-        }
-        startActivity(intent)
-        finish()
+        if (!isFinishing && !isDestroyed) appNavigation.recover(storageAvailable = dbManager.databaseDirectory != null)
     }
 }

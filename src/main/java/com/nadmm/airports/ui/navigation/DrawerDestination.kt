@@ -21,18 +21,8 @@ package com.nadmm.airports.ui.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.AppRoute
 import com.nadmm.airports.R
-import com.nadmm.airports.aeronav.ChartsDownloadActivity
-import com.nadmm.airports.afd.AfdMainActivity
-import com.nadmm.airports.checklists.ChecklistsActivity
-import com.nadmm.airports.clocks.ClocksActivity
-import com.nadmm.airports.dof.NearbyObstaclesActivity
-import com.nadmm.airports.e6b.E6bActivity
-import com.nadmm.airports.library.LibraryActivity
-import com.nadmm.airports.scratchpad.ScratchPadActivity
-import com.nadmm.airports.tfr.TfrListActivity
-import com.nadmm.airports.wx.WxMainActivity
 
 internal enum class DrawerSection(@param:StringRes val title: Int?) {
     FLIGHT(R.string.drawer_flight_info),
@@ -44,55 +34,55 @@ internal enum class DrawerSection(@param:StringRes val title: Int?) {
 internal enum class DrawerDestination(
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
-    val activity: Class<out ActivityBase>?,
+    val route: AppRoute?,
     val section: DrawerSection,
 ) {
     AIRPORTS(
         R.string.title_navdrawer_afd, R.drawable.ic_outline_airplanemode_active_24,
-        AfdMainActivity::class.java, DrawerSection.FLIGHT,
+        AppRoute.AIRPORTS, DrawerSection.FLIGHT,
     ),
     WEATHER(
         R.string.title_navdrawer_wx, R.drawable.ic_outline_cloud_24,
-        WxMainActivity::class.java, DrawerSection.FLIGHT,
+        AppRoute.WEATHER, DrawerSection.FLIGHT,
     ),
     OBSTACLES(
         R.string.title_navdrawer_dof, R.drawable.ic_outline_cell_tower_24,
-        NearbyObstaclesActivity::class.java, DrawerSection.FLIGHT,
+        AppRoute.OBSTACLES, DrawerSection.FLIGHT,
     ),
     TFRS(
         R.string.title_navdrawer_tfr, R.drawable.ic_outline_report_24,
-        TfrListActivity::class.java, DrawerSection.FLIGHT,
+        AppRoute.TFRS, DrawerSection.FLIGHT,
     ),
     LIBRARY(
         R.string.title_navdrawer_library, R.drawable.ic_outline_local_library_24,
-        LibraryActivity::class.java, DrawerSection.FLIGHT,
+        AppRoute.LIBRARY, DrawerSection.FLIGHT,
     ),
     CHARTS(
         R.string.title_navdrawer_charts, R.drawable.ic_outline_table_chart_24,
-        ChartsDownloadActivity::class.java, DrawerSection.FLIGHT,
+        AppRoute.CHARTS, DrawerSection.FLIGHT,
     ),
     SCRATCH_PAD(
         R.string.title_navdrawer_scratchpad, R.drawable.ic_outline_draw_24,
-        ScratchPadActivity::class.java, DrawerSection.TOOLS,
+        AppRoute.SCRATCH_PAD, DrawerSection.TOOLS,
     ),
     CLOCKS(
         R.string.title_navdrawer_clocks, R.drawable.ic_outline_access_time_24,
-        ClocksActivity::class.java, DrawerSection.TOOLS,
+        AppRoute.CLOCKS, DrawerSection.TOOLS,
     ),
     E6B(
         R.string.title_navdrawer_e6b, R.drawable.ic_outline_calculate_24,
-        E6bActivity::class.java, DrawerSection.TOOLS,
+        AppRoute.E6B, DrawerSection.TOOLS,
     ),
     CHECKLISTS(
         R.string.title_navdrawer_checklists, R.drawable.ic_outline_checklist_24,
-        ChecklistsActivity::class.java, DrawerSection.TOOLS,
+        AppRoute.CHECKLISTS, DrawerSection.TOOLS,
     ),
     SETTINGS(R.string.title_navdrawer_settings, R.drawable.ic_outline_settings_24, null, DrawerSection.APP),
     DOWNLOADS(R.string.downloads, R.drawable.ic_outline_download_24, null, DrawerSection.APP),
     ABOUT(R.string.about, R.drawable.ic_outline_info_24, null, DrawerSection.APP);
 
     // Settings, Downloads and About are temporary visits, even with an active timer.
-    val replacesScreen: Boolean get() = activity != null
+    val replacesScreen: Boolean get() = route != null
 
     companion object {
         val sections = entries.groupBy { it.section }

@@ -31,110 +31,12 @@
             android:name=".FlightIntel"
             android:theme="@style/Theme.FlightIntel.Launcher"
             android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
-
-        <activity
-            android:label="@string/downloads"
-            android:name=".data.DownloadActivity" />
-
-        <activity
-            android:name=".afd.AfdMainActivity"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:label="@string/charts_download"
-            android:name=".aeronav.ChartsDownloadActivity"
-            android:windowSoftInputMode="adjustResize"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/weather"
-            android:name=".wx.WxMainActivity"
-            android:windowSoftInputMode="adjustResize"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/title_navdrawer_dof"
-            android:name=".dof.NearbyObstaclesActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".tfr.TfrListActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity android:name=".utils.ExternalStorageActivity" />
-
-        <activity
-            android:label="@string/clocks"
-            android:name=".clocks.ClocksActivity"
-            android:windowSoftInputMode="adjustResize"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/e6b"
-            android:name=".e6b.E6bActivity"
-            android:windowSoftInputMode="adjustResize"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:name=".DisclaimerActivity" />
-
-        <activity
-            android:label=""
-            android:name=".library.LibraryActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/title_navdrawer_checklists"
-            android:name=".checklists.ChecklistsActivity"
-            android:windowSoftInputMode="adjustResize"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/scratch_pad"
-            android:name=".scratchpad.ScratchPadActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
         </activity>
 
         <provider

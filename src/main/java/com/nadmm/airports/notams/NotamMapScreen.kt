@@ -38,8 +38,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.DatabaseUnavailableException
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
@@ -102,13 +105,19 @@ internal fun ActivityBase.NotamMapScreen(
                 }
                 // A changed notice must never reuse an old overlay, camera or resolved reference.
                 key(item.version) {
+                    val entry = LocalLifecycleOwner.current.lifecycle
                     NotamMap(item, feed.target, lookup = { stated ->
-                        withContext(Dispatchers.IO) {
-                            try {
-                                stated.resolve(getDatabase(DatabaseManager.DB_FADDS))
-                            } catch (_: SQLiteException) {
-                                null
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val db = dbManager.getDatabase(DatabaseManager.DB_FADDS)
+                                    ?: throw DatabaseUnavailableException(DatabaseManager.DB_FADDS)
+                                stated.resolve(db)
                             }
+                        } catch (missing: DatabaseUnavailableException) {
+                            entry.withResumed { showDatabaseUnavailable() }
+                            throw missing
+                        } catch (_: SQLiteException) {
+                            null
                         }
                     }, showNotice)
                     val scroll = rememberScrollState()
