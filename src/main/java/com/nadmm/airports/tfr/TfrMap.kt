@@ -100,16 +100,17 @@ internal fun TfrMap(
     now: Long,
 ) {
     val airport = origin?.code
+    val symbols = rememberTfrOverviewRenderer(airport)
     MapControls(
         recenter = { state.reset(forceFit = true) },
         recenterLabel = if (airport == null) "Fit matching TFRs" else "Fit TFRs near $airport",
         legendLabel = "TFR map legend",
-        legend = { TfrLegend(airport, it) },
+        legend = { TfrLegend(airport, symbols, it) },
         // A time change can reorder equal-distance rows without changing any geometry.
-        mapKey = remember(mapped) { mapped.toSet() },
+        mapKey = remember(mapped, symbols, origin) { Triple(mapped.toSet(), symbols, origin) },
         factory = {
             TfrMapView(activity).apply {
-                renderer.drawOverview(mapped, airport, origin?.location?.let(::GeoPoint), state)
+                renderer.drawOverview(mapped, origin?.location?.let(::GeoPoint), state, symbols)
             }
         },
         update = { it.renderer.updateOverview(state, state.pick?.current, now) },

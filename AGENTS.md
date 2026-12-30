@@ -1835,6 +1835,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   **Over airport**. Share
   `TfrHeader` with the detail screen and one minute clock across visible cards.
 - Start both overview maps without a selection, fixed title or selector bar.
+  Use Compose Canvas in `tfr/TfrOverviewRenderer.kt` for the projected
+  areas, dots, selection, airport marker, label and radius ring. Reuse
+  the same drawing functions in the overview legend. Share projected
+  footprints and dot sizes with tap handling. Fit the same unexpired
+  outlines and ring points that the map draws.
   Draw active areas in red, upcoming ones in purple and uncertain schedules
   in amber. Hide expired areas on overview maps. Keep the airport marker
   and dashed 50 NM ring on nearby maps.
