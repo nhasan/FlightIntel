@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,14 +20,27 @@
 package com.nadmm.airports.scratchpad
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.ColorUtils
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.withScale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -35,7 +48,7 @@ internal data class PadStyle(val paper: Int, val ink: Int, val density: Float, v
     fun legacySize(mask: Bitmap?) = mask?.let { PadSize(it.width / density, it.height / density) }
 }
 
-/** A snapshot of the whole page, independent of the view, pan position and any edits made during export. */
+/** Freeze the whole page, independently of the visible window and later edits. */
 internal class ScratchPadImage(
     private val template: ScratchPadTemplate,
     private val form: PadSize,
@@ -47,27 +60,46 @@ internal class ScratchPadImage(
         val page = form.including(snapshot.strokes, style.legacySize(legacy))
         val scale = page.exportScale(style.density)
         val [width, height] = page.pixels(scale)
-        val image = createBitmap(width, height)
-        Canvas(image).withScale(scale, scale) {
-            ScratchPadRenderer(style).drawPage(this, template, form, page.width, snapshot.strokes, legacy)
-        }
-        return image
+        val renderer = ScratchPadRenderer(style, width, height, scale)
+        renderer.drawPage(template, form, page.width, snapshot.strokes, legacy, PadOffset())
+        return renderer.image.asAndroidBitmap()
     }
 }
 
-/** The screen and shared PNG use the same drawing code, in page coordinates (dp). */
-internal class ScratchPadRenderer(private val colors: PadStyle) {
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = colors.ink
-        this.style = Paint.Style.STROKE
-        strokeJoin = Paint.Join.ROUND
-        strokeCap = Paint.Cap.ROUND
+/** Use identical quadratic segments for live ink, saved strokes and exports. */
+internal fun Path.addPoint(previous: Offset?, point: Offset) {
+    if (previous == null) {
+        rewind()
+        moveTo(point.x, point.y)
+    } else {
+        val middle = (previous + point) / 2f
+        quadraticTo(previous.x, previous.y, middle.x, middle.y)
     }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.ink }
-    private val rule = Paint().apply {
-        color = ColorUtils.setAlphaComponent(colors.ink, 0x42)
-        strokeWidth = 1f
-    }
+}
+
+internal fun DrawScope.drawInk(path: Path, color: Color, width: Float) {
+    drawPath(path, color, style = StrokeStyle(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+internal inline fun DrawScope.onPage(scale: Float, offset: PadOffset, draw: DrawScope.() -> Unit) {
+    withTransform({
+        scale(scale, scale, pivot = Offset.Zero)
+        translate(-offset.x, -offset.y)
+    }, draw)
+}
+
+/** One bitmap for the visible window, or a separate bounded bitmap for a full-page export. */
+internal class ScratchPadRenderer(
+    private val colors: PadStyle, width: Int, height: Int, private val scale: Float = colors.density,
+) {
+    val image = ImageBitmap(width, height)
+    private val canvas = Canvas(image)
+    private val scope = CanvasDrawScope()
+    private val size = Size(width.toFloat(), height.toFloat())
+    private val density = Density(1f)
+    private val ink = Color(colors.ink)
+    private val rule = ink.copy(alpha = 0x42 / 255f)
+    private val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.ink }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ColorUtils.setAlphaComponent(colors.ink, 0xAB)
     }
@@ -80,50 +112,58 @@ internal class ScratchPadRenderer(private val colors: PadStyle) {
     private val path = Path()
 
     fun drawPage(
-        canvas: Canvas, template: ScratchPadTemplate, form: PadSize, width: Float, strokes: List<Stroke>, legacy: Bitmap?,
-    ) {
-        canvas.drawColor(colors.paper)
-        for (box in template.layout(form.width, form.height, 0f)) {
-            if (box.left == 0f || box.letter != null) canvas.drawLine(0f, box.top, width, box.top, rule)
-            if (box.left > 0f && box.letter == null) {
-                canvas.drawLine(box.left, box.top, box.left, box.bottom, rule)
+        template: ScratchPadTemplate, form: PadSize, width: Float, strokes: List<Stroke>,
+        legacy: Bitmap?, offset: PadOffset,
+    ) = scope.draw(density, LayoutDirection.Ltr, canvas, size) {
+        drawRect(Color(colors.paper))
+        onPage(scale, offset) {
+            for (box in template.layout(form.width, form.height, 0f)) {
+                if (box.left == 0f || box.letter != null) {
+                    drawLine(rule, Offset(0f, box.top), Offset(width, box.top), strokeWidth = 1f)
+                }
+                if (box.left > 0f && box.letter == null) {
+                    drawLine(rule, Offset(box.left, box.top), Offset(box.left, box.bottom), strokeWidth = 1f)
+                }
+                // Keep the original font metrics and fit each label without moving the ink.
+                drawIntoCanvas { target ->
+                    label.textSize = colors.labelSize
+                    val available = max(1f, box.right - box.left - 2 * MARGIN)
+                    label.textSize *= min(1f, available / label.measureText(box.label))
+                    target.nativeCanvas.drawText(box.label, box.left + MARGIN, box.top + MARGIN - label.ascent(), label)
+                    box.letter?.let {
+                        target.nativeCanvas.drawText(
+                            it, ScratchPadTemplate.LETTER_MARGIN / 2, box.top + MARGIN - letter.ascent(), letter,
+                        )
+                    }
+                }
             }
-            // Preserve the ink's position when the system text size changes. Fit each label inside its cell.
-            label.textSize = colors.labelSize
-            val available = max(1f, box.right - box.left - 2 * MARGIN)
-            label.textSize *= min(1f, available / label.measureText(box.label))
-            canvas.drawText(box.label, box.left + MARGIN, box.top + MARGIN - label.ascent(), label)
-            box.letter?.let {
-                canvas.drawText(it, ScratchPadTemplate.LETTER_MARGIN / 2, box.top + MARGIN - letter.ascent(), letter)
+            if (legacy != null) drawIntoCanvas { target ->
+                val bounds = checkNotNull(colors.legacySize(legacy))
+                target.nativeCanvas.drawBitmap(legacy, null, RectF(0f, 0f, bounds.width, bounds.height), mask)
             }
+            for (stroke in strokes) drawStroke(stroke)
         }
-        if (legacy != null) {
-            val size = requireNotNull(colors.legacySize(legacy))
-            canvas.drawBitmap(legacy, null, RectF(0f, 0f, size.width, size.height), dot)
-        }
-        for (stroke in strokes) drawStroke(canvas, stroke)
     }
 
-    fun drawStroke(canvas: Canvas, stroke: Stroke) {
-        val pts = stroke.points
+    fun append(stroke: Stroke, offset: PadOffset) = scope.draw(density, LayoutDirection.Ltr, canvas, size) {
+        onPage(scale, offset) { drawStroke(stroke) }
+    }
+
+    private fun DrawScope.drawStroke(stroke: Stroke) {
+        val points = stroke.points
+        var last = Offset(points[0], points[1])
         if (stroke.size == 1) {
-            canvas.drawCircle(pts[0], pts[1], stroke.width / 2, dot)
+            drawCircle(ink, stroke.width / 2, last)
             return
         }
-        path.rewind()
-        path.moveTo(pts[0], pts[1])
-        for (i in 2 until pts.size step 2) {
-            val x = pts[i - 2]
-            val y = pts[i - 1]
-            path.quadTo(x, y, (x + pts[i]) / 2, (y + pts[i + 1]) / 2)
+        path.addPoint(null, last)
+        for (i in 2 until points.size step 2) {
+            val point = Offset(points[i], points[i + 1])
+            path.addPoint(last, point)
+            last = point
         }
-        path.lineTo(pts[pts.size - 2], pts.last())
-        drawPath(canvas, path, stroke.width)
-    }
-
-    fun drawPath(canvas: Canvas, path: Path, width: Float) {
-        ink.strokeWidth = width
-        canvas.drawPath(path, ink)
+        path.lineTo(last.x, last.y)
+        drawInk(path, ink, stroke.width)
     }
 
     private companion object {

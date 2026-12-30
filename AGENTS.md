@@ -281,11 +281,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Pin Draw, Erase, Undo and Redo above the page. Use a template menu
   on phones and a Blank / Clearance / ATIS segmented button when it fits.
   Keep Clear in the overflow menu with an Undo snackbar for that edit only.
-- Use `FreeHandDrawView` inside Compose. A single finger draws or erases
-  whole strokes. Two fingers pan a page that extends past the visible
-  area. Cancel any mark or erase started by the first finger. Keep the
-  original form dimensions and ink in the same dp coordinates on rotation
-  and resize. Share the entire page, including offscreen handwriting.
+- Use Compose `Canvas` and `pointerInput` in `ScratchPadCanvas.kt`. Cache
+  the visible page and draw live ink and the eraser separately. Share
+  `ScratchPadRenderer` with full-page PNG export. Keep the 200 dp system
+  gesture exclusion band near the last writing position while active.
+  A single finger draws or erases whole strokes. Two fingers pan a page
+  that extends past the visible area. Cancel any mark or erase started
+  by the first finger. Preserve form dimensions and ink in the same dp
+  coordinates on rotation and resize. Share the entire page, including
+  offscreen handwriting.
 - Keep independent Undo and Redo histories in the ViewModel across template
   changes and rotation. A single erase gesture is one edit. Discard Redo
   only after a new edit. Persist the selected template and completed

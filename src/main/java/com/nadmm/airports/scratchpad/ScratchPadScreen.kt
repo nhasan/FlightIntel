@@ -40,7 +40,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,7 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -183,21 +181,10 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
                     }
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    key(style) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { host ->
-                                FreeHandDrawView(host, style).apply {
-                                    onStart = { feedback.dismiss() }
-                                    onChange = model::changed
-                                }
-                            },
-                            update = { view ->
-                                view.contentDescription = "${state.template.title} pad. Use two fingers to pan."
-                                view.bind(state.pad, state.tool, interactive = active && menu == null)
-                            },
-                        )
-                    }
+                    ScratchPadCanvas(
+                        state, style, interactive = active && menu == null,
+                        onStart = { feedback.dismiss() }, onChange = model::changed,
+                    )
                     if (state.pad == null) CircularProgressIndicator()
                 }
             }
