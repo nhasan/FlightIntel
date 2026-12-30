@@ -20,9 +20,11 @@
 package com.nadmm.airports.notams
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -35,9 +37,10 @@ import com.nadmm.airports.ui.map.ObstacleMark
 internal class NotamSymbolRenderer(
     density: Float, val notice: Color, val reference: Color, private val dashedLine: Color,
 ) {
-    val areaFill = notice.copy(alpha = 0x40 / 255f)
-    val areaOutline = Stroke(2f * density)
-    val routeWidth = 4f * density
+    private val areaFill = notice.copy(alpha = 0x40 / 255f)
+    private val areaOutline = Stroke(2f * density)
+    private val route = Stroke(4f * density)
+    private val exampleRadius = 10f * density
     private val radius = 6f * density
     private val ring = Stroke(2f * density)
     private val dash = PathEffect.dashPathEffect(floatArrayOf(8f * density, 6f * density))
@@ -52,6 +55,43 @@ internal class NotamSymbolRenderer(
     private val baseHalo = 4.5f * density
 
     fun obstacle(isTall: Boolean) = if (isTall) tall else short
+
+    fun drawShape(scope: DrawScope, shape: NotamMapPath) {
+        shape.forEachVisibleCopy { shift ->
+            path.rewind()
+            path.moveTo(shape.x[0] + shift, shape.y[0])
+            for (i in 1 until shape.x.size) path.lineTo(shape.x[i] + shift, shape.y[i])
+            if (shape.closed) {
+                path.close()
+                drawArea(scope)
+            } else {
+                drawRoute(scope)
+            }
+        }
+    }
+
+    fun drawAreaExample(scope: DrawScope) {
+        path.rewind()
+        path.addOval(Rect(scope.center, exampleRadius))
+        drawArea(scope)
+    }
+
+    fun drawRouteExample(scope: DrawScope) {
+        path.rewind()
+        path.moveTo(0f, scope.size.height * .8f)
+        path.lineTo(scope.size.width, scope.size.height * .2f)
+        drawRoute(scope)
+    }
+
+    private fun drawArea(scope: DrawScope) {
+        path.fillType = PathFillType.EvenOdd
+        scope.drawPath(path, areaFill)
+        scope.drawPath(path, notice, style = areaOutline)
+    }
+
+    private fun drawRoute(scope: DrawScope) {
+        scope.drawPath(path, notice, style = route)
+    }
 
     fun drawPoint(scope: DrawScope, point: Offset, color: Color) {
         scope.drawCircle(color, radius, point)
