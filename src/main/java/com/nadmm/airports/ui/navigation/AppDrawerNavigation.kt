@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.ui.navigation
 
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.NavKey
 import com.nadmm.airports.ActivityBase
@@ -44,13 +43,6 @@ internal fun DrawerDestination.shouldOpenFrom(
     confirmExit: (DrawerDestination) -> Boolean,
 ): Boolean = this != current && (!replacesScreen || !confirmExit(this))
 
-internal fun ActivityBase.openDestination(destination: DrawerDestination) {
-    val activity = destination.activity ?: return
-    if (isFinishing || isDestroyed) return
-    startActivity(Intent(this, activity))
-    finish()
-}
-
 @Composable
 internal fun <T : NavKey> ActivityBase.AppDrawerContent(
     current: DrawerDestination, navigation: AppDrawerNavigation<T>, active: () -> Boolean, open: (T) -> Unit,
@@ -60,7 +52,7 @@ internal fun <T : NavKey> ActivityBase.AppDrawerContent(
     // The entry may have left during the drawer's close animation.
     FlightIntelDrawer(current, onSelect = { destination ->
         if (active() && destination.shouldOpenFrom(current, confirmExit)) {
-            navigation.route(destination)?.let(open) ?: openDestination(destination)
+            navigation.route(destination)?.let(open) ?: appNavigation.switch(current, destination)
         }
     }, content = content)
 }

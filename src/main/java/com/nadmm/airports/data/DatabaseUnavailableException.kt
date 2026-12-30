@@ -22,7 +22,7 @@ package com.nadmm.airports.data
 import kotlinx.coroutines.CancellationException
 
 /**
- * An unavailable database cancels its query. ActivityBase redirects immediately.
+ * An unavailable database cancels its query. Only the resumed entry can start recovery.
  * Airport lookups signal the failure to the foreground page so a background
  * read or cancelled Back preview cannot launch recovery.
  */

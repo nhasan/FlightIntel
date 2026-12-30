@@ -18,19 +18,30 @@
  */
 package com.nadmm.airports
 
-import android.content.Intent
 import android.os.Bundle
-import androidx.activity.viewModels
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.withResumed
 import com.google.firebase.messaging.FirebaseMessaging
-import com.nadmm.airports.afd.AfdMainActivity
-import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.utils.ExternalStorageActivity
+import com.nadmm.airports.about.DisclaimerScreen
+import com.nadmm.airports.data.DownloadScreen
+import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.AppNavDisplay
+import com.nadmm.airports.ui.navigation.MainDestination
+import com.nadmm.airports.ui.navigation.appEntry
 import com.nadmm.airports.utils.SystemUtils
-import com.nadmm.airports.wx.WxMainActivity
-import kotlinx.coroutines.launch
 
 internal fun appMessageTopics(homeAirport: String): List<String> = buildList {
     add("all")
@@ -38,41 +49,76 @@ internal fun appMessageTopics(homeAirport: String): List<String> = buildList {
 }
 
 class FlightIntel : ActivityBase() {
-    private val startup by viewModels<StartupViewModel>()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        // This activity only routes. Let the destination draw the first frame.
-        splash.setKeepOnScreenCondition { true }
-
-        lifecycleScope.launch {
-            val installed = startup.checkDatabases(dbManager::readyForLaunch)
-            lifecycle.withResumed {
-                if (isFinishing || isChangingConfigurations) return@withResumed
-                val destination = startup.takeDestination(
-                    prefDisclaimerAgreed,
-                    installed.takeIf { SystemUtils.isExternalStorageAvailable },
-                    prefHomeScreen,
-                )
-                if (destination != null) open(destination)
-                finish()
+        var ready = false
+        splash.setKeepOnScreenCondition { !ready }
+        setContent {
+            FlightIntelTheme {
+                if (appNavigation.checking) LaunchedEffect(appNavigation) {
+                    val installed = appNavigation.checkDatabases(dbManager::readyForLaunch)
+                    lifecycle.withResumed {
+                        if (!isFinishing && !isChangingConfigurations) {
+                            appNavigation.takeDestination(
+                                prefDisclaimerAgreed,
+                                installed.takeIf { SystemUtils.isExternalStorageAvailable },
+                                prefHomeScreen,
+                            )
+                        }
+                    }
+                }
+                appNavigation.current?.let { current ->
+                    AppNavDisplay(listOf(current), rememberViewModelStoreProvider(), ::finish) { page ->
+                        appEntry(page) { Destination(page) }
+                    }
+                    SideEffect { ready = true }
+                }
             }
+        }
+        if (savedInstanceState == null) {
+            val messaging = FirebaseMessaging.getInstance()
+            for (topic in appMessageTopics(prefHomeAirport)) messaging.subscribeToTopic(topic)
         }
     }
 
-    private fun open(destination: LaunchDestination) {
-        val messaging = FirebaseMessaging.getInstance()
-        for (topic in appMessageTopics(prefHomeAirport)) messaging.subscribeToTopic(topic)
-
-        val intent = when (destination) {
-            LaunchDestination.DISCLAIMER -> Intent(this, DisclaimerActivity::class.java)
-            LaunchDestination.STORAGE -> Intent(this, ExternalStorageActivity::class.java)
-            LaunchDestination.DOWNLOADS -> Intent(this, DownloadActivity::class.java)
-            LaunchDestination.AIRPORTS -> Intent(this, AfdMainActivity::class.java)
-            LaunchDestination.WEATHER -> Intent(this, WxMainActivity::class.java)
+    @Composable
+    private fun Destination(page: AppRoute) {
+        val entry = LocalLifecycleOwner.current.lifecycle
+        fun active() = !isFinishing && appNavigation.current == page && !appNavigation.checking &&
+            entry.currentState == Lifecycle.State.RESUMED
+        fun exit() {
+            if (active()) finish()
         }
-        // Skip the in-app fade during the system splash handoff.
-        startActivity(intent, null)
+        fun retry() {
+            if (active()) appNavigation.retry(page)
+        }
+        when (page) {
+            AppRoute.DISCLAIMER -> {
+                BackHandler(onBack = ::exit)
+                DisclaimerScreen { agreed ->
+                    if (!active()) return@DisclaimerScreen
+                    if (!agreed) return@DisclaimerScreen finish()
+                    prefDisclaimerAgreed = true
+                    appNavigation.retry(page)
+                }
+            }
+            AppRoute.STORAGE -> AlertDialog(
+                onDismissRequest = ::exit,
+                title = { Text(stringResource(R.string.database_storage_unavailable)) },
+                text = { Text(stringResource(R.string.database_storage_retry)) },
+                confirmButton = {
+                    TextButton(onClick = ::retry) { Text(stringResource(R.string.try_again)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = ::exit) { Text(stringResource(android.R.string.cancel)) }
+                },
+            )
+            AppRoute.SETUP -> DownloadScreen(
+                model = viewModel(), setup = true, localTime = prefShowLocalTime,
+                back = ::exit, onContinue = ::retry,
+            )
+            else -> MainDestination(page)
+        }
     }
 }
