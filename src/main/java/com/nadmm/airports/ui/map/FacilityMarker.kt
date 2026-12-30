@@ -19,9 +19,10 @@
 
 package com.nadmm.airports.ui.map
 
-import android.graphics.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Density
 import org.osmdroid.util.GeoPoint
 
 /** Positions and tap bounds are in dp relative to the unpadded map view. */
@@ -49,12 +50,17 @@ internal fun mapPoint(latitude: Double?, longitude: Double?): GeoPoint? {
     return GeoPoint(latitude, longitude)
 }
 
+/** The overlay scales the entire canvas by the display density once. One drawing unit is one dp. */
+internal val FacilityMapDensity = Density(1f)
+
+/** Draw in the same dp coordinates used for layout and hit testing. The map owns the painter. */
 internal interface FacilityPainter<M : FacilityMarker> {
     fun layout(
         visible: List<M>, viewport: Rect, zoom: Double, origin: Offset?, selected: String?, card: Rect?,
     )
-    fun drawOrigin(canvas: Canvas) {}
-    fun draw(canvas: Canvas, marker: M, selected: Boolean)
+    fun drawOrigin(scope: DrawScope) {}
+    fun draw(scope: DrawScope, marker: M, selected: Boolean, hardwareAccelerated: Boolean)
+    fun release()
 }
 
 /** A direct hit on a symbol takes precedence over a nearby label. Repeated taps cycle coincident facilities. */

@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.ui.map
 
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
@@ -86,7 +85,7 @@ internal fun <M : FacilityMarker> FacilityMap(
     originId: String?,
     markers: List<MappedFacility<M>>,
     active: Boolean,
-    painter: (Context) -> FacilityPainter<M>,
+    painter: FacilityPainter<M>,
     fitFavorites: String,
     legendLabel: String,
     legend: @Composable (dismiss: () -> Unit) -> Unit,
@@ -105,7 +104,8 @@ internal fun <M : FacilityMarker> FacilityMap(
     MapControls(
         recenter = state::recenter, recenterLabel = label, legendLabel = legendLabel, legend = legend,
         useLocation = origin != null && originId == null, popup = selected != null, refreshing = refreshing,
-        factory = { context -> FacilityMapView(context, state, painter(context)) { anchor = it } },
+        mapKey = painter,
+        factory = { context -> FacilityMapView(context, state, painter) { anchor = it } },
         update = { it.show(markers, origin, selected?.id, cardBounds) },
     ) { buttons ->
         if (selected != null && anchor != Offset.Unspecified) key(selected.id) {

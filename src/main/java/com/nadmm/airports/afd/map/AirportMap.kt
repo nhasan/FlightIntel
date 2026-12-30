@@ -38,15 +38,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.withScale
-import androidx.core.graphics.withTranslation
 import com.nadmm.airports.afd.AirportListDataModel
 import com.nadmm.airports.ui.map.FacilityMap
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
+import com.nadmm.airports.ui.map.rememberSectionalPainter
 import com.nadmm.airports.ui.screenInsets
 
 @Composable
@@ -61,25 +61,22 @@ internal fun AirportMap(
         }
         return
     }
+    val symbols = rememberAirportSymbols()
     FacilityMap(
-        state, origin, originId, markers, active, ::AirportPainter,
+        state, origin, originId, markers, active, rememberSectionalPainter(symbols),
         fitFavorites = "Fit all favorite airports", legendLabel = "Airport symbols",
-        legend = { AirportLegend(origin != null, it) },
+        legend = { AirportLegend(symbols, origin != null, it) },
     ) { popup(it.airport) }
 }
 
 @Composable
-private fun AirportLegend(nearby: Boolean, dismiss: () -> Unit) {
-    val context = LocalContext.current
-    val painter = remember(context) { AirportPainter(context) }
-
+private fun AirportLegend(symbols: AirportSymbolRenderer, nearby: Boolean, dismiss: () -> Unit) {
     @Composable
     fun Symbol(label: String, tower: String, heading: Int? = null, helipad: Boolean = false, closed: Boolean = false) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Canvas(Modifier.size(26.dp)) {
-                val scale = density
-                drawContext.canvas.nativeCanvas.withTranslation(center.x, center.y) {
-                    withScale(scale, scale) { painter.symbol(this, tower, heading, helipad, closed) }
+                translate(center.x, center.y) {
+                    scale(density, Offset.Zero) { symbols.draw(this, tower, heading, helipad, closed) }
                 }
             }
             Text(label)

@@ -80,6 +80,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   facility card needs that space. Keep pinch and double-tap zoom.
   Put the offline banner above the map, keep cached tiles available
   and resume tile requests on reconnect without resetting a manual view.
+- Draw Airports, Navaids and Weather with Compose Canvas on the projected
+  osmdroid overlay in `ui/map/FacilityMapView.kt`. Use the same dp coordinates
+  for drawing, label placement and taps. Reuse `FacilityLayers` for visible,
+  unchanged content and release the layers with the map. Keep sectional
+  symbols and labels in separate layers so a label can move or disappear
+  independently. Use the same Compose text layouts for measuring and drawing.
 - Keep Airports, Navaids and Weather map popup backgrounds at 15% transparency
   using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Keep text and controls opaque.
   Use the shared Material 3 `ui/map/MapBottomSheet.kt` for NOTAMs, Obstacles
@@ -501,7 +507,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Back and Search. Never fall back to the device or ask for permissions.
   Keep the shared Compose toolbar for Airport Details
   and child screens with title, Back and Search.
-- Keep airport symbols in `afd/map/`. Match the card's tower colors.
+- Share `afd/map/AirportSymbolRenderer.kt` between the map and its legend.
+  Match the card's tower colors.
   Show the longest runway's published true orientation as a white bar
   when available, **H** for heliports and **×** for closed facilities.
   Key by site number.
@@ -1044,8 +1051,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   magnetic course from the airport. Calculate the radial toward the airport
   at the station with its published variation, only for VOR, VOR/DME,
   VORTAC and TACAN. Omit directions at zero distance.
-- Keep the symbols in `afd/navaid/map/`. Share label placement with the
-  airport map through `ui/map/SectionalLabels.kt`. Reserve symbols and
+- Share `afd/navaid/map/NavaidSymbolRenderer.kt` across the map, legend,
+  cards and details. Share label placement with the airport map through
+  `ui/map/SectionalLabels.kt`. Reserve symbols and
   identifiers before adding tuning, name and Morse code. Keep the legend
   in sync and let repeated taps cycle through overlapping stations.
 - Open the exact selected catalog row. Check the identifier, type and name
@@ -1196,10 +1204,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   sky and wind. Add the full aviation station model as zoom and spacing
   allow. Distinguish saved, stale and missing reports. Use the same
   Compose Canvas renderer in `wx/map/StationPlotRenderer.kt` for the
-  map and its legend. Draw on the projected osmdroid overlay so symbols
-  and tap targets move together. Use the drawn wind geometry for spacing.
-  Reuse recorded Compose layers only for visible, unchanged plots at the
-  same detail level. Release them when the map leaves composition.
+  map and its legend. Use the drawn wind geometry for spacing.
+  Record a new plot when its observation or detail level changes.
 - Share the Compose wind barb renderer in `wx/utils/WindBarbRenderer.kt`
   across station plots, station cards, decoded METAR, TAF and PIREP
   measurements and Winds Aloft. Use true directions on the map and in

@@ -19,10 +19,6 @@
 
 package com.nadmm.airports.ui.map
 
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 
@@ -32,21 +28,16 @@ internal abstract class SectionalMarker(override val id: String, code: String) :
     val identifier = SectionalBlock(listOf(code))
     abstract val details: List<SectionalBlock>
     var block = identifier
+    val visibleBlock get() = if (bounds.isEmpty) null else block
     var symbol = Rect.Zero
 }
 
 internal const val SYMBOL_HALO = 10.5f
 internal const val SELECTED_RADIUS = 15f
-private const val FIELD_LINE_HEIGHT = 14f
+internal const val FIELD_LINE_HEIGHT = 14f
 
 internal class SectionalBlock(val lines: List<String>, val minZoom: Double = 0.0) {
-    private var width = 0f
     val halfHeight = lines.size * FIELD_LINE_HEIGHT / 2 + 2f
-
-    fun halfWidth(measure: (List<String>) -> Float): Float {
-        if (width == 0f) width = measure(lines) / 2 + 3f
-        return width
-    }
 }
 
 /** Reserve symbols and identifiers first. Never take a neighbor's code away to fit a larger data block. */
@@ -64,7 +55,7 @@ internal fun layoutSectionalLabels(
     }
 
     fun place(marker: SectionalMarker, block: SectionalBlock): Boolean {
-        val width = block.halfWidth(measure)
+        val width = measure(block.lines) / 2 + 3f
         val height = block.halfHeight
         fun fits(x: Float, y: Float): Boolean {
             val rect = Rect(x - width, y - height, x + width, y + height)
@@ -96,40 +87,6 @@ internal fun layoutSectionalLabels(
         if (marker.bounds.isEmpty) continue
         for (block in marker.details) {
             if (zoom >= block.minZoom && place(marker, block)) break
-        }
-    }
-}
-
-internal class SectionalText {
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
-        strokeJoin = Paint.Join.ROUND
-        textSize = 12.5f
-        strokeWidth = 3.5f
-    }
-    private val title = Paint(text).apply { textSize = 13.5f }
-    private val baseline = -(text.ascent() + text.descent()) / 2
-    val measure: (List<String>) -> Float = { lines ->
-        lines.indices.maxOf { index -> linePaint(index).measureText(lines[index]) }
-    }
-
-    private fun linePaint(index: Int) = if (index == 0) title else text
-
-    fun draw(canvas: Canvas, marker: SectionalMarker, color: Int) {
-        if (marker.bounds.isEmpty) return
-        val center = marker.bounds.center
-        val lines = marker.block.lines
-        val first = center.y + baseline - (lines.size - 1) * FIELD_LINE_HEIGHT / 2
-        for (i in lines.indices) {
-            val font = linePaint(i)
-            val y = first + i * FIELD_LINE_HEIGHT
-            font.style = Paint.Style.STROKE
-            font.color = Color.WHITE
-            canvas.drawText(lines[i], center.x, y, font)
-            font.style = Paint.Style.FILL
-            font.color = color
-            canvas.drawText(lines[i], center.x, y, font)
         }
     }
 }

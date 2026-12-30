@@ -38,13 +38,14 @@ import com.nadmm.airports.afd.navaid.NavaidCard
 import com.nadmm.airports.afd.navaid.NearbyNavaids
 import com.nadmm.airports.ui.map.FacilityMap
 import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.rememberSectionalPainter
 
 @Composable
 internal fun NavaidMap(data: NearbyNavaids, state: FacilityMapState, active: Boolean, open: (Navaid) -> Unit) {
     val markers = remember(data) { navaidMarkers(data.rows) }
     val code = data.overview.airport.code
     FacilityMap(
-        state, data.origin, code, markers, active, painter = { NavaidPainter() },
+        state, data.origin, code, markers, active, rememberSectionalPainter(NavaidSymbolRenderer),
         fitFavorites = "Fit all navaids", legendLabel = "Navaid symbols",
         legend = { NavaidLegend(code, data.origin.radiusNm, it) },
     ) { marker ->
