@@ -108,6 +108,33 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
 
 internal class TfrOutline(val area: TfrFootprint, val status: TfrStatus, val focused: Boolean)
 
+/** Detail maps keep expired blocks and never replace a small outline with a dot. */
+internal class TfrDetailOutline(val blocks: List<TfrFootprint>, val surface: Boolean) {
+    val footprint get() = blocks.first()
+
+    fun style(statuses: Map<TfrShape, TfrStatus>, focused: TfrArea?) = TfrDetailStyle(
+        status = blocks.minOf { statuses.getValue(it.shape) },
+        surface = surface,
+        selected = focused != null && blocks.any { it.shape.area === focused },
+    )
+}
+
+internal data class TfrDetailStyle(
+    val status: TfrStatus, val surface: Boolean = false, val selected: Boolean = false,
+) {
+    val fillAlpha get() = (if (selected) 0x70 else 0x40) / 255f
+}
+
+/** Paint each boundary once and the enclosed surface boundary last. Keep all links for taps. */
+internal fun List<TfrFootprint>.detailOutlines(): List<TfrDetailOutline> {
+    val surface = filter { it.shape.minAltitude?.feet == 0 }
+        .minByOrNull { TfrMapLabels.area(it.shape) }
+        ?.takeIf { inner -> any { TfrMapLabels.encloses(it.shape, inner.shape) } }
+    return groupBy { it.shape.outlineKey }.values.map { group ->
+        TfrDetailOutline(group, surface in group)
+    }.sortedBy { it.surface }
+}
+
 /** Draw a shared boundary once, with the current sheet page taking priority over status.
  * Keep the full list of footprints for taps across notices and altitude blocks. */
 internal fun List<TfrFootprint>.overviewOutlines(selection: TfrHit?, now: Long): List<TfrOutline> =

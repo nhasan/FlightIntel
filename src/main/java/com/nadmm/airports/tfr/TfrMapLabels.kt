@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType
+import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import kotlin.math.PI
 import kotlin.math.abs
@@ -30,6 +31,10 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+
+/** The leader and the space reserved for it both end at the nearest label edge. */
+internal fun Rect.leaderEnd(anchor: Offset): Offset =
+    Offset(anchor.x.coerceIn(left, right), anchor.y.coerceIn(top, bottom))
 
 /** Decides where to label the areas of a TFR on a map, and what to write. */
 object TfrMapLabels {
@@ -41,29 +46,30 @@ object TfrMapLabels {
         /** Stack shared outlines highest first. Even identical limits can have different area times. */
         internal fun sections(
             statuses: Map<TfrShape, TfrStatus>,
+            focused: TfrArea? = null,
             times: (TfrShape) -> List<String>,
         ): List<Section> {
             val mixed = shapes.map { statuses.getValue(it) }.distinct().size > 1
             return shapes.sortedWith(compareByDescending<TfrShape> {
                 it.maxAltitude?.feet ?: it.minAltitude?.feet ?: 0
             }.thenBy { it.activeTime ?: 0L })
-                .groupBy { Triple(it.areaLabel, formatAltitudeRange(it), statuses.getValue(it)) }
+                .groupBy { Triple(it.area, formatAltitudeRange(it), statuses.getValue(it)) }
                 .map { [key, group] ->
-                    val [name, altitude, status] = key
+                    val [area, altitude, status] = key
                     val limits = if (mixed || status == TfrStatus.EXPIRED) {
                         listOfNotNull(status.label, altitude).joinToString(" · ")
                     } else altitude
-                    Section(name, listOfNotNull(limits) + group.flatMap(times).distinct())
+                    Section(area?.label, listOfNotNull(limits) + group.flatMap(times).distinct(),
+                        focused != null && area === focused)
                 }
         }
     }
 
-    internal data class Section(val name: String?, val lines: List<String>)
+    internal data class Section(val name: String?, val lines: List<String>, val selected: Boolean = false)
 
     /** Reserve the route to the closest edge of the label, including the line's halo. */
     internal fun leaderBounds(anchor: Offset, label: Rect, gap: Float): Rect {
-        val x = anchor.x.coerceIn(label.left, label.right)
-        val y = anchor.y.coerceIn(label.top, label.bottom)
+        val [x, y] = label.leaderEnd(anchor)
         return Rect(min(x, anchor.x), min(y, anchor.y), max(x, anchor.x), max(y, anchor.y)).inflate(gap)
     }
 
@@ -211,7 +217,8 @@ object TfrMapLabels {
         // Small enough areas to treat lat/lon as planar, once longitude is
         // scaled to the same length as latitude
         val scale = cos(shapes.flatMap { it.latitudes.asList() }.average() * PI / 180)
-        val polygons = shapes.map { Polygon(it, scale) }.filter { it.area > 0 }
+        val origin = shapes.first().longitudes.first()
+        val polygons = shapes.map { Polygon(it, scale, origin) }.filter { it.area > 0 }
 
         // Areas with the same outline share a label
         val groups = ArrayList<MutableList<Polygon>>()
@@ -226,7 +233,8 @@ object TfrMapLabels {
             // concentric circles, so label the part that is left
             val holes = groups.map { it[0] }.filter { it !== outline && outline.encloses(it) }
             val [x, y] = labelPoint(outline, holes)
-            Label(y, x / scale, group.map { it.shape })
+            val longitude = x / scale
+            Label(y, (longitude + 180).mod(360.0) - 180, group.map { it.shape })
         }
     }
 
@@ -242,7 +250,7 @@ object TfrMapLabels {
         if (outer === inner) return false
         val scale = cos((outer.latitudes.average() + inner.latitudes.average()) / 2 * PI / 180)
         val o = Polygon(outer, scale)
-        val i = Polygon(inner, scale)
+        val i = Polygon(inner, scale, outer.longitudes.first())
         return o.encloses(i)
     }
 
@@ -326,8 +334,17 @@ object TfrMapLabels {
     }
 
     /** An area in planar coordinates: x is scaled longitude, y is latitude. */
-    private class Polygon(val shape: TfrShape, scale: Double) {
-        val x = DoubleArray(shape.longitudes.size) { shape.longitudes[it] * scale }
+    private class Polygon(val shape: TfrShape, scale: Double, origin: Double = shape.longitudes.first()) {
+        // Keep nested outlines in one longitude interval, including across the date line.
+        val x = DoubleArray(shape.longitudes.size) {
+            val longitude = shape.longitudes[it]
+            val delta = longitude - origin
+            when {
+                delta > 180 -> longitude - 360
+                delta < -180 -> longitude + 360
+                else -> longitude
+            } * scale
+        }
         val y = shape.latitudes
         val area: Double
         val centroidX: Double

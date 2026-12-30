@@ -123,11 +123,12 @@ internal fun TfrDetailMap(
     focused: TfrArea?, recenter: () -> Unit, onAreas: (List<TfrArea>) -> Unit,
 ) {
     val select by rememberUpdatedState(onAreas)
+    val symbols = rememberTfrDetailRenderer()
     MapControls(
         recenter = recenter, recenterLabel = "Fit all TFR areas",
-        legendLabel = "TFR area legend", legend = { TfrDetailLegend(it) },
-        mapKey = row.tfr,
-        factory = { TfrMapView(activity).apply { renderer.drawDetail(row, state) { select(it) } } },
+        legendLabel = "TFR area legend", legend = { TfrDetailLegend(symbols, it) },
+        mapKey = remember(row.tfr, symbols) { row.tfr to symbols },
+        factory = { TfrMapView(activity).apply { renderer.drawDetail(row, state, symbols) { select(it) } } },
         update = { it.renderer.updateDetail(now, focused) },
     )
 }
