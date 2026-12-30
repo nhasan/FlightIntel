@@ -1922,7 +1922,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   cycle. `tool/publish_data.py` uploads and verifies the files, then replaces
   the manifest and only then deletes ended editions and unlisted PDFs. Keep
   documents listed by any library edition in the manifest. Never upload to
-  the bucket by other means.
+  the bucket by other means. It uses the bucket-only service account key at
+  `~/.config/flightintel/data-key.json` when present, without changing the
+  gcloud login. Never print, copy or commit the key.
 - Look into each difference that `tool/check_data.py` marks with `!` in the FAA
   source before using `--accept-changes`. Never loosen a check to get a
   cycle through. For a changed record layout, check the offsets in

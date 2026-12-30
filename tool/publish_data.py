@@ -51,6 +51,8 @@ from data_cycle import Cycle
 HERE = Path(__file__).resolve().parent
 BUCKET = "flightintel"
 MANIFEST = "database/manifest.xml"
+# The service account that can only change this bucket. Without its key, gcloud's own login is used.
+KEY = Path.home() / ".config/flightintel/data-key.json"
 # Type and description of each database, as the app reads them from the manifest.
 TYPES = {
     "fadds": ("FADDS", "National Airspace System (FAA)"),
@@ -70,7 +72,7 @@ def md5(content):
 
 
 class Store:
-    """The bucket. Published objects are public, listing and writing need a gcloud login."""
+    """The bucket. Published objects are public, listing and writing need KEY or a gcloud login."""
 
     api = f"https://storage.googleapis.com/storage/v1/b/{BUCKET}/o"
 
@@ -80,6 +82,8 @@ class Store:
     def _gcloud(self, *args):
         # Objects assembled from parallel uploads have no MD5 to compare.
         env = {**os.environ, "CLOUDSDK_STORAGE_PARALLEL_COMPOSITE_UPLOAD_ENABLED": "False"}
+        if KEY.exists():
+            env["CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"] = str(KEY)
         result = subprocess.run(["gcloud", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env)
         if result.returncode:
             raise PublishError(f"gcloud {' '.join(args[:2])} failed: {result.stderr.strip()[:500]}")
