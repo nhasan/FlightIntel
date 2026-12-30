@@ -77,6 +77,11 @@ def decimals(text, places):
     return f"{float(text):.{places}f}" if text else ""
 
 
+def whole(text):
+    """Rounds an airport elevation, which the app shows as is and adds the pattern height to."""
+    return str(math.floor(float(text) + 0.5)) if text else ""
+
+
 def code(names, text, what):
     """Looks up a published code. An unknown one needs a person to look at it."""
     if text and text not in names:
@@ -268,7 +273,7 @@ class Loader:
                 values |= self.contact(role, contacts.get((key, role)))
             values |= {
                 "REF_LATTITUDE_DEGREES": latitude, "REF_LONGITUDE_DEGREES": longitude,
-                "REF_METHOD": row["SURVEY_METHOD_CODE"], "ELEVATION_MSL": row["ELEV"],
+                "REF_METHOD": row["SURVEY_METHOD_CODE"], "ELEVATION_MSL": whole(row["ELEV"]),
                 "ELEVATION_METHOD": row["ELEV_METHOD_CODE"],
                 "MAGNETIC_VARIATION_DEGREES": row["MAG_VARN"], "MAGNETIC_VARIATION_DIRECTION": row["MAG_HEMIS"],
                 "MAGNETIC_VARIATION_YEAR": row["MAG_VARN_YEAR"], "PATTERN_ALTITUDE_AGL": row["TPA"],

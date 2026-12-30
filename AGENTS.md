@@ -1936,7 +1936,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   `tool/compare_nasr.py` to compare the two databases. Remove the text loader,
   its layout check and the comparison once a CSV cycle has been published.
 - Keep the tables in `tool/nasr_schema.sql` and their value formats, including
-  fixed-width fuels and outlet frequencies, for released apps. Read CSV
+  fixed-width fuels and outlet frequencies and whole-foot airport elevations, for released apps. Read CSV
   columns by name and stop on an unknown code. Leave facts that the CSV files
   lack blank, such as whether a center frequency is charted.
 - A loader change rebuilds the affected database. The app won't offer a new

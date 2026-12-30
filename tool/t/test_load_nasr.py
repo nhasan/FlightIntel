@@ -53,6 +53,10 @@ class ValuesTest(unittest.TestCase):
     def test_dates(self):
         self.assertEqual([date(text) for text in ("2027/01/21", "1943/03", "")], ["01/21/2027", "03/1943", ""])
 
+    def test_airport_elevations_are_whole_feet(self):
+        self.assertEqual([load_nasr.whole(text) for text in ("212.6", "62.3", "-114.5", "0", "")],
+                         ["213", "62", "-114", "0", ""])
+
     def test_fuels_take_five_characters_each(self):
         self.assertEqual(fuels("100LL,A,A+"), "100LLA    A+")
         self.assertEqual(fuels("A,G100UL,UL94"), "A    G100 UL94")
