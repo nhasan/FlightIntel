@@ -1,12 +1,13 @@
 """Run with: python3 -m unittest discover tool/t"""
 
 import gzip
+import json
 import sqlite3
 import sys
 import tempfile
 import unittest
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -175,11 +176,11 @@ class PublishTest(unittest.TestCase):
         objects[publish_data.MANIFEST] = publish_data.write_manifest(entries)
         self.store = FakeStore(objects)
 
-    def plan(self, cycle=NEXT):
-        return publish_data.Plan(self.store, self.data, cycle, NOW)
+    def plan(self, cycle=NEXT, now=NOW):
+        return publish_data.Plan(self.store, self.data, cycle, now)
 
-    def publish(self):
-        plan = self.plan()
+    def publish(self, now=NOW):
+        plan = self.plan(now=now)
         publish_data.run(self.store, plan, say=lambda _: None)
         return plan
 
@@ -188,7 +189,8 @@ class PublishTest(unittest.TestCase):
         names = [name for _, name in self.store.log]
         manifest = names.index(publish_data.MANIFEST)
         self.assertEqual({"+"}, {mark for mark, _ in self.store.log[:manifest + 1]})
-        self.assertEqual({"-"}, {mark for mark, _ in self.store.log[manifest + 1:]})
+        self.assertEqual(("+", publish_data.UNLISTED), self.store.log[manifest + 1])
+        self.assertEqual({"-"}, {mark for mark, _ in self.store.log[manifest + 2:]})
         self.assertEqual(6, manifest)  # Five databases and the one new PDF
 
         entries = publish_data.read_manifest(self.store.objects[publish_data.MANIFEST])
@@ -197,11 +199,38 @@ class PublishTest(unittest.TestCase):
         for fields in entries:
             self.assertEqual(int(fields["size"]), len(self.store.objects[f"database/{fields['filename']}.gz"]))
 
-    def test_deletes_only_unused_files(self):
+    def unlisted(self):
+        return json.loads(self.store.objects[publish_data.UNLISTED])
+
+    def test_keeps_unlisted_documents_for_six_months(self):
+        gone, old = "library/regs/gone.pdf.gz", "library/regs/aim_old.pdf.gz"
         self.publish()
-        # The current library still lists aim_old.pdf.
-        self.assertIn("library/regs/aim_old.pdf.gz", self.store.objects)
-        self.assertNotIn("library/regs/gone.pdf.gz", self.store.objects)
+        # The current library still lists aim_old.pdf, so only the other one starts to age.
+        self.assertEqual({gone: "2027-01-05"}, self.unlisted())
+
+        # Give the next edition a later end so that it can be published again in summer.
+        due = NOW + publish_data.KEEP_UNLISTED
+        later = Cycle.at(due)
+        for name in publish_data.TYPES:
+            source = self.data / f"database/{name}_{NEXT.data}.db.gz"
+            source.rename(self.data / f"database/{name}_{later.data}.db.gz")
+        self.assertNotIn(gone, self.plan(later, due - timedelta(1)).deletes)
+        plan = self.plan(later, due)
+        self.assertIn(gone, plan.deletes)
+        self.assertNotIn(old, plan.deletes)
+        publish_data.run(self.store, plan, say=lambda _: None)
+        self.assertNotIn(gone, self.store.objects)
+        self.assertEqual({old: due.date().isoformat()}, self.unlisted())
+
+    def test_listing_a_document_again_clears_its_date(self):
+        name = "library/regs/far.pdf.gz"
+        self.store.objects[publish_data.UNLISTED] = json.dumps({name: "2020-01-01"}).encode()
+        self.assertNotIn(name, self.plan().deletes)
+        self.publish()
+        self.assertNotIn(name, self.unlisted())
+
+    def test_deletes_only_ended_databases(self):
+        self.publish()
         self.assertNotIn("database/fadds_261126.db.gz", self.store.objects)
         self.assertIn("database/notes.txt", self.store.objects)
         self.assertIn("database/fadds_prev.db.gz", self.store.objects)

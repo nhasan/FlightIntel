@@ -1920,8 +1920,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   FADDS, d-TPP and Chart Supplement names, so no cycle is configured by hand.
 - Publishing needs `--publish` and the user's explicit approval for the exact
   cycle. `tool/publish_data.py` uploads and verifies the files, then replaces
-  the manifest and only then deletes ended editions and unlisted PDFs. Keep
-  documents listed by any library edition in the manifest. Never upload to
+  the manifest and only then deletes ended editions. Keep documents listed by
+  any library edition in the manifest, and unlisted ones for six months from
+  the date recorded in `database/unlisted.json`. Never upload to
   the bucket by other means. It uses the bucket-only service account key at
   `~/.config/flightintel/data-key.json` when present, without changing the
   gcloud login. Never print, copy or commit the key.

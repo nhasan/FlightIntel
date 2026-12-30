@@ -42,7 +42,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from check_data import NAMES, unpack
@@ -51,6 +51,10 @@ from data_cycle import Cycle
 HERE = Path(__file__).resolve().parent
 BUCKET = "flightintel"
 MANIFEST = "database/manifest.xml"
+# When each library PDF was first found missing from every published edition, as {name: date}.
+UNLISTED = "database/unlisted.json"
+# People with an expired library database can still download its PDFs for about six months.
+KEEP_UNLISTED = timedelta(days=183)
 # The service account that can only change this bucket. Without its key, gcloud's own login is used.
 KEY = Path.home() / ".config/flightintel/data-key.json"
 # Type and description of each database, as the app reads them from the manifest.
@@ -215,8 +219,12 @@ class Plan:
         # Only delete what the manifest no longer leads to. Leave files of any other kind alone.
         live = {f"database/{fields['filename']}.gz" for fields in entries}
         old = {name for name in remote if self._ended(name, now)} - live
-        old |= {name for name in remote if name.startswith("library/") and name.endswith(".pdf.gz")} - needed
-        self.deletes = sorted(old)
+        self.recorded = json.loads(store.read(UNLISTED)) if UNLISTED in remote else {}
+        unlisted = {name: self.recorded.get(name, now.date().isoformat()) for name in sorted(remote)
+                    if name.startswith("library/") and name.endswith(".pdf.gz") and name not in needed}
+        due = {name for name, day in unlisted.items() if now.date() >= date.fromisoformat(day) + KEEP_UNLISTED}
+        self.unlisted = {name: day for name, day in unlisted.items() if name not in due}
+        self.deletes = sorted(old | due)
 
     def _add(self, file, name, remote):
         content = file.read_bytes()
@@ -242,9 +250,19 @@ class Plan:
         print(f"  Then delete {len(self.deletes)} old files")
         for name in self.deletes:
             print(f"    - {name}")
+        if self.unlisted:
+            first = date.fromisoformat(min(self.unlisted.values())) + KEEP_UNLISTED
+            print(f"  Keep {len(self.unlisted)} PDFs that are no longer listed, the first until {first}")
         if self.replaced:
             print(f"\n  ! {', '.join(self.replaced)} already published. The app won't offer the new copy\n"
                   "    to anyone who has installed that edition.")
+
+
+def put(store, name, content):
+    with tempfile.TemporaryDirectory(prefix="flightintel-") as temp:
+        file = Path(temp) / Path(name).name
+        file.write_bytes(content)
+        store.upload(file, name)
 
 
 def run(store, plan, say=print):
@@ -257,10 +275,7 @@ def run(store, plan, say=print):
             raise PublishError(f"{name} didn't upload correctly. The manifest was not changed.")
 
     say("  Publishing the manifest")
-    with tempfile.TemporaryDirectory(prefix="flightintel-") as temp:
-        file = Path(temp) / "manifest.xml"
-        file.write_bytes(plan.manifest)
-        store.upload(file, MANIFEST)
+    put(store, MANIFEST, plan.manifest)
     if store.read(MANIFEST) != plan.manifest:
         raise PublishError("The published manifest isn't the one uploaded. No old files were deleted.")
 
@@ -271,6 +286,9 @@ def run(store, plan, say=print):
     for _, name, _, digest in plan.uploads:
         if name.startswith("database/") and md5(store.download(name)) != digest:
             late.append(name)
+    # Save the dates first. If a deletion fails, its file starts over and is kept longer.
+    if plan.unlisted != plan.recorded:
+        put(store, UNLISTED, json.dumps(plan.unlisted, indent=1).encode())
     for name in plan.deletes:
         say(f"  Deleting {name}")
         store.delete(name)
