@@ -24,6 +24,7 @@ import com.nadmm.airports.wx.FlightCategory
 import com.nadmm.airports.wx.SkyCondition
 import com.nadmm.airports.wx.WxSymbol
 import com.nadmm.airports.wx.utils.ReportField
+import com.nadmm.airports.wx.utils.WindBarb
 import com.nadmm.airports.wx.utils.weatherFields
 import java.time.Instant
 import java.time.ZoneId
@@ -252,7 +253,7 @@ class TafDetailsTest {
         assertEquals("300 ft AGL", first.single { it.label == "Vertical visibility" }.value)
         assertTrue(first.single { it.label == "Icing" }.value.contains("2,500 ft AGL and above"))
         assertTrue(first.single { it.label == "Turbulence" }.value.endsWith("1,000 to 5,000 ft AGL"))
-        assertEquals(ReportField("Wind", "W 270° true at 12 kt G21", R.drawable.windbarb10_24, 260f), last.first())
+        assertEquals(ReportField("Wind", "W 270° true at 12 kt G21", barb = WindBarb(260, 12)), last.first())
         assertEquals(listOf("6+ SM", "2,200 ft AGL", "Scattered clouds at 400 ft AGL", "Broken clouds at 2,200 ft AGL"),
             last.drop(1).map { it.value })
     }

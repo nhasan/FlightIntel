@@ -28,7 +28,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal data class ReportField(
-    val label: String?, val value: String, @param:DrawableRes val icon: Int = 0, val rotation: Float = 0f,
+    val label: String?, val value: String, @param:DrawableRes val icon: Int = 0, val barb: WindBarb? = null,
     val continuation: Boolean = false,
 )
 
@@ -51,7 +51,7 @@ internal fun windField(dir: Int, speed: Int, gust: Int, declination: Float, vari
     }
     if (dir !in 1..360) return ReportField("Wind", wind)
     val rotation = GeoUtils.applyDeclination(dir, declination)
-    return ReportField("Wind", wind, WxUtils.windBarbResource(speed), rotation.toFloat())
+    return ReportField("Wind", wind, barb = WindBarb(rotation, speed))
 }
 
 // Cached drawable IDs can be from a previous version of the app.

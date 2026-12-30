@@ -41,10 +41,10 @@ class StationSymbolTest {
         val green = WxUtils.stationSymbol(kfzy, 12f)
         val blue = WxUtils.stationSymbol(kvgc, 12f)
         assertEquals(R.drawable.ovc, green.sky)
-        assertEquals(R.drawable.windbarb5_24, green.barb)
-        assertEquals(332f, green.rotation, 0f)
+        assertEquals(WindBarb(332, 4), green.barb)
+        assertEquals(WindBarb(332, 5), blue.barb)
         assertEquals(0xFF00A020.toInt(), green.tint)
-        assertEquals(green.copy(tint = 0xFF0090E0.toInt()), blue)
+        assertEquals(green.copy(barb = WindBarb(332, 5), tint = 0xFF0090E0.toInt()), blue)
         assertEquals(green, WxUtils.stationSymbol(kfzy, 12f))
         assertEquals(blue, WxUtils.stationSymbol(kvgc, 12f))
     }

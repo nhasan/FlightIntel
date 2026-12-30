@@ -26,6 +26,7 @@ import com.nadmm.airports.wx.StationDetails
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.WxSymbol
 import com.nadmm.airports.wx.utils.ReportField
+import com.nadmm.airports.wx.utils.WindBarb
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
@@ -64,8 +65,7 @@ class MetarDetailsTest {
         assertEquals("Dec 21, 17:56 UTC", details.observed)
         assertEquals("W 280° true at 12 kt G20", details.overview("Wind"))
         val wind = details.overview.first()
-        assertEquals(269f, wind.rotation)
-        assertEquals(R.drawable.windbarb10_24, wind.icon)
+        assertEquals(WindBarb(269, 12), wind.barb)
         assertEquals("6 SM", details.overview("Visibility"))
         assertEquals("2,500 ft AGL", details.overview("Ceiling"))
         assertEquals("Light rain", details.overview("Weather"))

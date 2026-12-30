@@ -1193,11 +1193,17 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Keep the sky cover symbol at 18 dp at every map zoom. Reserve its full
   size and halo before adding details. Hide labels and wind barbs as
   needed to fit the available space. Use one flight category color for
-  sky and wind. Draw map barbs from true directions using the shared
-  5, 10 and 50 kt calculations in `wx/utils/WindBarb.kt`. Add the full
-  aviation station model as zoom and spacing allow. Distinguish saved,
-  stale and missing reports. Keep the legend consistent with the plotted
-  fields.
+  sky and wind. Add the full aviation station model as zoom and spacing
+  allow. Distinguish saved, stale and missing reports. Use the same
+  Compose Canvas renderer in `wx/map/StationPlotRenderer.kt` for the
+  map and its legend. Draw on the projected osmdroid overlay so symbols
+  and tap targets move together. Use the drawn wind geometry for spacing.
+- Share the Compose wind barb renderer in `wx/utils/WindBarbRenderer.kt`
+  across station plots, station cards, decoded METAR, TAF and PIREP
+  measurements and Winds Aloft. Use true directions on the map and in
+  Winds Aloft. Keep the declination adjustment on card and report icons.
+  Preserve exact speeds in text. Round only the symbol to the nearest
+  5 kt using `wx/utils/WindBarb.kt`, including multiple 50 kt pennants.
 
 ## Weather station details
 

@@ -37,9 +37,9 @@ import androidx.compose.ui.unit.dp
 
 /** The adjacent text gives the exact direction and speed. Only the drawing is rounded. */
 @Composable
-internal fun WindBarbIcon(barb: WindBarb, tint: Color, modifier: Modifier = Modifier) {
+internal fun WindBarbIcon(barb: WindBarb, tint: Color, modifier: Modifier = Modifier.size(24.dp)) {
     val renderer = remember { WindBarbRenderer(WindBarbGeometry.ICON) }
-    Canvas(modifier.size(24.dp)) {
+    Canvas(modifier) {
         val scale = size.minDimension / 100f
         withTransform({
             translate(center.x, center.y)

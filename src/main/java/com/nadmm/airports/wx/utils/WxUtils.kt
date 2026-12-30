@@ -22,7 +22,6 @@ package com.nadmm.airports.wx.utils
 import android.graphics.Color
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
-import com.nadmm.airports.R
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.wx.SkyCondition
 import com.nadmm.airports.wx.metar.Metar
@@ -70,33 +69,18 @@ object WxUtils {
         }
     }
 
-    internal fun windBarbResource(speed: Int) = when {
-        speed >= 48 -> R.drawable.windbarb50_24
-        speed >= 43 -> R.drawable.windbarb45_24
-        speed >= 38 -> R.drawable.windbarb40_24
-        speed >= 33 -> R.drawable.windbarb35_24
-        speed >= 28 -> R.drawable.windbarb30_24
-        speed >= 23 -> R.drawable.windbarb25_24
-        speed >= 18 -> R.drawable.windbarb20_24
-        speed >= 13 -> R.drawable.windbarb15_24
-        speed >= 8 -> R.drawable.windbarb10_24
-        speed >= 3 -> R.drawable.windbarb5_24
-        else -> R.drawable.windbarb0_24
-    }
-
     internal data class StationSymbol(
         @param:DrawableRes val sky: Int,
-        @param:DrawableRes val barb: Int?,
-        val rotation: Float,
+        val barb: WindBarb?,
         @param:ColorInt val tint: Int,
     )
 
     internal fun stationSymbol(metar: Metar, declination: Float): StationSymbol {
-        val wind = isWindAvailable(metar)
         return StationSymbol(
             sky = SkyCondition.of(metar.skyConditions.lastOrNull()?.skyCover.orEmpty()).drawable,
-            barb = if (wind) windBarbResource(metar.windSpeedKnots) else null,
-            rotation = if (wind) GeoUtils.applyDeclination(metar.windDirDegrees, declination).toFloat() else 0f,
+            barb = if (isWindAvailable(metar)) {
+                WindBarb(GeoUtils.applyDeclination(metar.windDirDegrees, declination), metar.windSpeedKnots)
+            } else null,
             tint = getFlightCategoryColor(metar.flightCategory),
         )
     }

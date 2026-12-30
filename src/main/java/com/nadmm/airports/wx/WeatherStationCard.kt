@@ -40,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +52,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.utils.WindBarbIcon
 import com.nadmm.airports.wx.utils.WxUtils
 import com.nadmm.airports.wx.utils.conditionSummary
 import com.nadmm.airports.wx.utils.isStaleObservation
@@ -214,7 +214,7 @@ private fun ObservationAge(row: WeatherRow, now: Long) {
     )
 }
 
-/** Both halves always use this station's tint, even when adjacent stations share a wind drawable. */
+/** Both halves always use this station's tint, even when adjacent stations report the same wind. */
 @Composable
 private fun WeatherSymbols(metar: Metar, variation: Float, tint: Color) {
     val symbol = remember(metar, variation) { WxUtils.stationSymbol(metar, variation) }
@@ -222,9 +222,7 @@ private fun WeatherSymbols(metar: Metar, variation: Float, tint: Color) {
         metar.skyConditions.lastOrNull()?.let { layer ->
             Icon(painterResource(symbol.sky), layer.description, Modifier.size(24.dp), tint)
         }
-        symbol.barb?.let {
-            Icon(painterResource(it), null, Modifier.size(24.dp).rotate(symbol.rotation), tint)
-        }
+        symbol.barb?.let { WindBarbIcon(it, tint) }
     }
 }
 
