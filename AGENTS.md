@@ -1483,6 +1483,9 @@ its Details entry. Never fall back to an airport for a missing radio.
   selections between the list and the map sheet. Copy and share use
   the original text. Keep timing visible directly on each card.
   Leave out the old Details button and global decoding preference.
+- Share contractions across NOTAMs, TFRs and D-ATIS through
+  `NotamPlainLanguage`. Expand **RQMNTS** as requirements, **DCT** as
+  direct, **NTL** as national and **OPR** as operators. Preserve identifiers.
 - Apply the [time remaining](#time-remaining) rule to starts, scheduled
   windows and final expiration. Use **Ends in** or **Est. end in** beside
   the status chip for final expiration. Keep it separate from schedule windows.

@@ -264,6 +264,16 @@ class NotamDisplayTest {
     }
 
     @Test
+    fun operatorRequirementsAndDirectRoutesAreSearchableInBothForms() {
+        val raw = "ACFT OPR MUST MEET NTL SECURITY RQMNTS. ROUTE DCT KNTL."
+        val item = items[2].copy(text = raw)
+        assertEquals("AIRCRAFT OPERATORS MUST MEET NATIONAL SECURITY REQUIREMENTS. ROUTE DIRECT KNTL.", item.decodedText)
+        assertEquals(raw, item.text)
+        assertTrue(NotamDisplay.matches(item, "ntl security rqmnts"))
+        assertTrue(NotamDisplay.matches(item, "national security requirements"))
+    }
+
+    @Test
     fun changeFilters() {
         val states = listOf(NotamChange.NEW, NotamChange.MODIFIED, null)
         fun selected(vararg changes: NotamChange) = states.filter(changes.toSet()::matchesChange)

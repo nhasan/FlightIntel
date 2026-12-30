@@ -88,6 +88,17 @@ class TfrFiltersTest {
         assertEquals(listOf("USE 300 FT AGL"), TfrDetailText(second.tfr).restrictions)
     }
 
+    @Test fun operatorRequirementsExpandInTheNoticeAndInstructionSearch() {
+        val notice = row {
+            text = "ACFT OPR MUST MEET NTL SECURITY RQMNTS."
+            instructions += "PROCEED DCT KNTL"
+        }
+        assertEquals("AIRCRAFT OPERATORS MUST MEET NATIONAL SECURITY REQUIREMENTS.", notice.tfr.decodedText)
+        val rows = listOf(notice)
+        assertEquals(rows, rows.matchingText("proceed dct KNTL"))
+        assertEquals(rows, rows.matchingText("proceed direct KNTL"))
+    }
+
     @Test fun decodedSearchRespectsPartBoundariesAndKeepsPublishedIdentifiers() {
         val first = "!FDC 4/2565 ZDC PART 1 OF 2 MAINTENANCE TEST 2406241600-PERM END PART 1 OF 2"
         val second = "!FDC 4/2565 ZDC PART 2 OF 2 FLIGHTS. 2406241600-PERM END PART 2 OF 2"
