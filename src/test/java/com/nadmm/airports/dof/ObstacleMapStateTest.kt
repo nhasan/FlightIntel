@@ -105,16 +105,40 @@ class ObstacleMapStateTest {
         assertNull(reacquired.selected)
     }
 
+    @Test fun returningWithAnExpiredFixKeepsTheManualViewButRequiresNewRows() {
+        val manual = saved().apply { viewport = BoundingBox(40.4, -74.6, 40.2, -74.8) }
+        manual.clearPosition(reacquiring = true)
+        // The wait for a new fix can time out before a late position arrives.
+        manual.clearPosition(reacquiring = true)
+        assertNull(manual.viewport)
+        assertNull(manual.selected)
+        assertFalse(manual.following)
+        assertEquals(center, manual.center)
+        assertEquals(12.5, manual.zoom, 0.0)
+        manual.reconcile(listOf(updated))
+        assertSame(updated, manual.selected)
+
+        val following = saved(follow = true)
+        following.clearPosition(reacquiring = true)
+        assertTrue(following.following)
+        assertNull(following.center)
+        assertEquals(12.5, following.zoom, 0.0)
+        following.clearPosition(reacquiring = false)
+        following.reconcile(listOf(updated))
+        assertNull(following.selected)
+        assertEquals(0.0, following.zoom, 0.0)
+    }
+
     @Test fun aNewVisitKeepsScaleAndSortButHasNoCenterSelectionOrViewport() {
         val saved = SavedStateHandle()
-        val page = NearbyObstaclesViewModel(emptyMap(), saved, ObstacleOrder.HIGHEST, 12.25) { null }
+        val page = NearbyObstaclesViewModel(emptyMap(), saved, ObstacleOrder.HIGHEST, 12.25) { ObstacleProblem.UNAVAILABLE }
         assertEquals(ObstacleOrder.HIGHEST, page.order)
         assertEquals(12.25, page.map.zoom, 0.0)
         assertNull(page.map.center)
         assertNull(page.map.viewport)
         assertNull(page.map.selected)
         page.sort(ObstacleOrder.NEAREST)
-        val restored = NearbyObstaclesViewModel(emptyMap(), saved) { null }
+        val restored = NearbyObstaclesViewModel(emptyMap(), saved) { ObstacleProblem.UNAVAILABLE }
         assertEquals(ObstacleOrder.NEAREST, restored.order)
     }
 

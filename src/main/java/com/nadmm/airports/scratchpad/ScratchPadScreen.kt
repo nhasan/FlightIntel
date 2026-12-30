@@ -38,11 +38,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,34 +52,54 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit, share: (Intent) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val phase by lifecycle.currentStateAsState()
+    val active = phase == Lifecycle.State.RESUMED && !LocalDrawerOpen.current
     val feedback = rememberFeedback()
-    var sharing by remember { mutableStateOf(false) }
+    var request by remember { mutableStateOf<ScratchPadImage?>(null) }
+    val sharing = request != null
     var menu by remember { mutableStateOf<PadMenu?>(null) }
-    BackHandler(enabled = menu != null) { menu = null }
+    BackHandler(enabled = active && menu != null) { menu = null }
     val theme = MaterialTheme.colorScheme
     val style = with(LocalDensity.current) {
         PadStyle(theme.surface.toArgb(), theme.onSurface.toArgb(), density, 12.sp.toPx() / density)
     }
-    KeepScreenOn(true)
+    if (active) KeepScreenOn(true)
 
     fun dismiss() {
         menu = null
         feedback.dismiss()
     }
 
-    fun select(template: ScratchPadTemplate) {
+    fun leave() {
+        request = null
         dismiss()
+    }
+
+    // Pushing a shared destination pauses this entry while the activity stays resumed.
+    LifecycleResumeEffect(model) {
+        onPauseOrDispose {
+            leave()
+            model.flush()
+        }
+    }
+
+    fun select(template: ScratchPadTemplate) {
+        leave()
         model.select(template)
     }
 
@@ -100,19 +120,25 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
 
     fun sharePad() {
         val pad = state.pad ?: return
-        if (sharing) return
+        if (!active || request != null) return
         dismiss()
-        sharing = true
-        scope.launch {
+        request = pad.shareImage(style)
+        if (request == null) feedback.show("Unable to share the scratch pad")
+    }
+
+    val image = request
+    if (active && image != null) {
+        LaunchedEffect(image) {
             try {
-                val intent = pad.shareIntent(context, style)
+                val intent = image.shareIntent(context)
+                if (request !== image || lifecycle.currentState != Lifecycle.State.RESUMED) return@LaunchedEffect
                 if (intent == null) feedback.show("Unable to share the scratch pad") else share(intent)
             } catch (_: ActivityNotFoundException) {
                 feedback.show("No app can share this image")
             } catch (_: SecurityException) {
                 feedback.show("Unable to share the scratch pad")
             } finally {
-                sharing = false
+                if (request === image) request = null
             }
         }
     }
@@ -123,7 +149,7 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
             ScratchPadToolbar(
                 state = state, sharing = sharing, select = ::select,
                 openDrawer = {
-                    menu = null
+                    leave()
                     openDrawer()
                 },
                 choose = {
@@ -168,7 +194,7 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
                             },
                             update = { view ->
                                 view.contentDescription = "${state.template.title} pad. Use two fingers to pan."
-                                view.bind(state.pad, state.tool, menuOpen = menu != null)
+                                view.bind(state.pad, state.tool, interactive = active && menu == null)
                             },
                         )
                     }

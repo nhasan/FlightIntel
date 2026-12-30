@@ -19,8 +19,6 @@
 
 package com.nadmm.airports.dof
 
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteException
 import android.location.Location
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.saveable
 import com.nadmm.airports.afd.AirportListOrigin
 import com.nadmm.airports.permissions.NearbyQuery
 import com.nadmm.airports.utils.GeoUtils
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,10 +62,6 @@ internal class NearbyObstacles(
     fun describe(row: ObstacleRow) = DofListDataModel.fromRow(row, location, declination)
 }
 
-internal enum class ObstacleProblem(val message: String) {
-    UNAVAILABLE("Obstacle data is unavailable."), READ("Unable to load obstacles."),
-}
-
 /** The map provides the visible bounds on both tabs. Only the latest request may publish its rows. */
 internal class NearbyObstaclesViewModel(
     initialFilters: Map<ObstacleField, String>,
@@ -74,7 +69,7 @@ internal class NearbyObstaclesViewModel(
     initialOrder: ObstacleOrder = ObstacleOrder.TALLEST,
     initialZoom: Double? = null,
     device: Boolean = false,
-    private val database: () -> SQLiteDatabase?,
+    private val database: (CoroutineScope) -> ObstacleCatalog,
 ) : ViewModel() {
     private val _nearby = MutableStateFlow<NearbyObstacles?>(null)
     val nearby = _nearby.asStateFlow()
@@ -82,7 +77,6 @@ internal class NearbyObstaclesViewModel(
     val position = _position.asStateFlow()
 
     private val query = NearbyQuery(50f, Location::distanceTo)
-    private var source: SQLiteDatabase? = null
     private var areas: ObstacleAreaCache? = null
     private var publishing: Job? = null
     private var resumed = false
@@ -141,42 +135,42 @@ internal class NearbyObstaclesViewModel(
 
     fun pause() {
         resumed = false
+        // Stop publishing into a covered entry. The cache owns the pending read and can reuse it on return.
+        publishing?.cancel()
     }
 
     fun retry() = update()
 
     private fun update(recheck: Boolean = false) {
         if (!recheck) dirty = true
-        publishing?.cancel()
         if (!resumed) return
+        if (areas?.isCurrent == false) {
+            areas?.clear()
+            areas = null
+            map.deferSelection()
+            _nearby.value = null
+            dirty = true
+        }
+        if (!dirty) return
+        publishing?.cancel()
         val from = query.origin ?: return
         val view = map.viewport ?: return
         val selected = filters
         val sort = order
         problem = null
-        refreshing = dirty
+        refreshing = true
         publishing = viewModelScope.launch {
-            // Downloads can replace a database with the same name. The manager reuses the
-            // open handle only for an unchanged edition and owns closing it.
-            val db = try {
-                withContext(Dispatchers.IO) { database() }
-            } catch (_: SQLiteException) {
-                return@launch failed(ObstacleProblem.READ)
+            val cache = areas ?: when (val catalog = withContext(Dispatchers.IO) { database(viewModelScope) }) {
+                is ObstacleProblem -> return@launch failed(catalog)
+                is ObstacleAreaCache -> catalog.also { areas = it }
             }
-            if (source !== db) {
-                areas?.clear()
-                source = db
-                areas = db?.let { ObstacleAreaCache(viewModelScope) { box -> ObstacleArea.load(it, box) } }
-                map.deferSelection()
-                _nearby.value = null
-                dirty = true
-            }
-            val cache = areas ?: return@launch failed(ObstacleProblem.UNAVAILABLE)
-            if (!dirty) return@launch
-            val area = cache.forView(view) ?: return@launch failed(ObstacleProblem.READ)
-            val snapshot = withContext(Dispatchers.Default) {
+            val area = cache.forView(view)
+            val snapshot = if (area == null) null else withContext(Dispatchers.Default) {
                 NearbyObstacles(from, ObstacleResults(area.visibleIn(view), selected), sort)
             }
+            // The edition can change while SQLite is reading or the list is being sorted.
+            if (!cache.isCurrent) return@launch update()
+            if (snapshot == null) return@launch failed(ObstacleProblem.READ)
             _nearby.value = snapshot
             map.reconcile(snapshot.obstacles)
             dirty = false
@@ -192,7 +186,7 @@ internal class NearbyObstaclesViewModel(
         problem = reason
     }
 
-    fun clearPosition() {
+    fun clearPosition(reacquiring: Boolean = false) {
         publishing?.cancel()
         areas?.clear()
         query.clear()
@@ -201,6 +195,6 @@ internal class NearbyObstaclesViewModel(
         problem = null
         dirty = true
         refreshing = false
-        map.reset()
+        map.clearPosition(reacquiring)
     }
 }

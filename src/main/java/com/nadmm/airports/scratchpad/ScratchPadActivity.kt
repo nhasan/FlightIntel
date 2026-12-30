@@ -20,23 +20,22 @@
 package com.nadmm.airports.scratchpad
 
 import android.os.Bundle
-import androidx.activity.viewModels
+import androidx.activity.compose.setContent
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.navigation.DrawerDestination
-import com.nadmm.airports.ui.navigation.setDrawerContent
+import com.nadmm.airports.ui.navigation.SingleScreenHost
 
 class ScratchPadActivity : ActivityBase() {
-    private val model: ScratchPadViewModel by viewModels()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setDrawerContent(DrawerDestination.SCRATCH_PAD) { openDrawer ->
-            ScratchPadScreen(model, openDrawer = openDrawer, share = { startActivity(it) })
+        setContent {
+            FlightIntelTheme {
+                SingleScreenHost(DrawerDestination.SCRATCH_PAD, database = null) { drawer, _, _ ->
+                    ScratchPadScreen(viewModel(), drawer, share = ::startActivity)
+                }
+            }
         }
-    }
-
-    override fun onPause() {
-        model.flush()
-        super.onPause()
     }
 }

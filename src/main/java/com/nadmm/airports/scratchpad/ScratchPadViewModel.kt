@@ -22,6 +22,7 @@ package com.nadmm.airports.scratchpad
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,7 @@ internal class ScratchPadViewModel(application: Application) : AndroidViewModel(
     private val mutableState = MutableStateFlow(ScratchPadState(repository.selected))
     val state = mutableState.asStateFlow()
     private var loading: Job? = null
-    private var autosave: Job? = null
+    private val autosave = PadAutosave(viewModelScope, ::save)
 
     init {
         viewModelScope.launch {
@@ -99,22 +100,13 @@ internal class ScratchPadViewModel(application: Application) : AndroidViewModel(
     fun changed(pad: ScratchPad) {
         if (pad !== state.value.pad) return
         mutableState.value = state.value.copy(revision = pad.strokes.revision)
-        if (pad.temporary) return
-        autosave?.cancel()
-        autosave = viewModelScope.launch {
-            delay(750)
-            save(pad)
-        }
+        autosave.schedule(pad)
     }
 
-    /** Bypass the idle delay when leaving, switching templates or retrying a failed save. */
-    fun flush() {
-        autosave?.cancel()
-        pads.values.forEach(::save)
-    }
+    fun flush() = autosave.flush(pads.values)
 
     fun retry(template: ScratchPadTemplate) {
-        pads[template]?.let(::save)
+        pads[template]?.let(autosave::submit)
     }
 
     fun acknowledge(template: ScratchPadTemplate) {
@@ -123,13 +115,36 @@ internal class ScratchPadViewModel(application: Application) : AndroidViewModel(
         mutableState.value = state.value.copy(previous = state.value.previous - template)
     }
 
-    private fun save(pad: ScratchPad) {
-        val revision = pad.strokes.revision
-        if (!pad.saves.submit(revision)) return
+    private fun save(pad: ScratchPad, revision: Long) {
         repository.save(pad) { success ->
             if (pad.saves.complete(revision, success) && viewModelScope.isActive) {
                 mutableState.value = state.value.saved(pad.template, success)
             }
         }
+    }
+}
+
+/** Only the idle delay belongs to the entry. A flush queues committed changes even as the entry closes. */
+internal class PadAutosave(private val scope: CoroutineScope, private val write: (ScratchPad, Long) -> Unit) {
+    private var idle: Job? = null
+
+    fun schedule(pad: ScratchPad) {
+        if (pad.temporary) return
+        idle?.cancel()
+        idle = scope.launch {
+            delay(750)
+            submit(pad)
+        }
+    }
+
+    fun flush(pads: Collection<ScratchPad>) {
+        idle?.cancel()
+        idle = null
+        pads.forEach(::submit)
+    }
+
+    fun submit(pad: ScratchPad) {
+        val revision = pad.strokes.revision
+        if (pad.saves.submit(revision)) write(pad, revision)
     }
 }

@@ -94,7 +94,7 @@ class ObstacleResultsTest {
 
     @Test fun losingLocationClearsTheOldViewportAndSelectionButKeepsTheListOrder() {
         val filters = mapOf(HEIGHT to "200")
-        val model = NearbyObstaclesViewModel(filters, SavedStateHandle()) { null }
+        val model = NearbyObstaclesViewModel(filters, SavedStateHandle()) { ObstacleProblem.UNAVAILABLE }
         model.sort(ObstacleOrder.NEAREST)
         val oldView = BoundingBox(40.4, -74.6, 40.2, -74.8)
         model.map.viewport = oldView

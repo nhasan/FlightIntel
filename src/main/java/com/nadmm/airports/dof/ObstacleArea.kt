@@ -21,7 +21,11 @@ package com.nadmm.airports.dof
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.provider.BaseColumns
+import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.DOF
+import com.nadmm.airports.data.DatabaseType
+import com.nadmm.airports.data.effectiveEditions
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -125,24 +129,51 @@ internal fun BoundingBox.covers(view: BoundingBox): Boolean =
         view.longitudeSpanWithDateLine <= longitudeSpanWithDateLine &&
         includesLongitude(view.lonWest) && includesLongitude(view.lonEast)
 
+internal sealed interface ObstacleCatalog
+
+internal enum class ObstacleProblem(val message: String) : ObstacleCatalog {
+    UNAVAILABLE("Obstacle data is unavailable."), READ("Unable to load obstacles."),
+}
+
+/** Retry missing files even when the other databases are open. A repair may reuse a filename. */
+internal fun DatabaseManager.obstacleCatalog(scope: CoroutineScope): ObstacleCatalog {
+    val type = DatabaseType.OBSTACLES
+    return try {
+        val [db, revision] = catalogDatabase(type) ?: return when {
+            databaseDirectory == null || type in effectiveEditions(installedFiles(), Instant.now()) -> ObstacleProblem.READ
+            else -> ObstacleProblem.UNAVAILABLE
+        }
+        ObstacleAreaCache(scope, { isCurrent(type, revision) }) { box -> ObstacleArea.load(db, box) }
+    } catch (_: SQLiteException) {
+        ObstacleProblem.READ
+    } catch (_: SecurityException) {
+        ObstacleProblem.READ
+    } catch (_: IllegalStateException) {
+        ObstacleProblem.READ
+    }
+}
+
 /** Keep one viewport on each side. A new sort, filter or small pan can await the same database read. */
 internal class ObstacleAreaCache(
     private val scope: CoroutineScope,
+    private val current: () -> Boolean = { true },
     private val read: suspend (BoundingBox) -> ObstacleArea?,
-) {
+) : ObstacleCatalog {
     private class Pending(val box: BoundingBox, val job: Deferred<ObstacleArea?>)
 
     private var loaded: ObstacleArea? = null
     private var pending: Pending? = null
+    val isCurrent get() = current()
 
     suspend fun forView(view: BoundingBox): ObstacleArea? {
+        if (!isCurrent) return null
         val cached = loaded
         if (cached != null && cached.box.covers(view)) {
             cancelPending()
             return cached
         }
         val load = pending?.takeIf { it.box.covers(view) } ?: start(view)
-        val result = load.job.await()
+        val result = load.job.await()?.takeIf { isCurrent }
         if (load === pending) {
             pending = null
             if (result != null) loaded = result
@@ -159,6 +190,8 @@ internal class ObstacleAreaCache(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: SQLiteException) {
+                null
+            } catch (_: SecurityException) {
                 null
             } catch (_: IllegalStateException) {
                 // Downloads can replace an open database while its cursor is in use.

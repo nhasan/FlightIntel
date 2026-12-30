@@ -42,13 +42,15 @@ import com.nadmm.airports.ActivityBase
 @Composable
 internal fun ActivityBase.rememberLocationHost(
     onPosition: (Location) -> Unit, onUnavailable: () -> Unit,
+    onReacquiring: () -> Unit = onUnavailable,
 ): LocationHost {
     val coordinator: PermissionCoordinator = viewModel()
     val scope = rememberCoroutineScope()
     val position by rememberUpdatedState(onPosition)
     val unavailable by rememberUpdatedState(onUnavailable)
+    val reacquiring by rememberUpdatedState(onReacquiring)
     val session = remember(this, coordinator, scope) {
-        LocationSession(this, scope, coordinator, { position(it) }, { unavailable() })
+        LocationSession(this, scope, coordinator, { position(it) }, { unavailable() }, { reacquiring() })
     }
     val permission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(), session::onRequestFinished,

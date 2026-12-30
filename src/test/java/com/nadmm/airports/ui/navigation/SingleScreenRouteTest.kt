@@ -41,7 +41,7 @@ class SingleScreenRouteTest {
     }
 
     @Test fun onlyTemporaryDestinationsStayInTheHostAndOnlyHomeCanOpenThem() {
-        for (type in listOf(DatabaseType.LIBRARY, DatabaseType.PROCEDURES, null)) {
+        for (type in listOf(DatabaseType.LIBRARY, DatabaseType.PROCEDURES, DatabaseType.OBSTACLES, null)) {
             val navigation = SingleScreenNavigation(type)
             val pages = DrawerDestination.entries.mapNotNull(navigation.drawer::route)
             assertEquals(
