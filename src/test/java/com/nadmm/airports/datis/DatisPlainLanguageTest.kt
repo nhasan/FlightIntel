@@ -149,6 +149,10 @@ class DatisPlainLanguageTest {
             "NTL ATIS INFORMATION BRAVO.\nEXPECT DIRECT OPR VOR.",
             "NTL ATIS INFO B. EXPECT DCT OPR VOR.",
         )
+        checkReport(
+            "CHECK WITH CLEARANCE DELIVERY ON 121.7.\nTAXIWAY CD CLOSED.",
+            "CK WITH CD ON 121.7. TWY CD CLSD.",
+        )
     }
 
     @Test fun malformedOrUnrecognizedCodesRemainReadableInPlace() {

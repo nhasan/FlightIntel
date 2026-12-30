@@ -274,6 +274,16 @@ class NotamDisplayTest {
     }
 
     @Test
+    fun checkAndClearanceDeliveryKeepTaxiwayNamesAndFrequencies() {
+        val raw = "CK NOTAMS. CTC CD 121.75. TWY CD AND TWY CK CLSD."
+        val item = items[1].copy(text = raw)
+        assertEquals("CHECK NOTAMS. CONTACT CLEARANCE DELIVERY 121.75. TAXIWAY CD AND TAXIWAY CK CLOSED.", item.decodedText)
+        assertEquals(raw, item.text)
+        assertTrue(NotamDisplay.matches(item, "ctc cd"))
+        assertTrue(NotamDisplay.matches(item, "contact clearance delivery"))
+    }
+
+    @Test
     fun changeFilters() {
         val states = listOf(NotamChange.NEW, NotamChange.MODIFIED, null)
         fun selected(vararg changes: NotamChange) = states.filter(changes.toSet()::matchesChange)

@@ -35,7 +35,11 @@ object NotamPlainLanguage {
     private val word = "(?<![A-Z0-9/])[A-Z]+(?:/[A-Z]+)?(?![A-Z0-9/])".toPattern()
     // An obstruction study's number: its year, the FAA region and a number,
     // then its kind, 2024-AGL-12377-NRA; and the end of a range, 14468-OE-PERM
-    private val identifier = Regex("\\b\\d{4}-[A-Z]{3}-\\d+(?:-[A-Z0-9]+)*|\\b\\d+-(?:OE|NRA)\\b(?:-[A-Z]+)*")
+    private val identifier = Regex(
+        """\b\d{4}-[A-Z]{3}-\d+(?:-[A-Z0-9]+)*|\b\d+-(?:OE|NRA)\b(?:-[A-Z]+)*""" +
+            // CD and CK can also be taxiway identifiers. Expand TWY itself.
+            """|(?<=\b(?:TWY|TAXIWAY)S?)[\s-]+(?:CD|CK)\b""",
+    )
 
     private val contractions = mapOf(
         "ABN" to "AERODROME BEACON",
@@ -61,6 +65,8 @@ object NotamPlainLanguage {
         "BLW" to "BELOW",
         "BRKG" to "BRAKING",
         "BTN" to "BETWEEN",
+        "CD" to "CLEARANCE DELIVERY",
+        "CK" to "CHECK",
         "CL" to "CENTERLINE",
         "CLSD" to "CLOSED",
         "COM" to "COMMUNICATIONS",

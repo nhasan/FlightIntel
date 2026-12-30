@@ -91,10 +91,11 @@ class TfrFiltersTest {
     @Test fun operatorRequirementsExpandInTheNoticeAndInstructionSearch() {
         val notice = row {
             text = "ACFT OPR MUST MEET NTL SECURITY RQMNTS."
-            instructions += "PROCEED DCT KNTL"
+            instructions += "CK WITH CD. PROCEED DCT KNTL"
         }
         assertEquals("AIRCRAFT OPERATORS MUST MEET NATIONAL SECURITY REQUIREMENTS.", notice.tfr.decodedText)
         val rows = listOf(notice)
+        assertEquals(rows, rows.matchingText("check with clearance delivery"))
         assertEquals(rows, rows.matchingText("proceed dct KNTL"))
         assertEquals(rows, rows.matchingText("proceed direct KNTL"))
     }
