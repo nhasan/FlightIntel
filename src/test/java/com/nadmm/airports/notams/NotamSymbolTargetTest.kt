@@ -63,19 +63,24 @@ class NotamSymbolTargetTest {
 
     @Test
     fun panningMovesTheObstacleAndItsHeightLabelTogether() {
-        target.place(80f, 100f, labelLeft = 110f, labelWidth = 152f)
+        target.place(80f, 100f, Rect(110f, 85f, 262f, 115f))
         assertTrue(target.tap(80f, 68f))
         assertTrue(target.tap(250f, 100f))
         assertFalse(target.tap(263f, 100f))
 
         // After a pan the label fits only on the left.
-        target.place(500f, 190f, labelLeft = 318f, labelWidth = 152f)
+        target.place(500f, 190f, Rect(318f, 175f, 470f, 205f))
         assertFalse(target.tap(250f, 100f))
         assertFalse(target.tap(80f, 100f))
         assertTrue(target.tap(321f, 190f))
         assertTrue(target.tap(500f, 222f))
         assertFalse(target.tap(321f, 239f))
         assertFalse(target.tap(555f, 190f))
-        assertEquals(4, opened)
+
+        // The next frame hides the label. Only the 48 dp symbol target remains.
+        target.place(500f, 190f)
+        assertFalse(target.tap(321f, 190f))
+        assertTrue(target.tap(500f, 190f))
+        assertEquals(5, opened)
     }
 }

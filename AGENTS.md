@@ -1574,6 +1574,14 @@ its Details entry. Never fall back to an airport for a missing radio.
   sheet with decoded content
   and original-text actions. Omit the Map action there.
   Opening the map or sheet must not fetch notices or advance visit history.
+- Draw NOTAM symbols, heights and references in osmdroid's projected
+  pixels with Compose Canvas. Share `notams/NotamSymbolRenderer.kt` with
+  the legend and `ui/map/ObstacleMark.kt` with Obstacles. Keep the dashed
+  connector behind osmdroid's areas and routes. Draw the short path
+  across the date line. Reserve the reference dots before placing a
+  single obstacle's MSL and AGL heights, then the reference names and
+  distance. Use each Compose text layout for both measurement and drawing.
+  Extend a symbol's tap target only to the current visible height label.
 - Share the **Custom** preview dialog with TFRs in `ui/FlightTimeChips.kt`.
   Keep the Material 3 calendar and 24-hour time input in a single dialog,
   side by side on wide screens. In portrait trim unused calendar weeks

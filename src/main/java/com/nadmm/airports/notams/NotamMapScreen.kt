@@ -37,10 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseUnavailableException
 import com.nadmm.airports.ui.FeedbackHost
@@ -149,6 +153,15 @@ private fun NotamMap(
     showNotice: () -> Unit,
 ) {
     val map = rememberDetailMapState()
+    val density = LocalDensity.current
+    val notice = colorResource(R.color.red_700)
+    val reference = colorResource(R.color.blue_800)
+    val line = colorResource(R.color.dashed_line)
+    val symbols = remember(density, notice, reference, line) {
+        NotamSymbolRenderer(density.density, notice, reference, line)
+    }
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val labels = remember(measurer, symbols) { NotamLabelRenderer(measurer, symbols, density.density) }
     val stated = remember(item) { NotamGeometry.statedReference(item.text) }
     var named by rememberSaveable { mutableStateOf<NotamReference?>(null) }
     var resolved by rememberSaveable { mutableStateOf(stated == null) }
@@ -160,10 +173,11 @@ private fun NotamMap(
     }
     MapControls(
         recenter = map::recenter, recenterLabel = "Fit NOTAM and references",
-        legendLabel = "NOTAM map legend", legend = { NotamLegend(it) },
+        legendLabel = "NOTAM map legend", legend = { NotamLegend(symbols, it) },
+        mapKey = labels,
         factory = { context ->
             val airport = target.airport?.let { NotamReference(target.location, it, airport = true) }
-            NotamMapView(context, map, item, airport, stated, showNotice)
+            NotamMapView(context, map, item, airport, stated, symbols, labels, showNotice)
         },
         update = { it.show(resolved, named) },
     )
