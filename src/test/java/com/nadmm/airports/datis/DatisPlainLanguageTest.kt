@@ -144,6 +144,13 @@ class DatisPlainLanguageTest {
         )
     }
 
+    @Test fun directRoutesKeepStationAndNavaidIdentifiers() {
+        checkReport(
+            "NTL ATIS INFORMATION BRAVO.\nEXPECT DIRECT OPR VOR.",
+            "NTL ATIS INFO B. EXPECT DCT OPR VOR.",
+        )
+    }
+
     @Test fun malformedOrUnrecognizedCodesRemainReadableInPlace() {
         checkReport(
             "SUN ATIS INFORMATION MIKE 2561Z.\n99922KT 1/0SM OVC/// 01/ A29XX.\n" +

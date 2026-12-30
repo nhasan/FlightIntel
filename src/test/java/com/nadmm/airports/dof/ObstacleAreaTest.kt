@@ -88,6 +88,32 @@ class ObstacleAreaTest {
         assertEquals(2, reads)
     }
 
+    @Test fun aRepairInvalidatesBothTheBufferedAreaAndAnInFlightRead() = runCacheTest {
+        var revision = 1L
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val original = ObstacleAreaCache(this, { revision == 1L }) { box ->
+            if (box.covers(distant)) {
+                started.complete(Unit)
+                release.await()
+            }
+            ObstacleArea(box, emptyList())
+        }
+        assertTrue(requireNotNull(original.forView(view)).box.covers(view))
+        val load = async { original.forView(distant) }
+        started.await()
+        revision++
+        release.complete(Unit)
+        assertNull(load.await())
+        assertFalse(original.isCurrent)
+        assertNull(original.forView(view))
+
+        val replacement = ObstacleAreaCache(this, { revision == 2L }) { box ->
+            ObstacleArea(box, listOf(row(27, 37.41, -122.12)))
+        }
+        assertEquals(27L, requireNotNull(replacement.forView(view)).visibleIn(view).single().id)
+    }
+
     @Test fun leavingTheBufferedAreaCancelsTheObsoleteRead() = runCacheTest {
         val started = CompletableDeferred<Unit>()
         val cache = ObstacleAreaCache(this) { box ->

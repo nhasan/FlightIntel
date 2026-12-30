@@ -35,7 +35,6 @@ import com.nadmm.airports.afd.AirportListDataModel
 import com.nadmm.airports.afd.AirportListOrigin
 import com.nadmm.airports.afd.AirportRoute
 import com.nadmm.airports.afd.AirportToolbar
-import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.permissions.rememberLocationHost
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.ui.InlineFeedback
@@ -75,21 +74,23 @@ internal fun ActivityBase.AirportObstaclesPage(
     ObstaclesPage(ObstacleSource.Airport(origin, airport.name, initial, switch), back, downloads)
 }
 
-/** viewModel() uses the current navigation entry, or the activity for the drawer screen. */
+/** Each airport visit and the device screen own separate map, list and query state. */
 @Composable
 internal fun ActivityBase.ObstaclesPage(source: ObstacleSource, navigate: () -> Unit, downloads: () -> Unit) {
     val airport = source as? ObstacleSource.Airport
     val prefs = applicationContext.flightPreferences
     val model = viewModel {
-        val manager = dbManager
         val initial = airport?.initial
         NearbyObstaclesViewModel(
             prefs.obstacleFilters(), createSavedStateHandle(), initial?.order ?: ObstacleOrder.TALLEST,
-            initial?.zoom, device = source == ObstacleSource.Device,
-        ) { manager.getDatabase(DatabaseManager.DB_DOF) }
+            initial?.zoom, device = source == ObstacleSource.Device, database = dbManager::obstacleCatalog,
+        )
     }
     val host = when (source) {
-        ObstacleSource.Device -> rememberLocationHost(model::locate, model::clearPosition).also { it.Observe() }
+        ObstacleSource.Device -> rememberLocationHost(
+            onPosition = model::locate, onUnavailable = { model.clearPosition() },
+            onReacquiring = { model.clearPosition(reacquiring = true) },
+        ).also { it.Observe() }
         is ObstacleSource.Airport -> null
     }
     LifecycleResumeEffect(model) {

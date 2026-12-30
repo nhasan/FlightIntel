@@ -31,14 +31,17 @@ import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Capture the requested page before yielding. The user can keep writing during PNG compression. */
-internal suspend fun ScratchPad.shareIntent(context: Context, style: PadStyle): Intent? {
+/** Freeze the requested page at the tap. The user can keep writing during PNG compression. */
+internal fun ScratchPad.shareImage(style: PadStyle): ScratchPadImage? {
     val form = size ?: return null
     val snapshot = strokes.snapshot()
-    val image = ScratchPadImage(template, form, style, snapshot, legacy?.mask?.takeIf { snapshot.background })
+    return ScratchPadImage(template, form, style, snapshot, legacy?.mask?.takeIf { snapshot.background })
+}
+
+internal suspend fun ScratchPadImage.shareIntent(context: Context): Intent? {
     return withContext(Dispatchers.IO) {
         try {
-            val file = image.writePng(File(context.cacheDir, "shared"))
+            val file = writePng(File(context.cacheDir, "shared"))
             val uri = FileProvider.getUriForFile(context, ScratchPadFileProvider.AUTHORITY, file)
             val send = Intent(Intent.ACTION_SEND)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

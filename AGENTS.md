@@ -180,20 +180,21 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the Clocks exit confirmation for Back and switches between main screens.
 - Open Settings, its home airport picker, Downloads and About inside the
   existing Navigation 3 stack in Airports, Weather, nationwide TFRs,
-  Checklists, Library and Chart Downloads. Reuse `AppNavDisplay`,
-  `appEntry`, `AppDrawerContent` and `AppDestinationContent` in
-  `ui/navigation/`. Keep typed keys in
-  each host and scope the picker edit to its parent Settings entry.
+  Checklists, Library, Chart Downloads, Obstacles and Scratch Pad.
+  Reuse `AppNavDisplay`, `appEntry`, `AppDrawerContent` and
+  `AppDestinationContent` in `ui/navigation/`. Keep typed keys in each
+  host and scope the picker edit to its parent Settings entry.
   Capture each entry's models through its exit animation. Only the current
   resumed entry can navigate. Keep the standalone activities for other
   callers and initial setup.
-- Use `ui/navigation/SingleScreenHost.kt` for Library, Chart Downloads and
-  other destinations with one main screen. Give it the drawer destination
-  and required database, or null for a screen that works without aviation
-  data. Keep the feature ViewModel on the home entry. The drawer opens all
-  Downloads. An inline repair highlights the affected database. Recheck
-  preferences and the active database on entry resume, including after
-  repairs using the same file name.
+- Use `ui/navigation/SingleScreenHost.kt` for Library, Chart Downloads,
+  device-relative Obstacles, Scratch Pad and other destinations with
+  one main screen. Give it the drawer destination and required database,
+  or null for a screen that works without aviation data. Keep the feature
+  ViewModel on the home entry. The drawer opens all Downloads. An inline
+  repair highlights the affected database. Recheck preferences and the
+  active database on entry resume, including after repairs using the
+  same file name.
 
 ## Library
 
@@ -269,8 +270,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Scratch Pad
 
-- Keep the Material 3 tools in `scratchpad/`. Share the Compose drawer
-  host with Library and Checklists. Keep the screen awake while writing.
+- Keep the Material 3 tools in `scratchpad/`. Give the shared host no
+  database requirement. Return from Downloads even without aviation data.
+  Keep the screen awake and accept drawing only on the active pad.
   Pin Draw, Erase, Undo and Redo above the page. Use a template menu
   on phones and a Blank / Clearance / ATIS segmented button when it fits.
   Keep Clear in the overflow menu with an Undo snackbar for that edit only.
@@ -284,7 +286,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   only after a new edit. Persist the selected template and completed
   strokes, leaving history in memory for the current visit.
 - Save changed pads after a short idle period and flush pending edits on
-  template changes and pause. Serialize snapshots off the main thread and
+  template changes and navigation entry pause or disposal. A visit to a
+  shared page can leave the activity resumed. Keep tools, pan and edit
+  histories in the home entry. Dismiss menus and feedback on departure.
+  Capture the full page on Share and discard pending launches when the
+  user leaves the pad. Serialize snapshots off the main thread and
   replace files atomically in order. Preserve the existing stroke format
   and restore legacy ink if Undo follows an autosaved Clear. Follow the
   storage and sharing rules under Reliability and Android vitals.
@@ -1403,6 +1409,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   **Retry** and **Downloads** on both tabs. Distinguish missing and
   unreadable data from an empty view. Recheck on resume even after a
   successful lookup and invalidate cached areas on replacement.
+  Highlight **Obstacles** when opening Downloads from the error. Bind
+  the cache to the database revision and reject results from old editions.
+  Pause location and result delivery while a shared page covers the map.
+  If the fix ages out, keep manual pan and zoom while waiting for a
+  fresh fix, even when **Retry** appears. Clear the results and verify
+  the selection before showing it again. Reset the map on loss of
+  location access or when location is switched off.
 - Open on **Map** with **List** second and no startup hint. Pin the
   Material 3 toolbar, Height, Lighting and Type filters and tabs. Show
   **Obstacles** with the drawer. From Airport Details, use Back and include
@@ -1470,6 +1483,9 @@ its Details entry. Never fall back to an airport for a missing radio.
   selections between the list and the map sheet. Copy and share use
   the original text. Keep timing visible directly on each card.
   Leave out the old Details button and global decoding preference.
+- Share contractions across NOTAMs, TFRs and D-ATIS through
+  `NotamPlainLanguage`. Expand **RQMNTS** as requirements, **DCT** as
+  direct, **NTL** as national and **OPR** as operators. Preserve identifiers.
 - Apply the [time remaining](#time-remaining) rule to starts, scheduled
   windows and final expiration. Use **Ends in** or **Est. end in** beside
   the status chip for final expiration. Keep it separate from schedule windows.

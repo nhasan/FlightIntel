@@ -72,11 +72,17 @@ internal class ObstacleMapState(initialZoom: Double? = null) {
         recenterRequest++
     }
 
-    fun reset() {
+    /** Retain a manual view while reacquiring a fix after a visit. Actual location loss resets the map. */
+    fun clearPosition(reacquiring: Boolean) {
         viewport = null
-        center = null
-        zoom = 0.0
-        recenter()
+        if (reacquiring) {
+            if (following) center = null
+            deferSelection()
+        } else {
+            center = null
+            zoom = 0.0
+            recenter()
+        }
     }
 
     /** Do not persist a device fix. Reacquire it before drawing a following camera. */

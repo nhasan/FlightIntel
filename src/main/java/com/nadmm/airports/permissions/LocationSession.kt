@@ -53,6 +53,7 @@ internal class LocationSession(
     val coordinator: PermissionCoordinator,
     private val onPosition: (Location) -> Unit,
     private val onUnavailable: () -> Unit,
+    private val onReacquiring: () -> Unit,
 ) {
     private val prefs get() = activity.flightPreferences
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(activity.applicationContext) }
@@ -147,7 +148,7 @@ internal class LocationSession(
                 if (coordinator.location == LocationPermissionState.READY) {
                     // Re-evaluate the radius immediately, even if the provider has no cached position.
                     coordinator.position?.let(onPosition)
-                } else onUnavailable()
+                } else onReacquiring()
             }
             // Google Play services can still report the previous setting just after a change.
             // Start listening as soon as Android allows it. Resolve settings only if needed.
@@ -237,9 +238,10 @@ internal class LocationSession(
                     delay(remaining)
                     remaining = coordinator.remaining(elapsedRealtimeNanos())
                 }
-                // Leave the subscription active. A late fix can recover without a manual retry.
+                // Retry is now available, but we're still listening. Keep a manual map view
+                // while waiting for a late fix, just as on return with an expired one.
                 if (subscription === this@Subscription && coordinator.expire(elapsedRealtimeNanos())) {
-                    onUnavailable()
+                    onReacquiring()
                     checkSettings()
                 }
             }

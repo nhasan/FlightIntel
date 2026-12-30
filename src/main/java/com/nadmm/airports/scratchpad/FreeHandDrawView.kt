@@ -74,9 +74,9 @@ internal class FreeHandDrawView(context: Context, private val colors: PadStyle) 
     var onStart: () -> Unit = {}
     var onChange: (ScratchPad) -> Unit = {}
 
-    fun bind(page: ScratchPad?, mode: PadTool, menuOpen: Boolean) {
+    fun bind(page: ScratchPad?, mode: PadTool, interactive: Boolean) {
         val changed = pad !== page || page?.strokes?.revision != renderedRevision
-        val enabled = page != null && !menuOpen
+        val enabled = page != null && interactive
         if (changed || mode != tool || !enabled) cancelGesture()
         if (pad !== page) writingLine = 0f
         if (pad !== page || isEnabled != enabled) {
