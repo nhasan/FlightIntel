@@ -20,9 +20,10 @@
 package com.nadmm.airports.wx.utils
 
 /** The label keeps the exact speed. Only the symbol is rounded to the nearest 5 kt. */
-internal class WindBarb(val degrees: Int, val knots: Int) {
+internal data class WindBarb(val degrees: Int, val knots: Int) {
     private val units = ((knots + 2L) / 5).toInt()
     val pennants = units / 10
     val fullBarbs = units % 10 / 2
     val halfBarb = units % 2 == 1
+    val feathers = fullBarbs + if (halfBarb) 1 else 0
 }
