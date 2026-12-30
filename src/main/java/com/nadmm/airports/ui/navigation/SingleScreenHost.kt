@@ -36,7 +36,7 @@ import com.nadmm.airports.data.DatabaseType
 
 /** Follow the home entry even when a shared page opens in the same activity. Rotation keeps its work. */
 @Composable
-internal fun ActivityBase.SingleScreenLifecycle(onResume: () -> Unit, onLeave: () -> Unit) {
+internal fun ActivityBase.SingleScreenLifecycle(onResume: () -> Unit = {}, onLeave: () -> Unit) {
     val leave by rememberUpdatedState(onLeave)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME, onEvent = onResume)
     LifecycleStartEffect(Unit) {
@@ -49,6 +49,21 @@ internal fun ActivityBase.SingleScreenLifecycle(onResume: () -> Unit, onLeave: (
 internal fun ActivityBase.SingleScreenHost(
     destination: DrawerDestination, database: DatabaseType?,
     content: @Composable (openDrawer: () -> Unit, settings: () -> Unit, downloads: () -> Unit) -> Unit,
+) {
+    SingleScreenHost(database) { navigation, active, open ->
+        AppDrawerContent(destination, navigation.drawer, active, open) { drawer ->
+            content(drawer, { open(SingleScreenRoute.Settings) }, { open(navigation.downloads) })
+        }
+    }
+}
+
+/** A feature with an exit guard needs its home entry's model before it creates the drawer. */
+@Composable
+internal fun ActivityBase.SingleScreenHost(
+    database: DatabaseType?,
+    home: @Composable (
+        navigation: SingleScreenNavigation, active: () -> Boolean, open: (SingleScreenRoute) -> Unit,
+    ) -> Unit,
 ) {
     val navigation = remember(database) { SingleScreenNavigation(database) }
     val stack = rememberSerializable(serializer = NavBackStackSerializer<SingleScreenRoute>()) {
@@ -64,9 +79,7 @@ internal fun ActivityBase.SingleScreenHost(
                 if (active()) stack.openFrom(page, next)
             }
             when (page) {
-                SingleScreenRoute.Home -> AppDrawerContent(destination, navigation.drawer, ::active, ::open) { drawer ->
-                    content(drawer, { open(SingleScreenRoute.Settings) }, { open(navigation.downloads) })
-                }
+                SingleScreenRoute.Home -> home(navigation, ::active, ::open)
                 is AppDestination -> AppDestinationContent(page, settings, ::active, stack::popPage) {
                     open(SingleScreenRoute.ChooseHomeAirport)
                 }

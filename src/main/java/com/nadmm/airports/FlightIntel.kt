@@ -68,7 +68,7 @@ class FlightIntel : ActivityBase() {
         val intent = when (destination) {
             LaunchDestination.DISCLAIMER -> Intent(this, DisclaimerActivity::class.java)
             LaunchDestination.STORAGE -> Intent(this, ExternalStorageActivity::class.java)
-            LaunchDestination.DOWNLOADS -> DownloadActivity.setupIntent(this)
+            LaunchDestination.DOWNLOADS -> Intent(this, DownloadActivity::class.java)
             LaunchDestination.AIRPORTS -> Intent(this, AfdMainActivity::class.java)
             LaunchDestination.WEATHER -> Intent(this, WxMainActivity::class.java)
         }

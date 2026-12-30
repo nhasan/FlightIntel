@@ -19,7 +19,6 @@ allprojects {
 
 dependencies {
     implementation (fileTree(mapOf("include" to "*.jar", "dir" to "libs")))
-    implementation (libs.androidx.activity.ktx)
     implementation (libs.play.services.location)
     implementation (libs.firebase.messaging)
     implementation (libs.androidx.core.ktx)

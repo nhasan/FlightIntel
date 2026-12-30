@@ -157,8 +157,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 ## Navigation drawer
 
 - Share the Material 3 modal drawer in `ui/navigation/` across all ten
-  main destinations using `setDrawerContent` or `DrawerContent` in the
-  home entry of a Navigation 3 host. Keep the Back arrow and omit
+  main destinations using `AppDrawerContent` in the home entry of a
+  Navigation 3 host. Keep the Back arrow and omit
   the drawer for a fixed origin, including nearby results from Airport
   Details, station search and airport-relative TFRs.
 - Keep the compact FlightIntel logo, title and close button above a
@@ -179,17 +179,19 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and About open temporarily and return to the same screen. Preserve
   the Clocks exit confirmation for Back and switches between main screens.
 - Open Settings, its home airport picker, Downloads and About inside the
-  existing Navigation 3 stack in Airports, Weather, nationwide TFRs,
-  Checklists, Library, Chart Downloads, Obstacles and Scratch Pad.
+  current Navigation 3 stack in all ten main destinations. Only the ten
+  main rows launch activities. Use `DownloadActivity` solely for
+  initial setup and database recovery.
   Reuse `AppNavDisplay`, `appEntry`, `AppDrawerContent` and
   `AppDestinationContent` in `ui/navigation/`. Keep typed keys in each
   host and scope the picker edit to its parent Settings entry.
   Capture each entry's models through its exit animation. Only the current
-  resumed entry can navigate. Keep the standalone activities for other
-  callers and initial setup.
+  resumed entry can navigate. Handle screen-specific Back in Compose
+  after the keyboard and drawer, leaving ordinary Back to Navigation 3
+  and Android.
 - Use `ui/navigation/SingleScreenHost.kt` for Library, Chart Downloads,
-  device-relative Obstacles, Scratch Pad and other destinations with
-  one main screen. Give it the drawer destination and required database,
+  device-relative Obstacles, Scratch Pad, Clocks, E6B and other destinations
+  with one main screen. Give it the drawer destination and required database,
   or null for a screen that works without aviation data. Keep the feature
   ViewModel on the home entry. The drawer opens all Downloads. An inline
   repair highlights the affected database. Recheck preferences and the
@@ -303,18 +305,23 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Keep **Time**, **Stopwatch** and **Countdown** in one Material 3 pager
   in `clocks/` with the shared drawer. Open on Time and retain the tab
-  on rotation. Show local and UTC dates and 24-hour times from the same
-  instant, preferred zone first. Resolve the home airport by ICAO or FAA
-  code offline. Combine Home with Local only for matching time zone rules.
-  Refresh the preference and home airport on return from Settings.
+  across rotation and temporary visits. Show local and UTC dates and
+  24-hour times from the same instant, preferred zone first. Resolve the
+  home airport by ICAO or FAA code offline. Combine Home with Local only
+  for matching time zone rules.
+  Refresh the preference and home airport when the entry resumes, including
+  after Settings and Downloads. Keep local time, UTC and timers available
+  without airport data.
 - Time each action with `SystemClock.elapsedRealtime()`. Derive readings
   from timestamps and saved intervals so both timers can run together
   across tabs, sleep and background visits. Save timer state in the task.
-  Update the visible timer to tenths and stop display updates in the
-  background. Keep the screen awake from Start through Reset, including
-  while paused and at zero. Confirm before Back or a drawer destination
-  discards a running or paused timer. Allow temporary visits to Settings,
-  Downloads and About without stopping either timer.
+  Update the visible timer to tenths. Only the resumed Clocks entry updates
+  its displays and keeps the screen awake from Start through Reset,
+  including while paused and at zero. Confirm before Back or a drawer
+  destination discards a running or paused timer. Retain the exact exit
+  destination across rotation. A finished countdown alone needs no prompt.
+  Allow temporary visits to Settings, Downloads and About without stopping
+  either timer and show **Time up** on return after the deadline.
 - Record stopwatch legs at the tap. Show the current leg and list completed
   legs newest first with duration and total. Reveal each new leg even when
   scrolled to older entries. Keep controls above the list
@@ -333,7 +340,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the shared drawer. Open each tool directly from the grouped catalog.
   Match names, categories and abbreviations in local search. Keep up to
   three distinct recently used calculators and a separate **Unit conversions**
-  shortcut. Back from a tool restores the query and catalog position.
+  shortcut. Keep the catalog, search and tool in one home entry. Preserve
+  them and the current inputs across temporary visits. On compact screens,
+  Back from a tool restores the query and catalog position. Back in the
+  catalog closes search first. On a split screen this keeps the tool open.
 - On wide landscape tablets keep the catalog and tool side by side.
   On landscape phones place inputs beside results when space permits.
   Pair fields on wide portrait screens. Give the keyboard room and allow
@@ -1485,7 +1495,8 @@ its Details entry. Never fall back to an airport for a missing radio.
   Leave out the old Details button and global decoding preference.
 - Share contractions across NOTAMs, TFRs and D-ATIS through
   `NotamPlainLanguage`. Expand **RQMNTS** as requirements, **DCT** as
-  direct, **NTL** as national and **OPR** as operators. Preserve identifiers.
+  direct, **NTL** as national, **OPR** as operators, **CK** as check and
+  **CD** as clearance delivery. Preserve identifiers such as **TWY CD**.
 - Apply the [time remaining](#time-remaining) rule to starts, scheduled
   windows and final expiration. Use **Ends in** or **Est. end in** beside
   the status chip for final expiration. Keep it separate from schedule windows.

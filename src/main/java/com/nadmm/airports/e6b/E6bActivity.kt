@@ -20,21 +20,25 @@
 package com.nadmm.airports.e6b
 
 import android.os.Bundle
-import androidx.activity.viewModels
+import androidx.activity.compose.setContent
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.navigation.DrawerDestination
-import com.nadmm.airports.ui.navigation.setDrawerContent
+import com.nadmm.airports.ui.navigation.SingleScreenHost
+import com.nadmm.airports.ui.navigation.SingleScreenLifecycle
 
 class E6bActivity : ActivityBase() {
-    private val model: E6bViewModel by viewModels()
-    private var split = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Let the IME and drawer handle Back first, then return to the same catalog or search.
-        interceptBack { model.back(split) }
-        setDrawerContent(DrawerDestination.E6B) { openDrawer ->
-            E6bScreen(model, openDrawer = openDrawer, onSplitChange = { split = it })
+        setContent {
+            FlightIntelTheme {
+                SingleScreenHost(DrawerDestination.E6B, database = null) { drawer, _, _ ->
+                    val model = viewModel<E6bViewModel>()
+                    SingleScreenLifecycle(onLeave = { model.finishUndo(false) })
+                    E6bScreen(model, drawer)
+                }
+            }
         }
     }
 }

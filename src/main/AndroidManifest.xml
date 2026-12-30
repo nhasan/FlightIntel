@@ -38,23 +38,9 @@
             </intent-filter>
         </activity>
 
-	    <activity
-            android:label="@string/downloads"
-	        android:name=".data.DownloadActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
         <activity
-            android:label="@string/settings"
-            android:name=".PreferencesActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
+            android:label="@string/downloads"
+            android:name=".data.DownloadActivity" />
 
         <activity
             android:name=".afd.AfdMainActivity"
@@ -118,15 +104,6 @@
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/about"
-            android:name=".AboutActivity"
-            android:parentActivityName=".FlightIntel">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".FlightIntel" />
         </activity>
 
         <activity

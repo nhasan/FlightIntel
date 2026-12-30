@@ -23,7 +23,6 @@ import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityOptionsCompat
 import com.nadmm.airports.data.DatabaseManager
@@ -40,19 +39,6 @@ abstract class ActivityBase : ComponentActivity() {
         private set
 
     private lateinit var settings: FlightSettings
-
-    /** Only screens with an exit condition need to intercept the system's default Back gesture. */
-    protected fun interceptBack(handle: () -> Boolean) {
-        onBackPressedDispatcher.addCallback(this) {
-            if (handle()) return@addCallback
-            isEnabled = false
-            try {
-                onBackPressedDispatcher.onBackPressed()
-            } finally {
-                isEnabled = true
-            }
-        }
-    }
 
     val prefHomeAirport get() = settings.homeAirport
     val prefUseGps get() = settings.useGps
@@ -97,7 +83,7 @@ abstract class ActivityBase : ComponentActivity() {
         val intent = if (dbManager.databaseDirectory == null) {
             Intent(this, ExternalStorageActivity::class.java)
         } else {
-            DownloadActivity.setupIntent(this)
+            Intent(this, DownloadActivity::class.java)
         }
         startActivity(intent)
         finish()

@@ -19,9 +19,6 @@
 
 package com.nadmm.airports.ui.navigation
 
-import com.nadmm.airports.AboutActivity
-import com.nadmm.airports.PreferencesActivity
-import com.nadmm.airports.data.DownloadActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,11 +44,17 @@ class DrawerNavigationTest {
             groups.getValue(DrawerSection.TOOLS),
         )
         assertEquals(
-            listOf(PreferencesActivity::class.java, DownloadActivity::class.java, AboutActivity::class.java),
-            groups.getValue(DrawerSection.APP).map { it.activity },
+            listOf(DrawerDestination.SETTINGS, DrawerDestination.DOWNLOADS, DrawerDestination.ABOUT),
+            groups.getValue(DrawerSection.APP),
         )
-        assertEquals(13, DrawerDestination.entries.distinctBy { it.activity }.size)
         assertEquals(13, DrawerDestination.entries.distinctBy { it.label }.size)
+    }
+
+    @Test
+    fun onlyTheTenMainDestinationsCanLaunchActivities() {
+        val main = DrawerDestination.entries.filter { it.section != DrawerSection.APP }
+        assertEquals(10, main.mapNotNull { it.activity }.distinct().size)
+        assertTrue(DrawerDestination.sections.getValue(DrawerSection.APP).all { it.activity == null })
     }
 
     @Test

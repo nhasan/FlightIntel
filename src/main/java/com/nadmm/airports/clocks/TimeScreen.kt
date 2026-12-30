@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
@@ -53,7 +54,7 @@ private val seconds = flow {
 
 @Composable
 internal fun TimeScreen(preferences: ClockPreferences) {
-    val now by seconds.collectAsStateWithLifecycle(Instant.now())
+    val now by seconds.collectAsStateWithLifecycle(Instant.now(), minActiveState = Lifecycle.State.RESUMED)
     val clocks = preferences.readings(now, ZoneId.systemDefault())
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val gap = 12.dp

@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.data
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -28,6 +27,7 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.FlightIntel
 import com.nadmm.airports.ui.FlightIntelTheme
 
+/** Initial setup and database recovery. Regular visits use the calling feature's navigation stack. */
 class DownloadActivity : ActivityBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,7 +35,7 @@ class DownloadActivity : ActivityBase() {
             FlightIntelTheme {
                 DownloadScreen(
                     model = viewModel(),
-                    setup = intent.getBooleanExtra(SETUP, false),
+                    setup = true,
                     localTime = prefShowLocalTime,
                     back = ::finish,
                     onContinue = {
@@ -45,10 +45,5 @@ class DownloadActivity : ActivityBase() {
                 )
             }
         }
-    }
-
-    companion object {
-        private const val SETUP = "setup"
-        fun setupIntent(context: Context) = Intent(context, DownloadActivity::class.java).putExtra(SETUP, true)
     }
 }
