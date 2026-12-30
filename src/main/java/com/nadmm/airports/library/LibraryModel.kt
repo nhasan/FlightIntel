@@ -68,6 +68,15 @@ enum class BookProblem(val message: String) {
     DELETE("Couldn’t delete this book"),
 }
 
+/** Only the latest tap can open a viewer. A result arriving after departure just updates the book. */
+internal data class BookRequest(val book: Book, val path: String? = null)
+
+internal fun BookRequest?.after(result: LibraryService.Result): BookRequest? = when {
+    this == null || result.action != LibraryService.ACTION_GET_BOOK || result.key != book.key -> this
+    result.pdfPath == null -> null
+    else -> copy(path = result.pdfPath)
+}
+
 /** The file can disappear after the catalog check. Only offer a new download for that exact file. */
 internal fun MutableMap<String, BookState>.markMissingBook(path: String): Boolean {
     val key = entries.firstOrNull { (it.value as? BookState.Downloaded)?.path == path }?.key ?: return false
@@ -89,6 +98,7 @@ internal fun BookState.after(result: LibraryService.Result): BookState {
         }
         else -> when {
             this is BookState.Queued || this is BookState.Downloading -> this
+            this is BookState.Downloaded && this.path == path -> this
             path != null -> BookState.Downloaded(path)
             this is BookState.Failed -> this
             else -> BookState.NotDownloaded

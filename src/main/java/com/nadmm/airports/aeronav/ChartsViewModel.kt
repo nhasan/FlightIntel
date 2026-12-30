@@ -22,13 +22,17 @@ package com.nadmm.airports.aeronav
 import android.app.Application
 import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.ui.DownloadNetworkMonitor
 import com.nadmm.airports.utils.SystemUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,13 +48,15 @@ internal data class ChartsState(
     val retry: Set<String> = emptySet(),
     val progress: VolumeProgress? = null,
     val deleting: String? = null,
-    val message: String? = null,
 ) {
     val busy get() = loading || progress != null || deleting != null
 }
 
 /** A single batch belongs to this screen. Rotation and airport lookup keep the same queue. */
-internal class ChartsViewModel(application: Application) : AndroidViewModel(application) {
+internal class ChartsViewModel(application: Application, private val saved: SavedStateHandle) : AndroidViewModel(application) {
+    private val database = DatabaseManager.instance(application)
+    private val notices = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val messages = notices.asSharedFlow()
     private val app get() = getApplication<Application>()
     private val monitor = DownloadNetworkMonitor(app)
     val network get() = monitor.network
@@ -58,33 +64,49 @@ internal class ChartsViewModel(application: Application) : AndroidViewModel(appl
     val state = mutable.asStateFlow()
     private var current: ChartsState
         get() = mutable.value
-        set(value) { mutable.value = value }
+        set(value) {
+            val cycle = value.catalog?.cycle?.code
+            if (cycle != null && (cycle != current.catalog?.cycle?.code || value.retry != current.retry)) {
+                saved["cycle"] = cycle
+                saved["retry"] = ArrayList(value.retry)
+            }
+            mutable.value = value
+        }
 
     private var refresh: Job? = null
     private var home = ""
-    private var checkOnReturn = true
+    private var homeLookup: Job? = null
+    private var airportRevision = -1L
+    private var proceduresRevision = -1L
     private var refreshAfterWork = false
 
     override fun onCleared() = monitor.close()
 
-    fun message(text: String?) {
-        current = current.copy(message = text)
+    private fun root() = try {
+        SystemUtils.getExternalDir(app, "dtpp")
+    } catch (_: SecurityException) {
+        null
     }
-
-    private fun root() = SystemUtils.getExternalDir(app, "dtpp")
 
     fun resume(homeAirport: String) {
         monitor.refresh()
-        // A configuration change keeps the checked inventory and any confirmation on screen.
-        if (!checkOnReturn && homeAirport == home) return
-        checkOnReturn = false
+        val changed = homeAirport != home || airportRevision != database.airportRevision
         home = homeAirport
-        refresh()
+        if (current.loading) return
+        when {
+            current.catalog == null || !database.isCurrent(DatabaseType.PROCEDURES, proceduresRevision) -> refresh()
+            changed -> updateHome()
+        }
     }
 
-    fun leave() {
-        checkOnReturn = true
-        stop()
+    private fun updateHome() {
+        val requested = home
+        homeLookup?.cancel()
+        homeLookup = viewModelScope.launch {
+            val faa = withContext(Dispatchers.IO) { database.homeFaa(requested) }
+            airportRevision = database.airportRevision
+            current = current.copy(catalog = current.catalog?.withHome(faa))
+        }
     }
 
     /** Verify volumes independently, home first, without waiting for every saved PDF to be read. */
@@ -93,26 +115,39 @@ internal class ChartsViewModel(application: Application) : AndroidViewModel(appl
             refreshAfterWork = true
             return
         }
+        homeLookup?.cancel()
         refresh?.cancel()
         val requestedHome = home
         refresh = viewModelScope.launch {
             current = current.copy(unavailable = false, loading = true)
-            val catalog = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 try {
-                    DatabaseManager.instance(app).chartCatalog(requestedHome)?.also { retireOldProcedures(root(), it.cycle) }
+                    database.chartCatalog(requestedHome)?.also { [catalog, revision] ->
+                        if (database.isCurrent(DatabaseType.PROCEDURES, revision)) retireOldProcedures(root(), catalog.cycle)
+                    }
                 } catch (_: SQLiteException) {
+                    null
+                } catch (_: SecurityException) {
                     null
                 } catch (_: IllegalStateException) {
                     // Database replacement can close a cursor while the catalog is being read.
                     null
                 }
             }
-            if (catalog == null) {
+            if (result == null) {
                 current = ChartsState(unavailable = true)
                 return@launch
             }
-            val retry = if (catalog.cycle == current.catalog?.cycle) current.retry else emptySet()
-            current = ChartsState(catalog, retry = retry, message = current.message)
+            val [catalog, revision] = result
+            if (!database.isCurrent(DatabaseType.PROCEDURES, revision)) {
+                refresh()
+                return@launch
+            }
+            proceduresRevision = revision
+            airportRevision = database.airportRevision
+            val retry = catalog.retryVolumes(saved["cycle"], saved.get<ArrayList<String>>("retry").orEmpty())
+            current = ChartsState(catalog, retry = retry)
+            if (requestedHome != home) updateHome()
             for (volume in catalog.volumes) {
                 val files = inspect(catalog.cycle, volume)
                 record(volume.code, files)
@@ -137,6 +172,10 @@ internal class ChartsViewModel(application: Application) : AndroidViewModel(appl
     fun confirm(cycle: ProcedureCycle, code: String, delete: Boolean) {
         val catalog = current.catalog ?: return
         if (current.busy || cycle != catalog.cycle || code !in current.saved) return
+        if (!database.isCurrent(DatabaseType.PROCEDURES, proceduresRevision)) {
+            refresh()
+            return
+        }
         val volume = catalog.volume(code) ?: return
         monitor.refresh()
         current = if (delete) current.copy(deleting = code)
@@ -183,8 +222,8 @@ internal class ChartsViewModel(application: Application) : AndroidViewModel(appl
         current = current.copy(
             retry = if (reason == null || reason == VolumeInterruption.STOPPED) current.retry - code
                 else current.retry + code,
-            message = reason?.message,
         )
+        reason?.message?.let(notices::tryEmit)
     }
 
     private suspend fun delete(cycle: ProcedureCycle, volume: ChartVolume, files: Map<String, Long>) {
@@ -194,13 +233,14 @@ internal class ChartsViewModel(application: Application) : AndroidViewModel(appl
         }
         val remaining = inspect(cycle, volume)
         record(code, remaining)
-        current = current.copy(
-            retry = current.retry - code,
-            message = when {
-                failed == null || remaining == null -> VolumeInterruption.STORAGE.message
-                failed > 0 || remaining.isNotEmpty() -> "Some charts couldn’t be deleted."
-                else -> "Downloaded charts removed from $code."
-            },
-        )
+        current = current.copy(retry = current.retry - code)
+        notices.tryEmit(when {
+            failed == null || remaining == null -> VolumeInterruption.STORAGE.message.orEmpty()
+            failed > 0 || remaining.isNotEmpty() -> "Some charts couldn’t be deleted."
+            else -> "Downloaded charts removed from $code."
+        })
     }
 }
+
+internal fun ChartCatalog.retryVolumes(savedCycle: String?, volumes: List<String>): Set<String> =
+    if (cycle.code == savedCycle) volumes.filterTo(mutableSetOf()) { volume(it) != null } else emptySet()

@@ -179,13 +179,34 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and About open temporarily and return to the same screen. Preserve
   the Clocks exit confirmation for Back and switches between main screens.
 - Open Settings, its home airport picker, Downloads and About inside the
-  existing Navigation 3 stack in Airports, Weather, nationwide TFRs and
-  Checklists. Reuse `AppNavDisplay`, `appEntry`, `AppDrawerContent` and
-  `AppDestinationContent` in `ui/navigation/`. Keep typed keys in
+  existing Navigation 3 stack in Airports, Weather, nationwide TFRs,
+  Checklists, Library and Chart Downloads. Reuse `AppNavDisplay`,
+  `appEntry`, `AppDrawerContent` and `AppDestinationContent` in
+  `ui/navigation/`. Keep typed keys in
   each host and scope the picker edit to its parent Settings entry.
   Capture each entry's models through its exit animation. Only the current
   resumed entry can navigate. Keep the standalone activities for other
   callers and initial setup.
+- Use `ui/navigation/SingleScreenHost.kt` for Library, Chart Downloads and
+  other destinations with one main screen. Give it the drawer destination
+  and required database, or null for a screen that works without aviation
+  data. Keep the feature ViewModel on the home entry. The drawer opens all
+  Downloads. An inline repair highlights the affected database. Recheck
+  preferences and the active database on entry resume, including after
+  repairs using the same file name.
+
+## Library
+
+- Keep the selected tab by category code and each category's scroll
+  position across temporary visits, rotation and catalog reordering.
+  Publish the categories and books together. Offer **Retry** and
+  **Downloads** for a missing, unreadable or empty Documents Library.
+  Only a complete, current category listing can retire old files.
+- Keep the queue and per-book results while another page is open.
+  Recheck the mobile data preference before each queued transfer.
+  Only the latest request on the resumed Library page can launch a PDF.
+  Clear it on departure and recheck the opened book on return. Keep
+  existing PDFs readable offline and confirm every deletion.
 
 ## About and Disclaimer
 
@@ -896,6 +917,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   network before each transfer. Require **Use mobile data** for volumes
   on metered networks. Distinguish offline, unavailable storage and
   failed transfers, and offer a way to resume or retry.
+- Keep the airport lookup on the Chart Downloads entry so **Stop** stays
+  available. Back closes the drawer before the lookup. Opening a shared
+  page stops the batch after the current file. Reorder the home volume on
+  return from Settings without rescanning the PDFs. Restore the selected
+  airport, confirmation and retry actions only for a matching cycle and
+  volume. Recheck the airport's volume after a catalog repair.
 
 ## Airport communications
 

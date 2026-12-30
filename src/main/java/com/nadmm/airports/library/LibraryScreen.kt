@@ -26,13 +26,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -52,11 +52,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,37 +69,44 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.CatalogUnavailable
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.PdfViewer
+import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlinx.coroutines.launch
 
-/**
- * The library: a tab for each category, its books listed with where each
- * is, downloaded or not, to read, download or delete.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(
-    model: LibraryViewModel,
-    onOpenDrawer: () -> Unit,
-    onRead: (String) -> Unit,
-    onSettings: () -> Unit,
+internal fun LibraryScreen(
+    model: LibraryViewModel, onOpenDrawer: () -> Unit, onSettings: () -> Unit, downloads: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState { model.categories.size }
-
-    model.viewer?.let { path ->
-        LifecycleResumeEffect(path) {
-            model.dismissViewer()
-            onRead(path)
-            onPauseOrDispose { }
-        }
+    val content = model.content
+    val catalog = content as? LibraryCatalog
+    val pages = rememberSaveableStateHolder()
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val pager = catalog?.let {
+        key(it.codes) { rememberPagerState(initialPage = it.page(selected)) { it.categories.size } }
+    }
+    if (pager != null) {
+        LaunchedEffect(pager, pager.settledPage) { selected = catalog.codes[pager.settledPage] }
     }
 
+    val drawer = LocalDrawerOpen.current
+    LaunchedEffect(drawer) { if (drawer) model.dismissViewer() }
+    val request = model.viewer
+    PdfViewer(
+        requested = request?.path?.takeUnless { drawer },
+        consume = model::consumeViewer,
+        onMissing = model::missingBook,
+        onOpened = { request?.let { model.opened(it.book) } },
+    )
+
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Column {
                 TopAppBar(
@@ -108,9 +118,12 @@ fun LibraryScreen(
                         }
                     },
                 )
-                if (model.categories.isNotEmpty()) {
-                    PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 8.dp) {
-                        model.categories.forEachIndexed { i, category ->
+                if (pager != null) {
+                    PrimaryScrollableTabRow(
+                        selectedTabIndex = pager.currentPage, edgePadding = 8.dp,
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    ) {
+                        catalog.categories.forEachIndexed { i, category ->
                             Tab(
                                 selected = pager.currentPage == i,
                                 onClick = { scope.launch { pager.animateScrollToPage(i) } },
@@ -124,31 +137,28 @@ fun LibraryScreen(
             }
         },
     ) { padding ->
-        when {
-            !model.loaded -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            model.categories.isEmpty() -> Note(
-                "The library isn't on this device yet. Install it from the Downloads screen.",
-                Modifier.padding(padding),
-            )
-            else -> HorizontalPager(pager, Modifier.padding(padding)) { page ->
-                CategoryPage(model, model.categories[page], onSettings)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when {
+                content is LibraryIssue -> CatalogUnavailable(
+                    if (content == LibraryIssue.EMPTY) "Library is empty" else "Library unavailable",
+                    content.detail, model::refresh, downloads,
+                )
+                pager == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                else -> HorizontalPager(pager, key = { catalog.codes[it] }) { page ->
+                    val code = catalog.codes[page]
+                    pages.SaveableStateProvider(code) {
+                        CategoryPage(model, catalog.books.getValue(code), onSettings)
+                    }
+                }
             }
         }
     }
 }
 
-/** A category's books, grouped, after a note when they can't be downloaded now */
 @Composable
-private fun CategoryPage(model: LibraryViewModel, category: Category, onSettings: () -> Unit) {
-    val books = model.books[category.code].orEmpty()
+private fun CategoryPage(model: LibraryViewModel, books: List<Book>, onSettings: () -> Unit) {
     val groups = remember(books) { LibraryList.groups(books) }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-            .asPaddingValues(),
-    ) {
+    LazyColumn(Modifier.fillMaxSize()) {
         if (model.network != DownloadNetwork.OK) {
             item(key = "network") {
                 DownloadNetworkNote(
@@ -316,11 +326,4 @@ private fun DownloadedSummary(model: LibraryViewModel, books: List<Book>) {
         style = MaterialTheme.typography.bodySmall,
         textAlign = TextAlign.Center,
     )
-}
-
-@Composable
-private fun Note(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-    }
 }

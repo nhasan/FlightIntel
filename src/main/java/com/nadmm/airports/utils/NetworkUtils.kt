@@ -23,8 +23,9 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.ResultReceiver
-import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.Application
+import com.nadmm.airports.settings.FlightSettings
+import com.nadmm.airports.settings.flightPreferences
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -69,11 +70,8 @@ object NetworkUtils {
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
     }
 
-    fun canDownloadData(activity: ActivityBase): Boolean {
-        val alwaysAutoFetch = activity.prefAutoDownloadOnMeteredNetwork
-        return (alwaysAutoFetch
-                || !isConnectedToMeteredNetwork(activity))
-    }
+    fun canDownloadData(context: Context): Boolean =
+        FlightSettings(context.flightPreferences).mobileData || !isConnectedToMeteredNetwork(context)
 
     @JvmStatic
     @Throws(Exception::class)

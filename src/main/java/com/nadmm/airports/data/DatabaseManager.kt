@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLongArray
 
 /**
  * The launcher and Downloads must agree on which files are usable. Never let SQLite's default
@@ -84,10 +85,13 @@ class DatabaseManager private constructor(private val context: Context) {
     private val catalogDbHelper = CatalogDbOpenHelper(context)
     private val userDataDbHelper = UserDataDbOpenHelper(context)
     private val databases = mutableMapOf<DatabaseType, SQLiteDatabase>()
-    private var nextCycle = Long.MAX_VALUE
-    /** Process-local identity for cached airport queries. A repair can reuse the same file name. */
-    @Volatile internal var airportRevision = 0L
-        private set
+    @Volatile private var nextCycle = Long.MAX_VALUE
+    /** Process-local identities for cached queries. A repair can reuse the same file name. */
+    private val revisions = AtomicLongArray(DatabaseType.entries.size)
+    internal val airportRevision get() = revision(DatabaseType.AIRPORTS)
+    private fun revision(type: DatabaseType) = revisions.get(type.ordinal)
+    internal fun isCurrent(type: DatabaseType, expected: Long) =
+        revision(type) == expected && System.currentTimeMillis() < nextCycle
 
     object LocationColumns {
         const val LOCATION = "LOCATION"
@@ -783,7 +787,10 @@ class DatabaseManager private constructor(private val context: Context) {
             }
             if (active === old) continue
             closeDatabase(type)
-            if (active != null) databases[type] = active
+            if (active != null) {
+                databases[type] = active
+                if (old == null) revisions.incrementAndGet(type.ordinal)
+            }
         }
         return files
     }
@@ -822,11 +829,21 @@ class DatabaseManager private constructor(private val context: Context) {
 
     /** Switch a preloaded cycle on the first query at or after its effective instant. */
     @Synchronized
-    fun getDatabase(type: String): SQLiteDatabase? {
-        if (databases.isEmpty() || System.currentTimeMillis() >= nextCycle) {
+    fun getDatabase(type: String): SQLiteDatabase? =
+        DatabaseType.from(type)?.let { activeDatabase(it, retryMissing = false) }
+
+    /** Read the handle and revision together. Retry a missing index even if other databases are open. */
+    @Synchronized
+    internal fun catalogDatabase(type: DatabaseType): Pair<SQLiteDatabase, Long>? {
+        val db = activeDatabase(type, retryMissing = true) ?: return null
+        return db to revision(type)
+    }
+
+    private fun activeDatabase(type: DatabaseType, retryMissing: Boolean): SQLiteDatabase? {
+        if (databases.isEmpty() || System.currentTimeMillis() >= nextCycle || retryMissing && type !in databases) {
             openDatabases(databaseDirectory ?: return null) ?: return null
         }
-        return databases[DatabaseType.from(type)]
+        return databases[type]
     }
 
     /** An open handle can still refer to the removed file after a repair with the same name. */
@@ -839,7 +856,7 @@ class DatabaseManager private constructor(private val context: Context) {
     private fun closeDatabase(type: DatabaseType) {
         val old = databases.remove(type) ?: return
         old.close()
-        if (type == DatabaseType.AIRPORTS) airportRevision++
+        revisions.incrementAndGet(type.ordinal)
     }
 
     @Synchronized

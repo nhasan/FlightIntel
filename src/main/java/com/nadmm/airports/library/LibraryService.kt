@@ -21,6 +21,8 @@ package com.nadmm.airports.library
 import android.content.Intent
 import android.os.Bundle
 import com.nadmm.airports.aeronav.completePdf
+import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.downloadedPath
@@ -40,10 +42,13 @@ class LibraryService : CoroutineIntentService("library") {
             null
         }
         if (intent.action == ACTION_CHECK_BOOKS) {
-            val books = intent.getStringArrayListExtra(BOOK_NAMES) ?: return
-            if (dir != null) {
+            val catalog = intent.getStringArrayListExtra(BOOK_NAMES)
+            val books = catalog ?: listOf(intent.getStringExtra(BOOK_NAME) ?: return)
+            // A queued check may outlive a catalog replacement. Never prune from a partial or stale list.
+            if (catalog != null && dir != null &&
+                DatabaseManager.instance(this).isCurrent(DatabaseType.LIBRARY, intent.getLongExtra(REVISION, -1))) {
                 try {
-                    cleanupBooks(dir, books)
+                    cleanupBooks(dir, catalog)
                 } catch (_: SecurityException) {
                     // Readable books may still be available even when Android blocks deletion.
                 }
@@ -76,7 +81,8 @@ class LibraryService : CoroutineIntentService("library") {
     private fun getBook(dir: File, category: String, book: String): Result {
         var failure: BookProblem? = null
         val path = downloadedPath(dir, book, valid = ::completePdf) { file ->
-            failure = fetch(category, book, file)
+            // The network or preference can change while an earlier book is downloading.
+            failure = if (NetworkUtils.canDownloadData(this)) fetch(category, book, file) else BookProblem.METERED
             failure == null
         }
         val problem = if (path == null) failure ?: BookProblem.STORAGE else null
@@ -142,6 +148,7 @@ class LibraryService : CoroutineIntentService("library") {
         const val CATEGORY = "CATEGORY"
         const val BOOK_NAME = "BOOK_NAME"
         const val BOOK_NAMES = "BOOK_NAMES"
+        const val REVISION = "REVISION"
     }
 }
 
