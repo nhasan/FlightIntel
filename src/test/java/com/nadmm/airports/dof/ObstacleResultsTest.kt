@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.dof
 
+import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.SavedStateHandle
 import com.nadmm.airports.dof.ObstacleField.HEIGHT
 import com.nadmm.airports.dof.ObstacleField.LIGHTING
@@ -61,14 +62,14 @@ class ObstacleResultsTest {
 
     @Test fun onlyTheTopmostDrawnHeightLabelOwnsATapAndPreviousFramesAreForgotten() {
         val labels = ObstacleLabels()
-        labels.add(rows[0], 10f, 10f, 120f, 30f)
-        labels.add(rows[1], 90f, 15f, 180f, 40f)
+        labels.add(rows[0], Rect(10f, 10f, 120f, 30f))
+        labels.add(rows[1], Rect(90f, 15f, 180f, 40f))
         assertSame(rows[0], labels.hit(80f, 20f))
         assertSame(rows[1], labels.hit(100f, 20f))
         assertNull(labels.hit(121f, 11f))
         labels.clear()
         assertNull(labels.hit(100f, 20f))
-        labels.add(rows[2], 10f, 10f, 120f, 30f)
+        labels.add(rows[2], Rect(10f, 10f, 120f, 30f))
         assertSame(rows[2], labels.hit(100f, 20f))
         assertNull(labels.hit(170f, 20f))
     }
@@ -158,6 +159,23 @@ class ObstacleResultsTest {
         val highlights = ObstacleHighlights(rows) { it.id != 2L }
         assertEquals(listOf(1L, 3L, 4L), highlights.near.map { it.id })
         assertEquals(listOf(1L, 2L, 3L, 4L), highlights.labeled.map { it.id })
+    }
+
+    @Test fun proximityAndRankingUseDifferentHeightThresholds() {
+        val items = listOf(101, 100, 99).map { obstacle(it.toLong(), it, 1400, "TOWER", null) }
+        val distant = ObstacleHighlights(items)
+        assertEquals(listOf(items.first()), distant.labeled.toList())
+        val nearby = ObstacleHighlights(items) { true }
+        assertEquals(items.take(2), nearby.near.toList())
+        assertEquals(nearby.near, nearby.labeled)
+    }
+
+    @Test fun theOneMileBoundaryIsInclusiveAndFarRowsSkipTheDistanceCalculation() {
+        assertTrue(withinOneNm(0.0) { 1851.9f })
+        assertTrue(withinOneNm(-1.0 / 60) { 1852f })
+        assertFalse(withinOneNm(0.0) { 1852.1f })
+        assertFalse(withinOneNm(.02) { error("Already too far north") })
+        assertFalse(withinOneNm(-.02) { error("Already too far south") })
     }
 
     @Test fun elevationOrderKeepsHeightOrderOnTiesWithoutChangingTheMap() {
