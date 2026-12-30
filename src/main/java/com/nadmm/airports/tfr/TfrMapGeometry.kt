@@ -18,14 +18,25 @@
  */
 package com.nadmm.airports.tfr
 
-import com.nadmm.airports.tfr.TfrList.TfrShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.tfr.TfrList.TfrArea
+import com.nadmm.airports.tfr.TfrList.TfrShape
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
 
 /** Different altitude blocks can share exactly the same outline. */
 internal val TfrShape.outlineKey get() = latitudes.asList() to longitudes.asList()
+
+/** Keep a footprint or search ring together across the map's wrap seam. */
+internal fun wrappedX(x: Float, anchor: Float, worldWidth: Float) =
+    x - round((x - anchor) / worldWidth) * worldWidth
+
+/** A ring segment can cross the whole screen with both endpoints offscreen. */
+internal fun Rect.mayShowSegment(a: Offset, b: Offset) =
+    max(a.x, b.x) >= left && min(a.x, b.x) <= right &&
+        max(a.y, b.y) >= top && min(a.y, b.y) <= bottom
 
 /** Screen coordinates shared by drawing and hit testing. The feed's SHAPE
  * outlines already trace cutouts, including exclusions along the perimeter. */
@@ -42,6 +53,8 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
         private set
 
     val schedules = row.tfr.schedules(shape)
+    val centerX get() = (left + right) / 2
+    val centerY get() = (top + bottom) / 2
 
     fun isVisibleAt(now: Long) = schedules.timingAt(now).status != TfrStatus.EXPIRED
 
@@ -49,8 +62,8 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
 
     fun onDot(px: Float, py: Float, radius: Float): Boolean {
         if (!useDot(radius)) return false
-        val dx = px - (left + right) / 2
-        val dy = py - (top + bottom) / 2
+        val dx = px - centerX
+        val dy = py - centerY
         return dx * dx + dy * dy <= radius * radius
     }
 
@@ -61,7 +74,7 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
         top = y.first()
         bottom = top
         for (i in 1 until x.size) {
-            x[i] -= round((x[i] - x[0]) / worldWidth) * worldWidth
+            x[i] = wrappedX(x[i], x[0], worldWidth)
             left = min(left, x[i])
             right = max(right, x[i])
             top = min(top, y[i])
@@ -92,6 +105,19 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
         return if (inside) 0f else best
     }
 }
+
+internal class TfrOutline(val area: TfrFootprint, val status: TfrStatus, val focused: Boolean)
+
+/** Draw a shared boundary once, with the current sheet page taking priority over status.
+ * Keep the full list of footprints for taps across notices and altitude blocks. */
+internal fun List<TfrFootprint>.overviewOutlines(selection: TfrHit?, now: Long): List<TfrOutline> =
+    mapNotNull { area ->
+        val status = area.schedules.timingAt(now).status
+        if (status == TfrStatus.EXPIRED) null
+        else TfrOutline(area, status, selection?.shapes?.contains(area.shape) == true)
+    }.sortedWith(compareByDescending<TfrOutline> { it.focused }.thenBy { it.status })
+        .distinctBy { it.area.shape.outlineKey }
+        .asReversed()
 
 /** An overlap can include several areas of one notice. Only the areas under
  * the tap contribute to the sheet's status and countdown. */

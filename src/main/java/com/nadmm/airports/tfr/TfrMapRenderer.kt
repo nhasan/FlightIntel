@@ -21,7 +21,6 @@ package com.nadmm.airports.tfr
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Typeface
@@ -38,7 +37,6 @@ import android.util.TypedValue
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.withTranslation
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
@@ -49,7 +47,6 @@ import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapCameraController
 import com.nadmm.airports.ui.map.actionBounds
 import com.nadmm.airports.ui.map.mapBounds
-import com.nadmm.airports.ui.map.mapLabelLeft
 import com.nadmm.airports.utils.OsmMaps
 import com.nadmm.airports.utils.TimeUtils
 import java.util.Locale
@@ -57,12 +54,10 @@ import kotlin.math.ceil
 import kotlin.math.log2
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.TileSystem
-import org.osmdroid.util.constants.GeoConstants
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polygon
-import org.osmdroid.views.overlay.Polyline
 
 internal fun Context.tfrAreaColor(status: TfrStatus): Int = when (status) {
     TfrStatus.ACTIVE -> getColor(R.color.red_700)
@@ -75,10 +70,8 @@ internal fun Context.tfrAreaColor(status: TfrStatus): Int = when (status) {
 internal class TfrMapRenderer(private val map: MapView, private val activityBase: ActivityBase) {
     private val metrics = map.resources.displayMetrics
     private val density = metrics.density
-    private val blue = ContextCompat.getColor(map.context, R.color.blue_800)
     private var overview: TfrOverviewOverlay? = null
     private var fitRequest = -1
-    private var ring = emptyList<GeoPoint>()
     private var detail: DetailLabels? = null
     private var detailCamera: MapCameraController? = null
 
@@ -104,7 +97,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             map.controller.setZoom(camera.zoom)
             map.controller.setCenter(camera.center)
         } else {
-            fit(ring + overlay.visiblePoints())
+            fit(overlay.visiblePoints())
         }
         map.addMapListener(overlay)
     }
@@ -115,19 +108,12 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         map.zoomToBoundingBox(box, false, margin)
     }
 
-    fun drawOverview(rows: List<TfrRow>, airport: String?, center: GeoPoint?, state: TfrMapState) {
-        if (center != null) ring = radiusRing(center)
-        val overlay = TfrOverviewOverlay(map, rows, state)
+    fun drawOverview(
+        rows: List<TfrRow>, center: GeoPoint?, state: TfrMapState, symbols: TfrOverviewRenderer,
+    ) {
+        val overlay = TfrOverviewOverlay(map, rows, center, state, symbols)
         overview = overlay
         map.overlays.add(overlay)
-        if (center != null && airport != null) {
-            val marker = AirportMarker(center, airport)
-            map.overlays.add(object : Overlay() {
-                override fun draw(canvas: Canvas, projection: Projection) {
-                    marker.draw(canvas, projection)
-                }
-            })
-        }
         map.setVerticalMapRepetitionEnabled(false)
         val tiles = MapView.getTileSystem()
         map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, 0)
@@ -255,51 +241,6 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
             }
             title?.draw(canvas)
             for (label in visible) label.draw(canvas)
-        }
-    }
-
-    private fun radiusRing(center: GeoPoint): List<GeoPoint> {
-        val radius = TFR_RADIUS_NM / EARTH_RADIUS_NM * GeoConstants.RADIUS_EARTH_METERS
-        val ring = (0..360 step 3).map { center.destinationPoint(radius, it.toDouble()) }
-        map.overlays.add(Polyline(map).apply {
-            setPoints(ring)
-            outlinePaint.color = ContextCompat.getColor(map.context, R.color.dashed_line)
-            outlinePaint.strokeWidth = 2 * density
-            outlinePaint.pathEffect = DashPathEffect(floatArrayOf(7 * density, 5 * density), 0f)
-            infoWindow = null
-        })
-        return ring
-    }
-
-    private inner class AirportMarker(val center: GeoPoint, val airport: String) {
-        private val point = Point()
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            textSize = 14 * density
-            isFakeBoldText = true
-        }
-
-        fun draw(canvas: Canvas, projection: Projection) {
-            projection.toPixels(center, point)
-            val x = point.x.toFloat()
-            val y = point.y.toFloat()
-            paint.color = Color.WHITE
-            canvas.drawCircle(x, y, 8 * density, paint)
-            paint.color = blue
-            canvas.drawCircle(x, y, 6 * density, paint)
-            val baseline = y + 23 * density
-            val width = paint.measureText(airport)
-            val left = mapLabelLeft(
-                x, width, baseline + paint.ascent(), baseline + paint.descent(),
-                OsmMaps.safeArea(map), map.actionBounds().inflate(3 * density),
-            ) ?: return
-            paint.color = Color.WHITE
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 3 * density
-            canvas.drawText(airport, left + width / 2, baseline, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = blue
-            canvas.drawText(airport, left + width / 2, baseline, paint)
         }
     }
 
