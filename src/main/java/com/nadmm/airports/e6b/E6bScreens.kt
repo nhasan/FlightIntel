@@ -20,12 +20,15 @@
 package com.nadmm.airports.e6b
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -44,7 +47,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -57,14 +59,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit, onSplitChange: (Boolean) -> Unit) {
+internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
     val selected by model.selected.collectAsStateWithLifecycle()
     val query by model.search.collectAsStateWithLifecycle()
     val recents by model.recents.collectAsStateWithLifecycle()
@@ -88,17 +94,24 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit, onSplitChang
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val split = config.smallestScreenWidthDp >= 600 && config.orientation == Configuration.ORIENTATION_LANDSCAPE &&
             maxWidth >= 840.dp * scale
-        SideEffect { onSplitChange(split) }
         val catalogWidth = (maxWidth * 0.36f).coerceIn(320.dp, 440.dp)
         val tool = E6bMenus.find(selected) ?: if (split) {
             recents.firstOrNull() ?: E6bMenus.groups.first().entries.first()
         } else null
         val showCatalog = split || tool == null
         val menuModifier = if (split) Modifier.width(catalogWidth) else Modifier
+        val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+        val active = lifecycle == Lifecycle.State.RESUMED && !LocalDrawerOpen.current
+        val action = e6bBackAction(split, tool, query)
         val back = {
             focus.clearFocus()
-            model.closeTool()
+            when (action) {
+                E6bBackAction.CLOSE_TOOL -> model.closeTool()
+                E6bBackAction.CLOSE_SEARCH -> model.searchFor(null)
+                E6bBackAction.SYSTEM -> Unit
+            }
         }
+        BackHandler(enabled = active && !WindowInsets.isImeVisible && action != E6bBackAction.SYSTEM, onBack = back)
 
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -139,7 +152,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit, onSplitChang
                                 )
                             },
                             navigationIcon = {
-                                if (!split) IconButton(onClick = back) {
+                                if (!split) IconButton(onClick = back, enabled = active) {
                                     Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
                                 }
                             },

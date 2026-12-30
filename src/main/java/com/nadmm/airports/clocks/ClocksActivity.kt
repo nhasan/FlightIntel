@@ -21,31 +21,39 @@ package com.nadmm.airports.clocks
 
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.viewModels
+import androidx.activity.compose.setContent
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.AppDrawerContent
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.SingleScreenHost
+import com.nadmm.airports.ui.navigation.SingleScreenLifecycle
 import com.nadmm.airports.ui.navigation.openDestination
-import com.nadmm.airports.ui.navigation.setDrawerContent
 
 class ClocksActivity : ActivityBase() {
-    private val model: ClocksViewModel by viewModels()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        interceptBack { model.confirmExit(null) }
         if (savedInstanceState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Reveal restored timers immediately when their first frame is ready.
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
-        setDrawerContent(DrawerDestination.CLOCKS, confirmExit = model::confirmExit) { openDrawer ->
-            ClocksScreen(model, openDrawer = openDrawer) { destination ->
-                if (destination == null) finish() else openDestination(destination)
+        setContent {
+            FlightIntelTheme {
+                SingleScreenHost(database = null) { navigation, active, open ->
+                    val model = viewModel<ClocksViewModel>()
+                    SingleScreenLifecycle(onResume = model::refreshPreferences, onLeave = model::leave)
+                    AppDrawerContent(
+                        DrawerDestination.CLOCKS, navigation.drawer, active, open, confirmExit = model::confirmExit,
+                    ) { drawer ->
+                        ClocksScreen(model, drawer) { destination ->
+                            if (active()) {
+                                if (destination == null) finish() else openDestination(destination)
+                            }
+                        }
+                    }
+                }
             }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        model.refreshPreferences()
     }
 }

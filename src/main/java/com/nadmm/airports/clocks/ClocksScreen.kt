@@ -20,6 +20,7 @@
 package com.nadmm.airports.clocks
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -70,11 +71,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenSideInsets
 import kotlinx.coroutines.delay
@@ -100,7 +103,16 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
     val now = elapsedTime(page, watch, countdown)
     val phase by remember(countdown, now) { derivedStateOf { countdown.phase(now.longValue) } }
 
-    KeepScreenOn(watch.active || countdown.active)
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycle == Lifecycle.State.RESUMED
+    if (resumed && (watch.active || countdown.active)) KeepScreenOn(true)
+    BackHandler(
+        enabled = resumed && !LocalDrawerOpen.current && destination == null &&
+            needsClockExitConfirmation(watch, phase),
+    ) {
+        // The countdown can finish between the last frame and the Back event.
+        if (!model.confirmExit(null)) leave(null)
+    }
     LaunchedEffect(page) {
         if (page != Page.COUNTDOWN) focus.clearFocus()
     }
@@ -152,13 +164,13 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
         }
     }
 
-    destination?.let { target ->
+    if (destination != null) {
         AlertDialog(
             onDismissRequest = model::cancelExit,
             title = { Text("Leave Clocks?") },
             text = {
                 Text(when {
-                    watch.active && countdown.needsConfirmation(now.longValue) ->
+                    watch.active && phase.needsConfirmation ->
                         "Both timers will stop and the stopwatch history will be cleared."
                     watch.active -> "The stopwatch time and any recorded legs will be cleared."
                     else -> "The countdown will stop. Your set duration will be kept."
@@ -166,8 +178,7 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
             },
             confirmButton = {
                 TextButton(onClick = {
-                    model.cancelExit()
-                    leave(target.destination)
+                    if (resumed) model.takeExit()?.let { leave(it.destination) }
                 }) { Text("Stop and leave") }
             },
             dismissButton = { TextButton(onClick = model::cancelExit) { Text("Stay") } },
@@ -218,7 +229,7 @@ private fun elapsedTime(page: Page, watch: Stopwatch, countdown: Countdown): Lon
     val owner = LocalLifecycleOwner.current
     val now = remember(watch.running, countdown, page) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(owner, now) {
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val sample = SystemClock.elapsedRealtime()
                 now.longValue = sample

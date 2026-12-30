@@ -19,12 +19,17 @@
 
 package com.nadmm.airports.ui.navigation
 
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.NavKey
 import com.nadmm.airports.ActivityBase
 
 /** Only temporary visits stay in the current host. The picker is reachable through Settings. */
-internal class AppDrawerNavigation<T : NavKey>(private val settings: T, private val downloads: T, private val about: T) {
+internal class AppDrawerNavigation<T : NavKey>(
+    private val settings: T,
+    private val downloads: T,
+    private val about: T,
+) {
     fun route(destination: DrawerDestination): T? = when (destination) {
         DrawerDestination.SETTINGS -> settings
         DrawerDestination.DOWNLOADS -> downloads
@@ -33,13 +38,29 @@ internal class AppDrawerNavigation<T : NavKey>(private val settings: T, private 
     }
 }
 
+/** The active row just dismisses the drawer. Only replacing a screen can discard its work. */
+internal fun DrawerDestination.shouldOpenFrom(
+    current: DrawerDestination,
+    confirmExit: (DrawerDestination) -> Boolean,
+): Boolean = this != current && (!replacesScreen || !confirmExit(this))
+
+internal fun ActivityBase.openDestination(destination: DrawerDestination) {
+    val activity = destination.activity ?: return
+    if (isFinishing || isDestroyed) return
+    startActivity(Intent(this, activity))
+    finish()
+}
+
 @Composable
 internal fun <T : NavKey> ActivityBase.AppDrawerContent(
     current: DrawerDestination, navigation: AppDrawerNavigation<T>, active: () -> Boolean, open: (T) -> Unit,
+    confirmExit: (DrawerDestination) -> Boolean = { false },
     content: @Composable (openDrawer: () -> Unit) -> Unit,
 ) {
-    // DrawerContent delivers one selection after the close animation. Its entry may have left by then.
-    DrawerContent(current, navigate = { destination ->
-        if (active()) navigation.route(destination)?.let(open) ?: openDestination(destination)
+    // The entry may have left during the drawer's close animation.
+    FlightIntelDrawer(current, onSelect = { destination ->
+        if (active() && destination.shouldOpenFrom(current, confirmExit)) {
+            navigation.route(destination)?.let(open) ?: openDestination(destination)
+        }
     }, content = content)
 }

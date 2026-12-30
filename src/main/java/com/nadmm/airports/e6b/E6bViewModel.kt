@@ -67,6 +67,15 @@ internal data class E6bWork(
 internal fun recentCalculators(keys: List<String>) = keys.distinct()
     .mapNotNull { E6bMenus.find(it) as? E6bCalculator }.take(3)
 
+internal enum class E6bBackAction { CLOSE_TOOL, CLOSE_SEARCH, SYSTEM }
+
+/** On a tablet the tool stays alongside the catalog, including while searching. */
+internal fun e6bBackAction(split: Boolean, tool: E6bEntry?, query: String?) = when {
+    !split && tool != null -> E6bBackAction.CLOSE_TOOL
+    query != null -> E6bBackAction.CLOSE_SEARCH
+    else -> E6bBackAction.SYSTEM
+}
+
 internal class E6bViewModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app) {
     private val preferences = app.flightPreferences
     private val recent = MutableStateFlow(recentCalculators(preferences.getString(RECENT, "").orEmpty().split(',')))
@@ -90,21 +99,13 @@ internal class E6bViewModel(app: Application, saved: SavedStateHandle) : Android
     }
 
     fun searchFor(text: String?) {
+        previous.value = null
         query.value = text
     }
 
     fun closeTool() {
         previous.value = null
         current.value = null
-    }
-
-    fun back(split: Boolean): Boolean {
-        when {
-            !split && current.value != null -> closeTool()
-            query.value != null -> searchFor(null)
-            else -> return false
-        }
-        return true
     }
 
     fun enter(calculator: E6bCalculator, index: Int, text: String) {

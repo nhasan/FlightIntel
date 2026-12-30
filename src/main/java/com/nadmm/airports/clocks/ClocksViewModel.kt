@@ -29,9 +29,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.settings.FlightSettings
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.ui.navigation.DrawerDestination
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,15 +79,28 @@ internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : Andr
         }
     }
 
+    fun leave() {
+        lookup?.cancel()
+        reset.value = null
+    }
+
     private fun loadHomeZone(code: String): HomeZone? {
         return try {
-            val db = DatabaseManager.instance(getApplication()).getDatabase(DatabaseManager.DB_FADDS) ?: return null
+            // Only the home clock needs airport data. Recheck after an installation or repair.
+            val db = DatabaseManager.instance(getApplication()).catalogDatabase(DatabaseType.AIRPORTS)?.first
+                ?: return null
             db.query(
                 Airports.TABLE_NAME, arrayOf(Airports.TIMEZONE_ID),
                 "${Airports.ICAO_CODE} = ? OR ${Airports.FAA_CODE} = ?", arrayOf(code, code),
                 null, null, null, "1",
             ).use { cursor -> if (cursor.moveToFirst()) homeZone(code, cursor.getString(0)) else null }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: SQLiteException) {
+            null
+        } catch (_: IllegalStateException) {
+            null // A database can close during replacement.
+        } catch (_: SecurityException) {
             null
         }
     }
@@ -140,10 +155,13 @@ internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : Andr
     }
 
     fun confirmExit(destination: DrawerDestination?): Boolean {
-        if (!watch.value.active && !timer.value.needsConfirmation(SystemClock.elapsedRealtime())) return false
+        if (exit.value != null) return true
+        if (!needsClockExitConfirmation(watch.value, timer.value.phase(SystemClock.elapsedRealtime()))) return false
         exit.value = ClockExit(destination)
         return true
     }
+
+    fun takeExit(): ClockExit? = exit.value?.also { exit.value = null }
 
     fun cancelExit() {
         exit.value = null

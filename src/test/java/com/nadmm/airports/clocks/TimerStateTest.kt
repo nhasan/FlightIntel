@@ -88,15 +88,30 @@ class TimerStateTest {
     @Test fun expiryCannotBePausedOrResumedByLateActions() {
         val setting = Countdown(DurationInput(seconds = "1"))
         val countdown = setting.start(2_000)
-        assertFalse(setting.needsConfirmation(2_000))
-        assertTrue(countdown.needsConfirmation(2_999))
-        assertTrue(countdown.pause(2_999).needsConfirmation(10_000))
-        assertFalse(countdown.needsConfirmation(3_000))
+        assertFalse(setting.phase(2_000).needsConfirmation)
+        assertTrue(countdown.phase(2_999).needsConfirmation)
+        assertTrue(countdown.pause(2_999).phase(10_000).needsConfirmation)
+        assertFalse(countdown.phase(3_000).needsConfirmation)
         assertTrue(countdown.active)
         assertEquals(countdown, countdown.pause(3_000).start(3_001))
         assertEquals(CountdownPhase.FINISHED, countdown.phase(3_002))
         assertEquals(1_000L, countdown.restart(3_002).remaining(3_002))
         assertFalse(countdown.reset().active)
+    }
+
+    @Test fun exitProtectsEitherTimerIncludingAPausedWatchAfterTheCountdownFinishes() {
+        val watch = Stopwatch().start(150).mark(350)
+        val timer = Countdown(DurationInput(seconds = "3")).start(1_000)
+        val paused = timer.pause(3_900)
+        val afterVisit = 90_000L
+        assertFalse(needsClockExitConfirmation(Stopwatch(), CountdownPhase.SETTING))
+        assertTrue(needsClockExitConfirmation(Stopwatch(), timer.phase(3_999)))
+        assertTrue(needsClockExitConfirmation(Stopwatch(), paused.phase(afterVisit)))
+        assertFalse(needsClockExitConfirmation(Stopwatch(), timer.phase(afterVisit)))
+        for (phase in CountdownPhase.entries) {
+            assertTrue(needsClockExitConfirmation(watch, phase))
+            assertTrue(needsClockExitConfirmation(watch.pause(600), phase))
+        }
     }
 
     @Test fun numericInputDoesNotWrapOrStartWhenEmptyOrInvalid() {

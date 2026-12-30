@@ -48,7 +48,14 @@ internal data class Stopwatch(
     fun currentLegMillis(now: Long): Long? = splits.lastOrNull()?.let { (elapsed(now) - it).coerceAtLeast(0) }
 }
 
-internal enum class CountdownPhase { SETTING, RUNNING, PAUSED, FINISHED }
+internal enum class CountdownPhase {
+    SETTING, RUNNING, PAUSED, FINISHED;
+
+    val needsConfirmation get() = this == RUNNING || this == PAUSED
+}
+
+internal fun needsClockExitConfirmation(watch: Stopwatch, phase: CountdownPhase) =
+    watch.active || phase.needsConfirmation
 
 /** Preserve partial edits across tab changes. Each field accepts up to two digits, without wrapping. */
 @Parcelize
@@ -98,8 +105,6 @@ internal data class Countdown(
 
     fun restart(now: Long): Countdown =
         if (phase(now) == CountdownPhase.FINISHED) reset().start(now) else this
-
-    fun needsConfirmation(now: Long): Boolean = active && phase(now) != CountdownPhase.FINISHED
 }
 
 internal fun Int.twoDigits(): String = toString().padStart(2, '0')

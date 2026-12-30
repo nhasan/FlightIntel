@@ -21,15 +21,12 @@ package com.nadmm.airports.ui.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import com.nadmm.airports.AboutActivity
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.PreferencesActivity
 import com.nadmm.airports.R
 import com.nadmm.airports.aeronav.ChartsDownloadActivity
 import com.nadmm.airports.afd.AfdMainActivity
 import com.nadmm.airports.checklists.ChecklistsActivity
 import com.nadmm.airports.clocks.ClocksActivity
-import com.nadmm.airports.data.DownloadActivity
 import com.nadmm.airports.dof.NearbyObstaclesActivity
 import com.nadmm.airports.e6b.E6bActivity
 import com.nadmm.airports.library.LibraryActivity
@@ -47,7 +44,7 @@ internal enum class DrawerSection(@param:StringRes val title: Int?) {
 internal enum class DrawerDestination(
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
-    val activity: Class<out ActivityBase>,
+    val activity: Class<out ActivityBase>?,
     val section: DrawerSection,
 ) {
     AIRPORTS(
@@ -90,21 +87,12 @@ internal enum class DrawerDestination(
         R.string.title_navdrawer_checklists, R.drawable.ic_outline_checklist_24,
         ChecklistsActivity::class.java, DrawerSection.TOOLS,
     ),
-    SETTINGS(
-        R.string.title_navdrawer_settings, R.drawable.ic_outline_settings_24,
-        PreferencesActivity::class.java, DrawerSection.APP,
-    ),
-    DOWNLOADS(
-        R.string.downloads, R.drawable.ic_outline_download_24,
-        DownloadActivity::class.java, DrawerSection.APP,
-    ),
-    ABOUT(
-        R.string.about, R.drawable.ic_outline_info_24,
-        AboutActivity::class.java, DrawerSection.APP,
-    );
+    SETTINGS(R.string.title_navdrawer_settings, R.drawable.ic_outline_settings_24, null, DrawerSection.APP),
+    DOWNLOADS(R.string.downloads, R.drawable.ic_outline_download_24, null, DrawerSection.APP),
+    ABOUT(R.string.about, R.drawable.ic_outline_info_24, null, DrawerSection.APP);
 
     // Settings, Downloads and About are temporary visits, even with an active timer.
-    val replacesScreen: Boolean get() = section != DrawerSection.APP
+    val replacesScreen: Boolean get() = activity != null
 
     companion object {
         val sections = entries.groupBy { it.section }

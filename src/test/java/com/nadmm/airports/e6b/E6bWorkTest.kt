@@ -29,6 +29,27 @@ class E6bWorkTest {
     private val calculators = E6bMenus.groups.flatMap { it.entries }.filterIsInstance<E6bCalculator>()
 
     @Test
+    fun compactBackReturnsThroughTheSearchThatOpenedTheTool() {
+        for (entry in calculators + E6bMenus.converter) {
+            for (query in listOf(null, "", "fuel")) {
+                assertEquals(E6bBackAction.CLOSE_TOOL, e6bBackAction(false, entry, query))
+            }
+        }
+        assertEquals(E6bBackAction.CLOSE_SEARCH, e6bBackAction(false, null, "fuel"))
+        assertEquals(E6bBackAction.CLOSE_SEARCH, e6bBackAction(false, null, ""))
+        assertEquals(E6bBackAction.SYSTEM, e6bBackAction(false, null, null))
+    }
+
+    @Test
+    fun splitBackClosesOnlySearchAndLetsAndroidHandleRootBack() {
+        for (entry in listOf(null, calculators.first(), E6bMenus.converter)) {
+            assertEquals(E6bBackAction.CLOSE_SEARCH, e6bBackAction(true, entry, ""))
+            assertEquals(E6bBackAction.CLOSE_SEARCH, e6bBackAction(true, entry, "wind"))
+            assertEquals(E6bBackAction.SYSTEM, e6bBackAction(true, entry, null))
+        }
+    }
+
+    @Test
     fun catalogListsEveryToolOnceAndRecognizesAbbreviations() {
         assertEquals(21, calculators.size)
         assertEquals(21, calculators.map { it.key }.distinct().size)
