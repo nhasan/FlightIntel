@@ -70,7 +70,7 @@ import com.nadmm.airports.ui.facilityCardColors
 @Composable
 internal fun VolumeList(
     catalog: ChartCatalog, state: ChartsState, dates: DownloadDates, network: DownloadNetwork,
-    grid: LazyGridState, selected: String?, identifier: String, downloads: () -> Unit, settings: () -> Unit,
+    grid: LazyGridState, selected: ChartSelection.Airport?, downloads: () -> Unit, settings: () -> Unit,
     retry: () -> Unit, choose: (code: String, delete: Boolean) -> Unit,
 ) {
     val validity = catalog.cycle.validity(dates.now)
@@ -122,7 +122,7 @@ internal fun VolumeList(
             }
             items(catalog.volumes, key = { it.code }) { volume ->
                 VolumeCard(
-                    volume, state, volume.code == catalog.home, identifier.takeIf { volume.code == selected },
+                    volume, state, volume.code == catalog.home, selected?.takeIf { it.volume == volume.code }?.identifier,
                     stacked, network == DownloadNetwork.OK && !expired, choose,
                 )
             }

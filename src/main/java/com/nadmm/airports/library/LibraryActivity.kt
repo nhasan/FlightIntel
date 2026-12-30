@@ -18,39 +18,27 @@
  */
 package com.nadmm.airports.library
 
-import android.content.Intent
 import android.os.Bundle
-import androidx.activity.viewModels
+import androidx.activity.compose.setContent
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.PreferencesActivity
+import com.nadmm.airports.data.DatabaseType
+import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.navigation.DrawerDestination
-import com.nadmm.airports.ui.navigation.setDrawerContent
-import com.nadmm.airports.ui.rememberPdfViewer
+import com.nadmm.airports.ui.navigation.SingleScreenHost
+import com.nadmm.airports.ui.navigation.SingleScreenLifecycle
 
-/** The library of FAA publications, by category, to download and read */
 class LibraryActivity : ActivityBase() {
-    private val model: LibraryViewModel by viewModels()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setDrawerContent(DrawerDestination.LIBRARY) { openDrawer ->
-            LibraryScreen(
-                model = model,
-                onOpenDrawer = openDrawer,
-                onRead = rememberPdfViewer(onMissing = model::missingBook),
-                onSettings = { startActivity(Intent(this, PreferencesActivity::class.java)) },
-            )
+        setContent {
+            FlightIntelTheme {
+                SingleScreenHost(DrawerDestination.LIBRARY, DatabaseType.LIBRARY) { drawer, settings, downloads ->
+                    val model: LibraryViewModel = viewModel()
+                    SingleScreenLifecycle(onResume = model::resume, onLeave = model::dismissViewer)
+                    LibraryScreen(model, drawer, settings, downloads)
+                }
+            }
         }
-    }
-
-    override fun onStop() {
-        if (!isChangingConfigurations) model.dismissViewer()
-        super.onStop()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // The mobile data setting may have changed in Settings
-        model.refreshNetwork()
     }
 }

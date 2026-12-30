@@ -18,41 +18,28 @@
  */
 package com.nadmm.airports.aeronav
 
-import android.content.Intent
 import android.os.Bundle
-import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.activity.compose.setContent
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.PreferencesActivity
-import com.nadmm.airports.data.DownloadActivity
+import com.nadmm.airports.data.DatabaseType
+import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.navigation.DrawerDestination
-import com.nadmm.airports.ui.navigation.setDrawerContent
+import com.nadmm.airports.ui.navigation.SingleScreenHost
+import com.nadmm.airports.ui.navigation.SingleScreenLifecycle
+import com.nadmm.airports.ui.navigation.rememberLocalTimePreference
 
 class ChartsDownloadActivity : ActivityBase() {
-    private val model: ChartsViewModel by viewModels()
-    private var localTime by mutableStateOf(true)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setDrawerContent(DrawerDestination.CHARTS) { openDrawer ->
-            ChartDownloads(
-                model, localTime, openDrawer = openDrawer,
-                settings = { startActivity(Intent(this, PreferencesActivity::class.java)) },
-                downloads = { startActivity(Intent(this, DownloadActivity::class.java)) },
-            )
+        setContent {
+            FlightIntelTheme {
+                SingleScreenHost(DrawerDestination.CHARTS, DatabaseType.PROCEDURES) { drawer, settings, downloads ->
+                    val model: ChartsViewModel = viewModel()
+                    SingleScreenLifecycle(onResume = { model.resume(prefHomeAirport) }, onLeave = model::stop)
+                    ChartDownloads(model, rememberLocalTimePreference(), drawer, settings, downloads)
+                }
+            }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        localTime = prefShowLocalTime
-        model.resume(prefHomeAirport)
-    }
-
-    override fun onStop() {
-        if (!isChangingConfigurations) model.leave()
-        super.onStop()
     }
 }

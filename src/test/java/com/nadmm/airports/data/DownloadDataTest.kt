@@ -23,6 +23,7 @@ import com.nadmm.airports.afd.AirportRoute
 import com.nadmm.airports.checklists.ChecklistRoute
 import com.nadmm.airports.tfr.TfrRoute
 import com.nadmm.airports.ui.navigation.AppDestination
+import com.nadmm.airports.ui.navigation.SingleScreenNavigation
 import com.nadmm.airports.wx.WeatherRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,6 +78,22 @@ class DownloadDataTest {
             val active = DownloadState(work = DownloadWork.TRANSFERRING, installed = files.take(2))
             assertEquals(DownloadExit.CONFIRM_STOP, active.exit(route))
             assertEquals(DownloadExit.WAIT, active.copy(stopping = true).exit(route))
+        }
+    }
+
+    @Test fun optionalCatalogRepairsReturnToTheCallerUnlessSetupIsRequired() {
+        for (type in listOf(DatabaseType.LIBRARY, DatabaseType.PROCEDURES)) {
+            val route = SingleScreenNavigation(type).downloads
+            val otherFiles = files.filterNot { it.type == type }
+            val model = DownloadState(installed = otherFiles, manifest = DownloadManifest(files, start))
+            val view = DownloadDisplay(model, model.inventory(start), offline = false, setup = false, target = route.target)
+            assertEquals(files.single { it.type == type }, view.focus?.offer)
+            assertTrue(view.focusedOnly)
+            assertEquals(DownloadExit.BACK, view.exit(route.requiresData))
+            val missing = model.copy(installed = otherFiles.take(3))
+            val recovery = DownloadDisplay(missing, missing.inventory(start), offline = true, setup = false)
+            assertEquals(DownloadExit.RECOVERY, recovery.exit(route.requiresData))
+            assertEquals(DownloadExit.BACK, recovery.exit(SingleScreenNavigation(null).downloads.requiresData))
         }
     }
 

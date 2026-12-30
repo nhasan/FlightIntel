@@ -23,6 +23,7 @@ import android.database.sqlite.SQLiteException
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.data.DatabaseManager.Dtpp
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.utils.forEach
 
 private val regions = mapOf(
@@ -39,6 +40,14 @@ internal class ChartCatalog(
     val cycle: ProcedureCycle, val volumes: List<ChartVolume>, val home: String?, val byAirport: Map<String, String>,
 ) {
     fun volume(code: String) = volumes.firstOrNull { it.code == code }
+
+    /** A Settings edit only changes the ordering. The index and the checked PDFs remain valid. */
+    fun withHome(faa: String?): ChartCatalog {
+        val code = faa?.let(byAirport::get)
+        if (code == home) return this
+        val ordered = volumes.sortedWith(compareBy<ChartVolume> { it.code != code }.thenBy { it.code })
+        return ChartCatalog(cycle, ordered, code, byAirport)
+    }
 }
 
 /** A published page can serve several airports. Count it once but retain each airport's lookup. */
@@ -54,15 +63,13 @@ internal class VolumeIndex {
 
     fun catalog(cycle: ProcedureCycle, homeFaa: String?): ChartCatalog? {
         if (files.isEmpty()) return null
-        val home = homeFaa?.let(airports::get)
-        val volumes = files.keys.sortedWith(compareBy<String> { it != home }.thenBy { it })
-            .map { ChartVolume(it, files.getValue(it)) }
-        return ChartCatalog(cycle, volumes, home, airports)
+        val volumes = files.keys.sorted().map { ChartVolume(it, files.getValue(it)) }
+        return ChartCatalog(cycle, volumes, null, airports).withHome(homeFaa)
     }
 }
 
-internal fun DatabaseManager.chartCatalog(home: String): ChartCatalog? {
-    val db = getDatabase(DatabaseManager.DB_DTPP) ?: return null
+internal fun DatabaseManager.chartCatalog(home: String): Pair<ChartCatalog, Long>? {
+    val [db, revision] = catalogDatabase(DatabaseType.PROCEDURES) ?: return null
     val cycle = db.procedureCycle() ?: return null
     val index = VolumeIndex()
     db.query(
@@ -76,11 +83,12 @@ internal fun DatabaseManager.chartCatalog(home: String): ChartCatalog? {
             )
         }
     }
-    return index.catalog(cycle, homeFaa(home))
+    val catalog = index.catalog(cycle, homeFaa(home)) ?: return null
+    return catalog to revision
 }
 
 // Settings can contain either code. An unavailable airport database must not prevent volume downloads.
-private fun DatabaseManager.homeFaa(home: String): String? {
+internal fun DatabaseManager.homeFaa(home: String): String? {
     if (home.isBlank() || home == "TEST") return null
     return try {
         getDatabase(DatabaseManager.DB_FADDS)?.query(
@@ -88,6 +96,8 @@ private fun DatabaseManager.homeFaa(home: String): String? {
             "${Airports.ICAO_CODE} = ? OR ${Airports.FAA_CODE} = ?", arrayOf(home, home), null, null, null, "1",
         )?.use { if (it.moveToFirst()) it.getString(0) else null } ?: home
     } catch (_: SQLiteException) {
+        home
+    } catch (_: IllegalStateException) {
         home
     }
 }

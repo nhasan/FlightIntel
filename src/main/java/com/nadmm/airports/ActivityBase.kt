@@ -57,7 +57,6 @@ abstract class ActivityBase : ComponentActivity() {
     val prefHomeAirport get() = settings.homeAirport
     val prefUseGps get() = settings.useGps
     val prefNearbyRadius get() = settings.radiusNm
-    val prefAutoDownloadOnMeteredNetwork get() = settings.mobileData
     val prefDisclaimerAgreed get() = settings.disclaimerAgreed
     val prefShowLocalTime get() = settings.localTime
     internal val prefHomeScreen get() = settings.homeScreen

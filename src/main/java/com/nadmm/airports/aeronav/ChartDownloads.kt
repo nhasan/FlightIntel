@@ -20,10 +20,8 @@
 package com.nadmm.airports.aeronav
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -33,8 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -52,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,14 +55,19 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportPicker
 import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.data.formatBytes
+import com.nadmm.airports.ui.CatalogUnavailable
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
 import java.time.Instant
 
@@ -81,19 +82,24 @@ internal fun ChartDownloads(
     val grid = rememberLazyGridState()
     val toolbar = TopAppBarDefaults.pinnedScrollBehavior()
     var searching by rememberSaveable { mutableStateOf(false) }
-    var selected by rememberSaveable(catalog?.cycle?.code) { mutableStateOf<String?>(null) }
-    var identifier by rememberSaveable { mutableStateOf("") }
-    var pending by rememberSaveable(catalog?.cycle?.code) { mutableStateOf<String?>(null) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
+    var selection by rememberSerializable { mutableStateOf(ChartSelection()) }
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycle == Lifecycle.State.RESUMED
+    val active = resumed && !LocalDrawerOpen.current
+    val choices = remember(catalog, selection) { catalog?.let(selection::inCatalog) }
+    LaunchedEffect(catalog, state.unavailable) {
+        if (choices != null) selection = choices
+        if (state.unavailable) {
+            selection = ChartSelection()
+            searching = false
+        }
+    }
     val now = liveTimeMillis()
     val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
 
-    KeepScreenOn(state.progress != null)
-    LaunchedEffect(state.message) {
-        state.message?.let {
-            feedback.show(it)
-            model.message(null)
-        }
+    if (resumed && state.progress != null) KeepScreenOn(true)
+    LaunchedEffect(active, model) {
+        if (active) model.messages.collect(feedback::show)
     }
     val progress: @Composable () -> Unit = {
         state.progress?.let { batch ->
@@ -106,7 +112,7 @@ internal fun ChartDownloads(
             }
         }
     }
-    BackHandler(searching) { searching = false }
+    BackHandler(active && searching && catalog != null) { searching = false }
     if (searching && catalog != null) {
         AirportPicker(
             hint = "Find a chart volume by airport", back = { searching = false }, feedback = feedback,
@@ -120,10 +126,11 @@ internal fun ChartDownloads(
         ) { airport ->
             val code = catalog.byAirport[airport.faa]
             if (code == null) {
-                model.message("No instrument procedures are listed for ${airport.code}.")
+                feedback.show("No instrument procedures are listed for ${airport.code}.")
             } else {
-                identifier = airport.code
-                selected = code
+                selection = ChartSelection(
+                    catalog.cycle.code, airport = ChartSelection.Airport(airport.faa, airport.code, code),
+                )
                 searching = false
                 // A single full-width header precedes the volumes in either grid layout.
                 grid.requestScrollToItem(1 + catalog.volumes.indexOfFirst { it.code == code })
@@ -158,45 +165,44 @@ internal fun ChartDownloads(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
-                state.unavailable -> Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    Text("The instrument procedures database is missing or unreadable.")
-                    Row {
-                        TextButton(onClick = model::refresh) { Text("Retry") }
-                        TextButton(onClick = downloads) { Text("Downloads") }
-                    }
-                }
+                state.unavailable -> CatalogUnavailable(
+                    "Chart volumes unavailable", "Install or repair Instrument Procedures in Downloads.",
+                    model::refresh, downloads,
+                )
                 catalog == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 else -> VolumeList(
-                    catalog, state, dates, model.network, grid, selected, identifier, downloads, settings,
-                    retry = model::refresh,
-                    choose = { code, delete -> pending = code; deleting = delete },
+                    catalog, state, dates, model.network, grid, choices?.airport, downloads, settings, retry = model::refresh,
+                    choose = { code, delete ->
+                        if (active) selection = selection.copy(pending = ChartSelection.Action(code, delete))
+                    },
                 )
             }
         }
     }
 
-    val code = pending ?: return
-    if (state.loading) return
-    val volume = catalog?.volume(code) ?: return
+    val action = choices?.pending ?: return
+    if (catalog == null || !active || state.busy) return
+    val code = action.volume
+    val volume = catalog.volume(code) ?: return
     val saved = state.saved[code] ?: return
     val missing = volume.total - saved.count
-    if (deleting && saved.count > 0) {
+    val dismiss = { selection = selection.copy(pending = null) }
+    if (action.delete && saved.count > 0) {
         Confirm(
             "Delete $code charts?",
             "Remove ${chartCount(saved.count)} (${formatBytes(saved.bytes)}) from this device? " +
                 "This includes charts saved from individual airports. Shared legends will be kept.",
-            "Delete", onConfirm = { model.confirm(catalog.cycle, code, delete = true) }, onDismiss = { pending = null },
+            "Delete", onConfirm = { model.confirm(catalog.cycle, code, delete = true) }, onDismiss = dismiss,
         )
-    } else if (!deleting && missing > 0) {
+    } else if (!action.delete && missing > 0 && catalog.cycle.validity(dates.now) != ProcedureValidity.EXPIRED) {
         Confirm(
             "Download $code?",
             "${chartCount(missing)} to download. The screen stays on during the download. " +
                 "Leaving Chart Downloads stops the transfer and keeps saved charts.",
             "Download", onConfirm = { model.confirm(catalog.cycle, code, delete = false) },
-            onDismiss = { pending = null },
+            onDismiss = dismiss,
         )
+    } else {
+        LaunchedEffect(action) { dismiss() }
     }
 }
