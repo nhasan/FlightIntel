@@ -26,12 +26,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -47,18 +45,17 @@ import com.nadmm.airports.ui.map.mapLabelLeft
 @Composable
 internal fun rememberTfrOverviewRenderer(airport: String?): TfrOverviewRenderer {
     val density = LocalDensity.current
-    val context = LocalContext.current
+    val colors = rememberTfrColors()
     val blue = colorResource(R.color.blue_800)
     val line = colorResource(R.color.dashed_line)
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    return remember(airport, density, context, blue, line, measurer) {
+    return remember(airport, density, colors, blue, line, measurer) {
         val label = airport?.let {
             measurer.measure(
                 it, TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp),
                 softWrap = false, overflow = TextOverflow.Visible,
             )
         }
-        val colors = TfrStatus.entries.associateWith { Color(context.tfrAreaColor(it)) }
         TfrOverviewRenderer(density.density, colors, blue, line, label)
     }
 }
@@ -88,12 +85,7 @@ internal class TfrOverviewRenderer(
             drawDot(scope, Offset(area.centerX, area.centerY), item.status, item.focused)
             return
         }
-        path.rewind()
-        // Rewinding can reset the fill rule. Match the hit test even for nested exclusions.
-        path.fillType = PathFillType.EvenOdd
-        path.moveTo(area.x[0], area.y[0])
-        for (i in 1 until area.x.size) path.lineTo(area.x[i], area.y[i])
-        path.close()
+        path.trace(area)
         drawOutline(scope, item.status, item.focused)
     }
 

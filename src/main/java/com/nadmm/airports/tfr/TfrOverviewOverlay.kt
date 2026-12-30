@@ -18,17 +18,11 @@
  */
 package com.nadmm.airports.tfr
 
-import android.graphics.Canvas
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.CanvasHolder
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import com.nadmm.airports.ui.map.actionBounds
 import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.events.MapListener
@@ -38,21 +32,16 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.constants.GeoConstants
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
-import org.osmdroid.views.overlay.Overlay
 
 /** The browsing layer draws all notices, then handles a tap across all of them.
  * Independent polygon click listeners would consume the first overlapping hit. */
 internal class TfrOverviewOverlay(
-    private val map: MapView,
+    map: MapView,
     rows: List<TfrRow>,
     private val center: GeoPoint?,
     private val state: TfrMapState,
     private val symbols: TfrOverviewRenderer,
-) : Overlay(), MapListener {
-    private val density = map.resources.displayMetrics.density
-    private val canvasDensity = Density(density, map.resources.configuration.fontScale)
-    private val holder = CanvasHolder()
-    private val scope = CanvasDrawScope()
+) : TfrMapOverlay(map), MapListener {
     private val areas = rows.flatMap { row -> row.shapes.map { TfrFootprint(row, it) } }
     private val ring = center?.tfrRadiusRing().orEmpty()
     private val ringPath = Path()
@@ -78,17 +67,8 @@ internal class TfrOverviewOverlay(
         }
     }
 
-    override fun draw(canvas: Canvas, projection: Projection) {
-        val size = Size(map.width.toFloat(), map.height.toFloat())
-        holder.drawInto(canvas) {
-            scope.draw(canvasDensity, LayoutDirection.Ltr, this, size) {
-                drawOverview(this, projection)
-            }
-        }
-    }
-
-    private fun drawOverview(scope: DrawScope, projection: Projection) {
-        val airport = center?.let { projection.project(it) }
+    override fun drawMap(scope: DrawScope, projection: Projection) {
+        val airport = center?.let { projection.project(it.latitude, it.longitude) }
         if (airport != null) {
             projectRing(projection, airport.x)
             symbols.drawRing(scope, ringPath)
@@ -105,11 +85,6 @@ internal class TfrOverviewOverlay(
         }
     }
 
-    private fun Projection.project(point: GeoPoint) = Offset(
-        getLongPixelXFromLongitude(point.longitude, true).toFloat(),
-        getLongPixelYFromLatitude(point.latitude, false).toFloat(),
-    )
-
     private fun projectRing(projection: Projection, anchor: Float) {
         val world = projection.worldMapSize.toFloat()
         // At high zoom the dash effect can otherwise process millions of offscreen pixels.
@@ -118,7 +93,7 @@ internal class TfrOverviewOverlay(
         var previous = Offset.Zero
         ringPath.rewind()
         for (i in ring.indices) {
-            val point = projection.project(ring[i])
+            val point = projection.project(ring[i].latitude, ring[i].longitude)
             val current = Offset(wrappedX(point.x, anchor, world), point.y)
             if (i == 0 || !viewport.mayShowSegment(previous, current)) {
                 ringPath.moveTo(current.x, current.y)
@@ -156,12 +131,4 @@ internal fun GeoPoint.tfrRadiusRing(): List<GeoPoint> {
             longitude = (longitude + 180).mod(360.0) - 180
         }
     }
-}
-
-internal fun TfrFootprint.project(projection: Projection) {
-    for (i in x.indices) {
-        x[i] = projection.getLongPixelXFromLongitude(shape.longitudes[i], true).toFloat()
-        y[i] = projection.getLongPixelYFromLatitude(shape.latitudes[i], false).toFloat()
-    }
-    updateBounds(projection.worldMapSize.toFloat())
 }

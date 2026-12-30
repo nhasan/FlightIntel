@@ -1860,6 +1860,12 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   camera, sheet and page on rotation and return. Clear the selection on
   dismissal, filter changes or loss of a matching notice or area.
 - Reuse `TfrMapView` and `TfrMapRenderer` for the individual detail map.
+  Draw the full notice with Compose Canvas in `tfr/TfrDetailOverlay.kt`.
+  Share `TfrMapOverlay` projection and even-odd paths with the overviews.
+  Use `TfrDetailRenderer` for both the map and its legend. Measure each
+  title and label once per text and width, using the same Compose layout
+  for placement, halos and taps. Keep label anchors, exclusions and
+  linked outlines together across the date line.
   Use an area legend for all four status colors, the thicker inner
   surface outline, shared outlines and leader lines. **Fit all TFR areas**
   restores the complete footprint. Preserve manual zoom and center

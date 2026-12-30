@@ -21,19 +21,17 @@ package com.nadmm.airports.tfr
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.map.LegendSymbol
 import com.nadmm.airports.ui.map.MapLegend
 
-private val overviewStatuses = listOf(TfrStatus.ACTIVE, TfrStatus.UPCOMING, TfrStatus.CHECK)
+private val currentStatuses = listOf(TfrStatus.ACTIVE, TfrStatus.UPCOMING, TfrStatus.CHECK)
 
 @Composable
 internal fun TfrLegend(airport: String?, symbols: TfrOverviewRenderer, dismiss: () -> Unit) {
     MapLegend("TFR map legend", dismiss) {
-        for (status in overviewStatuses) {
+        for (status in currentStatuses) {
             LegendSymbol(status.label) { symbols.drawExample(this, status) }
         }
         LegendSymbol("Small area") { symbols.drawDot(this, center, TfrStatus.UPCOMING) }
@@ -48,15 +46,20 @@ internal fun TfrLegend(airport: String?, symbols: TfrOverviewRenderer, dismiss: 
 }
 
 @Composable
-internal fun TfrDetailLegend(dismiss: () -> Unit) {
+internal fun TfrDetailLegend(symbols: TfrDetailRenderer, dismiss: () -> Unit) {
     MapLegend("TFR area legend", dismiss) {
-        val context = LocalContext.current
-        for (status in overviewStatuses + TfrStatus.EXPIRED) {
-            val color = Color(context.tfrAreaColor(status))
-            LegendSymbol(status.label) {
-                drawCircle(color.copy(alpha = 0.12f), 10.dp.toPx())
-                drawCircle(color, 10.dp.toPx(), style = Stroke(2.dp.toPx()))
-            }
+        for (status in currentStatuses + TfrStatus.EXPIRED) {
+            val style = TfrDetailStyle(status)
+            LegendSymbol(status.label) { symbols.drawExample(this, style) }
+        }
+        val inner = TfrDetailStyle(TfrStatus.ACTIVE, surface = true)
+        LegendSymbol("Inner surface area") { symbols.drawExample(this, inner) }
+        val selected = TfrDetailStyle(TfrStatus.ACTIVE, selected = true)
+        LegendSymbol("Selected area") { symbols.drawExample(this, selected) }
+        LegendSymbol("Line to a moved label") {
+            val distance = 8.dp.toPx()
+            val delta = Offset(distance, -distance)
+            symbols.drawLeader(this, center - delta, center + delta, TfrStatus.UPCOMING)
         }
         Text("A thicker outline marks a surface area inside another area.")
         Text("Areas with the same outline list their limits and times together. A line connects a moved label to its area.")
