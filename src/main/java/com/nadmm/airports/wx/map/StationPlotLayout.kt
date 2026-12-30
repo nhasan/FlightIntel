@@ -37,8 +37,8 @@ internal class PlotMarker(val plot: StationPlot) : FacilityMarker {
     override val isSearchOrigin get() = plot.row.station.isSearchOrigin
 
     private val angle = Math.toRadians((plot.barb?.degrees ?: 0).toDouble())
-    private val east = sin(angle).toFloat()
-    private val south = -cos(angle).toFloat()
+    private val sinAngle = sin(angle).toFloat()
+    private val cosAngle = cos(angle).toFloat()
 
     // Measure the same pennants, feathers and halo that will be drawn. Only the wind scales.
     private val staff = plot.barb?.let { barb ->
@@ -47,8 +47,8 @@ internal class PlotMarker(val plot: StationPlot) : FacilityMarker {
         var right = 0f
         var bottom = 0f
         fun include(point: Offset) {
-            val x = -south * point.x - east * point.y
-            val y = east * point.x - south * point.y
+            val x = cosAngle * point.x - sinAngle * point.y
+            val y = sinAngle * point.x + cosAngle * point.y
             left = minOf(left, x)
             top = minOf(top, y)
             right = maxOf(right, x)
@@ -76,7 +76,7 @@ internal class PlotMarker(val plot: StationPlot) : FacilityMarker {
 
     private val wind = windBounds(COMPACT_SCALE)
     private val fullWind = windBounds(1f)
-    val idY = if (plot.barb != null && south > 0f) -21f else 21f
+    val idY = if (plot.barb != null && cosAngle < 0f) -21f else 21f
     private val idWidth = plot.id.length * 8f + 4f
     private val identified = Rect(
         minOf(-idWidth / 2, wind.left), minOf(wind.top, idY - 9),

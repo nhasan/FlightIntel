@@ -1198,6 +1198,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Compose Canvas renderer in `wx/map/StationPlotRenderer.kt` for the
   map and its legend. Draw on the projected osmdroid overlay so symbols
   and tap targets move together. Use the drawn wind geometry for spacing.
+  Reuse recorded Compose layers only for visible, unchanged plots at the
+  same detail level. Release them when the map leaves composition.
 - Share the Compose wind barb renderer in `wx/utils/WindBarbRenderer.kt`
   across station plots, station cards, decoded METAR, TAF and PIREP
   measurements and Winds Aloft. Use true directions on the map and in

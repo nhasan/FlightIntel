@@ -100,6 +100,29 @@ class StationPlotLayoutTest {
         assertNull(pickFacility(markers, Offset(20f, 20f), null))
     }
 
+    @Test fun panningMovesTheTapTargetAndPreservesTheLocalPlotOriginUntilDetailChanges() {
+        val plot = marker("KAAA", 94f, 100f)
+        val visible = listOf(plot)
+        layoutPlots(visible, viewport, 11.0)
+        assertEquals(PlotDetail.FULL, plot.detail)
+        val origin = plot.center - plot.bounds.topLeft
+        val oldTap = plot.center + Offset(60f, 18f)
+        assertEquals(plot.id, pickFacility(visible, oldTap, null))
+
+        val pan = Offset(122.5f, 135.25f)
+        plot.center += pan
+        layoutPlots(visible, viewport, 11.0)
+        assertEquals(PlotDetail.FULL, plot.detail)
+        assertEquals(origin, plot.center - plot.bounds.topLeft)
+        assertNull(pickFacility(visible, oldTap, null))
+        assertEquals(plot.id, pickFacility(visible, oldTap + pan, null))
+
+        layoutPlots(visible, viewport, 6.0)
+        assertEquals(PlotDetail.SYMBOL, plot.detail)
+        assertNull(pickFacility(visible, oldTap + pan, null))
+        assertEquals(plot.id, pickFacility(visible, plot.center, null))
+    }
+
     @Test fun anOnFieldStationKeepsItsFullSizeAndIdentificationAppearsOnlyOnce() {
         val station = marker("KAAA", 200f, 300f)
         val visible = listOf(station)

@@ -19,6 +19,8 @@
 
 package com.nadmm.airports.wx.map
 
+import androidx.collection.LruCache
+import androidx.collection.lruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -61,7 +64,7 @@ internal fun rememberStationPlotRenderer(resources: Set<Int>, scale: Float = 1f)
     // The map view holds the same painter when a refresh changes the set of symbols.
     val current by rememberUpdatedState(painters)
     val pixelsPerUnit = LocalDensity.current.density * scale
-    val text = rememberTextMeasurer(cacheSize = 256)
+    val text = rememberTextMeasurer(cacheSize = 0)
     return remember(text, pixelsPerUnit) { StationPlotRenderer(text, pixelsPerUnit) { current[it] } }
 }
 
@@ -76,6 +79,16 @@ internal class StationPlotRenderer(
     private val textDensity = Density(pixelsPerUnit)
     private val halo = Stroke(3.6f * pixelsPerUnit)
 
+    // Each style has fixed metrics for this map. Reuse completed layouts across pans and zooms.
+    private val labels = layouts(13, 256)
+    private val badges = layouts(9, 2)
+    private val missing = layouts(12, 2)
+
+    private fun layouts(size: Int, capacity: Int): LruCache<String, TextLayoutResult> {
+        val style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size.sp)
+        return lruCache(capacity, create = { text.measure(it, style, softWrap = false, density = textDensity) })
+    }
+
     fun drawAirport(scope: DrawScope, id: String, box: Rect) = with(scope) {
         val outer = box.inflate(1f)
         drawRoundRect(Color.White, outer.topLeft, outer.size, CornerRadius(6f))
@@ -83,8 +96,10 @@ internal class StationPlotRenderer(
         label(id, box.center.x, box.center.y, Color.White, outlined = false)
     }
 
-    fun draw(scope: DrawScope, marker: PlotMarker, selected: Boolean = false) = with(scope) {
-        translate(marker.center.x, marker.center.y) {
+    fun draw(
+        scope: DrawScope, marker: PlotMarker, selected: Boolean = false, center: Offset = marker.center,
+    ) = with(scope) {
+        translate(center.x, center.y) {
             val plot = marker.plot
             val tint = Color(plot.color)
             val radius = PlotMarker.SKY_RADIUS
@@ -108,7 +123,7 @@ internal class StationPlotRenderer(
             } else drawCircle(Color.White, outer, Offset.Zero)
             if (plot.sky == null) {
                 drawCircle(Missing, radius - 1f, Offset.Zero, style = Ring)
-                label(if (plot.row.report == null) "…" else "–", 0f, 0f, Missing, style = Empty, outlined = false)
+                label(if (plot.row.report == null) "…" else "–", 0f, 0f, Missing, cache = missing, outlined = false)
             } else icon(plot.sky, tint, radius)
 
             when (marker.detail) {
@@ -144,7 +159,7 @@ internal class StationPlotRenderer(
     private fun DrawScope.badge(value: String, x: Float, y: Float, color: Color) {
         drawCircle(Color.White, 6.5f, Offset(x, y))
         drawCircle(color, 5.5f, Offset(x, y))
-        label(value, x, y, Color.White, style = Badge, outlined = false)
+        label(value, x, y, Color.White, cache = badges, outlined = false)
     }
 
     // Lay out text and rasterize vectors at display resolution even on the pre-scaled map canvas.
@@ -166,9 +181,9 @@ internal class StationPlotRenderer(
 
     private fun DrawScope.label(
         value: String, x: Float, y: Float, color: Color = Ink, align: TextAlign = TextAlign.Center,
-        style: TextStyle = Label, outlined: Boolean = true,
+        cache: LruCache<String, TextLayoutResult> = labels, outlined: Boolean = true,
     ) {
-        val layout = text.measure(value, style, softWrap = false, density = textDensity)
+        val layout = checkNotNull(cache[value])
         val left = when (align) {
             TextAlign.Left -> 0f
             TextAlign.Right -> -layout.size.width.toFloat()
@@ -185,9 +200,6 @@ internal class StationPlotRenderer(
         val Ink = Color(0xff17212b)
         val Missing = Color(0xff65676b)
         val Amber = Color(0xffa75a00)
-        val Label = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        val Badge = Label.copy(fontSize = 9.sp)
-        val Empty = Label.copy(fontSize = 12.sp)
         val Ring = Stroke(2f)
         val CalmRing = Stroke(1.6f)
         val CalmHalo = Stroke(4f)
