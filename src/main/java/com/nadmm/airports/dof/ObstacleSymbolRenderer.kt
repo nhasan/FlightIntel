@@ -29,17 +29,21 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.nadmm.airports.ui.map.ENLARGED_OBSTACLE_SCALE
 import com.nadmm.airports.ui.map.FacilityLayers
+import com.nadmm.airports.ui.map.ObstacleMark
+import com.nadmm.airports.ui.map.TALL_OBSTACLE_AGL_FT
 import kotlin.math.ceil
 
-internal val ObstacleRow.tall get() = aglHeight >= 1000
+internal val ObstacleRow.tall get() = aglHeight >= TALL_OBSTACLE_AGL_FT
 
 /** Pixel dimensions about the projected base of the symbol. Only the geometry grows with emphasis. */
 internal class ObstacleSymbol(val kind: Int, density: Float, scale: Float) {
-    val height = (if (kind and 1 != 0) 20f else 14f) * density * scale
+    val mark = ObstacleMark(kind and 1 != 0, density, scale)
+    val height = mark.height
     val lighted = kind and 2 != 0
     val group = kind and 4 != 0
-    val half = height * .3f
+    val half = mark.half
     val offset = if (group) half * .9f else 0f
     val halfWidth = half + offset
     val gap = if (lighted) 2.5f * density * scale else 0f
@@ -77,7 +81,7 @@ internal val SelectedColor = Color(0xff1565c0)
 internal class ObstacleSymbolRenderer(density: Float, graphics: GraphicsContext) {
     val plain = ObstacleSymbols(density)
     val highlighted = ObstacleSymbols(density, 1.3f)
-    val enlarged = ObstacleSymbols(density, 1.6f)
+    val enlarged = ObstacleSymbols(density, ENLARGED_OBSTACLE_SCALE)
     val positionRadius = 6f * density
 
     private val path = Path()
@@ -128,9 +132,7 @@ internal class ObstacleSymbolRenderer(density: Float, graphics: GraphicsContext)
         path.rewind()
         repeat(count) { index ->
             val x = if (index == 0) base.x - offset else base.x + offset
-            path.moveTo(x - half, base.y)
-            path.lineTo(x, tip)
-            path.lineTo(x + half, base.y)
+            mark.addTo(path, x, base.y)
             if (lighted) {
                 path.moveTo(x, tip - gap)
                 path.lineTo(x, tip - gap - ray)
