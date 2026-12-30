@@ -1455,7 +1455,16 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Put the checked **Sort** action on List only. Disable it while empty.
   Label heights AGL and elevations MSL. Check the active filter choices.
   Use the shared lower-right **Legend** and **Recenter** controls on Map.
-  Draw legend examples with the same symbols as the map.
+  Share the Compose Canvas renderer in `dof/ObstacleSymbolRenderer.kt`
+  between the map and its legend.
+- Draw Obstacles in osmdroid's projected pixels. Cache the eight ordinary
+  symbol variants as Compose images. Share highlighted symbol layers by
+  shape and color and draw the tallest and selected symbols directly.
+  Keep the tallest ordinary obstacle in each 10 dp cell. Use the same
+  scaled text layouts and bounds for painting and tapping height labels.
+  Retain layouts for the current labels. Reuse `ui/map/FacilityLayers.kt`
+  for accelerated drawing and draw directly on software canvases.
+  Release the images, layouts and drawing layers with the map.
 - Use the same map viewport and saved filters on both tabs. Count each menu
   choice with the other filters applied. Include unknown lighting under
   Unlit and identify it as unknown on the card. Offer **Clear filters** on

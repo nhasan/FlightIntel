@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.roundToIntSize
 
 /** Cache drawing commands in local coordinates. Projection and hit bounds still change every frame. */
-internal class FacilityLayers<M : FacilityMarker, D : Any>(
+internal class FacilityLayers<M : Any, D : Any>(
     private val graphics: GraphicsContext,
     private val detail: (M) -> D?,
     private val render: DrawScope.(M, Offset) -> Unit,
@@ -40,7 +40,7 @@ internal class FacilityLayers<M : FacilityMarker, D : Any>(
     private val visibleMarkers = mutableSetOf<M>()
 
     /** New rows create new markers. A null detail means this part of the marker is hidden. */
-    fun retain(visible: List<M>) {
+    fun retain(visible: Collection<M>) {
         visibleMarkers.clear()
         visibleMarkers.addAll(visible)
         recordings.entries.removeAll { [marker, recorded] ->

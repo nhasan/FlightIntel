@@ -21,22 +21,14 @@ package com.nadmm.airports.dof
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.map.LegendSymbol
 import com.nadmm.airports.ui.map.MapLegend
 
 @Composable
-internal fun ObstacleLegend(reference: String, dismiss: () -> Unit) {
+internal fun ObstacleLegend(reference: String, symbols: ObstacleSymbolRenderer, dismiss: () -> Unit) {
     MapLegend("Obstacle map legend", dismiss) {
-        val density = LocalDensity.current.density
-        val symbols = remember(density) { ObstacleSymbols(density) }
         LegendSymbol(reference.replaceFirstChar { it.uppercase() }) {
-            drawCircle(Color(ObstacleSymbols.POSITION_COLOR), 6.dp.toPx())
+            symbols.drawPosition(this, center, outlined = false)
         }
         symbols.Example("Below 1,000 ft AGL")
         symbols.Example("1,000 ft AGL or higher", tall = true)
@@ -51,12 +43,13 @@ internal fun ObstacleLegend(reference: String, dismiss: () -> Unit) {
 }
 
 @Composable
-private fun ObstacleSymbols.Example(
+private fun ObstacleSymbolRenderer.Example(
     description: String, tall: Boolean = false, lighted: Boolean = false, group: Boolean = false,
     near: Boolean = false, selected: Boolean = false,
 ) {
     LegendSymbol(description) {
-        val y = center.y + (height(tall) + rays(lighted)) / 2
-        drawIntoCanvas { draw(it.nativeCanvas, center.x, y, tall, lighted, group, near, selected) }
+        val shape = plain[tall, lighted, group]
+        val base = center.copy(y = center.y + (shape.height + shape.rays) / 2)
+        draw(this, shape, base, near, selected)
     }
 }

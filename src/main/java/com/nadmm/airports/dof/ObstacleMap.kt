@@ -30,8 +30,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.core.view.doOnLayout
 import androidx.core.view.isInvisible
@@ -69,15 +73,23 @@ internal fun ObstacleMap(
     onViewport: (BoundingBox) -> Unit,
 ) {
     val reference = airport?.code ?: "my location"
+    val density = LocalDensity.current
+    val graphics = LocalGraphicsContext.current
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val symbols = remember(density.density, graphics) { ObstacleSymbolRenderer(density.density, graphics) }
+    val labels = remember(measurer, graphics, density, airport?.label) {
+        ObstacleLabelRenderer(measurer, graphics, density.density, airport?.label)
+    }
     MapControls(
         recenter = state::recenter,
         recenterLabel = "Recenter on $reference",
         useLocation = airport == null,
         legendLabel = "Obstacle map legend",
-        legend = { ObstacleLegend(reference, it) },
+        legend = { ObstacleLegend(reference, symbols, it) },
         showControls = position != null,
         refreshing = refreshing && nearby != null,
-        factory = { ObstacleMapView(it, state, airport?.label, onViewport) },
+        mapKey = labels,
+        factory = { ObstacleMapView(it, state, symbols, labels, onViewport) },
         update = { it.show(nearby, position, state.selected, state.recenterRequest, sheetHeight) },
     ) { buttons ->
         if (status != null) {
@@ -117,10 +129,11 @@ private fun Projection.cameraCenter(): GeoPoint {
 
 @SuppressLint("ViewConstructor")
 private class ObstacleMapView(
-    context: Context, private val state: ObstacleMapState, placeName: String?,
+    context: Context, private val state: ObstacleMapState,
+    symbols: ObstacleSymbolRenderer, labels: ObstacleLabelRenderer,
     private val onViewport: (BoundingBox) -> Unit,
 ) : MapContainer(context) {
-    private val overlay = ObstacleOverlay(map) { state.selected = it }
+    private val overlay = ObstacleOverlay(map, symbols, labels) { state.selected = it }
     private var positioned = false
     private var request = state.recenterRequest
     private var lastPosition: Location? = null
@@ -167,7 +180,6 @@ private class ObstacleMapView(
 
     init {
         map.minZoomLevel = 9.0
-        overlay.centerLabel = placeName
         map.overlays.add(overlay)
         map.overlays.add(DragWatcher(state))
         map.addMapListener(object : MapListener {
@@ -181,7 +193,7 @@ private class ObstacleMapView(
         map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> changed() }
     }
 
-    override val zoomCenter get() = overlay.center?.takeIf { state.following } ?: super.zoomCenter
+    override val zoomCenter get() = overlay.origin?.takeIf { state.following } ?: super.zoomCenter
 
     override fun onPause(owner: LifecycleOwner) {
         saveCamera()
@@ -192,6 +204,7 @@ private class ObstacleMapView(
         positioned = false
         removeCallbacks(settled)
         super.release()
+        overlay.release()
     }
 
     private fun changed(): Boolean {
@@ -207,7 +220,7 @@ private class ObstacleMapView(
         // Measure the real map before the first lookup, including when List is the restored tab.
         if (position == null) return
         val point = GeoPoint(position.latitude, position.longitude)
-        overlay.center = point
+        overlay.origin = point
         if (nearby != null) overlay.setObstacles(nearby.obstacles, nearby.highlights, selected)
         else overlay.setObstacles(emptyList(), ObstacleHighlights(), null)
         when {
