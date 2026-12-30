@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.wx.utils.ReportField
+import com.nadmm.airports.wx.utils.WindBarbIcon
 
 @Composable
 internal fun RetryMessage(message: String, refresh: () -> Unit) {
@@ -83,8 +84,9 @@ internal fun Measurement(field: ReportField, tint: Color) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (field.icon != 0) {
-                Icon(painterResource(field.icon), null, Modifier.size(22.dp).rotate(field.rotation), tint = tint)
+            when {
+                field.barb != null -> WindBarbIcon(field.barb, tint, Modifier.size(22.dp))
+                field.icon != 0 -> Icon(painterResource(field.icon), null, Modifier.size(22.dp), tint = tint)
             }
             Text(field.value, style = MaterialTheme.typography.bodyMedium)
         }

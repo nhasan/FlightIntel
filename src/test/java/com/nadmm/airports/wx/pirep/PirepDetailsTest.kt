@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.pirep
 
+import com.nadmm.airports.wx.utils.WindBarb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -116,7 +117,7 @@ class PirepDetailsTest {
         assertEquals(listOf("Visibility", "Weather", null, "Wind", "Vertical gust", "Temperature"), readings.map { it.label })
         assertEquals("1/2 SM", readings[0].value)
         assertTrue(readings[2].continuation)
-        assertEquals(282f, readings[3].rotation)
+        assertEquals(WindBarb(282, 20), readings[3].barb)
         assertEquals("8 kt", readings[4].value)
         assertEquals("-3.5°C (26°F)", readings[5].value)
         assertEquals("During climb. TEST", item.remarks)

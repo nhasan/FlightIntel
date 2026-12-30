@@ -34,6 +34,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.osmdroid.util.GeoPoint
 
@@ -45,6 +46,41 @@ class StationPlotLayoutTest {
 
     private fun marker(id: String, x: Float, y: Float) =
         PlotMarker(StationPlot(WeatherRow(station.copy(id = id), report), 0)).apply { center = Offset(x, y) }
+
+    @Test fun detailChangesExactlyAtThePublishedZoomThresholds() {
+        val marker = marker("KABC", 200f, 200f)
+        val levels = listOf(
+            6.99 to PlotDetail.SYMBOL, 7.0 to PlotDetail.IDENTIFIED,
+            9.49 to PlotDetail.IDENTIFIED, 9.5 to PlotDetail.FULL, 6.99 to PlotDetail.SYMBOL,
+        )
+        for ([zoom, expected] in levels) {
+            layoutPlots(listOf(marker), viewport, zoom)
+            assertEquals(expected, marker.detail)
+            assertEquals(Rect(189.5f, 189.5f, 210.5f, 210.5f), marker.footprint(PlotDetail.SYMBOL))
+        }
+    }
+
+    @Test fun windBoundsFollowTrueDirectionAndIncludeTheOutermostFeatherAndHalo() {
+        fun bounds(direction: Int, speed: Int): Rect {
+            val metar = Metar(windDirDegrees = direction, windSpeedKnots = speed)
+            val row = WeatherRow(station, StationReport(metar, ReportStatus.AVAILABLE))
+            return PlotMarker(StationPlot(row, 0)).footprint(PlotDetail.WIND)
+        }
+        // The full feather extends 4.2 dp beyond the staff. A 2.4 dp halo surrounds the path.
+        val reach = (32f + 4.2f + 2.4f) * PlotMarker.COMPACT_SCALE
+        assertEquals(-reach, bounds(360, 10).top, .001f)
+        assertEquals(reach, bounds(90, 10).right, .001f)
+        assertEquals(reach, bounds(180, 10).bottom, .001f)
+        assertEquals(-reach, bounds(270, 10).left, .001f)
+        val northEast = bounds(45, 125)
+        assertTrue(northEast.right > -northEast.top)
+        assertEquals(-northEast.right, bounds(225, 125).left, .001f)
+        assertEquals(northEast.right, bounds(135, 125).bottom, .001f)
+        assertEquals(-northEast.right, bounds(315, 125).top, .001f)
+        assertTrue(bounds(90, 5).right < reach)
+        assertEquals(Rect(Offset.Zero, 14f), bounds(0, 0))
+        assertEquals(Rect(Offset.Zero, 14f), bounds(0, 10))
+    }
 
     @Test fun zoomAddsDetailWithoutResizingOrMovingTheSkySymbol() {
         val plot = marker("KAAA", 200f, 200f)
@@ -62,6 +98,29 @@ class StationPlotLayoutTest {
         assertEquals(Offset(200f, 200f), plot.center)
         assertEquals("KAAA", pickFacility(markers, Offset(260f, 218f), null))
         assertNull(pickFacility(markers, Offset(20f, 20f), null))
+    }
+
+    @Test fun panningMovesTheTapTargetAndPreservesTheLocalPlotOriginUntilDetailChanges() {
+        val plot = marker("KAAA", 94f, 100f)
+        val visible = listOf(plot)
+        layoutPlots(visible, viewport, 11.0)
+        assertEquals(PlotDetail.FULL, plot.detail)
+        val origin = plot.center - plot.bounds.topLeft
+        val oldTap = plot.center + Offset(60f, 18f)
+        assertEquals(plot.id, pickFacility(visible, oldTap, null))
+
+        val pan = Offset(122.5f, 135.25f)
+        plot.center += pan
+        layoutPlots(visible, viewport, 11.0)
+        assertEquals(PlotDetail.FULL, plot.detail)
+        assertEquals(origin, plot.center - plot.bounds.topLeft)
+        assertNull(pickFacility(visible, oldTap, null))
+        assertEquals(plot.id, pickFacility(visible, oldTap + pan, null))
+
+        layoutPlots(visible, viewport, 6.0)
+        assertEquals(PlotDetail.SYMBOL, plot.detail)
+        assertNull(pickFacility(visible, oldTap + pan, null))
+        assertEquals(plot.id, pickFacility(visible, plot.center, null))
     }
 
     @Test fun anOnFieldStationKeepsItsFullSizeAndIdentificationAppearsOnlyOnce() {

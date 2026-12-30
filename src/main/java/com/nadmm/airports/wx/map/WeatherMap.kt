@@ -24,9 +24,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalGraphicsContext
 import com.nadmm.airports.ui.map.FacilityMap
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
@@ -56,9 +59,24 @@ internal fun WeatherMap(
         }
         return
     }
-    FacilityMap(
-        state, origin, originId, stations, active, { StationPlotPainter(it, airportId) },
-        fitFavorites = "Fit all favorite stations", legendLabel = "Station plot legend",
-        legend = { StationPlotLegend(airportId, it) }, refreshing = refreshing,
-    ) { popup(it.plot.row) }
+    val resources = remember(stations) {
+        buildSet {
+            for (station in stations) {
+                station.marker.plot.sky?.let(::add)
+                station.marker.plot.weather?.let(::add)
+            }
+        }
+    }
+    val renderer = rememberStationPlotRenderer(resources)
+    val graphics = LocalGraphicsContext.current
+    val painter = remember(renderer, airportId, graphics) { StationPlotPainter(renderer, airportId, graphics) }
+    // The map view captures the painter when it is created. Keep their lifetimes together.
+    key(painter) {
+        DisposableEffect(painter) { onDispose(painter::release) }
+        FacilityMap(
+            state, origin, originId, stations, active, { painter },
+            fitFavorites = "Fit all favorite stations", legendLabel = "Station plot legend",
+            legend = { StationPlotLegend(airportId, it) }, refreshing = refreshing,
+        ) { popup(it.plot.row) }
+    }
 }

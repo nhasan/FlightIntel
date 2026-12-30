@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.ui.map.FacilityMarker
 import com.nadmm.airports.ui.map.mapActionBounds
+import com.nadmm.airports.wx.utils.WindBarbGeometry
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -36,24 +37,46 @@ internal class PlotMarker(val plot: StationPlot) : FacilityMarker {
     override val isSearchOrigin get() = plot.row.station.isSearchOrigin
 
     private val angle = Math.toRadians((plot.barb?.degrees ?: 0).toDouble())
-    private val east = sin(angle).toFloat()
-    private val south = -cos(angle).toFloat()
-    // Reserve the staff and its feathers on the correct side, not a square around the whole station.
+    private val sinAngle = sin(angle).toFloat()
+    private val cosAngle = cos(angle).toFloat()
+
+    // Measure the same pennants, feathers and halo that will be drawn. Only the wind scales.
+    private val staff = plot.barb?.let { barb ->
+        var left = 0f
+        var top = 0f
+        var right = 0f
+        var bottom = 0f
+        fun include(point: Offset) {
+            val x = cosAngle * point.x - sinAngle * point.y
+            val y = sinAngle * point.x + cosAngle * point.y
+            left = minOf(left, x)
+            top = minOf(top, y)
+            right = maxOf(right, x)
+            bottom = maxOf(bottom, y)
+        }
+        WindBarbGeometry.PLOT.trace(barb, line = { start, end ->
+            include(start)
+            include(end)
+        }, pennant = { start, tip, end ->
+            include(start)
+            include(tip)
+            include(end)
+        })
+        Rect(left, top, right, bottom).inflate(WindBarbGeometry.PLOT_HALO_WIDTH / 2)
+    }
+
     private fun windBounds(scale: Float): Rect {
         val radius = if (plot.calm || plot.variable) 14f else SKY_OUTER_RADIUS
-        if (plot.barb == null) return Rect(Offset.Zero, radius)
-        val x = east * STAFF * scale
-        val y = south * STAFF * scale
-        val featherX = x + (east * 4 - south * 10) * scale
-        val featherY = y + (south * 4 + east * 10) * scale
+        val bounds = staff ?: return Rect(Offset.Zero, radius)
         return Rect(
-            minOf(-radius, x - 2, featherX - 2), minOf(-radius, y - 2, featherY - 2),
-            maxOf(radius, x + 2, featherX + 2), maxOf(radius, y + 2, featherY + 2),
+            minOf(-radius, bounds.left * scale), minOf(-radius, bounds.top * scale),
+            maxOf(radius, bounds.right * scale), maxOf(radius, bounds.bottom * scale),
         )
     }
+
     private val wind = windBounds(COMPACT_SCALE)
     private val fullWind = windBounds(1f)
-    val idY = if (plot.barb != null && south > 0f) -21f else 21f
+    val idY = if (plot.barb != null && cosAngle < 0f) -21f else 21f
     private val idWidth = plot.id.length * 8f + 4f
     private val identified = Rect(
         minOf(-idWidth / 2, wind.left), minOf(wind.top, idY - 9),
@@ -81,7 +104,6 @@ internal class PlotMarker(val plot: StationPlot) : FacilityMarker {
     companion object {
         const val SKY_RADIUS = 9f
         const val SKY_OUTER_RADIUS = SKY_RADIUS + 1.5f // Include the white halo in collision checks.
-        const val STAFF = 32f
         const val COMPACT_SCALE = .77f
     }
 }

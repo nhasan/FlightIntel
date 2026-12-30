@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.wx.utils
 
-import com.nadmm.airports.R
 import com.nadmm.airports.wx.SkyCondition
 import com.nadmm.airports.wx.WxSymbol
 import com.nadmm.airports.wx.metar.Metar
@@ -59,9 +58,21 @@ class WeatherSummaryTest {
         assertFalse(WxUtils.isWindAvailable(wind.copy(windDirDegrees = 0)))
         assertFalse(WxUtils.isWindAvailable(wind.copy(windDirDegrees = 999)))
         assertTrue(WxUtils.isWindAvailable(wind.copy(windDirDegrees = 360)))
-        assertEquals(R.drawable.windbarb10_24, WxUtils.windBarbResource(12))
-        assertEquals(R.drawable.windbarb15_24, WxUtils.windBarbResource(13))
-        assertEquals(R.drawable.windbarb50_24, WxUtils.windBarbResource(52))
+    }
+
+    @Test fun cardsAndDecodedReportsKeepStrongWindsAndAdjustOnlyTheSymbolDirection() {
+        for (speed in listOf(2, 3, 7, 8, 12, 13, 47, 48, 52, 53, 65, 83, 98, 105, 125)) {
+            val metar = Metar(windDirDegrees = 355, windSpeedKnots = speed)
+            val symbol = WxUtils.stationSymbol(metar, 12f)
+            val report = requireNotNull(windField(355, speed, 0, 12f))
+            assertEquals(WindBarb(7, speed), symbol.barb)
+            assertEquals(symbol.barb, report.barb)
+            assertEquals("N 355° true at $speed kt", report.value)
+        }
+        assertEquals(WindBarb(0, 20), windField(360, 20, 0, 0f)?.barb)
+        assertNull(windField(0, 18, 0, 4f)?.barb)
+        assertNull(windField(360, 0, 0, 4f)?.barb)
+        assertNull(windField(360, Int.MAX_VALUE, 0, 4f))
     }
 
     @Test fun temperaturePressureAndWindHaveNoEmptySeparators() {

@@ -39,13 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.withScale
-import androidx.core.graphics.withTranslation
 import com.nadmm.airports.R
 import com.nadmm.airports.wx.FlightCategory
 import com.nadmm.airports.wx.ReportStatus
@@ -93,8 +91,6 @@ internal fun StationPlotLegend(airportId: String?, dismiss: () -> Unit) {
 
 @Composable
 private fun ExamplePlot() {
-    val context = LocalContext.current
-    val painter = remember(context) { StationPlotPainter(context) }
     val example = remember {
         val station = WeatherStation("KABC", "", "", "", null, "", "", 0f)
         val report = Metar(
@@ -106,12 +102,17 @@ private fun ExamplePlot() {
         val row = WeatherRow(station, StationReport(report, ReportStatus.AVAILABLE))
         PlotMarker(StationPlot(row, 0)).apply { detail = PlotDetail.FULL }
     }
+    val renderer = rememberStationPlotRenderer(setOfNotNull(example.plot.sky, example.plot.weather), EXAMPLE_SCALE)
     Surface(shape = MaterialTheme.shapes.medium, color = Color.White) {
         Canvas(Modifier.fillMaxWidth().height(104.dp)) {
-            val scale = density * 1.3f
-            drawContext.canvas.nativeCanvas.withTranslation(center.x, center.y + 8.dp.toPx()) {
-                withScale(scale, scale) { painter.draw(this, example, false) }
-            }
+            val factor = density * EXAMPLE_SCALE
+            val centerY = center.y + 8.dp.toPx()
+            withTransform({
+                translate(center.x, centerY)
+                scale(factor, factor, Offset.Zero)
+            }) { renderer.draw(this, example) }
         }
     }
 }
+
+private const val EXAMPLE_SCALE = 1.3f
