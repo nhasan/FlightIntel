@@ -56,8 +56,17 @@ internal fun WeatherMap(
         }
         return
     }
+    val resources = remember(stations) {
+        buildSet {
+            for (station in stations) {
+                station.marker.plot.sky?.let(::add)
+                station.marker.plot.weather?.let(::add)
+            }
+        }
+    }
+    val renderer = rememberStationPlotRenderer(resources)
     FacilityMap(
-        state, origin, originId, stations, active, { StationPlotPainter(it, airportId) },
+        state, origin, originId, stations, active, { StationPlotPainter(renderer, airportId) },
         fitFavorites = "Fit all favorite stations", legendLabel = "Station plot legend",
         legend = { StationPlotLegend(airportId, it) }, refreshing = refreshing,
     ) { popup(it.plot.row) }
