@@ -53,6 +53,9 @@ Builds and checks the data files for a cycle. Nothing is published without
                         dtpp, dcs or dof). Can be repeated
   -a, --accept-changes  Accept the differences from the previous cycle that
                         the last run listed
+  -f, --format FORMAT   Load the airport data from the FAA's csv or txt files.
+                        The default is txt up to the February 2027 cycle, the
+                        last one with text files, and csv after that
   -p, --publish         Publish the cycle once it is built and checked
   -s, --serial          Build one data set at a time, with full output on the
                         console
@@ -65,6 +68,7 @@ EOF
 SERIAL=0
 PUBLISH=0
 CYCLE=next
+FORMAT=
 CHECK_ARGS=()
 declare -A REFRESH
 while (( $# )); do
@@ -75,6 +79,11 @@ while (( $# )); do
         -c|--cycle)
             [[ -n ${2:-} ]] || { usage >&2; exit 2; }
             CYCLE=$2; shift ;;
+        -f|--format)
+            case ${2:-} in
+                csv|txt) FORMAT=$2; shift ;;
+                *) usage >&2; exit 2 ;;
+            esac ;;
         -r|--refresh)
             case ${2:-} in
                 fadds|dtpp|dcs|dof) REFRESH[$2]=1; shift ;;
@@ -123,6 +132,9 @@ fmt_time() {
 
 NAMES=$(./data_cycle.py "${CYCLE}") || exit 2
 eval "${NAMES}"
+if [[ -z ${FORMAT} ]]; then
+    [[ ${DATA_CYCLE} < 270318 ]] && FORMAT=txt || FORMAT=csv
+fi
 
 DATA_DIR=${FLIGHTINTEL_DATA:-data}
 OUT_DIR=${DATA_DIR}/database
@@ -225,7 +237,8 @@ stamp_file() { printf '%s/%s_%s' "${STAMP_DIR}" "$1" "${DATA_CYCLE}"; }
 fingerprint() {
     local -a files
     case $1 in
-        fadds)   files=(load_fadds.pl load_wx_stations.pl load_atc_phones.pl atc_phones.csv
+        fadds)   [[ ${FORMAT} == csv ]] && files=(load_nasr.py nasr_schema.sql) || files=(load_fadds.pl)
+                 files+=(load_wx_stations.pl load_atc_phones.pl atc_phones.csv
                         cached_tz_lookup.pl geonames_tz_lookup.pl) ;;
         dtpp)    files=(load_dtpp_metadata.pl) ;;
         dcs)     files=(load_dafd_metadata.pl) ;;
@@ -245,10 +258,14 @@ job_fadds() {
     local name=28DaySubscription_Effective_${FADDS_CYCLE}.zip
     download "https://nfdc.faa.gov/webContent/28DaySub/${name}" "${src}/${name}"
     extract "${src}/${name}" "${src}"
-    # The loader reads fixed positions, so stop before it misreads a new layout.
-    run ./check_data.py --layouts "${src}"
+    # The text loader reads fixed positions, so stop before it misreads a new layout.
+    [[ ${FORMAT} == csv ]] || run ./check_data.py --layouts "${src}"
     begin_db "$(out_file fadds)"
-    run ./load_fadds.pl "${src}" "${DB}"
+    if [[ ${FORMAT} == csv ]]; then
+        run ./load_nasr.py "${src}" "${DB}"
+    else
+        run ./load_fadds.pl "${src}" "${DB}"
+    fi
     run ./load_wx_stations.pl "${src}" "${DB}"
     run ./load_atc_phones.pl "${DB}"
     run ./cached_tz_lookup.pl "${DB}" "${prev}"
