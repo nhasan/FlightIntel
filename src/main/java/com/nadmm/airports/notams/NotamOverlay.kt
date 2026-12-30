@@ -36,10 +36,10 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 
-/** Both passes draw into osmdroid's canvas, so the map and its annotations move together. */
+/** One drawing pass in osmdroid's projected pixels, from the connector up to the labels. */
 internal class NotamOverlay(
     private val map: MapView, item: NotamItem, private val symbols: NotamSymbolRenderer,
-    private val labels: NotamLabelRenderer, showNotice: () -> Unit,
+    private val labels: NotamLabelRenderer, private val showNotice: () -> Unit,
 ) : Overlay() {
     private class Point(val position: NotamPosition, val target: NotamSymbolTarget)
     private class Reference(val position: NotamPosition, val label: NotamLabel) {
@@ -47,6 +47,7 @@ internal class NotamOverlay(
     }
     private class Distance(val measure: NotamDistance, val label: NotamLabel)
 
+    val geometry = NotamMapGeometry(item.shapes)
     private val density = map.resources.displayMetrics.density
     private val canvasDensity = Density(density, map.resources.configuration.fontScale)
     private val holder = CanvasHolder()
@@ -61,20 +62,6 @@ internal class NotamOverlay(
     private var references = emptyList<Reference>()
     private var distance: Distance? = null
 
-    /** Installed below the notice areas and routes. Only red features can open the sheet. */
-    val connector = object : Overlay() {
-        override fun draw(canvas: Canvas, projection: Projection) {
-            val measure = distance?.measure ?: return
-            val from = projection.project(measure.from)
-            val to = projection.project(measure.to)
-            drawInPixels(canvas) {
-                notamConnector(from, to, projection.worldMapSize.toFloat()) { start, end ->
-                    symbols.drawConnector(this, start, end)
-                }
-            }
-        }
-    }
-
     fun setReferences(resolved: NotamMapReferences) {
         references = resolved.points.map { Reference(it.position, labels.name(it.name)) }
         distance = resolved.distance?.let { measure ->
@@ -87,9 +74,11 @@ internal class NotamOverlay(
         }
     }
 
-    private fun Projection.project(position: NotamPosition) = Offset(
-        getLongPixelXFromLongitude(position.longitude, false).toFloat(),
-        getLongPixelYFromLatitude(position.latitude, false).toFloat(),
+    private fun Projection.project(position: NotamPosition) = project(position.latitude, position.longitude)
+
+    private fun Projection.project(latitude: Double, longitude: Double) = Offset(
+        getLongPixelXFromLongitude(longitude, false).toFloat(),
+        getLongPixelYFromLatitude(latitude, false).toFloat(),
     )
 
     private inline fun drawInPixels(canvas: Canvas, block: DrawScope.() -> Unit) {
@@ -107,6 +96,16 @@ internal class NotamOverlay(
             layout.reservePoint(reference.center)
         }
         drawInPixels(canvas) {
+            val world = projection.worldMapSize.toFloat()
+            distance?.measure?.let { measure ->
+                notamConnector(projection.project(measure.from), projection.project(measure.to), world) { start, end ->
+                    symbols.drawConnector(this, start, end)
+                }
+            }
+            for (shape in geometry.paths) {
+                shape.project(world, size, 2 * density) { projection.project(it.latitude, it.longitude) }
+                symbols.drawShape(this, shape)
+            }
             for (point in points) drawPoint(projection.project(point.position), point.target)
             for (reference in references) {
                 symbols.drawPoint(this, reference.center, symbols.reference)
@@ -132,6 +131,12 @@ internal class NotamOverlay(
         }
     }
 
-    override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean =
-        layout.acceptsTap(Offset(e.x, e.y)) && points.any { it.target.tap(e.x, e.y) }
+    override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
+        val point = Offset(e.x, e.y)
+        if (!layout.acceptsTap(point)) return false
+        if (points.any { it.target.tap(point.x, point.y) }) return true
+        if (geometry.paths.none { it.hit(point, NOTAM_TAP_RADIUS_DP * density) }) return false
+        showNotice()
+        return true
+    }
 }

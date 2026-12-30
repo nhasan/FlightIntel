@@ -22,7 +22,6 @@ package com.nadmm.airports.notams
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.map.LegendSymbol
 import com.nadmm.airports.ui.map.MapLegend
 
@@ -30,13 +29,8 @@ import com.nadmm.airports.ui.map.MapLegend
 internal fun NotamLegend(symbols: NotamSymbolRenderer, dismiss: () -> Unit) {
     MapLegend("NOTAM map legend", dismiss) {
         Text("Tap a red symbol, height label, line or shaded area to read the notice.")
-        LegendSymbol("Circle or area covered by the notice") {
-            drawCircle(symbols.areaFill, 10.dp.toPx())
-            drawCircle(symbols.notice, 10.dp.toPx(), style = symbols.areaOutline)
-        }
-        LegendSymbol("Line or route") {
-            drawLine(symbols.notice, Offset(0f, size.height * .8f), Offset(size.width, size.height * .2f), symbols.routeWidth)
-        }
+        LegendSymbol("Circle or area covered by the notice") { symbols.drawAreaExample(this) }
+        LegendSymbol("Line or route") { symbols.drawRouteExample(this) }
         LegendSymbol("Point in the notice") { symbols.drawPoint(this, center, symbols.notice) }
         LegendSymbol("Obstacle. Heights are in feet MSL with AGL in parentheses.") {
             symbols.drawObstacleExample(this)
