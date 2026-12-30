@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.map.SearchRadiusRenderer
 import com.nadmm.airports.ui.map.mapLabelLeft
 
 @Composable
@@ -65,7 +65,7 @@ internal class TfrOverviewRenderer(
     private val density: Float,
     private val colors: Map<TfrStatus, Color>,
     private val blue: Color,
-    private val line: Color,
+    line: Color,
     private val label: TextLayoutResult?,
 ) {
     val dotRadius = 4 * density
@@ -74,9 +74,7 @@ internal class TfrOverviewRenderer(
     private val selected = Stroke(3.5f * density, join = StrokeJoin.Round)
     private val halo = Stroke(6 * density, join = StrokeJoin.Round)
     private val textHalo = Stroke(3 * density, join = StrokeJoin.Round)
-    private val dashed = Stroke(
-        2 * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7 * density, 5 * density)),
-    )
+    val radius = SearchRadiusRenderer(line, density)
     private val path = Path()
 
     fun drawArea(scope: DrawScope, item: TfrOutline) {
@@ -106,16 +104,6 @@ internal class TfrOverviewRenderer(
         val radius = if (focused) 6 * density else dotRadius
         scope.drawCircle(colors.getValue(status), radius, center)
         scope.drawCircle(Color.White, radius, center, style = dotEdge)
-    }
-
-    fun drawRing(scope: DrawScope, ring: Path) {
-        scope.drawPath(ring, line, style = dashed)
-    }
-
-    fun drawRingExample(scope: DrawScope) {
-        path.rewind()
-        path.addOval(Rect(scope.center, 10 * density))
-        drawRing(scope, path)
     }
 
     fun drawAirportPoint(scope: DrawScope, center: Offset) {

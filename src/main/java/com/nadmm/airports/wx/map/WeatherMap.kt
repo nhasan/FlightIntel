@@ -71,6 +71,6 @@ internal fun WeatherMap(
     FacilityMap(
         state, origin, originId, stations, active, painter,
         fitFavorites = "Fit all favorite stations", legendLabel = "Station plot legend",
-        legend = { StationPlotLegend(airportId, it) }, refreshing = refreshing,
+        legendTitle = "Station plots", legend = { StationPlotLegend() }, refreshing = refreshing,
     ) { popup(it.plot.row) }
 }

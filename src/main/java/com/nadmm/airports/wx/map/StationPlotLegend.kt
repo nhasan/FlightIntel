@@ -21,20 +21,15 @@ package com.nadmm.airports.wx.map
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -56,37 +51,28 @@ import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.WxUtils
 
 @Composable
-internal fun StationPlotLegend(airportId: String?, dismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = dismiss, title = { Text("Station plots") },
-        confirmButton = { TextButton(onClick = dismiss) { Text("Done") } },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Zoom in for detail. Tap a station for its report.")
-                if (airportId != null) Text("The dashed circle shows the search radius around $airportId.")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (category in FlightCategory.entries) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(painterResource(R.drawable.ovc), null, Modifier.size(12.dp),
-                                tint = Color(WxUtils.getFlightCategoryColor(category.name)))
-                            Text(category.label, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-                ExamplePlot()
-                Text("The center shows sky cover. The barb points into the wind relative to true north.")
-                Text("Half barb 5 kt · Full barb 10 kt · Flag 50 kt\nA ring means calm or variable wind.")
-                Text("Left, top to bottom", style = MaterialTheme.typography.titleSmall)
-                Text("Temperature (°F), visibility (SM) and present weather, then dew point (°F).")
-                Text("Right, top to bottom", style = MaterialTheme.typography.titleSmall)
-                Text("Altimeter (992 = 29.92 inHg), ceiling (015 = 1,500 ft AGL), then station ID.")
-                Text("!  Stale, over 3 hours old\nS  Saved report\n–  No report available")
+internal fun StationPlotLegend() {
+    Text("Zoom in for detail. Tap a station for its report.")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (category in FlightCategory.entries) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(painterResource(R.drawable.ovc), null, Modifier.size(12.dp),
+                    tint = Color(WxUtils.getFlightCategoryColor(category.name)))
+                Text(category.label, style = MaterialTheme.typography.labelLarge)
             }
-        },
-    )
+        }
+    }
+    ExamplePlot()
+    Text("The center shows sky cover. The barb points into the wind relative to true north.")
+    Text("Half barb 5 kt · Full barb 10 kt · Flag 50 kt\nA solid ring around a station means calm or variable wind.")
+    Text("Left, top to bottom", style = MaterialTheme.typography.titleSmall)
+    Text("Temperature (°F), visibility (SM) and present weather, then dew point (°F).")
+    Text("Right, top to bottom", style = MaterialTheme.typography.titleSmall)
+    Text("Altimeter (992 = 29.92 inHg), ceiling (015 = 1,500 ft AGL), then station ID.")
+    Text("!  Stale, over 3 hours old\nS  Saved report\n–  No report available")
 }
 
 @Composable

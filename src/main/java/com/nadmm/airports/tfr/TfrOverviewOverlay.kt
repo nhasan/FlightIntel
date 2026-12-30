@@ -19,11 +19,9 @@
 package com.nadmm.airports.tfr
 
 import android.view.MotionEvent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.nadmm.airports.ui.map.actionBounds
+import com.nadmm.airports.ui.map.searchRadiusPoints
 import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -44,7 +42,6 @@ internal class TfrOverviewOverlay(
 ) : TfrMapOverlay(map), MapListener {
     private val areas = rows.flatMap { row -> row.shapes.map { TfrFootprint(row, it) } }
     private val ring = center?.tfrRadiusRing().orEmpty()
-    private val ringPath = Path()
 
     private var selected: TfrHit? = null
     private var now: Long = 0
@@ -70,8 +67,7 @@ internal class TfrOverviewOverlay(
     override fun drawMap(scope: DrawScope, projection: Projection) {
         val airport = center?.let { projection.project(it.latitude, it.longitude) }
         if (airport != null) {
-            projectRing(projection, airport.x)
-            symbols.drawRing(scope, ringPath)
+            symbols.radius.draw(scope, projection, ring, airport.x)
         }
         for (outline in outlines) {
             val area = outline.area
@@ -82,25 +78,6 @@ internal class TfrOverviewOverlay(
         }
         if (airport != null) {
             symbols.drawAirport(scope, airport, OsmMaps.safeArea(map), map.actionBounds())
-        }
-    }
-
-    private fun projectRing(projection: Projection, anchor: Float) {
-        val world = projection.worldMapSize.toFloat()
-        // At high zoom the dash effect can otherwise process millions of offscreen pixels.
-        val pad = 2 * density
-        val viewport = Rect(-pad, -pad, projection.width + pad, projection.height + pad)
-        var previous = Offset.Zero
-        ringPath.rewind()
-        for (i in ring.indices) {
-            val point = projection.project(ring[i].latitude, ring[i].longitude)
-            val current = Offset(wrappedX(point.x, anchor, world), point.y)
-            if (i == 0 || !viewport.mayShowSegment(previous, current)) {
-                ringPath.moveTo(current.x, current.y)
-            } else {
-                ringPath.lineTo(current.x, current.y)
-            }
-            previous = current
         }
     }
 
@@ -125,10 +102,5 @@ internal class TfrOverviewOverlay(
 /** Draw and fit the nearby map with the same geodesic samples. */
 internal fun GeoPoint.tfrRadiusRing(): List<GeoPoint> {
     val radius = TFR_RADIUS_NM / EARTH_RADIUS_NM * GeoConstants.RADIUS_EARTH_METERS
-    return (0..360 step 3).map { bearing ->
-        destinationPoint(radius, bearing.toDouble()).apply {
-            // destinationPoint can return longitudes beyond the date line.
-            longitude = (longitude + 180).mod(360.0) - 180
-        }
-    }
+    return searchRadiusPoints(radius)
 }
