@@ -66,6 +66,34 @@ class NavaidMarkerTest {
         assertFalse(marker.bounds.overlaps(popup))
     }
 
+    @Test fun matchingIdentifiersKeepSeparateSymbolsAndTappableLabelsAcrossZoomChanges() {
+        val vor = NavaidMarker(station.copy(ident = "SFO", name = "San Francisco", frequency = "115.80 MHz"))
+        val vot = NavaidMarker(vor.navaid.copy(rowId = 2, type = "VOT", frequency = "111.00 MHz", channel = null))
+        vor.center = Offset(170.25f, 200.5f)
+        vot.center = vor.center + Offset(4f, 0f)
+        val markers = listOf(vor, vot)
+        fun layout(zoom: Double) = layoutSectionalLabels(markers, viewport, null, null, zoom, measure)
+
+        layout(10.0)
+        assertEquals("1", pickFacility(markers, vor.center, null))
+        assertEquals("2", pickFacility(markers, vor.center, "1"))
+        assertEquals("1", pickFacility(markers, vot.center, "2"))
+        assertEquals(listOf("SFO VOT", "111.00", "SAN FRANCISCO"), vot.visibleBlock?.lines)
+        assertEquals("2", pickFacility(markers, vot.bounds.center, "1"))
+        assertEquals(vor.navaid.morse, vor.visibleBlock?.lines?.last())
+        val morse = Offset(vor.bounds.center.x, vor.bounds.bottom - 7f)
+        assertEquals("1", pickFacility(markers, morse, "2"))
+
+        layout(9.999)
+        assertNull(pickFacility(markers, morse, null))
+        assertEquals(listOf("SFO", "115.80", "SAN FRANCISCO"), vor.visibleBlock?.lines)
+        layout(7.999)
+        assertEquals(listOf("SFO", "115.80"), vor.visibleBlock?.lines)
+        layout(6.999)
+        assertEquals(listOf("SFO"), vor.visibleBlock?.lines)
+        assertEquals(listOf("SFO"), vot.visibleBlock?.lines)
+    }
+
     @Test fun specialFacilitiesHaveAppropriateLabels() {
         val channel = NavaidMarker(station.copy(type = "TACAN", frequency = null))
         assertEquals(NavaidSymbol.TACAN, channel.kind)

@@ -22,15 +22,18 @@ package com.nadmm.airports.ui.map
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.Paint
 import android.graphics.Point
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.CanvasHolder
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.withScale
 import com.nadmm.airports.R
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
@@ -46,7 +49,7 @@ import org.osmdroid.views.overlay.Polyline
 @SuppressLint("ViewConstructor") // Created exclusively by AndroidView with a painter and camera.
 internal class FacilityMapView<M : FacilityMarker>(
     context: Context, state: FacilityMapState,
-    painter: FacilityPainter<M>, onAnchor: (Offset) -> Unit,
+    private val painter: FacilityPainter<M>, onAnchor: (Offset) -> Unit,
 ) : MapContainer(context) {
     private val density = resources.displayMetrics.density
     private val overlay = FacilityOverlay(map, state, painter) { onAnchor(it.copy(x = it.x - paddingLeft)) }
@@ -101,6 +104,11 @@ internal class FacilityMapView<M : FacilityMarker>(
         camera.update(boundsChanged = refit)
         map.invalidate()
     }
+
+    override fun release() {
+        super.release()
+        painter.release()
+    }
 }
 
 private class FacilityOverlay<M : FacilityMarker>(
@@ -114,7 +122,8 @@ private class FacilityOverlay<M : FacilityMarker>(
     var selected: String? = null
     var cardBounds: Rect? = null
     private val density = map.resources.displayMetrics.density
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val holder = CanvasHolder()
+    private val scope = CanvasDrawScope()
     private val visible = mutableListOf<M>()
     private val pixel = Point()
 
@@ -132,24 +141,30 @@ private class FacilityOverlay<M : FacilityMarker>(
                 onAnchor(Offset(pixel.x.toFloat(), pixel.y.toFloat()))
             } else visible.add(marker)
         }
-        val center = origin?.let {
+        val originPoint = origin?.let {
             projection.toPixels(it, pixel)
             Offset(pixel.x / density, pixel.y / density)
         }
         val card = cardBounds?.translate(viewport.topLeft)
-        painter.layout(visible, viewport, projection.zoomLevel, center, selected, card)
-        canvas.withScale(density, density) {
-            if (center != null) {
-                dot.color = Color.WHITE
-                drawCircle(center.x, center.y, 7f, dot)
-                dot.color = 0xff2c4054.toInt()
-                drawCircle(center.x, center.y, 5f, dot)
-                painter.drawOrigin(canvas)
+        painter.layout(visible, viewport, projection.zoomLevel, originPoint, selected, card)
+        // Draw on osmdroid's current projection, including intermediate pan and zoom frames.
+        val accelerated = canvas.isHardwareAccelerated
+        holder.drawInto(canvas) {
+            scope.draw(FacilityMapDensity, LayoutDirection.Ltr, this, viewport.size) {
+                scale(this@FacilityOverlay.density, Offset.Zero) { drawMarkers(originPoint, accelerated) }
             }
-            for (i in visible.indices.reversed()) {
-                val marker = visible[i]
-                painter.draw(this, marker, marker.id == selected)
-            }
+        }
+    }
+
+    private fun DrawScope.drawMarkers(originPoint: Offset?, accelerated: Boolean) {
+        if (originPoint != null) {
+            drawCircle(Color.White, 7f, originPoint)
+            drawCircle(Color(0xff2c4054), 5f, originPoint)
+            painter.drawOrigin(this)
+        }
+        for (i in visible.indices.reversed()) {
+            val marker = visible[i]
+            painter.draw(this, marker, marker.id == selected, accelerated)
         }
     }
 

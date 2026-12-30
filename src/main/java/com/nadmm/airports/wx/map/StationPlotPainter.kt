@@ -19,89 +19,47 @@
 
 package com.nadmm.airports.wx.map
 
-import android.graphics.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.CanvasHolder
 import androidx.compose.ui.graphics.GraphicsContext
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.roundToIntSize
+import com.nadmm.airports.ui.map.FacilityLayers
 import com.nadmm.airports.ui.map.FacilityPainter
 
 /** Adapt the already projected, dp-scaled osmdroid overlay to the renderer used by the legend. */
 internal class StationPlotPainter(
     private val renderer: StationPlotRenderer,
     private val airportId: String?,
-    private val graphics: GraphicsContext,
+    graphics: GraphicsContext,
 ) : FacilityPainter<PlotMarker> {
-    private class RecordedPlot(val detail: PlotDetail, val layer: GraphicsLayer)
-
-    private val recordings = mutableMapOf<PlotMarker, RecordedPlot>()
-    private val visibleMarkers = mutableSetOf<PlotMarker>()
-    private val holder = CanvasHolder()
-    private val scope = CanvasDrawScope()
-    private val density = Density(1f)
-    private var size = Size.Zero
+    private val plots = FacilityLayers(graphics, PlotMarker::detail) { marker, center ->
+        renderer.draw(this, marker, center = center)
+    }
     private var airportBounds: Rect? = null
 
     override fun layout(
         visible: List<PlotMarker>, viewport: Rect, zoom: Double, origin: Offset?, selected: String?, card: Rect?,
     ) {
-        size = viewport.size
         val airport = origin.takeIf { airportId != null }
         layoutPlots(visible, viewport, zoom, selected != null, card, airport)
-        // A new observation creates a new marker. A zoom or nearby plot can change the detail.
-        visibleMarkers.clear()
-        visibleMarkers.addAll(visible)
-        recordings.entries.removeAll { [marker, recorded] ->
-            val expired = marker !in visibleMarkers || marker.detail != recorded.detail
-            if (expired) graphics.releaseGraphicsLayer(recorded.layer)
-            expired
-        }
+        plots.retain(visible)
         airportBounds = if (airport != null && airportId != null) {
             airportLabel(airportId, airport, visible, viewport, selected != null, card)
         } else null
     }
 
-    override fun drawOrigin(canvas: Canvas) {
+    override fun drawOrigin(scope: DrawScope) {
         val id = airportId ?: return
         val box = airportBounds ?: return
-        drawOn(canvas) { renderer.drawAirport(this, id, box) }
+        renderer.drawAirport(scope, id, box)
     }
 
-    override fun draw(canvas: Canvas, marker: PlotMarker, selected: Boolean) = drawOn(canvas) {
-        if (selected || !canvas.isHardwareAccelerated) {
-            renderer.draw(this, marker, selected)
-        } else {
-            // The projected position changes on every pan. Record just the plot at a local origin.
-            val recorded = recordings.getOrPut(marker) {
-                val center = marker.center - marker.bounds.topLeft
-                val layer = graphics.createGraphicsLayer()
-                layer.record(size = marker.bounds.size.roundToIntSize()) {
-                    renderer.draw(this, marker, center = center)
-                }
-                RecordedPlot(marker.detail, layer)
-            }
-            translate(marker.bounds.left, marker.bounds.top) { drawLayer(recorded.layer) }
-        }
+    override fun draw(
+        scope: DrawScope, marker: PlotMarker, selected: Boolean, hardwareAccelerated: Boolean,
+    ) {
+        if (selected) renderer.draw(scope, marker, selected = true)
+        else plots.draw(scope, marker, marker.bounds, marker.center, hardwareAccelerated)
     }
 
-    fun release() {
-        for (recorded in recordings.values) graphics.releaseGraphicsLayer(recorded.layer)
-        recordings.clear()
-        visibleMarkers.clear()
-    }
-
-    private inline fun drawOn(canvas: Canvas, block: DrawScope.() -> Unit) {
-        holder.drawInto(canvas) {
-            scope.draw(density, LayoutDirection.Ltr, this, size, block)
-        }
-    }
+    override fun release() = plots.release()
 }
