@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +44,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -62,12 +62,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -81,6 +83,7 @@ import com.nadmm.airports.afd.AirportIdentifier
 import com.nadmm.airports.afd.AirportName
 import com.nadmm.airports.afd.AirportPicker
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
@@ -117,7 +120,7 @@ internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, chooseHo
             TopAppBar(
                 title = { Text(stringResource(R.string.settings)) },
                 navigationIcon = {
-                    IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
+                    ToolbarNavigationIcon(onClick = back)
                 },
                 scrollBehavior = behavior,
             )
@@ -179,35 +182,36 @@ private fun HomeAirport(state: SettingsState, open: () -> Unit, setHome: (String
         if (suggestion != null && code.isEmpty()) {
             SupportingText("No home airport selected", Modifier.padding(start = 16.dp, top = 12.dp))
         } else {
-            Row(
-                Modifier.fillMaxWidth().clickable(onClickLabel = "Choose home airport", onClick = open)
-                    .heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+            val detail = when {
+                airport != null -> airport.location.takeIf { it.isNotBlank() }
+                code.isEmpty() || state.resolving -> null
+                code == "TEST" -> "Test messages"
+                else -> "Airport details unavailable"
+            }
+            ListItem(
+                onClick = open,
+                modifier = Modifier.semantics { onClick(label = "Choose home airport", action = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                supportingContent = detail?.let { { SupportingText(it) } },
+                trailingContent = {
+                    if (code.isEmpty()) {
+                        Icon(painterResource(R.drawable.ic_outline_search_24), null, Modifier.padding(12.dp))
+                    } else {
+                        IconButton(onClick = { setHome("") }, modifier = Modifier.size(48.dp)) {
+                            Icon(painterResource(R.drawable.ic_outline_cancel_24), "Clear home airport")
+                        }
+                    }
+                },
             ) {
-                Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
-                    when {
-                        airport != null -> {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AirportIdentifier(airport, Modifier.alignByBaseline())
-                                Text(airport.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
-                            }
-                            if (airport.location.isNotBlank()) SupportingText(airport.location)
-                        }
-                        code.isEmpty() -> Text("Choose home airport", style = MaterialTheme.typography.bodyLarge)
-                        else -> {
-                            Text(code, style = MaterialTheme.typography.titleMedium)
-                            if (!state.resolving) {
-                                SupportingText(if (code == "TEST") "Test messages" else "Airport details unavailable")
-                            }
-                        }
+                when {
+                    airport != null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AirportIdentifier(airport, Modifier.alignByBaseline())
+                        Text(airport.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
                     }
-                }
-                if (code.isEmpty()) {
-                    Icon(painterResource(R.drawable.ic_outline_search_24), null, Modifier.padding(12.dp))
-                } else {
-                    IconButton(onClick = { setHome("") }) {
-                        Icon(painterResource(R.drawable.ic_outline_cancel_24), "Clear home airport")
-                    }
+                    code.isEmpty() -> Text("Choose home airport")
+                    else -> Text(code, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -284,18 +288,15 @@ private fun SupportingText(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ToggleSetting(label: String, checked: Boolean, hint: String, toggle: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = toggle)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+    // ListItem's checked overload announces a checkbox. Keep the whole row a single switch.
+    ListItem(
+        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = toggle),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            SupportingText(hint)
-        }
-        Switch(checked = checked, onCheckedChange = null)
-    }
+        supportingContent = { SupportingText(hint) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    ) { Text(label) }
 }
 
 @Composable
@@ -309,15 +310,19 @@ private fun <T> Choices(options: List<T>, value: T, label: (T) -> String, choose
         if (space < 24.dp) {
             Column(Modifier.selectableGroup()) {
                 for (option in options) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .selectable(option == value, role = Role.RadioButton) { choose(option) },
+                    ListItem(
+                        selected = option == value,
+                        onClick = { choose(option) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = ListItemDefaults.colors(
+                            containerColor = Color.Transparent,
+                            selectedContainerColor = Color.Transparent,
+                            selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        contentPadding = PaddingValues(0.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(selected = option == value, onClick = null)
-                        Text(label(option))
-                    }
+                        leadingContent = { RadioButton(selected = option == value, onClick = null) },
+                    ) { Text(label(option)) }
                 }
             }
         } else {

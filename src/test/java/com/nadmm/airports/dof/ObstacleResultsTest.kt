@@ -129,6 +129,20 @@ class ObstacleResultsTest {
         assertEquals(mapOf(null to 2, "Building" to 1, "Tower" to 1), counts(TYPE))
     }
 
+    @Test fun allIsFirstAndCountsOnlyTheOtherFiltersEvenWithNoMatches() {
+        val selected = mapOf(HEIGHT to "500", LIGHTING to "unlit", TYPE to "Tower")
+        val results = ObstacleResults(rows, selected)
+        assertTrue(results.visible.isEmpty())
+        for (field in ObstacleField.entries) {
+            val options = results.choices.getValue(field)
+            val all = options.first()
+            assertEquals("All", all.label)
+            assertNull(all.value)
+            assertEquals(ObstacleResults(rows, selected - field).visible.size, all.count)
+            assertEquals(1, options.count { it.value == null })
+        }
+    }
+
     @Test fun unknownLightingIsIncludedWithUnlitAndTheMapStaysTallestFirst() {
         val results = ObstacleResults(rows, mapOf(LIGHTING to "unlit", HEIGHT to "50"))
         assertEquals(listOf(3L, 5L), results.visible.map { it.id })

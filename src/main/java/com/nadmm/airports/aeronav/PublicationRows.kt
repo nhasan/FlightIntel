@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -119,35 +122,39 @@ private fun PublicationRow(
     open: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val largeText = LocalDensity.current.fontScale >= 1.3f
     val modifier = if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = action, onClick = open)
-    val supportingText: @Composable () -> Unit = {
-        val info = MaterialTheme.typography.bodyMedium
-        if (detail.isNotEmpty()) Text(detail.replace("Page ", "Page\u00a0"), style = info, color = colors.onSurfaceVariant)
-        if (edition.isNotEmpty()) Text(edition, style = info, color = if (expired) colors.error else colors.onSurfaceVariant)
-        if (note.isNotEmpty()) Text(note, style = info, color = if (error) colors.error else colors.onSurfaceVariant)
+    val status: @Composable (() -> Unit)? = when {
+        percent != null -> { { Text("$percent%", style = MaterialTheme.typography.labelLarge) } }
+        busy -> { { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) } }
+        action != null -> { { Text(action, style = MaterialTheme.typography.labelLarge, color = colors.primary) } }
+        else -> null
     }
-    Column(
-        Modifier.fillMaxWidth().then(modifier).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    // Place the status beside the title alone when the supporting text or progress bar needs the full width.
+    val fullWidth = LocalDensity.current.fontScale >= 1.3f || percent != null
+    ListItem(
+        modifier = modifier.heightIn(min = 48.dp),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        verticalAlignment = Alignment.CenterVertically,
+        trailingContent = if (fullWidth) null else status,
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (detail.isNotEmpty()) Text(detail.replace("Page ", "Page\u00a0"))
+                if (edition.isNotEmpty()) Text(edition, color = if (expired) colors.error else colors.onSurfaceVariant)
+                if (note.isNotEmpty()) Text(note, color = if (error) colors.error else colors.onSurfaceVariant)
+                if (percent != null) {
+                    LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                }
+            }
+        },
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                if (!largeText) supportingText()
+        if (fullWidth && status != null) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, Modifier.weight(1f))
+                status()
             }
-            when {
-                percent != null -> Text("$percent%", style = MaterialTheme.typography.labelLarge)
-                busy -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                action != null -> Text(action, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-            }
-        }
-        if (largeText) supportingText()
-        if (percent != null) {
-            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-        }
+        } else Text(title)
     }
 }

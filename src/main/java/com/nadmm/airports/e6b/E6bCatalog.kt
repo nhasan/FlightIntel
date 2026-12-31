@@ -19,35 +19,34 @@
 
 package com.nadmm.airports.e6b
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -93,12 +92,20 @@ internal fun E6bCatalog(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (converter != null) item("converter") {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    CatalogRow(converter, selected, onOpen)
-                }
+                val colors = MaterialTheme.colorScheme
+                ListItem(
+                    onClick = { onOpen(converter) },
+                    modifier = Modifier.catalogRow(converter, selected),
+                    shapes = ListItemDefaults.shapes(shape = MaterialTheme.shapes.medium),
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (converter == selected) colors.surfaceContainerHighest else colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer,
+                        leadingContentColor = colors.onSecondaryContainer,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    leadingContent = converter.icon?.let { { Icon(painterResource(it), null, Modifier.size(24.dp)) } },
+                    trailingContent = { CatalogChevron() },
+                ) { Text(converter.title, style = MaterialTheme.typography.titleMedium) }
             }
             if (recents.isNotEmpty() && query.isBlank()) item("recent") {
                 CatalogGroup("Recently used", R.drawable.ic_outline_history_24, recents, null, onOpen)
@@ -132,39 +139,38 @@ private fun CatalogGroup(
             )
             Text(title, style = MaterialTheme.typography.titleMedium)
         }
-        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column {
-                entries.forEachIndexed { index, entry ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    CatalogRow(entry, selected, onOpen)
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            for ([index, entry] in entries.withIndex()) {
+                key(entry.key) {
+                    val active = entry == selected
+                    val colors = MaterialTheme.colorScheme
+                    SegmentedListItem(
+                        onClick = { onOpen(entry) },
+                        modifier = Modifier.catalogRow(entry, selected),
+                        shapes = ListItemDefaults.segmentedShapes(index, entries.size),
+                        colors = ListItemDefaults.segmentedColors(
+                            containerColor = if (active) colors.surfaceContainerHighest else colors.surfaceContainer,
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        leadingContent = entry.icon?.let { { Icon(painterResource(it), null, Modifier.size(24.dp)) } },
+                        trailingContent = { CatalogChevron() },
+                    ) {
+                        val style = if (active) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
+                        Text(entry.title, style = style)
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun CatalogRow(entry: E6bEntry, current: E6bEntry?, onOpen: (E6bEntry) -> Unit) {
-    val active = entry == current
-    Row(
-        Modifier.fillMaxWidth()
-            .background(if (active) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
-            .semantics { if (current != null) selected = active }
-            .clickable(role = Role.Button) { onOpen(entry) }
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        entry.icon?.let { Icon(painterResource(it), null, Modifier.size(24.dp)) }
-        Text(
-            entry.title, Modifier.weight(1f),
-            style = if (active || entry is E6bUnitConverter) MaterialTheme.typography.titleMedium
-                else MaterialTheme.typography.bodyLarge,
-        )
-        Icon(
-            painterResource(R.drawable.ic_outline_expand_more_24), null, Modifier.size(20.dp).rotate(-90f),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun Modifier.catalogRow(entry: E6bEntry, current: E6bEntry?) =
+    heightIn(min = 52.dp).semantics {
+        role = Role.Button
+        if (current != null) selected = entry == current
     }
+
+@Composable
+private fun CatalogChevron() {
+    Icon(painterResource(R.drawable.ic_outline_expand_more_24), null, Modifier.size(20.dp).rotate(-90f))
 }

@@ -38,7 +38,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -76,6 +75,7 @@ import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.ui.ChartWindow
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.map.MapActionSurface
 import com.nadmm.airports.ui.map.MapButton
 import com.nadmm.airports.ui.map.MapOfflineBanner
@@ -140,9 +140,7 @@ internal fun AirportCharts(
             if (!fullScreen) {
                 AirportToolbar(title, null, navigate, switch, switchAirport = true) {
                     if (failure == null) {
-                        IconButton(onClick = { fullScreen = true }) {
-                            Icon(painterResource(R.drawable.ic_outline_fullscreen_24), "Full screen")
-                        }
+                        TooltipIconButton(R.drawable.ic_outline_fullscreen_24, "Full screen") { fullScreen = true }
                     }
                     ChartMenu(viewer, share)
                 }
@@ -233,9 +231,7 @@ private fun ChartPage(viewer: ChartBrowser, fullScreen: Boolean) {
 private fun ChartMenu(viewer: ChartBrowser, share: (AirportChart) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(painterResource(R.drawable.ic_outline_more_vert_24), "More options")
-        }
+        TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") { expanded = true }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (viewer.onMap) {
                 DropdownMenuItem(

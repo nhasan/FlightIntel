@@ -30,8 +30,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,13 +41,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.TooltipIconButton
 
 @Composable
 internal fun ChartPeriods(
@@ -102,13 +100,13 @@ internal fun <T : WeatherChart> ChartStepper(
     select: (T) -> Unit, value: @Composable (Modifier) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        val chevron = painterResource(R.drawable.ic_outline_expand_more_24)
-        IconButton(onClick = { previous?.let(select) }, enabled = previous != null) {
-            Icon(chevron, previousLabel, Modifier.rotate(90f))
-        }
+        val chevron = R.drawable.ic_outline_expand_more_24
+        TooltipIconButton(
+            chevron, previousLabel, enabled = previous != null, iconModifier = Modifier.rotate(90f),
+        ) { previous?.let(select) }
         value(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-        IconButton(onClick = { next?.let(select) }, enabled = next != null) {
-            Icon(chevron, nextLabel, Modifier.rotate(-90f))
-        }
+        TooltipIconButton(
+            chevron, nextLabel, enabled = next != null, iconModifier = Modifier.rotate(-90f),
+        ) { next?.let(select) }
     }
 }

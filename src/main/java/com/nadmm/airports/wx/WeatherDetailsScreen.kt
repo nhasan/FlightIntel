@@ -32,8 +32,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
@@ -52,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +64,8 @@ import com.nadmm.airports.afd.AirportListOrigin
 import com.nadmm.airports.ui.FavoriteFeedback
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.flightTimeTicks
@@ -104,15 +103,14 @@ internal fun ActivityBase.WeatherDetailsScreen(
                 title = { WeatherTitle(station.id.takeIf { tab.stationReport }) },
                 actions = {
                     if (tab.stationReport) {
-                        IconButton(onClick = { switch(tab) }, enabled = !pager.isScrollInProgress) {
-                            Icon(painterResource(R.drawable.ic_outline_search_24), "Switch weather station")
-                        }
+                        TooltipIconButton(
+                            R.drawable.ic_outline_search_24, "Switch weather station",
+                            enabled = !pager.isScrollInProgress,
+                        ) { switch(tab) }
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
-                    }
+                    ToolbarNavigationIcon(onClick = back)
                 },
                 scrollBehavior = toolbar,
             )

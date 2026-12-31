@@ -23,22 +23,13 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.TooltipIconButton
 
 @Composable
 internal fun ChartZoomControls(zoom: ChartZoom, enabled: Boolean, modifier: Modifier = Modifier) {
@@ -51,16 +42,7 @@ internal fun ChartZoomControls(zoom: ChartZoom, enabled: Boolean, modifier: Modi
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ZoomButton(@DrawableRes icon: Int, label: String, enabled: Boolean, action: () -> Unit) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(label) } },
-        state = rememberTooltipState(),
-    ) {
-        IconButton(onClick = action, modifier = Modifier.size(48.dp), enabled = enabled) {
-            Icon(painterResource(icon), label)
-        }
-    }
+    TooltipIconButton(icon, label, Modifier.size(48.dp), enabled = enabled, above = true, onClick = action)
 }

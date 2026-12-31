@@ -41,7 +41,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -73,6 +72,8 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.map.rememberDetailMapState
 import com.nadmm.airports.ui.rememberFeedback
@@ -264,9 +265,7 @@ internal fun DetailsBar(
         subtitle = { if (id != null) Text(id, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         scrollBehavior = behavior,
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
-            }
+            ToolbarNavigationIcon(onClick = onBack)
         },
         actions = actions,
     )
@@ -276,9 +275,7 @@ internal fun DetailsBar(
 private fun OriginalMenu(copy: () -> Unit, share: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_outline_more_vert_24), "More options")
-        }
+        TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text("Copy original text") },

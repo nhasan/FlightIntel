@@ -75,6 +75,7 @@ import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.PdfViewer
+import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlinx.coroutines.launch
 
@@ -112,10 +113,7 @@ internal fun LibraryScreen(
                 TopAppBar(
                     title = { Text(stringResource(R.string.title_navdrawer_library)) },
                     navigationIcon = {
-                        IconButton(onClick = onOpenDrawer) {
-                            Icon(painterResource(R.drawable.ic_outline_menu_24),
-                                contentDescription = stringResource(R.string.drawer_open))
-                        }
+                        ToolbarNavigationIcon(drawer = true, onClick = onOpenDrawer)
                     },
                 )
                 if (pager != null) {

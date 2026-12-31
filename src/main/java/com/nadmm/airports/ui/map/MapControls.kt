@@ -36,18 +36,9 @@ import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,12 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.utils.OsmMaps
 
@@ -180,16 +171,10 @@ internal fun MapActionSurface(modifier: Modifier, content: @Composable () -> Uni
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MapButton(@DrawableRes icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(label) } },
-        state = rememberTooltipState(),
-    ) {
-        IconButton(onClick, Modifier.size(MAP_ACTION_SIZE.dp), enabled = enabled) {
-            Icon(painterResource(icon), label, Modifier.size(24.dp))
-        }
-    }
+    TooltipIconButton(
+        icon, label, Modifier.size(MAP_ACTION_SIZE.dp), enabled = enabled, above = true,
+        iconModifier = Modifier.size(24.dp), onClick = onClick,
+    )
 }

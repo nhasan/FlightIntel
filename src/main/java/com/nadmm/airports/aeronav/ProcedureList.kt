@@ -23,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,17 +33,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -181,10 +181,10 @@ internal fun ProcedureList(
                 ProcedureHeading(group, expanded, finding, terms) { toggle(group.type) }
             }
             if (expanded) {
-                // Draw one continuous group card without composing hundreds of rows offscreen.
+                // Keep charts lazy and round the ends of each visible group, including during Find.
                 itemsIndexed(group.charts, key = { _, chart -> chart.id }, contentType = { _, _ -> "chart" }) { i, chart ->
                     ProcedureRow(
-                        chart, state.downloads.status(chart.pdfName), first = i == 0, last = i == group.charts.lastIndex,
+                        chart, state.downloads.status(chart.pdfName), index = i, count = group.charts.size,
                         enabled = !state.deleting && !state.storageUnavailable, terms = terms,
                         highlighted = chart.id == highlighted,
                         open = {
@@ -238,60 +238,55 @@ private fun ProcedureHeading(
 
 @Composable
 private fun ProcedureRow(
-    chart: ProcedureChart, status: ProcedureFileState, first: Boolean, last: Boolean, enabled: Boolean,
+    chart: ProcedureChart, status: ProcedureFileState, index: Int, count: Int, enabled: Boolean,
     terms: List<String>, highlighted: Boolean, open: (ProcedureChart) -> Unit,
 ) {
-    val top = if (first) 12.dp else 0.dp
-    val bottom = if (last) 12.dp else 0.dp
     val colors = MaterialTheme.colorScheme
+    val background = if (highlighted) colors.secondaryContainer else colors.surfaceContainer
     val action = when (chart.action.firstOrNull()) {
         'A' -> "Added"
         'C' -> "Changed"
         'D' -> "Deleted"
         else -> null
     }
-    Surface(
-        shape = RoundedCornerShape(top, top, bottom, bottom),
-        color = if (highlighted) colors.secondaryContainer else colors.surfaceContainer,
-    ) {
-        Column {
-            if (!first) HorizontalDivider(Modifier.padding(start = 16.dp), color = colors.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    .clickable(enabled = enabled && !chart.deleted, role = Role.Button) { open(chart) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        matchedText(chart.name, terms), style = MaterialTheme.typography.bodyMedium,
-                        color = if (chart.deleted) colors.onSurfaceVariant else colors.onSurface,
-                    )
-                    if (action != null || chart.code.isNotBlank()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically,
+    SegmentedListItem(
+        onClick = { open(chart) },
+        enabled = enabled && !chart.deleted,
+        modifier = Modifier.padding(top = if (index == 0) 0.dp else ListItemDefaults.SegmentedGap)
+            .heightIn(min = 52.dp).semantics { role = Role.Button },
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        colors = ListItemDefaults.segmentedColors(containerColor = background, disabledContainerColor = background),
+        verticalAlignment = Alignment.CenterVertically,
+        trailingContent = if (chart.deleted) null else { { StatusIcon(status) } },
+        supportingContent = {
+            if (action != null || chart.code.isNotBlank()) {
+                FlowRow(
+                    Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (action != null) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = if (chart.deleted) colors.errorContainer else colors.tertiaryContainer,
+                            contentColor = if (chart.deleted) colors.onErrorContainer else colors.onTertiaryContainer,
                         ) {
-                            if (action != null) {
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = if (chart.deleted) colors.errorContainer else colors.tertiaryContainer,
-                                    contentColor = if (chart.deleted) colors.onErrorContainer else colors.onTertiaryContainer,
-                                ) {
-                                    Text(action, Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                            if (chart.code.isNotBlank()) {
-                                Text(matchedText(chart.code, terms), style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant)
-                            }
+                            Text(action, Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                    if (chart.code.isNotBlank()) {
+                        Text(matchedText(chart.code, terms), style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant)
+                    }
                 }
-                if (!chart.deleted) StatusIcon(status)
             }
-        }
+        },
+    ) {
+        Text(
+            matchedText(chart.name, terms), style = MaterialTheme.typography.bodyMedium,
+            color = if (chart.deleted) colors.onSurfaceVariant else colors.onSurface,
+        )
     }
 }
 

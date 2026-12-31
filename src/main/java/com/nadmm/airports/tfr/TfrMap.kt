@@ -31,8 +31,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,12 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrArea
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapBottomSheet
 import com.nadmm.airports.ui.map.MapContainer
@@ -177,16 +175,17 @@ internal fun TfrMapSheet(
 private fun OverlapControls(pager: PagerState) {
     val scope = rememberCoroutineScope()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(enabled = pager.currentPage > 0, onClick = {
+        TooltipIconButton(
+            R.drawable.ic_outline_arrow_back_24, "Previous TFR", enabled = pager.currentPage > 0, above = true,
+        ) {
             scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
-        }) {
-            Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Previous TFR")
         }
         Text("${pager.currentPage + 1} of ${pager.pageCount}", style = MaterialTheme.typography.labelLarge)
-        IconButton(enabled = pager.currentPage < pager.pageCount - 1, onClick = {
+        TooltipIconButton(
+            R.drawable.ic_outline_arrow_back_24, "Next TFR", enabled = pager.currentPage < pager.pageCount - 1,
+            above = true, iconModifier = Modifier.rotate(180f),
+        ) {
             scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-        }) {
-            Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Next TFR", Modifier.rotate(180f))
         }
     }
 }

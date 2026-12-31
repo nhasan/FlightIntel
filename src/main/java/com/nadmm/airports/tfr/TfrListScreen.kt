@@ -211,7 +211,7 @@ internal fun TfrListScreen(
             TfrListHeader(
                 activity, state, airport, search,
                 subtitle = state.subtitle(airport != null, visible.size, if (onMap) mapped.size else null),
-                lifted = !onMap && scroll.canScrollBackward,
+                onMap = onMap, lifted = !onMap && scroll.canScrollBackward,
                 navigate = if (airport == null) navigate else ::dismissOrNavigate,
                 setSearchOpen = ::setSearchOpen, refresh = refresh, now = { selectTime(null) },
                 switchAirport = switchAirport?.let { switch -> { switch(onMap, model.browse.preview.value) } },
@@ -296,7 +296,7 @@ internal fun TfrListScreen(
 @Composable
 private fun TfrListHeader(
     activity: ActivityBase, state: TfrListState, airport: String?, search: SearchFieldState,
-    subtitle: String, lifted: Boolean, navigate: () -> Unit,
+    subtitle: String, onMap: Boolean, lifted: Boolean, navigate: () -> Unit,
     setSearchOpen: (Boolean) -> Unit, refresh: () -> Unit, now: () -> Unit, switchAirport: (() -> Unit)?,
 ) {
     val requester = rememberNoticeSearchFocus(search.open)
@@ -315,8 +315,8 @@ private fun TfrListHeader(
                 NoticeActions(
                     searchOpen = search.open,
                     toggleSearch = { setSearchOpen(!search.open) },
+                    refresh = refresh.takeIf { onMap },
                     refreshEnabled = !state.loading,
-                    refresh = refresh,
                 )
             }
             if (compact && state.preview != null && state.cachedAt != null) {

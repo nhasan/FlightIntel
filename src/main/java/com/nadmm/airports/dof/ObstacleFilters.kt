@@ -21,6 +21,7 @@ package com.nadmm.airports.dof
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.nadmm.airports.ui.FilterChoice
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
@@ -35,8 +36,6 @@ internal enum class ObstacleField(val title: String, val prefKey: String) {
         TYPE -> value
     }
 }
-
-internal data class ObstacleChoice(val value: String?, val label: String, val count: Int)
 
 /** Saved filter keys match the previous chip bar. */
 internal fun SharedPreferences.obstacleFilters() = ObstacleField.entries.mapNotNull { field ->
@@ -53,7 +52,7 @@ internal fun SharedPreferences.saveObstacleFilters(filters: Map<ObstacleField, S
 internal class ObstacleResults(rows: List<ObstacleRow>, val selected: Map<ObstacleField, String>) {
     val inView = rows.size
     val visible: List<ObstacleRow>
-    val choices: Map<ObstacleField, List<ObstacleChoice>>
+    val choices: Map<ObstacleField, List<FilterChoice<String>>>
     val countLabel: String
     val filteredEmpty get() = inView > 0 && visible.isEmpty()
 
@@ -90,17 +89,16 @@ internal class ObstacleResults(rows: List<ObstacleRow>, val selected: Map<Obstac
         visible = matches
         countLabel = if (matches.size < inView) "%,d of %,d in view".format(Locale.US, matches.size, inView)
             else "%,d in view".format(Locale.US, inView)
-        fun all(count: Int) = ObstacleChoice(null, "All", count)
         choices = mapOf(
-            ObstacleField.HEIGHT to listOf(all(allHeights)) + heights.map { [height, count] ->
-                ObstacleChoice(height.toString(), ObstacleField.HEIGHT.label(height.toString()), count)
+            ObstacleField.HEIGHT to listOf(FilterChoice.all(allHeights)) + heights.map { [height, count] ->
+                FilterChoice(height.toString(), ObstacleField.HEIGHT.label(height.toString()), count)
             },
             ObstacleField.LIGHTING to listOf(
-                all(lighted + unlit), ObstacleChoice("lighted", "Lighted", lighted),
-                ObstacleChoice("unlit", "Unlit", unlit),
+                FilterChoice.all(lighted + unlit), FilterChoice("lighted", "Lighted", lighted),
+                FilterChoice("unlit", "Unlit", unlit),
             ),
-            ObstacleField.TYPE to listOf(all(types.values.sum())) + types.map { [name, count] ->
-                ObstacleChoice(name, name, count)
+            ObstacleField.TYPE to listOf(FilterChoice.all(types.values.sum())) + types.map { [name, count] ->
+                FilterChoice(name, name, count)
             },
         )
     }

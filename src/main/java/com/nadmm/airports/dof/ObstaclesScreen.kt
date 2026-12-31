@@ -19,28 +19,19 @@
 
 package com.nadmm.airports.dof
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -52,7 +43,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -62,12 +52,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportRoute
 import com.nadmm.airports.afd.AirportSortAction
 import com.nadmm.airports.afd.AirportToolbar
@@ -76,6 +64,9 @@ import com.nadmm.airports.permissions.LocationPermissionContent
 import com.nadmm.airports.permissions.LocationPermissionState
 import com.nadmm.airports.permissions.NearbyContent
 import com.nadmm.airports.ui.FacilityList
+import com.nadmm.airports.ui.FilterChipRow
+import com.nadmm.airports.ui.FilterChoice
+import com.nadmm.airports.ui.FilterMenuChip
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.screenInsets
@@ -232,51 +223,15 @@ internal fun ObstacleStatus(message: String, clearFilters: (() -> Unit)?) {
 @Composable
 private fun FilterBar(
     selected: Map<ObstacleField, String>,
-    choices: Map<ObstacleField, List<ObstacleChoice>>,
+    choices: Map<ObstacleField, List<FilterChoice<String>>>,
     onChoose: (ObstacleField, String?) -> Unit,
 ) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    FilterChipRow(horizontalPadding = 12.dp) {
         for (field in ObstacleField.entries) {
-            val value = selected[field]
-            var expanded by remember { mutableStateOf(false) }
-            Box {
-                FilterChip(
-                    enabled = field in choices,
-                    selected = value != null,
-                    onClick = { expanded = true },
-                    label = { Text(value?.let(field::label) ?: field.title) },
-                    trailingIcon = {
-                        if (value == null) {
-                            Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24),
-                                "Choose ${field.title.lowercase()}", Modifier.size(18.dp))
-                        } else {
-                            IconButton(onClick = { onChoose(field, null) }, modifier = Modifier.size(32.dp)) {
-                                Icon(
-                                    painterResource(R.drawable.ic_cancel_24), "Clear ${field.title.lowercase()} filter",
-                                    Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    },
-                )
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    for ([key, label, count] in choices[field].orEmpty()) {
-                        DropdownMenuItem(
-                            text = { Text("$label ($count)") },
-                            trailingIcon = if (key == selected[field]) {
-                                { Icon(painterResource(R.drawable.ic_outline_check_24), "Selected") }
-                            } else null,
-                            onClick = {
-                                expanded = false
-                                onChoose(field, key)
-                            },
-                        )
-                    }
-                }
-            }
+            FilterMenuChip(
+                title = field.title, value = selected[field], label = field::label,
+                onSelect = { onChoose(field, it) }, choicesAvailable = field in choices,
+            ) { choices[field].orEmpty() }
         }
     }
 }
