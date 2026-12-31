@@ -71,4 +71,13 @@ class RecentSearchesTest {
         assertEquals("KSJ", "KSJ".searchTerm())
         assertEquals("San Jose", "San Jose".searchTerm())
     }
+
+    @Test fun resubmittingATrimmedQueryAtCapacityKeepsTheFacilityAndOldestEntry() {
+        val previous = listOf(ttn, Entry("Trenton Mercer"), Entry("Boston"), Entry("SFO"), Entry("New York"))
+        val query = checkNotNull("  trenton mercer  ".searchTerm())
+        assertEquals(
+            listOf(Entry("trenton mercer"), ttn, Entry("Boston"), Entry("SFO"), Entry("New York")),
+            RecentSearches.withAdded(previous, Entry(query)),
+        )
+    }
 }

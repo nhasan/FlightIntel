@@ -1166,7 +1166,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Airport and Weather search
 
-- Share the Material 3 field and recent search list in `ui/FacilitySearch.kt`.
+- Share `SearchBarDefaults.InputField` and the recent search list in
+  `ui/FacilitySearch.kt`. Keep the field expanded within the existing
+  Navigation 3 search and picker pages. Let each page own Back and results.
   Both searches require three characters after trimming. Show recent
   searches when empty and a hint at one or two characters. Skip lookups
   and history writes below the minimum. Keep the field editable and
