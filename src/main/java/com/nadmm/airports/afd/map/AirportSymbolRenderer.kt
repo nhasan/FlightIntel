@@ -19,8 +19,6 @@
 
 package com.nadmm.airports.afd.map
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -29,41 +27,26 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.res.colorResource
-import com.nadmm.airports.R
+import com.nadmm.airports.afd.AirportBaseColors
+import com.nadmm.airports.afd.AirportColors
 import com.nadmm.airports.ui.map.SYMBOL_HALO
 import com.nadmm.airports.ui.map.SectionalInk
 import com.nadmm.airports.ui.map.SectionalSymbols
 
-@Composable
-internal fun rememberAirportSymbols(): AirportSymbolRenderer {
-    val towered = colorResource(R.color.airport_towered)
-    val nonTowered = colorResource(R.color.airport_non_towered)
-    return remember(towered, nonTowered) { AirportSymbolRenderer(towered, nonTowered) }
-}
-
 /** North-up airport symbols in dp about the origin, shared by the map and its legend. */
-internal class AirportSymbolRenderer(
-    private val towered: Color, private val nonTowered: Color,
-) : SectionalSymbols<AirportMarker> {
-    private val toweredText = SectionalInk.copy(alpha = .28f).compositeOver(towered)
-    private val nonToweredText = SectionalInk.copy(alpha = .14f).compositeOver(nonTowered)
+internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
+    private val labelColors = AirportColors(
+        towered = SectionalInk.copy(alpha = .28f).compositeOver(AirportBaseColors.towered),
+        nonTowered = SectionalInk.copy(alpha = .14f).compositeOver(AirportBaseColors.nonTowered),
+    )
 
-    override fun labelColor(marker: AirportMarker) = when (marker.airport.tower) {
-        "Y" -> toweredText
-        "N" -> nonToweredText
-        else -> SectionalInk
-    }
+    override fun labelColor(marker: AirportMarker) = labelColors.forTower(marker.airport.tower, SectionalInk)
 
     override fun draw(scope: DrawScope, marker: AirportMarker) =
         draw(scope, marker.airport.tower, marker.heading, marker.heliport, marker.closed)
 
     fun draw(scope: DrawScope, tower: String, heading: Int?, heliport: Boolean, closed: Boolean) = with(scope) {
-        val color = when (tower) {
-            "Y" -> towered
-            "N" -> nonTowered
-            else -> Color.DarkGray
-        }
+        val color = AirportBaseColors.forTower(tower, Color.DarkGray)
         drawCircle(Color.White, SYMBOL_HALO, Offset.Zero)
         drawCircle(color, AIRPORT_RADIUS, Offset.Zero)
         when {
