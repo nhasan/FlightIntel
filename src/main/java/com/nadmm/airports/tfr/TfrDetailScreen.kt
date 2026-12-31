@@ -18,7 +18,6 @@
  */
 package com.nadmm.airports.tfr
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,7 +34,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,15 +46,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ActivityBase
@@ -67,6 +60,7 @@ import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrAreaPart
 import com.nadmm.airports.tfr.TfrList.TfrVertex
 import com.nadmm.airports.tfr.TfrList.TfrVertexType
+import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.utils.TimeUtils
 import java.time.ZoneId
@@ -248,7 +242,7 @@ private fun Section(
 ) {
     CardSurface {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ExpandHeader(title, expanded, Modifier.weight(1f), toggle)
+            TfrSectionHeader(title, expanded, Modifier.weight(1f), toggle)
             actions()
         }
         if (expanded) {
@@ -259,19 +253,9 @@ private fun Section(
 }
 
 @Composable
-private fun ExpandHeader(title: String, expanded: Boolean, modifier: Modifier, toggle: () -> Unit) {
-    Row(
-        modifier.clickable(role = Role.Button, onClick = toggle)
-            .semantics {
-                heading()
-                stateDescription = if (expanded) "Expanded" else "Collapsed"
-            }
-            .heightIn(min = 48.dp).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        Icon(painterResource(R.drawable.ic_outline_expand_more_24), null,
-            Modifier.rotate(if (expanded) 180f else 0f))
+private fun TfrSectionHeader(title: String, expanded: Boolean, modifier: Modifier = Modifier, toggle: () -> Unit) {
+    ExpandableHeader(expanded, toggle, modifier, contentPadding = PaddingValues(vertical = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -344,7 +328,7 @@ private fun AreaCard(
         }
         if (hasDetails) {
             Divider()
-            ExpandHeader("Boundary details", expanded, Modifier.fillMaxWidth()) { expanded = !expanded }
+            TfrSectionHeader("Boundary details", expanded) { expanded = !expanded }
         }
         // Keep circle centers and exclusions visible even with the technical details folded.
         for (part in area.parts) {

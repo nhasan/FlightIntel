@@ -19,40 +19,31 @@
 
 package com.nadmm.airports.checklists.viewer
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.checklists.StoredSection
+import com.nadmm.airports.ui.ExpandableHeader
 
 @Composable
 internal fun SectionHeader(
@@ -64,24 +55,23 @@ internal fun SectionHeader(
 ) {
     val done = section.checkedCount
     val total = section.items.size
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)
-            .clip(MaterialTheme.shapes.large)
-            .clickable(
-                onClickLabel = if (expanded) "Collapse" else "Expand",
-                role = Role.Button,
-                onClick = onToggle,
-            )
-            .semantics {
-                heading()
-                stateDescription = if (expanded) "Expanded" else "Collapsed"
+    ExpandableHeader(
+        expanded = expanded,
+        onToggle = onToggle,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            .clip(MaterialTheme.shapes.large),
+        contentPadding = PaddingValues(start = 12.dp, end = 8.dp),
+        trailingContent = if (done > 0 && onReset != null) {
+            @Composable {
+                TextButton(onClick = onReset, modifier = Modifier.semantics {
+                    contentDescription = "Reset ${section.name}"
+                }) {
+                    Text(stringResource(R.string.reset))
+                }
             }
-            .heightIn(min = 48.dp)
-            .padding(start = 12.dp, end = 8.dp),
+        } else null,
     ) {
-        ChecklistPair(Modifier.weight(1f).padding(end = 8.dp), endWhenStacked = false) {
+        ChecklistPair(Modifier.fillMaxWidth(), endWhenStacked = false) {
             Text(section.name, style = MaterialTheme.typography.titleSmall)
             if (total > 0) {
                 Text(
@@ -91,15 +81,6 @@ internal fun SectionHeader(
                 )
             }
         }
-        if (done > 0 && onReset != null) {
-            TextButton(onClick = onReset, modifier = Modifier.semantics {
-                contentDescription = "Reset ${section.name}"
-            }) {
-                Text(stringResource(R.string.reset))
-            }
-        }
-        Icon(painterResource(R.drawable.ic_outline_expand_more_24), contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(rotation))
     }
 }
 

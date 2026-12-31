@@ -21,11 +21,11 @@ package com.nadmm.airports.wx.taf
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -48,17 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
+import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenLayout
@@ -237,15 +233,8 @@ private fun ForecastSummary(details: TafDetails, now: Long) {
 
 @Composable
 private fun EarlierPeriods(count: Int, expanded: Boolean, toggle: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(
-            role = Role.Button, onClickLabel = if (expanded) "Collapse" else "Expand", onClick = toggle,
-        ).padding(horizontal = 8.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ExpandableHeader(expanded, toggle, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
         Text("Earlier periods ($count)", style = MaterialTheme.typography.titleSmall)
-        Icon(painterResource(R.drawable.ic_outline_expand_more_24), null, Modifier.rotate(if (expanded) 180f else 0f))
     }
 }
 

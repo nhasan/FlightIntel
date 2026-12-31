@@ -65,6 +65,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `ListItemDefaults.segmentedShapes` for calculators, procedures and checklists.
   Derive corners from the visible group after filtering. Keep each row's
   action and accessibility role intact, including independent clear buttons.
+- Share `ExpandableHeader` in `ui/ExpandableSection.kt` for NOTAM and
+  procedure groups, Weather reports and earlier TAF periods, TFR Details
+  and Checklists. Keep expansion state, lazy row keys and scrolling with
+  the caller. Give each toggle one heading, an action label, its expanded
+  or collapsed state and a decorative chevron. Keep Copy, Share and Reset
+  independent. Omit the toggle and chevron for static headings during Find.
 - Share `SingleChoiceMenuItems` in `ui/FlightIntelMenus.kt` for sorts, filters,
   exposed dropdowns and Scratch Pad templates. Use Material 3
   `SelectableDropdownMenuItem` with one decorative check for the current

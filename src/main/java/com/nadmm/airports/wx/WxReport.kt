@@ -19,11 +19,11 @@
 
 package com.nadmm.airports.wx
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,15 +36,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
+import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.wx.utils.ReportField
@@ -108,20 +105,15 @@ internal fun RawReportContent(
     type: String, text: String, expanded: Boolean, toggle: () -> Unit, copy: (String) -> Unit, share: (String) -> Unit,
     displayText: String = text,
 ) {
-    val tint = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().clickable(
-            role = Role.Button, onClickLabel = if (expanded) "Collapse raw $type" else "Expand raw $type",
-            onClick = toggle,
-        ).padding(start = 16.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    ExpandableHeader(
+        expanded, toggle,
+        contentPadding = PaddingValues(start = 16.dp, end = 12.dp),
+        onClickLabel = if (expanded) "Collapse raw $type" else "Expand raw $type",
+        trailingContent = {
+            ReportActions("Copy raw $type", "Share raw $type", onCopy = { copy(text) }, onShare = { share(text) })
+        },
     ) {
-        Text("Raw $type", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        ReportActions("Copy raw $type", "Share raw $type", onCopy = { copy(text) }, onShare = { share(text) })
-        Icon(
-            painterResource(R.drawable.ic_outline_expand_more_24), null,
-            Modifier.rotate(if (expanded) 180f else 0f), tint = tint,
-        )
+        Text("Raw $type", style = MaterialTheme.typography.titleMedium)
     }
     if (expanded) SelectionContainer {
         Text(

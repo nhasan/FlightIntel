@@ -20,10 +20,10 @@
 package com.nadmm.airports.aeronav
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,7 +52,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -60,11 +59,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -73,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DownloadDates
+import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.screenContentPadding
 
@@ -216,24 +214,21 @@ private fun matchedText(text: String, terms: List<String>): AnnotatedString {
 private fun ProcedureHeading(
     group: ProcedureGroup, expanded: Boolean, finding: Boolean, terms: List<String>, toggle: () -> Unit,
 ) {
-    val action = if (finding) Modifier else Modifier.clickable(role = Role.Button, onClick = toggle)
-        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-    Row(
-        Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) { heading() }
-            .heightIn(min = 48.dp).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ExpandableHeader(
+        expanded = expanded,
+        onToggle = if (finding) null else toggle,
+        contentPadding = PaddingValues(vertical = 8.dp),
+        trailingContent = {
+            Text(
+                group.charts.size.toString(), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
     ) {
         Text(
             matchedText(group.title, terms.filter(group::matchesCategory)),
-            Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium,
         )
-        Text(
-            group.charts.size.toString(), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (!finding) {
-            Icon(painterResource(R.drawable.ic_outline_expand_more_24), null, Modifier.rotate(if (expanded) 180f else 0f))
-        }
     }
 }
 
