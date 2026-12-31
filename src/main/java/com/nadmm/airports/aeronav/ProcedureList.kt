@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DownloadDates
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.screenContentPadding
 
 @Composable
@@ -266,14 +267,12 @@ private fun ProcedureRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (action != null) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = if (chart.deleted) colors.errorContainer else colors.tertiaryContainer,
+                        TextBadge(
+                            action,
+                            containerColor = if (chart.deleted) colors.errorContainer else colors.tertiaryContainer,
                             contentColor = if (chart.deleted) colors.onErrorContainer else colors.onTertiaryContainer,
-                        ) {
-                            Text(action, Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall)
-                        }
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     }
                     if (chart.code.isNotBlank()) {
                         Text(matchedText(chart.code, terms), style = MaterialTheme.typography.bodySmall,

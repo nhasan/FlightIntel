@@ -37,8 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -46,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
@@ -76,8 +75,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.checklists.ChecklistSummary
+import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
@@ -268,13 +269,12 @@ private fun AddButton(expanded: Boolean, onNew: () -> Unit, onImport: () -> Unit
             onClick = { menu = true },
             expanded = expanded,
         )
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.checklist_new)) },
-                onClick = { menu = false; onNew() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.checklist_import)) },
-                onClick = { menu = false; onImport() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.checklist_example)) },
-                onClick = { menu = false; onExample() })
+        ActionMenu(menu, { menu = false }, position = MenuAnchorPosition.Above) {
+            listOf(
+                MenuAction(stringResource(R.string.checklist_new), onClick = onNew),
+                MenuAction(stringResource(R.string.checklist_import), onClick = onImport),
+                MenuAction(stringResource(R.string.checklist_example), onClick = onExample),
+            )
         }
     }
 }
@@ -333,17 +333,14 @@ private fun ChecklistRow(
                     Icon(painterResource(R.drawable.ic_outline_more_vert_24),
                         contentDescription = "More options for ${checklist.name}")
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.checklist_edit)) },
-                        onClick = { menu = false; onEdit() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.checklist_duplicate)) },
-                        onClick = { menu = false; onDuplicate() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.checklist_share)) },
-                        onClick = { menu = false; onShare() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.checklist_save_to_file)) },
-                        onClick = { menu = false; onSaveToFile() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.delete)) },
-                        onClick = { menu = false; onDelete() })
+                ActionMenu(menu, { menu = false }) {
+                    listOf(
+                        MenuAction(stringResource(R.string.checklist_edit), onClick = onEdit),
+                        MenuAction(stringResource(R.string.checklist_duplicate), onClick = onDuplicate),
+                        MenuAction(stringResource(R.string.checklist_share), onClick = onShare),
+                        MenuAction(stringResource(R.string.checklist_save_to_file), onClick = onSaveToFile),
+                        MenuAction(stringResource(R.string.delete), destructive = true, onClick = onDelete),
+                    )
                 }
             }
         },

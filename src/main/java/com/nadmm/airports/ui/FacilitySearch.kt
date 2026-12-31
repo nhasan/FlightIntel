@@ -40,9 +40,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -55,10 +53,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,7 +72,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -83,9 +81,9 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -154,7 +152,7 @@ internal fun FacilitySearch(
             controls = {
                 FacilitySearchField(
                     field, placeholder, back, showKeyboardOnFocus, { showKeyboardOnFocus = it },
-                    voice = voice, submit = { submit(field.text.toString()) },
+                    voice = voice, submit = ::submit,
                 )
                 pinned()
             },
@@ -212,7 +210,7 @@ internal fun SearchLayout(
 @Composable
 private fun FacilitySearchField(
     field: TextFieldState, placeholder: String, back: () -> Unit, showKeyboardOnFocus: Boolean,
-    setShowKeyboard: (Boolean) -> Unit, voice: (() -> Unit)?, submit: () -> Unit,
+    setShowKeyboard: (Boolean) -> Unit, voice: (() -> Unit)?, submit: (String) -> Unit,
 ) {
     val requester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
@@ -220,17 +218,24 @@ private fun FacilitySearchField(
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     val background = MaterialTheme.colorScheme.surfaceContainerHigh
-    TextField(
-        state = field,
+    // Navigation already presents the expanded search page, including its results and Back action.
+    SearchBarDefaults.InputField(
+        textFieldState = field,
+        searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded),
+        onSearch = submit,
         modifier = Modifier.fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { contentDescription = placeholder }
             .focusRequester(requester)
             .onFocusChanged {
                 // Selecting a result can remove the screen before the IME finishes hiding.
                 if (focused && !it.isFocused) setShowKeyboard(false)
                 focused = it.isFocused
             },
-        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        placeholder = {
+            // The field already announces this label, including while the query is empty.
+            Text(placeholder, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
         leadingIcon = {
             IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
         },
@@ -252,15 +257,9 @@ private fun FacilitySearchField(
                 }
             }
         } else null,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        keyboardOptions = KeyboardOptions(
-            autoCorrectEnabled = false, imeAction = ImeAction.Search, showKeyboardOnFocus = showKeyboardOnFocus,
-        ),
-        onKeyboardAction = { submit() },
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, showKeyboardOnFocus = showKeyboardOnFocus),
+        colors = SearchBarDefaults.inputFieldColors(
             focusedContainerColor = background, unfocusedContainerColor = background,
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
         ),
     )
     LaunchedEffect(requester, ime, density) {

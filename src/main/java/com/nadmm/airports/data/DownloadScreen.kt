@@ -40,10 +40,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -66,7 +63,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,7 +71,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.keepScreenOnIf
@@ -232,14 +230,12 @@ private fun DownloadsBar(
                     TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options", enabled = !view.state.busy) {
                         more = true
                     }
-                    DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Delete all data") },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_outline_delete_24), null) },
-                            onClick = {
-                                more = false
-                                delete()
-                            },
+                    ActionMenu(more, { more = false }) {
+                        listOf(
+                            MenuAction(
+                                "Delete all data", R.drawable.ic_outline_delete_24,
+                                destructive = true, onClick = delete,
+                            ),
                         )
                     }
                 }

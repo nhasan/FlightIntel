@@ -30,12 +30,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -56,6 +54,7 @@ import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReportContent
 import com.nadmm.airports.wx.RetryMessage
+import com.nadmm.airports.wx.WeatherBadge
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.observationAge
 import com.nadmm.airports.wx.utils.reportTime
@@ -189,16 +188,11 @@ private fun PirepHeading(report: PirepDetails, timing: String?) {
             Modifier.align(Alignment.CenterVertically).padding(end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = if (report.urgent) colors.errorContainer else colors.surfaceContainerHighest,
+            WeatherBadge(
+                report.type,
+                containerColor = if (report.urgent) colors.errorContainer else colors.surfaceContainerHighest,
                 contentColor = if (report.urgent) colors.onErrorContainer else colors.onSurface,
-            ) {
-                Text(
-                    report.type, Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            )
             report.location?.let { Text(it, Modifier.align(Alignment.CenterVertically), style = text, color = muted) }
         }
         timing?.let { Text(it, Modifier.align(Alignment.CenterVertically), color = muted, style = text) }
@@ -208,14 +202,7 @@ private fun PirepHeading(report: PirepDetails, timing: String?) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            for (hazard in report.hazards) {
-                Surface(shape = CircleShape, color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
-                    Text(
-                        hazard.label, Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
+            for (hazard in report.hazards) WeatherBadge(hazard.label)
         }
     }
 }

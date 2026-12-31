@@ -37,10 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -64,14 +61,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.tfr.TfrList.TfrArea
+import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.copy
@@ -276,22 +274,10 @@ private fun OriginalMenu(copy: () -> Unit, share: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Copy original text") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_outline_content_copy_24), null) },
-                onClick = {
-                    open = false
-                    copy()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("Share original text") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_outline_share_24), null) },
-                onClick = {
-                    open = false
-                    share()
-                },
+        ActionMenu(open, { open = false }) {
+            listOf(
+                MenuAction("Copy original text", R.drawable.ic_outline_content_copy_24, onClick = copy),
+                MenuAction("Share original text", R.drawable.ic_outline_share_24, onClick = share),
             )
         }
     }

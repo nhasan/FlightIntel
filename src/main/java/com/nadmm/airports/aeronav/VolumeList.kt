@@ -38,8 +38,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,8 +60,11 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.data.formatBytes
+import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
+import com.nadmm.airports.ui.MenuAction
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.screenLayout
 
@@ -147,8 +148,11 @@ private fun VolumeCard(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(volume.title, style = MaterialTheme.typography.titleMedium)
-            if (home) Surface(color = colors.surfaceVariant, shape = MaterialTheme.shapes.small) {
-                Text("Home", Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+            if (home) {
+                TextBadge(
+                    "Home", colors.surfaceVariant, colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall, horizontalInset = 2.dp,
+                )
             }
         }
     }
@@ -232,11 +236,8 @@ private fun VolumeMenu(code: String, enabled: Boolean, delete: () -> Unit) {
         IconButton(onClick = { expanded = true }, enabled = enabled) {
             Icon(painterResource(R.drawable.ic_outline_more_vert_24), "More options for $code")
         }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text("Delete downloaded charts", color = MaterialTheme.colorScheme.error) },
-                onClick = { expanded = false; delete() },
-            )
+        ActionMenu(expanded, { expanded = false }) {
+            listOf(MenuAction("Delete downloaded charts", destructive = true, onClick = delete))
         }
     }
 }

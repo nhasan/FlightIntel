@@ -42,7 +42,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.NoticeChangeBadge
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.share
 import java.time.Instant
@@ -109,19 +109,19 @@ internal fun NotamContent(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 NoticeChangeBadge(change)
                 // Not confirmed by the airport: a caution, as a closure is
-                if (item.unverified) Badge("Unverified", colors.errorContainer, colors.onErrorContainer)
+                if (item.unverified) TextBadge("Unverified", colors.errorContainer, colors.onErrorContainer)
                 item.restriction?.let {
-                    if (it.serious) Badge(it.label, colors.errorContainer, colors.onErrorContainer)
-                    else Badge(it.label, colors.surfaceContainerHighest, colors.onSurfaceVariant)
+                    if (it.serious) TextBadge(it.label, colors.errorContainer, colors.onErrorContainer)
+                    else TextBadge(it.label, colors.surfaceContainerHighest, colors.onSurfaceVariant)
                 }
                 val inactive = !NotamDisplay.activeNow(item, now)
-                Badge(
+                TextBadge(
                     NotamDisplay.status(item, now),
                     if (inactive) colors.tertiaryContainer else colors.secondaryContainer,
                     if (inactive) colors.onTertiaryContainer else colors.onSecondaryContainer,
                 )
                 NotamDisplay.expirationLabel(item, now)?.let {
-                    Badge(it, colors.surfaceContainerHighest, colors.onSurfaceVariant)
+                    TextBadge(it, colors.surfaceContainerHighest, colors.onSurfaceVariant)
                 }
             }
             SelectionContainer {
@@ -198,13 +198,6 @@ private fun IcaoText(text: String) {
                 fontFamily = FontFamily.Monospace,
             )
         }
-    }
-}
-
-@Composable
-private fun Badge(label: String, container: Color, content: Color) {
-    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small) {
-        Text(label, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
     }
 }
 

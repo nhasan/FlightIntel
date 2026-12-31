@@ -65,11 +65,24 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `ListItemDefaults.segmentedShapes` for grouped calculators and procedures.
   Derive corners from the visible group after filtering. Keep each row's
   action and accessibility role intact, including independent clear buttons.
+- Share `SingleChoiceMenuItems` in `ui/FlightIntelMenus.kt` for sorts, filters,
+  exposed dropdowns and Scratch Pad templates. Use Material 3
+  `SelectableDropdownMenuItem` with one decorative check for the current
+  choice. Use FlightIntel's `primaryContainer` and `onPrimaryContainer`
+  for the selected row, label and checkmark. Keep Scratch Pad menus in
+  the drawing window for predictive Back.
+- Use `ActionMenu` in the same file for overflow actions and share
+  `ActionMenuGroups` with Scratch Pad. Put destructive actions in the last
+  group. Dismiss the menu before invoking an action and keep the existing
+  confirmations and Undo behavior.
 - Share `FilterChipRow` and `FilterMenuChip` in `ui/FilterControls.kt` across
   NOTAMs, TFRs and Obstacles. Put **All** first in each dropdown to clear
   only that filter. Show counts and check the selected option. Keep one
   dropdown arrow on the chip and omit individual clear buttons. Let each
   feature handle counts, saved selections and responsive grouping.
+- Use `ui/TextBadge.kt` for non-interactive Material 3 status labels.
+  Keep the feature's colors and let longer labels wrap. Retain filter
+  chips for actions and announce running timers on the tab itself.
 - Reuse `ScreenColumn`, `ScreenPadding`, `screenContentPadding`, `screenInsets`
   and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
   shared page padding and spacing at 16 dp. For custom lists, preserve
@@ -804,6 +817,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Class B graphics under **Charts & publications**. Show one
   graphic per Class B area. Explain unavailable publications without a
   tap target. Keep **Nearby facilities** relative to the selected airport.
+  Use Material 3 `ListItem` for airport links, landing areas and FSS
+  outlets. Give only rows with a destination a chevron and button role.
+  Keep the full width below the outlet name available for frequencies.
 - End **Nearby facilities** with **FSS outlets** below Airports, Navaids
   and Obstacles. Show the outlet count and configured radius. Start collapsed
   and remember the expansion independently on rotation and return. For no
@@ -1150,7 +1166,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Airport and Weather search
 
-- Share the Material 3 field and recent search list in `ui/FacilitySearch.kt`.
+- Share `SearchBarDefaults.InputField` and the recent search list in
+  `ui/FacilitySearch.kt`. Keep the field expanded within the existing
+  Navigation 3 search and picker pages. Let each page own Back and results.
   Both searches require three characters after trimming. Show recent
   searches when empty and a hint at one or two characters. Skip lookups
   and history writes below the minimum. Keep the field editable and

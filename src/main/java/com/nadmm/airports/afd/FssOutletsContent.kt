@@ -23,17 +23,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.ExpandableSection
@@ -60,14 +64,21 @@ private fun FssOutletRow(outlet: FssOutlet, open: (AirportDestination) -> Unit) 
         role = Role.Button, onClickLabel = "View ${station.ident} navaid details",
     ) { open(station) }
     val style = MaterialTheme.typography
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) {}
-            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ListItem(
+        modifier = action.heightIn(min = 48.dp),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                OutletLine(outlet.radio, outlet.frequencies)
+                outlet.tuning?.let { OutletLine(it.label, listOf(it.value)) }
+                Text(outlet.location)
+            }
+        },
     ) {
+        // Keep the chevron beside the name so the frequencies can use the full row width.
         Row(
-            Modifier.padding(end = if (station == null) 16.dp else 10.dp),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (outlet.ident.isNotEmpty()) {
@@ -77,9 +88,6 @@ private fun FssOutletRow(outlet: FssOutlet, open: (AirportDestination) -> Unit) 
             Text(outlet.name.replace("/", "/\u2060"), Modifier.weight(1f).alignByBaseline(), style = style.bodyLarge)
             if (station != null) Chevron()
         }
-        OutletLine(outlet.radio, outlet.frequencies)
-        outlet.tuning?.let { OutletLine(it.label, listOf(it.value)) }
-        Text(outlet.location, Modifier.padding(end = 16.dp), style = style.bodyMedium, color = secondary)
     }
 }
 
@@ -87,7 +95,7 @@ private fun FssOutletRow(outlet: FssOutlet, open: (AirportDestination) -> Unit) 
 private fun OutletLine(label: String, frequencies: List<String>) {
     if (label.isEmpty() && frequencies.isEmpty()) return
     FlowRow(
-        Modifier.fillMaxWidth().padding(end = 16.dp), horizontalArrangement = Arrangement.SpaceBetween,
+        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (label.isNotEmpty()) {
@@ -100,7 +108,10 @@ private fun OutletLine(label: String, frequencies: List<String>) {
         if (frequencies.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (frequency in frequencies) {
-                    Text(frequency, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        frequency, style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }

@@ -31,7 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -45,8 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
@@ -92,10 +89,6 @@ internal fun <T : Any> FilterMenuChip(
     LaunchedEffect(value, revealSelection) {
         if (value != null && revealSelection) chip.bringIntoView()
     }
-    fun choose(key: T?) {
-        expanded = false
-        onSelect(key)
-    }
     Box(Modifier.bringIntoViewRequester(chip)) {
         FilterChip(
             enabled = choicesAvailable || value != null,
@@ -116,19 +109,13 @@ internal fun <T : Any> FilterMenuChip(
             scrollState = remember(value) { ScrollState(0) },
         ) {
             // Saved obstacle filters can outlive the viewport data used to count choices.
-            if (!choicesAvailable) {
-                DropdownMenuItem(text = { Text("All") }, onClick = { choose(null) })
-                return@DropdownMenu
-            }
-            for ([key, text, count] in choices()) {
-                DropdownMenuItem(
-                    text = { Text("$text ($count)") },
-                    modifier = Modifier.semantics { selected = key == value },
-                    trailingIcon = if (key == value) {
-                        { Icon(painterResource(R.drawable.ic_outline_check_24), null) }
-                    } else null,
-                    onClick = { choose(key) },
-                )
+            SingleChoiceMenuItems(
+                options = if (choicesAvailable) choices() else listOf(null),
+                isSelected = { it?.value == value },
+                label = { if (it == null) "All" else "${it.label} (${it.count})" },
+            ) { choice ->
+                expanded = false
+                onSelect(choice?.value)
             }
         }
     }
