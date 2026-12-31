@@ -93,6 +93,10 @@ internal class DownloadDisplay(
     val summaryDates = summaryCycle?.takeUnless { it == (focus?.offer ?: focus?.installed)?.cycle }
     val showSummary = !focusedOnly && !(upToDate && focus != null && summaryDates == null)
 
+    /** The focused card or a single-file summary already offers that edition. */
+    fun showIndividualDownload(file: DatabaseFile) =
+        state.progress == null && files.size > 1 && file != focus?.offer
+
     /** A regular Back never has to wait for the online manifest. Local writes must finish first. */
     fun exit(requiresData: Boolean) = when {
         state.work == DownloadWork.DELETING || state.stopping -> DownloadExit.WAIT

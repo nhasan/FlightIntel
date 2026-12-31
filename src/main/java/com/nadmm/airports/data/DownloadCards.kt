@@ -19,14 +19,15 @@
 
 package com.nadmm.airports.data
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -36,6 +37,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -250,39 +254,45 @@ internal fun AvailableFiles(view: DownloadDisplay, dates: DownloadDates, downloa
 @Composable
 private fun AvailableRow(file: DatabaseFile, view: DownloadDisplay, dates: DownloadDates, download: () -> Unit) {
     val progress = view.state.progress
-    val index = progress?.files?.indexOfFirst { it.id == file.id }
-    val active = progress?.active?.id == file.id
-    val individual = progress == null && view.files.size > 1 && file != view.focus?.offer
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = if (individual) 4.dp else 16.dp),
+    val active = progress?.takeIf { it.active.id == file.id }
+    val individual = view.showIndividualDownload(file)
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        contentPadding = PaddingValues(start = 16.dp, end = if (individual) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(file.type.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        supportingContent = {
+            Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
                 when {
-                    progress == null -> Secondary(formatBytes(file.size))
-                    index != null && index < progress.index -> Check()
-                    !active -> Secondary("Waiting")
+                    active == null -> Secondary(file.type.detail)
+                    active.installing -> {
+                        Secondary("Installing…")
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    else -> {
+                        Secondary(formatBytes(active.bytes) + " of " + formatBytes(file.size))
+                        LinearProgressIndicator(
+                            progress = { active.bytes.toFloat() / file.size },
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        )
+                    }
                 }
             }
-            if (active) {
-                if (progress.installing) {
-                    Secondary("Installing…")
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                } else {
-                    Secondary(formatBytes(progress.bytes) + " of " + formatBytes(file.size))
-                    LinearProgressIndicator(
-                        progress = { progress.bytes.toFloat() / file.size },
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
+        },
+        trailingContent = if (!individual) null else {
+            {
+                val label = "Download ${file.type.title}, effective ${dates.at(file.cycle.start)}"
+                IconButton(onClick = download, enabled = !view.offline && !view.state.busy) {
+                    Icon(painterResource(R.drawable.ic_outline_download_24), label)
                 }
-            } else Secondary(file.type.detail)
-        }
-        if (individual) {
-            val label = "Download ${file.type.title}, effective ${dates.at(file.cycle.start)}"
-            IconButton(onClick = download, enabled = !view.offline && !view.state.busy) {
-                Icon(painterResource(R.drawable.ic_outline_download_24), label)
+            }
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(file.type.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            when {
+                progress == null -> Secondary(formatBytes(file.size))
+                progress.files.indexOfFirst { it.id == file.id } in 0..<progress.index -> Check()
+                active == null -> Secondary("Waiting")
             }
         }
     }
@@ -305,47 +315,67 @@ internal fun InstalledFiles(
                 val expanded = expansions[id] ?: expand
                 Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
                     if (!simple) {
-                        Column(
-                            Modifier.fillMaxWidth().clickable(role = Role.Button) { toggle(id, !expanded) }
-                                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                StatusLabel(group.status)
-                                Text(
-                                    group.countLabel, Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Icon(
-                                    painterResource(R.drawable.ic_outline_expand_more_24), null,
-                                    Modifier.rotate(if (expanded) 180f else 0f),
-                                )
-                            }
-                            if (group.cycle != view.summaryCycle || view.transferring) CycleDates(group.cycle, dates)
+                        EditionHeader(group, dates, expanded, group.cycle != view.summaryCycle || view.transferring) {
+                            toggle(id, !expanded)
                         }
                     }
                     if (simple || expanded) {
                         for ([index, file] in group.files.withIndex()) {
                             if (index > 0 || !simple) RowDivider()
-                            FlowRow(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                itemVerticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val title = if (file.readable) Modifier.weight(1f) else Modifier
-                                Text(file.type.title, title.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
-                                if (!file.readable) StatusLabel(EditionStatus.DAMAGED)
-                                else if (current) Check()
-                            }
+                            InstalledRow(file, current)
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EditionHeader(
+    group: InstalledGroup, dates: DownloadDates, expanded: Boolean, showDates: Boolean, toggle: () -> Unit,
+) {
+    ListItem(
+        onClick = toggle,
+        modifier = Modifier.semantics {
+            role = Role.Button
+            stateDescription = if (expanded) "Expanded" else "Collapsed"
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent, supportingContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        contentPadding = PaddingValues(16.dp),
+        supportingContent = if (!showDates) null else {
+            { Column(Modifier.padding(top = 6.dp)) { CycleDates(group.cycle, dates) } }
+        },
+    ) {
+        // The dates below need the full row width, including the space beneath the chevron.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusLabel(group.status)
+            Text(group.countLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Icon(
+                painterResource(R.drawable.ic_outline_expand_more_24), null,
+                Modifier.rotate(if (expanded) 180f else 0f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun InstalledRow(file: DatabaseFile, current: Boolean) {
+    ListItem(
+        modifier = Modifier.heightIn(min = 48.dp),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        trailingContent = if (file.readable && current) { { Check() } } else null,
+    ) {
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(file.type.title, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
+            if (!file.readable) StatusLabel(EditionStatus.DAMAGED)
         }
     }
 }

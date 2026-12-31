@@ -538,6 +538,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   first. Prefer an effective edition and label a preload explicitly. Keep
   the full inventory accessible. Offer individual updates alongside
   **Download all** without repeating a single available action.
+- Use Material 3 `ListItem` for available and installed database rows
+  and expandable edition headers. Keep individual downloads on their own
+  icon buttons and give transfer progress and cycle dates the full width.
 - Always ask before downloading databases on a metered connection, even
   when **Use mobile data** is enabled. Confirm the size of the exact
   selection. Show total and per-file
