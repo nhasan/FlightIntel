@@ -813,6 +813,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Class B graphics under **Charts & publications**. Show one
   graphic per Class B area. Explain unavailable publications without a
   tap target. Keep **Nearby facilities** relative to the selected airport.
+  Use Material 3 `ListItem` for airport links, landing areas and FSS
+  outlets. Give only rows with a destination a chevron and button role.
+  Keep the full width below the outlet name available for frequencies.
 - End **Nearby facilities** with **FSS outlets** below Airports, Navaids
   and Obstacles. Show the outlet count and configured radius. Start collapsed
   and remember the expansion independently on rotation and return. For no

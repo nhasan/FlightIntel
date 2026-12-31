@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,6 +33,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,11 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -317,29 +320,32 @@ private fun LandingAreas(areas: List<LandingArea>, wind: RunwayWind?, open: (Str
 private fun LandingAreaRow(area: LandingArea, wind: String?, open: () -> Unit) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val type = MaterialTheme.typography
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open)
-            .heightIn(min = 48.dp).padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    ListItem(
+        onClick = open,
+        modifier = Modifier.heightIn(min = 48.dp).semantics { role = Role.Button },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        contentPadding = AirportRowPadding,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        LandingAreaIcon(area)
-        Column(Modifier.weight(1f)) {
-            FlowRow(
-                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(Modifier.padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(area.id, Modifier.alignByBaseline(), style = type.titleMedium)
-                    area.traffic?.let {
-                        Text(it, Modifier.alignByBaseline(), color = secondary, style = type.bodyMedium)
-                    }
-                }
-                Text(area.dimensions, style = type.bodyLarge, fontWeight = FontWeight.Medium)
+        leadingContent = { LandingAreaIcon(area) },
+        trailingContent = { Chevron() },
+        supportingContent = {
+            Column {
+                if (area.surface.isNotEmpty()) Text(area.surface)
+                if (wind != null) Text(wind)
             }
-            if (area.surface.isNotEmpty()) Text(area.surface, style = type.bodyMedium, color = secondary)
-            if (wind != null) Text(wind, style = type.bodyMedium, color = secondary)
+        },
+    ) {
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(area.id, Modifier.alignByBaseline(), style = type.titleMedium)
+                area.traffic?.let {
+                    Text(it, Modifier.alignByBaseline(), color = secondary, style = type.bodyMedium)
+                }
+            }
+            Text(area.dimensions, style = type.bodyLarge, fontWeight = FontWeight.Medium)
         }
-        Chevron()
     }
 }
