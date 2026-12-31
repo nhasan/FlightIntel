@@ -19,19 +19,15 @@
 
 package com.nadmm.airports.aeronav
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,12 +35,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.data.DownloadDates
+import com.nadmm.airports.ui.OptionalActionListItem
 import com.nadmm.airports.utils.TimeUtils
 import java.time.Instant
 
@@ -122,7 +117,6 @@ private fun PublicationRow(
     open: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val modifier = if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = action, onClick = open)
     val status: @Composable (() -> Unit)? = when {
         percent != null -> { { Text("$percent%", style = MaterialTheme.typography.labelLarge) } }
         busy -> { { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) } }
@@ -131,10 +125,8 @@ private fun PublicationRow(
     }
     // Place the status beside the title alone when the supporting text or progress bar needs the full width.
     val fullWidth = LocalDensity.current.fontScale >= 1.3f || percent != null
-    ListItem(
-        modifier = modifier.heightIn(min = 48.dp),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        verticalAlignment = Alignment.CenterVertically,
+    OptionalActionListItem(
+        onClick = open, onClickLabel = action,
         trailingContent = if (fullWidth) null else status,
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -65,6 +65,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `ListItemDefaults.segmentedShapes` for calculators, procedures and checklists.
   Derive corners from the visible group after filtering. Keep each row's
   action and accessibility role intact, including independent clear buttons.
+- Use `ui/OptionalActionListItem.kt` for airport links, FSS outlets and
+  publications. When no action is available, use a static Material 3
+  `ListItem` and keep the explanation or progress readable.
 - Share `ExpandableHeader` in `ui/ExpandableSection.kt` for NOTAM and
   procedure groups, Weather reports and earlier TAF periods, TFR Details
   and Checklists. Keep expansion state, lazy row keys and scrolling with
