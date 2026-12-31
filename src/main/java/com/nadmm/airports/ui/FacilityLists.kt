@@ -42,7 +42,6 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -238,18 +237,9 @@ internal fun <T> FacilitySortMenu(
     Box(modifier) {
         button { expanded = true }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            for (order in options) {
-                DropdownMenuItem(
-                    text = { Text(label(order)) },
-                    enabled = enabled(order),
-                    trailingIcon = if (order == selected) {
-                        { Icon(painterResource(R.drawable.ic_outline_check_24), "Selected") }
-                    } else null,
-                    onClick = {
-                        expanded = false
-                        select(order)
-                    },
-                )
+            SingleChoiceMenuItems(options, { it == selected }, label, enabled) { order ->
+                expanded = false
+                select(order)
             }
         }
     }

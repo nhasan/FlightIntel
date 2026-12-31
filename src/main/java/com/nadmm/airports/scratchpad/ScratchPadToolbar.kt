@@ -61,13 +61,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ActionTooltip
+import com.nadmm.airports.ui.SingleChoiceMenuItems
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 
@@ -238,16 +238,12 @@ internal fun ScratchPadMenu(
         ) {
             Column(Modifier.width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 if (templates) {
-                    for (template in ScratchPadTemplate.entries) {
-                        DropdownMenuItem(
-                            modifier = Modifier.semantics { selected = state.template == template },
-                            text = { Text(template.title) },
-                            trailingIcon = {
-                                if (state.template == template) Icon(painterResource(R.drawable.ic_outline_check_24), null)
-                            },
-                            onClick = { select(template) },
-                        )
-                    }
+                    SingleChoiceMenuItems(
+                        options = ScratchPadTemplate.entries,
+                        isSelected = { it == state.template },
+                        label = { it.title },
+                        onSelect = select,
+                    )
                 } else {
                     if (menu == PadMenu.ACTIONS_WITH_SHARE) {
                         DropdownMenuItem(

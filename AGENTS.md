@@ -65,6 +65,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `ListItemDefaults.segmentedShapes` for grouped calculators and procedures.
   Derive corners from the visible group after filtering. Keep each row's
   action and accessibility role intact, including independent clear buttons.
+- Share `SingleChoiceMenuItems` in `ui/FlightIntelMenus.kt` for sorts, filters,
+  exposed dropdowns and Scratch Pad templates. Use Material 3
+  `SelectableDropdownMenuItem` with one decorative check for the current
+  choice. Use FlightIntel's `primaryContainer` and `onPrimaryContainer`
+  for the selected row, label and checkmark. Keep Scratch Pad menus in
+  the drawing window for predictive Back.
 - Share `FilterChipRow` and `FilterMenuChip` in `ui/FilterControls.kt` across
   NOTAMs, TFRs and Obstacles. Put **All** first in each dropdown to clear
   only that filter. Show counts and check the selected option. Keep one
