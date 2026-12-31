@@ -33,13 +33,14 @@ import com.nadmm.airports.ui.flightTimeTicks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +67,9 @@ internal class TfrResults(
     private val changes: Map<String, NotamChange> = emptyMap(),
 ) {
     val hasChanges get() = changes.isNotEmpty()
+
+    /** Reorder the same feed without recording another visit or changing an airport search. */
+    fun withDevice(fix: TfrSearch) = if (airport != null) this else TfrResults(entries, device = fix, changes = changes)
 
     // Use the full feed so a time tick or a scoped filter cannot replace the notice being read.
     fun notice(id: String) = entries.singleOrNull { it.notamId == id }
@@ -128,6 +132,7 @@ internal class TfrListViewModel(application: Application, val browse: TfrBrowse)
     private var returning: String? = null
     private var pendingVisit: TfrLiveVisit? = null
     private var recording: Job? = null
+    private var loadJob: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = browse.preview.flatMapLatest { selected ->
@@ -169,22 +174,23 @@ internal class TfrListViewModel(application: Application, val browse: TfrBrowse)
         started = true
         val previous = current.value
         current.value = previous.copy(loading = true, failed = previous.cachedAt != null)
-        viewModelScope.launch {
-            val fix = if (airport == null) async { deviceLocation(getApplication()) } else null
+        // A previous load can still be listening for a newer position after publishing its rows.
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val fixes = if (airport == null) deviceLocations(getApplication()).conflate().produceIn(this) else null
             val feed = fetch(force || browse.retry)
             if (feed == null || previous.keepCurrent(feed)) {
-                fix?.cancel()
+                fixes?.cancel()
                 browse.retry = true
                 pendingVisit = null
                 current.value = previous.copy(loading = false, failed = true)
                 return@launch
             }
             browse.retry = feed.refreshFailed
-            val device = if (feed.list.entries.isEmpty()) {
-                fix?.cancel()
-                null
-            } else fix?.await()?.let(::TfrSearch)
+            if (feed.list.entries.isEmpty()) fixes?.cancel()
             recording?.join()
+            // Never hold the feed for GPS. Use the newest position already available.
+            val device = fixes?.tryReceive()?.getOrNull()?.let(::TfrSearch)
             val firstPreview = !browse.recorded && browse.preview.value != null
             val defer = !feed.refreshFailed && firstPreview && (detailId != null || !force)
             val record = detailId == null && !feed.refreshFailed && !defer && (force || !browse.recorded)
@@ -201,6 +207,10 @@ internal class TfrListViewModel(application: Application, val browse: TfrBrowse)
             restorePick(snapshot)
             current.value = TfrListData(snapshot, failed = feed.refreshFailed, updatedAt = feed.list.fetchTime)
             recordIfLive()
+            if (fixes == null || feed.list.entries.isEmpty()) return@launch
+            for (fix in fixes) {
+                current.value = current.value.copy(results = snapshot.withDevice(TfrSearch(fix)))
+            }
         }
     }
 

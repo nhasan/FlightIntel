@@ -86,6 +86,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   tiles extend behind the navigation bar and side cutouts. Apply insets to
   list content, tabs, filters and popups separately.
 - Use `ui/map/MapControls.kt` and `MapContainer` for osmdroid maps.
+  Clip the Android view to the map bounds to keep tiles clear of status
+  messages and neighboring pager pages.
   Add one passive Compose Canvas overlay for the scale and tile source
   credit after the map's own overlays. Measure between the visible ticks
   on each frame. Show tenths of a nautical mile from 0.1 NM and whole
@@ -181,13 +183,18 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   results from an earlier session. Preserve the 500 m query threshold
   for Airports and Weather and 50 m for Obstacles. Measure from the last
   query. A changed radius and movement on the same fix trigger one query.
-  Keep the latest valid fix in memory only and recheck its age on resume.
+- Use the fused provider's last known good position immediately on all
+  device-relative screens, regardless of age. Keep the latest position
+  in memory only. Reuse it on resume and start live updates without
+  waiting for the cache or a high-accuracy fix. Use time since boot to
+  reject invalid, undated, future, duplicate and out-of-order fixes.
+  Keep the results, marker and selection available as the position ages.
+  Update silently without a location age label or confirmation.
 - Offer **Retry** after 15 seconds without a usable position and keep
-  listening while resumed. Use time since boot and reject invalid,
-  out-of-order and expired fixes (one minute or older). Clear stale
-  nearby rows, map position and selection. Omit distances and courses on
-  Favorites until a fresh fix arrives. Keep saved facilities, filters and
-  sort choices.
+  listening while resumed. Clear nearby rows, map position and selection
+  when access is lost or location is off. Omit distances and courses on
+  Favorites without a position. Keep saved facilities, filters and sort
+  choices.
 - Offer notifications once on Android 13 and later on a loaded Airports
   or Weather home screen. Wait for Nearby to have a position. After a
   location request or a trip to system settings, defer to a later home
@@ -1503,10 +1510,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Highlight **Obstacles** when opening Downloads from the error. Bind
   the cache to the database revision and reject results from old editions.
   Pause location and result delivery while a shared page covers the map.
-  If the fix ages out, keep manual pan and zoom while waiting for a
-  fresh fix, even when **Retry** appears. Clear the results and verify
-  the selection before showing it again. Reset the map on loss of
-  location access or when location is switched off.
+  Keep using the last known position while waiting for a newer fix.
+  Preserve manual pan and zoom even when **Retry** appears before the
+  first fix. Reset the map on loss of location access or when location
+  is switched off.
 - Open on **Map** with **List** second and no startup hint. Pin the
   Material 3 toolbar, Height, Lighting and Type filters and tabs. Show
   **Obstacles** with the drawer. From Airport Details, use Back and include
@@ -1837,8 +1844,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   leaves no usable nearby matches, offer a retry in Airport Details. A successful
   check with zero matches hides the TFR action.
 - Sort nationwide TFRs by distance to the nearest unexpired footprint,
-  active first on ties and unmapped notices last. Use one device location
-  fix on open and refresh with existing permissions. Keep the most recently
+  active first on ties and unmapped notices last. On open and refresh
+  use the last known device position with existing permissions and request
+  one current fix if needed. Never delay the feed for location. Reorder
+  the same notices when a newer fix arrives. Keep the list at the top
+  unless the user has scrolled to a notice. Keep the most recently
   modified order and omit distances when location is unavailable. Preserve
   distances and order through filters. Airport results stay airport-relative.
 - Put the nationwide filters above the **List** and **Map** tabs. On the

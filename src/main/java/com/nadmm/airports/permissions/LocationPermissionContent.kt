@@ -83,7 +83,7 @@ internal fun LocationPermissionContent(
         LocationPermissionState.FINDING -> LocationMessage("Finding your location…")
         LocationPermissionState.TIMED_OUT -> LocationMessage(
             "Location unavailable",
-            "FlightIntel couldn’t get a recent position. You can retry or wait for a location update.",
+            "FlightIntel couldn’t get a position. You can retry or wait for a location update.",
             "Retry",
         )
         LocationPermissionState.UNAVAILABLE -> LocationMessage(
