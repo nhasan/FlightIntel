@@ -56,21 +56,20 @@ internal fun AirportMap(
         }
         return
     }
-    val symbols = rememberAirportSymbols()
     FacilityMap(
-        state, origin, originId, markers, active, rememberSectionalPainter(symbols),
+        state, origin, originId, markers, active, rememberSectionalPainter(AirportSymbolRenderer),
         fitFavorites = "Fit all favorite airports", legendLabel = "Airport symbols",
-        legend = { AirportLegend(symbols) },
+        legend = { AirportLegend() },
     ) { popup(it.airport) }
 }
 
 @Composable
-private fun AirportLegend(symbols: AirportSymbolRenderer) {
+private fun AirportLegend() {
     @Composable
     fun Symbol(label: String, tower: String, heading: Int? = null, helipad: Boolean = false, closed: Boolean = false) {
         LegendSymbol(label) {
             translate(center.x, center.y) {
-                scale(density, Offset.Zero) { symbols.draw(this, tower, heading, helipad, closed) }
+                scale(density, Offset.Zero) { AirportSymbolRenderer.draw(this, tower, heading, helipad, closed) }
             }
         }
     }

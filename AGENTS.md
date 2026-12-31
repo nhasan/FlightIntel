@@ -534,7 +534,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep the shared Compose toolbar for Airport Details
   and child screens with title, Back and Search.
 - Share `afd/map/AirportSymbolRenderer.kt` between the map and its legend.
-  Match the card's tower colors.
+  Use `AirportBaseColors` from `afd/AirportColors.kt` for identifiers and
+  symbols in both themes. Blend 28% sectional ink into towered map labels
+  and 14% into non-towered labels. For unknown tower status use `onSurface`
+  for identifiers, dark gray for symbols and sectional ink for labels.
   Show the longest runway's published true orientation as a white bar
   when available, **H** for heliports and **×** for closed facilities.
   Key by site number.
@@ -561,8 +564,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   loss of the selected airport from the filtered results.
 - Share the Material 3 airport card and controls across Nearby, Favorites,
   search results and Nearby Airports opened from Airport Details. Show ICAO
-  with FAA fallback. Use the same blue `R.color.airport_towered` and magenta
-  `R.color.airport_non_towered` as Airport Details in both themes. Give
+  with FAA fallback. Match Airport Details with blue towered identifiers
+  and magenta non-towered identifiers in both themes. Give
   **Public** and **Private** the same neutral text style and regular weight.
   Show **Heliport** between the location and use on heliport cards.
 - Place field elevation at the right of the distance and initial course

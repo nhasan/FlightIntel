@@ -31,14 +31,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.utils.DataUtils
@@ -95,11 +93,6 @@ internal fun AirportIdentifier(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
-    val color = when (airport.tower) {
-        "Y" -> colorResource(R.color.airport_towered)
-        "N" -> colorResource(R.color.airport_non_towered)
-        else -> MaterialTheme.colorScheme.onSurface
-    }
     Text(
         airport.code,
         modifier.semantics {
@@ -109,7 +102,8 @@ internal fun AirportIdentifier(
                 else -> "Tower status unknown"
             }
         },
-        color = color, style = style, fontWeight = FontWeight.Bold,
+        color = AirportBaseColors.forTower(airport.tower, MaterialTheme.colorScheme.onSurface),
+        style = style, fontWeight = FontWeight.Bold,
     )
 }
 
