@@ -36,15 +36,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nadmm.airports.R
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.StationText
 import com.nadmm.airports.wx.WeatherRow
@@ -115,8 +113,7 @@ internal fun AirportWeatherCards(
     }
     // A paired column needs as much room as a 600 dp Weather list with two 12 dp margins.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = booleanResource(R.bool.facility_wide_layout) &&
-            maxWidth >= 576.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val wide = screenLayout.fitsTwoColumns(maxWidth, minWidth = 576.dp)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (row in rows) key(row.station.id) {
                 val id = row.station.id

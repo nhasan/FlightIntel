@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,14 +36,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDataFooter
 import com.nadmm.airports.afd.AirportRemarks
 import com.nadmm.airports.afd.Chevron
@@ -56,21 +51,19 @@ import com.nadmm.airports.afd.navaid.map.NavaidSymbol
 import com.nadmm.airports.afd.runway.RunwayFact
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.ui.screenInsets
+import com.nadmm.airports.ui.screenLayout
 
 @Composable
 internal fun NavaidDetailsScreen(data: NavaidDetails, localTime: Boolean, notams: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
-        val wide = booleanResource(R.bool.facility_wide_layout) &&
-            maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val wide = screenLayout.fitsTwoColumns(maxWidth)
         val station = data.navaid
         val warning = data.overview.headerWarning(liveTimeMillis())
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = dimensionResource(R.dimen.padding_left), end = dimensionResource(R.dimen.padding_right),
-                top = 12.dp, bottom = 16.dp,
-            ),
+            contentPadding = screenContentPadding(top = 12.dp),
         ) {
             item("summary") { NavaidSummary(data, wide, warning, notams) }
             item("information") {

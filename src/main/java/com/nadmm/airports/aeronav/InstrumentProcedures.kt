@@ -55,8 +55,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +75,7 @@ import com.nadmm.airports.ui.PdfViewer
 import com.nadmm.airports.ui.SearchLayout
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.screenLayout
 import kotlinx.coroutines.delay
 import java.time.Instant
 
@@ -137,9 +136,9 @@ internal fun InstrumentProcedures(
     val terms = remember(query) { procedureTerms(query.orEmpty()) }
     val groups = remember(catalog?.groups, terms) { catalog?.groups.orEmpty().findProcedures(terms) }
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-        val scale = LocalDensity.current.fontScale
-        val compact = maxWidth < 164.dp + 234.dp * scale
-        val wide = booleanResource(R.bool.facility_wide_layout) && maxWidth >= 600.dp * scale.coerceAtLeast(1f)
+        val layout = screenLayout
+        val compact = maxWidth < 164.dp + 234.dp * layout.fontScale
+        val wide = layout.fitsTwoColumns(maxWidth)
         // Some landscape keyboards leave barely enough room for the field and airport on the left.
         val short = finding && maxHeight < 260.dp
         Scaffold(

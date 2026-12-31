@@ -37,9 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -97,8 +95,7 @@ internal fun <M : FacilityMarker> FacilityMap(
     popup: @Composable (M) -> Unit,
 ) {
     val selected = markers.firstOrNull { it.marker.id == state.selectedId }?.marker
-    val line = colorResource(R.color.dashed_line)
-    val radius = remember(line) { SearchRadiusRenderer(line, unitsPerDp = 1f) }
+    val radius = remember { SearchRadiusRenderer(unitsPerDp = 1f) }
     var anchor by remember { mutableStateOf(Offset.Unspecified) }
     var cardBounds by remember(selected?.id) { mutableStateOf<Rect?>(null) }
     BackHandler(enabled = active && selected != null && !LocalDrawerOpen.current) { state.selectedId = null }

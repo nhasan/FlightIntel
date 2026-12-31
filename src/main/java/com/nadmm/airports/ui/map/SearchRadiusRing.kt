@@ -21,7 +21,6 @@ package com.nadmm.airports.ui.map
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -87,7 +86,7 @@ internal inline fun traceSearchRadius(
 }
 
 /** Facility maps draw in dp and TFRs in projected pixels. Both use the same stroke as their legend. */
-internal class SearchRadiusRenderer(private val color: Color, private val unitsPerDp: Float) {
+internal class SearchRadiusRenderer(private val unitsPerDp: Float) {
     private val path = Path()
     private val dashed = Stroke(
         2 * unitsPerDp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7 * unitsPerDp, 5 * unitsPerDp)),
@@ -108,13 +107,13 @@ internal class SearchRadiusRenderer(private val color: Color, private val unitsP
         }) { point, connected ->
             if (connected) path.lineTo(point.x, point.y) else path.moveTo(point.x, point.y)
         }
-        if (!path.isEmpty) scope.drawPath(path, color, style = dashed)
+        if (!path.isEmpty) scope.drawPath(path, DashedLineColor, style = dashed)
     }
 
     fun drawExample(scope: DrawScope) {
         path.rewind()
         path.addOval(Rect(scope.center, 10 * unitsPerDp))
         // The legend has a regular Compose density, even when the map uses a dp-scaled canvas.
-        scope.scale(scope.density / unitsPerDp) { drawPath(path, color, style = dashed) }
+        scope.scale(scope.density / unitsPerDp) { drawPath(path, DashedLineColor, style = dashed) }
     }
 }

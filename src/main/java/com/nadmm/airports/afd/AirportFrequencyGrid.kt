@@ -48,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,6 +58,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.screenLayout
 
 /** Keep the grid in place when switching services. Only the assignments below it change. */
 @Composable
@@ -82,7 +82,7 @@ internal fun FrequencyGrid(frequencies: List<AirportFrequency>, selected: String
             }
             val capacity = (constraints.maxWidth / cellWidth).coerceAtLeast(1)
             val count = frequencies.size
-            val columns = if (booleanResource(R.bool.facility_wide_layout) && capacity >= count) {
+            val columns = if (screenLayout.isWide && capacity >= count) {
                 count
             } else minOf(capacity, 3, count)
             Column {

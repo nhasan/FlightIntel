@@ -54,7 +54,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -64,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.FlightCategoryBadge
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReport
@@ -137,7 +137,7 @@ private fun ForecastBody(
 ) {
     val taf = details.taf
     val now = liveTimeMillis()
-    val wide = booleanResource(R.bool.facility_wide_layout)
+    val wide = screenLayout.isWide
     var raw by rememberSaveable(taf.stationId) { mutableStateOf(false) }
     var earlier by rememberSaveable(taf.stationId, taf.issueTime) { mutableStateOf(false) }
     var selected by remember(details) { mutableStateOf<String?>(null) }

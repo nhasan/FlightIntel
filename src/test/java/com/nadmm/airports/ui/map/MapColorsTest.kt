@@ -1,9 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!--
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,8 +16,20 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
- -->
 
-<resources>
-    <dimen name="small_text_size">17sp</dimen>
-</resources>
+package com.nadmm.airports.ui.map
+
+import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MapColorsTest {
+    @Test fun searchRingsAndNoticeConnectorsKeepTheSameBlue() {
+        assertEquals(Color(0xFF64B5F6), DashedLineColor)
+    }
+
+    @Test fun noticeAndReferenceKeepTheirOriginalMapColors() {
+        assertEquals(Color(0xFFD32F2F), NoticeRed)
+        assertEquals(Color(0xFF1565C0), ReferenceBlue)
+    }
+}

@@ -54,10 +54,16 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   XML for Material Symbols Outlined from [Google Fonts](https://fonts.google.com/icons).
   In Compose, use Material 3 `Icon` with `painterResource`. Remove unused icon
   dependencies and avoid adding `material-icons-core` or `material-icons-extended`.
-- Reuse `ScreenColumn`, `screenInsets` and `screenSideInsets` from
-  `ui/ScreenContent.kt` where they fit. For custom lists, preserve
+- Reuse `ScreenColumn`, `ScreenPadding`, `screenContentPadding`, `screenInsets`
+  and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
+  shared page padding and spacing at 16 dp. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
-  Use the shared theme for light and dark colors and tablet typography.
+- Use `screenLayout.isWide` for landscape or tablet layouts. Use
+  `screenLayout.fitsTwoColumns` for columns that need a minimum width
+  adjusted for enlarged text. Keep screen-specific measurements.
+  `screenLayout.isTablet` requires a smallest width of at least 600 dp.
+  Keep Material 3 typography in `FlightIntelTheme` with a `bodyMedium`
+  size of 14 sp on phones and 17 sp on tablets in both orientations.
 - Share `ui/FacilityPager.kt` and `ui/map/` across Airports, Weather and Navaids.
   Pin shared controls above the pager. Use `FacilityList` in
   `ui/FacilityLists.kt` with a small top gap on List and a matching spacer
@@ -65,9 +71,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   prevents Compose from preparing earlier cards on the way back up.
   Drive toolbar lift from the selected list's `canScrollBackward` and
   keep nested scrolling for collapsible app bars.
-- Always use `R.color.dashed_line` for dashed lines and outlines, including
-  NOTAM reference lines and TFR radius circles.
-- Share `NoticeRed` and `ReferenceBlue` from `ui/map/NoticeMapColors.kt`
+- Always use `DashedLineColor` from `ui/map/MapColors.kt` for dashed lines
+  and outlines. This includes NOTAM reference lines, search radius rings
+  on facility and TFR maps and their legend examples.
+- Share `NoticeRed` and `ReferenceBlue` from `ui/map/MapColors.kt`
   across NOTAM and TFR maps and their legends in both themes. Use
   `TfrStatus.mapColor` from `tfr/TfrMapColors.kt` for TFR areas, dots,
   labels and leader lines. Keep status chips on the Material 3 palette.
@@ -608,7 +615,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Show distance in NM, direction and magnetic initial course on both
   nearby lists and Favorites, using the frequency line's neutral text style.
   Always use the compact **8.2 NM ESE · 103° M** format. In landscape
-  and on sw600dp or larger screens, use `R.bool.facility_wide_layout`
+  and on sw600dp or larger screens, use `screenLayout.isWide`
   to place the airport heading and facts side by side. On full search
   results put the sort order and count beside the filters on wide screens
   and below them on narrow screens or when text is enlarged.

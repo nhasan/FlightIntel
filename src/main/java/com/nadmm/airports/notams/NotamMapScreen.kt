@@ -38,13 +38,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseUnavailableException
 import com.nadmm.airports.ui.FeedbackHost
@@ -156,10 +154,7 @@ private fun NotamMap(
 ) {
     val map = rememberDetailMapState()
     val density = LocalDensity.current
-    val line = colorResource(R.color.dashed_line)
-    val symbols = remember(density, line) {
-        NotamSymbolRenderer(density.density, NoticeRed, ReferenceBlue, line)
-    }
+    val symbols = remember(density) { NotamSymbolRenderer(density.density, NoticeRed, ReferenceBlue) }
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val labels = remember(measurer, symbols) { NotamLabelRenderer(measurer, symbols, density.density) }
     val stated = remember(item) { NotamGeometry.statedReference(item.text) }

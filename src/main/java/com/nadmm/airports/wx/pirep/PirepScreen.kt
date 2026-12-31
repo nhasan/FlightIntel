@@ -46,14 +46,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReportContent
 import com.nadmm.airports.wx.RetryMessage
@@ -71,8 +70,7 @@ internal fun PirepScreen(
 ) {
     val now = liveTimeMillis()
     val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
-    val wide = booleanResource(R.bool.facility_wide_layout)
-    val padding = dimensionResource(R.dimen.item_padding)
+    val wide = screenLayout.isWide
     val reports = state.reports
     val failure = state.status.failure.takeUnless { state.refreshing }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -82,7 +80,7 @@ internal fun PirepScreen(
         LazyColumn(
             Modifier.fillMaxSize(),
             state = key(reports != null) { rememberLazyListState() },
-            contentPadding = PaddingValues(padding), verticalArrangement = Arrangement.spacedBy(padding),
+            contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         ) {
             if (reports == null) {
                 item {

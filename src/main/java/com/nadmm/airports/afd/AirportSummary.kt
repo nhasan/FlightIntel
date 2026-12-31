@@ -33,13 +33,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenSideInsets
@@ -74,10 +73,8 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 internal fun AirportSubscreenHeader(overview: AirportOverview) {
     val warning = overview.headerWarning(liveTimeMillis())
     Column(
-        Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets).padding(
-            start = dimensionResource(R.dimen.padding_left), end = dimensionResource(R.dimen.padding_right),
-            top = 4.dp, bottom = 8.dp,
-        ),
+        Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)
+            .padding(screenContentPadding(top = 4.dp, bottom = 8.dp)),
     ) {
         AirportName(overview.airport, compact = true)
         if (warning.isNotEmpty()) {

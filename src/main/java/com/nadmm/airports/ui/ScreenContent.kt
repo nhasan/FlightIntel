@@ -19,10 +19,12 @@
 
 package com.nadmm.airports.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,8 +36,32 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.dimensionResource
-import com.nadmm.airports.R
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** A landscape phone can use a wide layout while keeping phone typography. */
+internal class ScreenLayout(smallestWidthDp: Int, orientation: Int, val fontScale: Float) {
+    val isTablet = smallestWidthDp >= 600
+    val isLandscape = orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isWide = isTablet || isLandscape
+
+    /** Check the space inside the current pane, allowing more room when the user enlarges text. */
+    fun fitsTwoColumns(width: Dp, minWidth: Dp = 600.dp) =
+        isWide && width >= minWidth * fontScale.coerceAtLeast(1f)
+}
+
+internal val screenLayout: ScreenLayout
+    @Composable get() {
+        val config = LocalConfiguration.current
+        return ScreenLayout(config.smallestScreenWidthDp, config.orientation, LocalDensity.current.fontScale)
+    }
+
+internal val ScreenPadding = 16.dp
+
+internal fun screenContentPadding(top: Dp = 0.dp, bottom: Dp = ScreenPadding) =
+    PaddingValues(start = ScreenPadding, top = top, end = ScreenPadding, bottom = bottom)
 
 /** The app bar handles the top inset. Keep content clear of side cutouts, navigation and the keyboard. */
 internal val screenInsets
@@ -57,8 +83,8 @@ fun ScreenColumn(
             .fillMaxSize()
             .windowInsetsPadding(screenInsets)
             .verticalScroll(scrollState)
-            .padding(dimensionResource(R.dimen.item_padding)),
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.item_padding)),
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         content = content,
     )
 }

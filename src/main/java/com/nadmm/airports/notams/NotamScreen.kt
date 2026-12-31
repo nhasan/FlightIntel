@@ -57,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
@@ -68,6 +67,7 @@ import com.nadmm.airports.ui.NoticeActions
 import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
@@ -197,7 +197,6 @@ private fun NotamList(
         }
     }
 
-    val padding = dimensionResource(R.dimen.item_padding)
     val filterScroll = rememberFilterBarScroll(list)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -235,7 +234,7 @@ private fun NotamList(
                             label = "Selected NOTAM",
                         )
                         OutlinedCard(
-                            Modifier.fillMaxWidth().padding(horizontal = padding, vertical = 4.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 4.dp),
                             border = if (selected) BorderStroke(1.dp, colors.primary) else CardDefaults.outlinedCardBorder(),
                             colors = CardDefaults.outlinedCardColors(containerColor = background, contentColor = colors.onSurface),
                         ) {
@@ -274,7 +273,7 @@ private fun GroupHeader(title: String, count: Int, open: Boolean, onToggle: () -
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(onClick = onToggle)
-            .padding(horizontal = dimensionResource(R.dimen.item_padding), vertical = 12.dp),
+            .padding(horizontal = ScreenPadding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

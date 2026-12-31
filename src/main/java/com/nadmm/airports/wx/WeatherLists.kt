@@ -53,7 +53,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +79,7 @@ import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFavoriteFeedback
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.wx.map.WeatherMap
 import kotlinx.coroutines.delay
@@ -127,7 +127,7 @@ internal fun WeatherLists(
     val favoritesScroll = rememberLazyListState()
     val scroll = if (nearby) nearbyScroll else favoritesScroll
     val now = liveTimeMillis()
-    val wide = booleanResource(R.bool.facility_wide_layout)
+    val wide = screenLayout.isWide
     val refresh = { page.refresh(savedOnly()) }
     var returning by rememberSaveable { mutableStateOf<String?>(null) }
     var highlighted by remember { mutableStateOf<String?>(null) }

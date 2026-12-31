@@ -30,13 +30,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import com.nadmm.airports.ui.map.DashedLineColor
 import com.nadmm.airports.ui.map.ENLARGED_OBSTACLE_SCALE
 import com.nadmm.airports.ui.map.ObstacleMark
 
 /** The map and its legend use the same symbols, line styles and colors in projected pixels. */
-internal class NotamSymbolRenderer(
-    density: Float, val notice: Color, val reference: Color, private val dashedLine: Color,
-) {
+internal class NotamSymbolRenderer(density: Float, val notice: Color, val reference: Color) {
     private val areaFill = notice.copy(alpha = 0x40 / 255f)
     private val areaOutline = Stroke(2f * density)
     private val route = Stroke(4f * density)
@@ -109,7 +108,7 @@ internal class NotamSymbolRenderer(
     }
 
     fun drawConnector(scope: DrawScope, from: Offset, to: Offset) {
-        scope.drawLine(dashedLine, from, to, connectorWidth, pathEffect = dash)
+        scope.drawLine(DashedLineColor, from, to, connectorWidth, pathEffect = dash)
     }
 
     fun drawObstacleExample(scope: DrawScope) = with(scope) {

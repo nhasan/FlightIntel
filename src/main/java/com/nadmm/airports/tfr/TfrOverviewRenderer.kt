@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -38,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
-import com.nadmm.airports.R
 import com.nadmm.airports.ui.map.ReferenceBlue
 import com.nadmm.airports.ui.map.SearchRadiusRenderer
 import com.nadmm.airports.ui.map.mapLabelLeft
@@ -46,23 +44,21 @@ import com.nadmm.airports.ui.map.mapLabelLeft
 @Composable
 internal fun rememberTfrOverviewRenderer(airport: String?): TfrOverviewRenderer {
     val density = LocalDensity.current
-    val line = colorResource(R.color.dashed_line)
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    return remember(airport, density, line, measurer) {
+    return remember(airport, density, measurer) {
         val label = airport?.let {
             measurer.measure(
                 it, TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp),
                 softWrap = false, overflow = TextOverflow.Visible,
             )
         }
-        TfrOverviewRenderer(density.density, line, label)
+        TfrOverviewRenderer(density.density, label)
     }
 }
 
 /** The overview and its legend share projected pixel sizes, styles and drawing operations. */
 internal class TfrOverviewRenderer(
     private val density: Float,
-    line: Color,
     private val label: TextLayoutResult?,
 ) {
     val dotRadius = 4 * density
@@ -71,7 +67,7 @@ internal class TfrOverviewRenderer(
     private val selected = Stroke(3.5f * density, join = StrokeJoin.Round)
     private val halo = Stroke(6 * density, join = StrokeJoin.Round)
     private val textHalo = Stroke(3 * density, join = StrokeJoin.Round)
-    val radius = SearchRadiusRenderer(line, density)
+    val radius = SearchRadiusRenderer(density)
     private val path = Path()
 
     fun drawArea(scope: DrawScope, item: TfrOutline) {

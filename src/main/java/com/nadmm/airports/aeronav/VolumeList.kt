@@ -55,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +65,7 @@ import com.nadmm.airports.data.formatBytes
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
 import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.ui.screenLayout
 
 @Composable
 internal fun VolumeList(
@@ -78,7 +78,7 @@ internal fun VolumeList(
     val density = LocalDensity.current
     val inlineWidth = with(density) { MaterialTheme.typography.bodyMedium.fontSize.toDp() * 22 }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = booleanResource(R.bool.facility_wide_layout) && maxWidth >= 600.dp * density.fontScale.coerceAtLeast(1f)
+        val wide = screenLayout.fitsTwoColumns(maxWidth)
         val cardWidth = if (wide) (maxWidth - 44.dp) / 2 else maxWidth - 32.dp
         val stacked = cardWidth < inlineWidth
         LazyVerticalGrid(
