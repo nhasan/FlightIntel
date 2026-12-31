@@ -20,7 +20,7 @@
 package com.nadmm.airports.wx.progcharts
 
 import android.content.Context
-import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.wx.NoaaService
@@ -47,8 +47,8 @@ internal object ProgChartRepository {
     private val cachedChart = Regex("""(?:analysis|forecast)_\d+\.gif""")
 
     fun charts(
-        context: Context, previous: ChartState<Bitmap>?, forecast: Long?, force: Boolean,
-    ): Flow<ChartState<Bitmap>?> = flow {
+        context: Context, previous: ChartState<ImageBitmap>?, forecast: Long?, force: Boolean,
+    ): Flow<ChartState<ImageBitmap>?> = flow {
         val directory = SystemUtils.getCacheDir(context, ChartProduct.PROG.cacheDirectory)
         val latest = load(
             directory, previous, forecast, force,

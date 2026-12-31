@@ -35,7 +35,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 class ProgChartRepositoryTest {
@@ -69,7 +68,7 @@ class ProgChartRepositoryTest {
         true
     }
 
-    @Test fun loadsOnlyTheSelectedGifAndReusesItAcrossVisitsForThreeHours() = runBlocking {
+    @Test fun loadsOnlyTheSelectedGifAndReusesItAcrossVisitsForThirtyMinutes() = runBlocking {
         val analysis = requireNotNull(load())
         assertEquals(listOf("date=202612222054", "/data/products/progs/F000_wpc_sfc.gif"), downloads)
         assertEquals(ReportStatus.AVAILABLE, analysis.status)
@@ -80,13 +79,16 @@ class ProgChartRepositoryTest {
         assertEquals(listOf("/data/products/progs/F006_wpc_prog.gif"), downloads)
         assertEquals("forecast_1797984000.gif", forecast.chart.cacheName)
         downloads.clear()
-        clock += 3.hours.inWholeMilliseconds - 1
+        clock += 30.minutes.inWholeMilliseconds - 1
         assertEquals(analysis, load())
         assertEquals(forecast, load(1797984000))
         assertTrue(downloads.isEmpty())
         clock++
         assertEquals(clock, load()?.fetched)
-        assertEquals(2, downloads.size)
+        assertEquals(listOf("date=202612222124", "/data/products/progs/F000_wpc_sfc.gif"), downloads)
+        downloads.clear()
+        assertEquals(clock, load(1797984000)?.fetched)
+        assertEquals(listOf("/data/products/progs/F006_wpc_prog.gif"), downloads)
     }
 
     @Test fun refreshKeepsTheValidTimeWhenTheLeadHourChanges() = runBlocking {
@@ -149,7 +151,7 @@ class ProgChartRepositoryTest {
     @Test fun failedScheduleRefreshKeepsTheSavedImageAndNeverUsesAnUnverifiedLeadHour() = runBlocking {
         val original = requireNotNull(load())
         val bytes = schedule.readText()
-        clock += 3.hours.inWholeMilliseconds
+        clock += 30.minutes.inWholeMilliseconds
         downloads.clear()
         val states = mutableListOf<ChartState<String>>()
         val saved = load(times = { throw IOException("offline") }, loading = { states.add(it) })
@@ -163,7 +165,7 @@ class ProgChartRepositoryTest {
     @Test fun failedImageDuringRolloverRetainsThePriorAnalysisWithItsOriginalTimes() = runBlocking {
         val original = requireNotNull(load())
         val image = folder.root.resolve(original.chart.cacheName)
-        clock += 3.hours.inWholeMilliseconds
+        clock += 30.minutes.inWholeMilliseconds
         val saved = load(force = true, times = { updated }, image = "incomplete")
         assertEquals(original.copy(status = ReportStatus.FAILED), saved)
         assertEquals(original.fetched, image.lastModified())

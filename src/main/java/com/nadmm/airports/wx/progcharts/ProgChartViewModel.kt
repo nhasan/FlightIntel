@@ -20,7 +20,7 @@
 package com.nadmm.airports.wx.progcharts
 
 import android.app.Application
-import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-internal data class ProgChartState(val chart: ChartState<Bitmap>? = null, val loading: Boolean = true)
+internal data class ProgChartState(val chart: ChartState<ImageBitmap>? = null, val loading: Boolean = true)
 
 internal class ProgChartViewModel(application: Application, private val saved: SavedStateHandle) :
     AndroidViewModel(application) {

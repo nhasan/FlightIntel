@@ -21,6 +21,7 @@ package com.nadmm.airports.wx.progcharts
 
 import com.nadmm.airports.wx.chart.ChartState
 import com.nadmm.airports.wx.gfa.GfaForecast
+import com.nadmm.airports.wx.icing.IcingForecast
 import com.nadmm.airports.wx.sigmet.SigmetCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,7 +32,7 @@ import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 class ProgChartTest {
     private val fetched = Instant.parse("2026-12-22T20:54:17Z").toEpochMilli()
@@ -114,11 +115,15 @@ class ProgChartTest {
         }
     }
 
-    @Test fun onlyProgChartsKeepTheThreeHourCache() {
-        val start = ChartState(schedule.select(null), "chart", fetched)
-        assertTrue(start.isFresh(fetched + 3.hours.inWholeMilliseconds - 1))
-        assertFalse(start.isFresh(fetched + 3.hours.inWholeMilliseconds))
-        assertFalse(start.copy(chart = GfaForecast()).isFresh(fetched + 1.hours.inWholeMilliseconds))
-        assertFalse(start.copy(chart = SigmetCategory.ALL).isFresh(fetched + 1.hours.inWholeMilliseconds))
+    @Test fun allWeatherChartsExpireAtThirtyMinutes() {
+        val expires = fetched + 30.minutes.inWholeMilliseconds
+        for (chart in listOf(
+            GfaForecast(), SigmetCategory.ALL, IcingForecast(),
+            schedule.select(null), schedule.select(schedule.periods[1].validSeconds),
+        )) {
+            val state = ChartState(chart, "chart", fetched)
+            assertTrue(chart.fileName, state.isFresh(expires - 1))
+            assertFalse(chart.fileName, state.isFresh(expires))
+        }
     }
 }

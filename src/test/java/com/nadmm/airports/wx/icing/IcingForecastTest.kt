@@ -27,7 +27,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.time.Duration.Companion.minutes
 
 class IcingForecastTest {
     @Test fun opensOnMaximumAnalysisWithTheExistingGifAndCache() {
@@ -39,7 +38,6 @@ class IcingForecastTest {
         assertEquals("wx/icing", chart.product.cacheDirectory)
         assertTrue(chart.product.accepts("image/gif", 1000, 720))
         assertFalse(chart.product.accepts("image/png", 1000, 720))
-        assertEquals(30.minutes, chart.product.maxAge)
         assertNotEquals(SigmetCategory.ICING.product, chart.product)
     }
 

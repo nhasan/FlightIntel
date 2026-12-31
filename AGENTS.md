@@ -1395,8 +1395,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Read the Aviation Weather Center `/api/site/progchart` schedule. Use
   `fore` for the Weather Prediction Center GIF and `vsecs` for validity.
   Forecast filenames change meaning with each cycle. Cache by chart type
-  and valid instant for three hours. Keep a selected forecast by instant
-  across cycle changes and return to Analysis when it leaves the schedule.
+  and valid instant. Keep the selected forecast by instant across cycle
+  changes and return to Analysis when it leaves the schedule.
 - In **Icing**, open the **Analysis** severity chart at **Max in Column**.
   Keep the 1h, 2h, 3h, 6h, 9h, 12h, 15h and 18h forecasts in order. Use
   the published CIP and FIP severity GIFs and the existing `wx/icing` cache.
@@ -1425,9 +1425,14 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   different selection, clear the previous image and center the loading
   indicator until the matching chart arrives.
 - Fetch only the selected chart when opening the tab. Pull down to
-  refresh it right away. Share the cache across stations. Keep the
-  30-minute cache and Aviation Weather Center filenames for GFA, SIGMETs and Icing.
-  Validate and decode each PNG or GIF before replacing the saved chart. On failure
+  refresh it right away. Share the cache across stations. On all four
+  chart tabs, fetch a new copy on the next visit once the saved image
+  is 30 minutes old. Keep the Aviation Weather Center filenames for GFA,
+  SIGMETs and Icing.
+- Validate and decode each PNG or GIF with `ImageDecoder` off the main
+  thread before replacing the saved chart. Wrap each decoded image once
+  with `asImageBitmap()` in `WeatherChartRepository`. Share the same
+  Compose `ImageBitmap` between the inline and full-screen viewers. On failure
   show only a matching saved chart with a warning, its original fetch time
   and **Retry**. Use the local or UTC preference for fetch times and keep
   the chart's own printed times and legend visible.

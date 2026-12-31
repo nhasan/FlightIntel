@@ -20,7 +20,7 @@
 package com.nadmm.airports.wx.chart
 
 import android.app.Application
-import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 internal class WeatherChartViewModel(
     application: Application, private val saved: SavedStateHandle, initial: WeatherChart,
 ) : AndroidViewModel(application) {
-    private val mutableState = MutableStateFlow(ChartState<Bitmap>(saved["chart"] ?: initial))
+    private val mutableState = MutableStateFlow(ChartState<ImageBitmap>(saved["chart"] ?: initial))
     val state = mutableState.asStateFlow()
     val viewport = saved.chartViewport()
     private var download: Job? = null
