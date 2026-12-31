@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -171,22 +172,18 @@ internal fun FrequencyServiceName(service: String, style: TextStyle, color: Colo
 
 @Composable
 private fun FrequencyAssignments(item: AirportFrequency) {
-    val hasLabels = item.assignments.any { it.purpose.isNotEmpty() }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             item.title, Modifier.semantics { heading() },
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        for (assignment in item.assignments) {
-            Row(
-                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (hasLabels) {
-                    Text(assignment.purpose, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                }
-                Text(assignment.frequency, style = MaterialTheme.typography.titleMedium)
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(26.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom,
+        ) {
+            for (assignment in item.assignments) {
+                AirportReading(assignment.purpose, assignment.frequency)
             }
         }
     }

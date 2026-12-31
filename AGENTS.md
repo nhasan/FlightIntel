@@ -807,9 +807,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   chevron. Tap to expand the service below the grid, switch services
   or tap the open service to collapse it. Keep the selected service across
   rotation and return from child screens, independent of D-ATIS.
-  Sort by frequency and keep all published uses for a shared frequency
-  together. Never infer a missing runway, sector, arrival or departure
-  label. Keep **Multiple** on the airport list and map cards.
+  Flow expanded frequencies left to right in frequency order, wrapping
+  as needed. Keep all published uses directly above their frequency and
+  align values when some labels are missing. Never infer a missing runway,
+  sector, arrival or departure label. Keep **Multiple** on the airport list
+  and map cards.
 - Group runways and helipads separately, longest first with ID as the
   tiebreaker. Keep each row tappable. Show the oriented runway symbol,
   ID, individual **RP** ends, dimensions, surface and condition. Only
