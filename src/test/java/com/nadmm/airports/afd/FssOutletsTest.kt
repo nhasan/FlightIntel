@@ -79,6 +79,14 @@ class FssOutletsTest {
         assertEquals("113.00 MHz", outlet(aberdeen + (Com.COMM_OUTLET_FREQS to "122.2"), 982).tuning?.value)
     }
 
+    @Test fun linkUsesTheAssociatedNavaidEvenWhenTheOutletIdDiffersAndTuningIsMissing() {
+        val values = aberdeen + (Com.COMM_OUTLET_ID to "XYZ") - Nav1.NAVAID_FREQUENCY
+        val row = outlet(values, 982)
+        assertEquals("XYZ", row.ident)
+        assertEquals(AirportDestination.Navaid(982, "ABR", "VOR/DME", "Aberdeen"), row.navaid)
+        assertNull(row.tuning)
+    }
+
     @Test fun preserveEveryHomerChannelWithNoImpliedTransmitSuffix() {
         val hom = outlet(mapOf(
             Com.COMM_OUTLET_ID to "HOM", Com.COMM_OUTLET_TYPE to "RCO",

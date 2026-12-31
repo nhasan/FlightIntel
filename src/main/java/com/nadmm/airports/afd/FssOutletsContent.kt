@@ -19,28 +19,23 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.ExpandableSection
+import com.nadmm.airports.ui.OptionalActionListItem
 
 @Composable
 internal fun FssOutletsSection(
@@ -60,13 +55,10 @@ internal fun FssOutletsSection(
 @Composable
 private fun FssOutletRow(outlet: FssOutlet, open: (AirportDestination) -> Unit) {
     val station = outlet.navaid
-    val action = if (station == null) Modifier else Modifier.clickable(
-        role = Role.Button, onClickLabel = "View ${station.ident} navaid details",
-    ) { open(station) }
     val style = MaterialTheme.typography
-    ListItem(
-        modifier = action.heightIn(min = 48.dp),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    OptionalActionListItem(
+        onClick = station?.let { navaid -> { open(navaid) } },
+        onClickLabel = station?.let { "View ${it.ident} navaid details" },
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
