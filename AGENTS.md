@@ -65,9 +65,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `ListItemDefaults.segmentedShapes` for calculators, procedures and checklists.
   Derive corners from the visible group after filtering. Keep each row's
   action and accessibility role intact, including independent clear buttons.
-- Use `ui/OptionalActionListItem.kt` for airport links, FSS outlets and
-  publications. When no action is available, use a static Material 3
-  `ListItem` and keep the explanation or progress readable.
+- Use `ui/OptionalActionListItem.kt` for airport links, contact rows,
+  FSS outlets and publications. When no action is available, use a static
+  Material 3 `ListItem` and keep the explanation or progress readable.
 - Share `ExpandableHeader` in `ui/ExpandableSection.kt` for NOTAM and
   procedure groups, Weather reports and earlier TAF periods, TFR Details
   and Checklists. Keep expansion state, lazy row keys and scrolling with
@@ -1107,10 +1107,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   duty and business offices and retain all roles for shared numbers.
   Keep clearance conditions with the applicable phone numbers. Open the
   dialer only for an unambiguous number. Keep other entries readable.
-  Use Material 3 `ListItem` and share `Phone` and `dialAction` in
-  `afd/communications/ContactContent.kt`. Let Communications and Services
-  dial from the whole contact row. In Ownership, only the number dials
-  so names and addresses stay selectable.
+  Share `Phone` from `afd/communications/ContactContent.kt`. Let
+  Communications and Services dial from the whole `OptionalActionListItem`.
+  In Ownership, wrap only the dialable number in a clickable Material 3
+  `Surface` so names and addresses stay selectable.
   Verify special service numbers against the FAA Chart Supplement and
   honor regional and Alaska exceptions.
 

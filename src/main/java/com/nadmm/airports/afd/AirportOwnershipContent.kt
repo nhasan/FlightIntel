@@ -32,17 +32,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.afd.communications.Phone
-import com.nadmm.airports.afd.communications.dialAction
 
 @Composable
 internal fun AirportOwnershipContent(ownership: AirportOwnership, wide: Boolean, dial: (String) -> Unit) {
@@ -99,8 +102,17 @@ private fun ContactDetails(contact: AirportContact, dial: (String) -> Unit, modi
                 contact.role, Modifier.padding(end = 12.dp).semantics { heading() },
                 style = MaterialTheme.typography.titleSmall,
             )
-            if (contact.phone.isNotEmpty()) {
-                Phone(contact.phone, number != null, Modifier.dialAction(contact.phone, number, dial))
+            if (number != null) {
+                Surface(
+                    onClick = { dial(number) },
+                    modifier = Modifier.heightIn(min = 48.dp).semantics {
+                        role = Role.Button
+                        onClick(label = "Dial ${contact.phone}", action = null)
+                    },
+                    color = Color.Transparent,
+                ) { Phone(contact.phone, callable = true) }
+            } else if (contact.phone.isNotEmpty()) {
+                Phone(contact.phone, callable = false)
             }
         }
     }
