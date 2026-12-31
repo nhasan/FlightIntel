@@ -36,8 +36,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -51,7 +49,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenLayout
@@ -124,18 +123,17 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
                                 )
                             },
                             navigationIcon = {
-                                IconButton(onClick = {
+                                ToolbarNavigationIcon(drawer = true) {
                                     focus.clearFocus()
                                     openDrawer()
-                                }) {
-                                    Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
                                 }
                             },
                             actions = {
                                 if (query == null) {
-                                    IconButton(onClick = model.search::open) {
-                                        Icon(painterResource(R.drawable.ic_outline_search_24), stringResource(R.string.search))
-                                    }
+                                    TooltipIconButton(
+                                        R.drawable.ic_outline_search_24, stringResource(R.string.search),
+                                        onClick = model.search::open,
+                                    )
                                 }
                             },
                         )
@@ -149,9 +147,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
                                 )
                             },
                             navigationIcon = {
-                                if (!split) IconButton(onClick = back, enabled = active) {
-                                    Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
-                                }
+                                if (!split) ToolbarNavigationIcon(enabled = active, onClick = back)
                             },
                             actions = {
                                 TextButton(

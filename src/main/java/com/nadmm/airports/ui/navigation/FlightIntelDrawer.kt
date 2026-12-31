@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ActionTooltip
 import com.nadmm.airports.ui.screenLayout
 import kotlinx.coroutines.launch
 
@@ -239,11 +240,11 @@ private fun DrawerHeader(onClose: () -> Unit) {
             style = style, fontWeight = FontWeight.Medium, autoSize = size,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        IconButton(onClick = onClose) {
-            Icon(
-                painterResource(R.drawable.ic_outline_close_24), stringResource(R.string.drawer_close),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        val close = stringResource(R.string.drawer_close)
+        ActionTooltip(close) {
+            IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_outline_close_24), close, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

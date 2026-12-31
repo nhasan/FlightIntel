@@ -19,40 +19,27 @@
 package com.nadmm.airports.tfr
 
 import android.content.SharedPreferences
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import com.nadmm.airports.R
 import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.notams.matchesChange
+import com.nadmm.airports.ui.FilterChipRow
+import com.nadmm.airports.ui.FilterChoice
+import com.nadmm.airports.ui.FilterMenuChip
 import com.nadmm.airports.ui.NoticeChangeChips
 
 /** Search the time- and distance-scoped rows in their existing order, before counting filter choices. */
@@ -85,8 +72,6 @@ internal class TfrFilterState(private val prefs: SharedPreferences) {
         prefs.edit { TfrField.entries.forEach { remove(it.prefKey) } }
     }
 }
-
-internal data class TfrChoice(val value: String?, val label: String, val count: Int)
 
 private val statusOptions = listOf(TfrStatus.ACTIVE, TfrStatus.UPCOMING)
 
@@ -128,7 +113,7 @@ internal class TfrFilters(
     val visible = candidates.mapNotNull { it.row.takeIf { row -> changes.matchesChange(row.change) } }
 
     /** Only the other filters narrow the choices and the All count. */
-    fun choices(field: TfrField): List<TfrChoice> {
+    fun choices(field: TfrField): List<FilterChoice<String>> {
         val matching = items.matching(except = field).filter { changes.matchesChange(it.row.change) }
         val counts = matching.groupingBy { it.key(field) }.eachCount()
         val keys = if (field == TfrField.STATUS) {
@@ -140,8 +125,8 @@ internal class TfrFilters(
                 { label(field, it).lowercase() },
             ))
         }
-        return listOf(TfrChoice(null, "All", matching.size)) + keys.map {
-            TfrChoice(it, label(field, it), counts[it] ?: 0)
+        return listOf(FilterChoice(null, "All", matching.size)) + keys.map {
+            FilterChoice(it, label(field, it), counts[it] ?: 0)
         }
     }
 
@@ -180,26 +165,14 @@ internal fun TfrFilterBar(
         val short = maxHeight < 400.dp
         val inline = short || maxWidth >= 640.dp
         Column {
-            ChipRow(clear) {
+            FilterChipRow(clear) {
                 timeChips()
                 if (inline && nationwide) FilterChoices(filters, choose)
                 if (short && showChanges) changeChips()
             }
-            if (!inline && nationwide) ChipRow { FilterChoices(filters, choose) }
-            if (!short && showChanges) ChipRow(content = changeChips)
+            if (!inline && nationwide) FilterChipRow { FilterChoices(filters, choose) }
+            if (!short && showChanges) FilterChipRow(content = changeChips)
         }
-    }
-}
-
-@Composable
-private fun ChipRow(clear: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) { content() }
-        if (clear != null) TextButton(onClick = clear) { Text("Clear filters") }
     }
 }
 
@@ -207,38 +180,13 @@ private fun ChipRow(clear: (() -> Unit)? = null, content: @Composable () -> Unit
 private fun FilterChoices(filters: TfrFilters, choose: (TfrField, String?) -> Unit) {
     for (field in TfrField.entries) {
         val value = filters.selected[field]
-        var expanded by remember { mutableStateOf(false) }
         val chip = remember { BringIntoViewRequester() }
         LaunchedEffect(value) {
             if (value != null) chip.bringIntoView()
         }
-        Box(Modifier.bringIntoViewRequester(chip)) {
-            FilterChip(
-                selected = value != null,
-                onClick = { expanded = true },
-                label = { Text(value?.let { filters.label(field, it) } ?: field.title) },
-                trailingIcon = {
-                    if (value == null) {
-                        Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24),
-                            "Choose ${field.title.lowercase()}", Modifier.size(18.dp))
-                    } else {
-                        Icon(painterResource(R.drawable.ic_cancel_24),
-                            "Clear ${field.title.lowercase()} filter",
-                            Modifier.size(18.dp).clickable { choose(field, null) })
-                    }
-                },
-            )
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                for ([value, label, count] in filters.choices(field)) {
-                    DropdownMenuItem(
-                        text = { Text("$label ($count)") },
-                        onClick = {
-                            expanded = false
-                            choose(field, value)
-                        },
-                    )
-                }
-            }
-        }
+        FilterMenuChip(
+            title = field.title, value = value, label = { filters.label(field, it) },
+            onSelect = { choose(field, it) }, modifier = Modifier.bringIntoViewRequester(chip),
+        ) { filters.choices(field) }
     }
 }

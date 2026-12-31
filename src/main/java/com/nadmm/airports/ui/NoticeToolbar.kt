@@ -37,26 +37,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -104,11 +97,7 @@ internal fun NoticeToolbar(
                             Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
                         } else {
                             val label = "Switch airport"
-                            TooltipBox(
-                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-                                tooltip = { PlainTooltip { Text(label) } },
-                                state = rememberTooltipState(),
-                            ) {
+                            ActionTooltip(label) {
                                 Row(
                                     Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = switchAirport),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -123,15 +112,7 @@ internal fun NoticeToolbar(
                         }
                     },
                     subtitle = { if (!narrow) NoticeSubtitle(subtitle, detail, age) },
-                    navigationIcon = {
-                        IconButton(onClick = navigate) {
-                            if (drawer) {
-                                Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
-                            } else {
-                                Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
-                            }
-                        }
-                    },
+                    navigationIcon = { ToolbarNavigationIcon(drawer = drawer, onClick = navigate) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
                     actions = {
                         if (inline) {

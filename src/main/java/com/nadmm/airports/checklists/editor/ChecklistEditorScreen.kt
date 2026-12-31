@@ -40,7 +40,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -79,6 +78,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.checklists.ChecklistError
 import com.nadmm.airports.checklists.viewer.ChecklistReader
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.screenInsets
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,9 +129,7 @@ internal fun ChecklistEditorScreen(
                         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     navigationIcon = {
-                        IconButton(onClick = ::close, enabled = !model.saving) {
-                            Icon(painterResource(R.drawable.ic_outline_arrow_back_24), contentDescription = "Back")
-                        }
+                        ToolbarNavigationIcon(enabled = !model.saving, onClick = ::close)
                     },
                     actions = {
                         TextButton(

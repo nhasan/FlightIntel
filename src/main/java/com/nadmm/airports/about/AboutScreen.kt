@@ -40,7 +40,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.Application
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.screenLayout
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,7 +80,7 @@ internal fun AboutScreen(back: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.about)) },
                 navigationIcon = {
-                    IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
+                    ToolbarNavigationIcon(onClick = back)
                 },
                 scrollBehavior = behavior,
             )

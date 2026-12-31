@@ -4,6 +4,7 @@ import com.nadmm.airports.notams.NotamChange.MODIFIED
 import com.nadmm.airports.notams.NotamChange.NEW
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.FilterChoice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -161,7 +162,7 @@ class TfrFiltersTest {
         assertEquals(listOf(future, active), TfrFilters(matches, 200, selected).visible)
         val empty = TfrFilters(rows.matchingText("no such city"), 100, selected)
         assertTrue(empty.visible.isEmpty())
-        assertTrue(TfrChoice("California", "California", 0) in empty.choices(TfrField.STATE))
+        assertTrue(FilterChoice("California", "California", 0) in empty.choices(TfrField.STATE))
         assertEquals(listOf(other, active), TfrFilters(rows.matchingText(""), 100, selected).visible)
     }
 
@@ -184,14 +185,14 @@ class TfrFiltersTest {
         val filters = TfrFilters(rows, 100, selected)
         assertEquals(listOf(active), filters.visible)
         assertEquals(listOf(
-            TfrChoice(null, "All", 3),
-            TfrChoice("ACTIVE", "Active", 1),
-            TfrChoice("UPCOMING", "Upcoming", 1),
+            FilterChoice(null, "All", 3),
+            FilterChoice("ACTIVE", "Active", 1),
+            FilterChoice("UPCOMING", "Upcoming", 1),
         ), filters.choices(TfrField.STATUS))
         assertEquals(listOf(
-            TfrChoice(null, "All", 2),
-            TfrChoice("California", "California", 1),
-            TfrChoice("Nevada", "Nevada", 1),
+            FilterChoice(null, "All", 2),
+            FilterChoice("California", "California", 1),
+            FilterChoice("Nevada", "Nevada", 1),
         ), filters.choices(TfrField.STATE))
         assertEquals(listOf(active, upcoming, uncertain),
             TfrFilters(rows, 100, selected - TfrField.STATUS).visible)
@@ -229,9 +230,9 @@ class TfrFiltersTest {
         val rows = listOf(row(), row { facility = "Not"; type = null })
         val filters = TfrFilters(rows, 100, mapOf(TfrField.STATUS to TfrStatus.UPCOMING.name))
         assertTrue(filters.visible.isEmpty())
-        assertTrue(TfrChoice("UPCOMING", "Upcoming", 0) in filters.choices(TfrField.STATUS))
+        assertTrue(FilterChoice("UPCOMING", "Upcoming", 0) in filters.choices(TfrField.STATUS))
         val saved = TfrFilters(rows, 100, mapOf(TfrField.STATE to "Oregon"))
-        assertTrue(TfrChoice("Oregon", "Oregon", 0) in saved.choices(TfrField.STATE))
+        assertTrue(FilterChoice("Oregon", "Oregon", 0) in saved.choices(TfrField.STATE))
         val all = TfrFilters(rows, 100, emptyMap())
         assertEquals(listOf("All", "Oakland", "None"), all.choices(TfrField.CENTER).map { it.label })
         assertEquals("Unknown", all.label(TfrField.TYPE, ""))

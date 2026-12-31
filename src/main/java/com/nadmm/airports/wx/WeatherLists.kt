@@ -35,7 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -75,6 +74,8 @@ import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
@@ -221,7 +222,7 @@ internal fun MissingWeatherOrigin(back: () -> Unit, missingStation: Boolean = fa
             TopAppBar(
                 title = { Text(stringResource(if (missingStation) R.string.weather else R.string.nearby_wx)) },
                 navigationIcon = {
-                    IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
+                    ToolbarNavigationIcon(onClick = back)
                 },
             )
         },
@@ -251,10 +252,7 @@ private fun WeatherToolbar(
             if (subtitle.isNotBlank()) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         navigationIcon = {
-            IconButton(onClick = navigate) {
-                if (fixed) Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back")
-                else Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
-            }
+            ToolbarNavigationIcon(drawer = !fixed, onClick = navigate)
         },
         actions = { actions() },
         scrollBehavior = behavior,
@@ -267,28 +265,28 @@ private fun WeatherActions(
     sortable: WeatherResults?, sort: (WeatherOrder) -> Unit,
 ) {
     if (search != null) {
-        IconButton(onClick = search) {
-            Icon(painterResource(R.drawable.ic_outline_search_24),
-                stringResource(R.string.search_weather_stations))
-        }
+        TooltipIconButton(
+            R.drawable.ic_outline_search_24, stringResource(R.string.search_weather_stations),
+            onClick = search,
+        )
     }
     if (sortable != null) {
         FacilitySortMenu(
             WeatherOrder.entries, sortable.order, WeatherOrder::label,
             enabled = { it != WeatherOrder.DISTANCE || sortable.hasDistance }, select = sort,
         ) { expand ->
-            IconButton(
-                onClick = expand,
+            TooltipIconButton(
+                R.drawable.ic_outline_sort_24, "Sort stations",
                 modifier = Modifier.semantics { stateDescription = sortable.order.label },
-            ) {
-                Icon(painterResource(R.drawable.ic_outline_sort_24), "Sort stations")
-            }
+                onClick = expand,
+            )
         }
     }
     if (refresh != null) {
-        IconButton(onClick = refresh, enabled = canRefresh) {
-            Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
-        }
+        TooltipIconButton(
+            R.drawable.ic_outline_refresh_24, stringResource(R.string.refresh),
+            enabled = canRefresh, onClick = refresh,
+        )
     }
 }
 

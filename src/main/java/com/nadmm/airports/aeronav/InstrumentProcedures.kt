@@ -40,8 +40,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -55,7 +53,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -72,6 +69,7 @@ import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.PdfViewer
 import com.nadmm.airports.ui.SearchLayout
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
@@ -272,9 +270,7 @@ private fun ProcedureMenu(
 ) {
     var more by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { more = true }) {
-            Icon(painterResource(R.drawable.ic_outline_more_vert_24), "More options")
-        }
+        TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") { more = true }
         DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
             DropdownMenuItem(text = { Text("Expand all") }, onClick = { more = false; expand() })
             DropdownMenuItem(text = { Text("Collapse all") }, onClick = { more = false; collapse() })

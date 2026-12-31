@@ -61,15 +61,13 @@ import com.nadmm.airports.R
 internal fun NoticeActions(
     searchOpen: Boolean, toggleSearch: () -> Unit, refreshEnabled: Boolean, refresh: () -> Unit,
 ) {
-    IconButton(onClick = toggleSearch) {
-        Icon(
-            painterResource(R.drawable.ic_outline_search_24),
-            if (searchOpen) "Close search" else stringResource(R.string.search),
-        )
-    }
-    IconButton(onClick = refresh, enabled = refreshEnabled) {
-        Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
-    }
+    TooltipIconButton(
+        R.drawable.ic_outline_search_24, if (searchOpen) "Close search" else stringResource(R.string.search),
+        onClick = toggleSearch,
+    )
+    TooltipIconButton(
+        R.drawable.ic_outline_refresh_24, stringResource(R.string.refresh), enabled = refreshEnabled, onClick = refresh,
+    )
 }
 
 /** Keep focus independent of where a responsive toolbar places its search field. */

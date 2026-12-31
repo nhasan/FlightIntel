@@ -44,7 +44,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -77,6 +76,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenLayout
@@ -224,16 +225,17 @@ private fun DownloadsBar(
         title = { Text(stringResource(R.string.downloads), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         subtitle = { Text(view.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-            IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
+            ToolbarNavigationIcon(onClick = back)
         },
         actions = {
-            IconButton(onClick = refresh, enabled = !view.state.busy) {
-                Icon(painterResource(R.drawable.ic_outline_refresh_24), stringResource(R.string.refresh))
-            }
+            TooltipIconButton(
+                R.drawable.ic_outline_refresh_24, stringResource(R.string.refresh),
+                enabled = !view.state.busy, onClick = refresh,
+            )
             if (view.installed.isNotEmpty() && view.state.canRead) {
                 Box {
-                    IconButton(onClick = { more = true }, enabled = !view.state.busy) {
-                        Icon(painterResource(R.drawable.ic_outline_more_vert_24), "More options")
+                    TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options", enabled = !view.state.busy) {
+                        more = true
                     }
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                         DropdownMenuItem(

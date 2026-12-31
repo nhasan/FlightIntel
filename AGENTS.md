@@ -57,6 +57,18 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   XML for Material Symbols Outlined from [Google Fonts](https://fonts.google.com/icons).
   In Compose, use Material 3 `Icon` with `painterResource`. Remove unused icon
   dependencies and avoid adding `material-icons-core` or `material-icons-extended`.
+- Use `ToolbarNavigationIcon`, `TooltipIconButton` and `ActionTooltip` from
+  `ui/ActionTooltip.kt` for icon-only toolbar, map and chart actions. Share
+  the accessible name with the tooltip. Place it below top bars and above
+  bottom controls. Preserve existing long-press actions.
+- Use Material 3 `ListItem` for standard rows and `SegmentedListItem` with
+  `ListItemDefaults.segmentedShapes` for grouped calculators and procedures.
+  Derive corners from the visible group after filtering. Keep each row's
+  action and accessibility role intact, including independent clear buttons.
+- Share `FilterChipRow` and `FilterMenuChip` in `ui/FilterControls.kt` across
+  NOTAMs, TFRs and Obstacles. Check the selected menu option, show counts
+  and keep a separate 48 dp clear target beside the selected chip. Let
+  each feature handle counts, saved selections and responsive grouping.
 - Reuse `ScreenColumn`, `ScreenPadding`, `screenContentPadding`, `screenInsets`
   and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
   shared page padding and spacing at 16 dp. For custom lists, preserve

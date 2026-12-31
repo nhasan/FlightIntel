@@ -44,7 +44,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -68,6 +67,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ActionTooltip
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 
 internal enum class PadMenu { TEMPLATES, ACTIONS, ACTIONS_WITH_SHARE }
 
@@ -111,9 +113,7 @@ internal fun ScratchPadToolbar(
                 maxWidth >= compactTitle + slot * 3 + (if (stacked) 0.dp else tools)
             Column {
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = openDrawer) {
-                        Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
-                    }
+                    ToolbarNavigationIcon(drawer = true, onClick = openDrawer)
                     if (segmentStyle != null) {
                         if (showTitle) {
                             Text(title, Modifier.padding(start = 8.dp), style = typography.titleLarge)
@@ -126,12 +126,13 @@ internal fun ScratchPadToolbar(
                     }
                     if (!stacked) Tools(state, choose, undo, redo)
                     if (directShare) {
-                        IconButton(onClick = share, enabled = shareEnabled) {
-                            Icon(painterResource(R.drawable.ic_outline_share_24), stringResource(R.string.scratchpad_share))
-                        }
+                        TooltipIconButton(
+                            R.drawable.ic_outline_share_24, stringResource(R.string.scratchpad_share),
+                            enabled = shareEnabled, onClick = share,
+                        )
                     }
-                    IconButton(onClick = { menu(if (directShare) PadMenu.ACTIONS else PadMenu.ACTIONS_WITH_SHARE) }) {
-                        Icon(painterResource(R.drawable.ic_outline_more_vert_24), "More options")
+                    TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") {
+                        menu(if (directShare) PadMenu.ACTIONS else PadMenu.ACTIONS_WITH_SHARE)
                     }
                 }
                 if (stacked) {
@@ -192,23 +193,28 @@ private fun RowScope.Tools(
         checkedContainerColor = scheme.secondaryContainer,
         checkedContentColor = scheme.onSecondaryContainer,
     )
+    @Composable
+    fun Tool(tool: PadTool, icon: Int, label: String) {
+        ActionTooltip(label) {
+            FilledTonalIconToggleButton(
+                checked = state.tool == tool, onCheckedChange = { choose(tool) },
+                enabled = strokes != null, colors = colors,
+            ) { Icon(painterResource(icon), label) }
+        }
+    }
     Row(Modifier.selectableGroup()) {
-        FilledTonalIconToggleButton(
-            checked = state.tool == PadTool.DRAW, onCheckedChange = { choose(PadTool.DRAW) },
-            enabled = strokes != null, colors = colors,
-        ) { Icon(painterResource(R.drawable.ic_outline_draw_24), stringResource(R.string.scratchpad_draw)) }
-        FilledTonalIconToggleButton(
-            checked = state.tool == PadTool.ERASE, onCheckedChange = { choose(PadTool.ERASE) },
-            enabled = strokes != null, colors = colors,
-        ) { Icon(painterResource(R.drawable.ic_outline_erase_24), stringResource(R.string.scratchpad_erase)) }
+        Tool(PadTool.DRAW, R.drawable.ic_outline_draw_24, stringResource(R.string.scratchpad_draw))
+        Tool(PadTool.ERASE, R.drawable.ic_outline_erase_24, stringResource(R.string.scratchpad_erase))
     }
     if (spread) Spacer(Modifier.weight(1f))
-    IconButton(onClick = undo, enabled = strokes?.canUndo == true) {
-        Icon(painterResource(R.drawable.ic_outline_undo_24), stringResource(R.string.scratchpad_undo))
-    }
-    IconButton(onClick = redo, enabled = strokes?.canRedo == true) {
-        Icon(painterResource(R.drawable.ic_outline_redo_24), stringResource(R.string.scratchpad_redo))
-    }
+    TooltipIconButton(
+        R.drawable.ic_outline_undo_24, stringResource(R.string.scratchpad_undo),
+        enabled = strokes?.canUndo == true, onClick = undo,
+    )
+    TooltipIconButton(
+        R.drawable.ic_outline_redo_24, stringResource(R.string.scratchpad_redo),
+        enabled = strokes?.canRedo == true, onClick = redo,
+    )
 }
 
 /** Keep Back and outside touches in the same window. An edge swipe can dismiss a separate

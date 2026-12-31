@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.notams
 
+import com.nadmm.airports.ui.FilterChoice
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.serialization.json.Json
@@ -82,6 +83,16 @@ class NotamFiltersTest {
         assertEquals(listOf(notices[0], notices[2]), withoutSubject.groups.values.flatten())
         assertEquals(2, withoutSubject.seriousCount)
         assertEquals(3, results().seriousCount)
+    }
+
+    @Test fun subjectMenuCountsAllMatchesAndKeepsAnEmptySelectionAvailableToClear() {
+        val selected = NotamFilters(status = NotamFilter.ACTIVE, subject = NotamSubject.AERODROME)
+        val choices = results(selected, query = "CLSD").subjectChoices()
+        assertEquals(FilterChoice(null, "All subjects", 2), choices.first())
+        assertEquals(1, choices.single { it.value == NotamSubject.RUNWAYS }.count)
+        assertEquals(1, choices.single { it.value == NotamSubject.TAXIWAYS }.count)
+        assertEquals(FilterChoice(NotamSubject.AERODROME, "Aerodrome", 0), choices.single { it.value == selected.subject })
+        assertEquals(0, results(selected, query = "no hits").subjectChoices().first().count)
     }
 
     @Test fun decodedRawIdentifierSubjectAndIcaoSearchUseTheSameIndexAndCollapseWhitespace() {

@@ -42,7 +42,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,6 +67,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ChartWindow
 import com.nadmm.airports.ui.ScreenPadding
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
@@ -233,9 +233,7 @@ private fun ChartControls(chart: WeatherChart, zone: ZoneId, select: (WeatherCha
 
 @Composable
 internal fun ExitFullScreenButton(close: () -> Unit) {
-    IconButton(onClick = close) {
-        Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Exit full screen")
-    }
+    TooltipIconButton(R.drawable.ic_outline_arrow_back_24, "Exit full screen", onClick = close)
 }
 
 @Composable

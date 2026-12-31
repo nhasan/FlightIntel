@@ -39,8 +39,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
@@ -61,7 +59,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -75,6 +72,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.navigation.DrawerDestination
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
@@ -129,11 +127,9 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
                 TopAppBar(
                     title = { Text(stringResource(R.string.clocks)) },
                     navigationIcon = {
-                        IconButton(onClick = {
+                        ToolbarNavigationIcon(drawer = true) {
                             focus.clearFocus()
                             openDrawer()
-                        }) {
-                            Icon(painterResource(R.drawable.ic_outline_menu_24), stringResource(R.string.drawer_open))
                         }
                     },
                     actions = {

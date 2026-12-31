@@ -19,36 +19,20 @@
 
 package com.nadmm.airports.notams
 
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
+import com.nadmm.airports.ui.FilterChipRow
+import com.nadmm.airports.ui.FilterChoice
+import com.nadmm.airports.ui.FilterMenuChip
 import com.nadmm.airports.ui.NoticeChangeChips
 import java.time.Instant
 import kotlinx.serialization.Serializable
@@ -96,6 +80,11 @@ internal class NotamResults(private val index: NotamIndex, query: String, val fi
     val seriousCount = timed.count { it.item.restriction?.serious == true && it.matchesChange() }
     val groups = ofSubject.filter { it.passes(filters.status) }.groupBy({ it.item.subject }, { it.item })
 
+    fun subjectChoices() = buildList<FilterChoice<NotamSubject>> {
+        add(FilterChoice(null, "All subjects", subjectCounts.values.sum()))
+        for (subject in subjects) add(FilterChoice(subject, subject.title, subjectCounts[subject] ?: 0))
+    }
+
     /** A truly empty feed has nothing to narrow. Always leave a way to undo the current choices. */
     fun showFilters(preview: Boolean) = index.current.isNotEmpty() || preview || term.isNotBlank() || filters.applied
 
@@ -141,78 +130,32 @@ internal fun NotamFilterBar(
             { select(NotamFilters()) }
         } else null
         Column {
-            ChipRow(clear = clear.takeUnless { wide || results.showChanges }) {
+            FilterChipRow(clear = clear.takeUnless { wide || results.showChanges }) {
                 timeChips()
                 if (wide) statusChips()
             }
-            if (!wide) ChipRow { statusChips() }
-            if (!wide && results.showChanges) ChipRow(clear = clear) { changes() }
+            if (!wide) FilterChipRow { statusChips() }
+            if (!wide && results.showChanges) FilterChipRow(clear = clear) { changes() }
             // Scroll only the horizontal row. A request to move the whole sticky header
             // into view can pull on the refresh container above the list.
             val choices = rememberScrollState()
             LaunchedEffect(filters.subject, choices.maxValue) {
                 if (filters.subject != null) choices.scrollTo(choices.maxValue)
             }
-            ChipRow(clear = clear.takeIf { wide }, scroll = choices) {
+            FilterChipRow(clear = clear.takeIf { wide }, scroll = choices) {
                 if (wide && results.showChanges) changes()
                 FilterChip(
                     filters.serious, { select(filters.copy(serious = !filters.serious)) },
                     { Text("Closures & outages ${results.seriousCount}") },
                 )
                 if (results.subjects.size > 1 || filters.subject != null) {
-                    SubjectMenu(results) { select(filters.copy(subject = it)) }
+                    FilterMenuChip(
+                        title = "Subject", value = filters.subject, label = NotamSubject::title,
+                        onSelect = { select(filters.copy(subject = it)) },
+                        choices = results::subjectChoices,
+                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ChipRow(
-    clear: (() -> Unit)? = null, scroll: ScrollState = rememberScrollState(), content: @Composable () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).horizontalScroll(scroll).padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) { content() }
-        if (clear != null) TextButton(onClick = clear) { Text("Clear filters") }
-    }
-}
-
-@Composable
-private fun SubjectMenu(results: NotamResults, select: (NotamSubject?) -> Unit) {
-    val subject = results.filters.subject
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(
-            selected = subject != null,
-            onClick = { expanded = true },
-            label = { Text(subject?.title ?: "Subject") },
-            trailingIcon = {
-                Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), "Choose subject", Modifier.size(18.dp))
-            },
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            for (choice in listOf(null) + results.subjects) {
-                val count = if (choice == null) results.subjectCounts.values.sum() else results.subjectCounts[choice] ?: 0
-                DropdownMenuItem(
-                    text = { Text("${choice?.title ?: "All subjects"} ($count)") },
-                    trailingIcon = if (choice == subject) {
-                        { Icon(painterResource(R.drawable.ic_outline_check_24), "Selected") }
-                    } else null,
-                    onClick = {
-                        expanded = false
-                        select(choice)
-                    },
-                )
-            }
-        }
-    }
-    if (subject != null) {
-        IconButton(onClick = { select(null) }) {
-            Icon(painterResource(R.drawable.ic_cancel_24), "Clear subject filter", Modifier.size(20.dp))
         }
     }
 }

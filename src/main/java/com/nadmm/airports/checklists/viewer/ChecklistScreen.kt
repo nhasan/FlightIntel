@@ -39,7 +39,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +75,8 @@ import com.nadmm.airports.checklists.StoredSection
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
 import kotlinx.coroutines.launch
@@ -220,20 +221,16 @@ private fun ViewerBar(
         title = { Text(checklist?.name ?: "Checklist", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         subtitle = { Text(progress, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_outline_arrow_back_24), contentDescription = "Back")
-            }
+            ToolbarNavigationIcon(onClick = onBack)
         },
         actions = {
             if (checklist != null) {
-                IconButton(onClick = onEdit) {
-                    Icon(painterResource(R.drawable.ic_outline_edit_24),
-                        contentDescription = stringResource(R.string.checklist_edit))
-                }
+                TooltipIconButton(
+                    R.drawable.ic_outline_edit_24, stringResource(R.string.checklist_edit),
+                    onClick = onEdit,
+                )
                 Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(painterResource(R.drawable.ic_outline_more_vert_24), contentDescription = "More options")
-                    }
+                    TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text("Checklist information") },
