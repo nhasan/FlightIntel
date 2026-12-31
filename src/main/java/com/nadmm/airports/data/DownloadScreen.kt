@@ -134,7 +134,7 @@ internal fun DownloadScreen(
 
     BackHandler(enabled = resumed && (exit != DownloadExit.BACK || leaving), onBack = navigate)
     Scaffold(
-        topBar = { DownloadsBar(view, behavior, navigate, model::refresh) { delete = true } },
+        topBar = { DownloadsBar(view, behavior, navigate) { delete = true } },
         contentWindowInsets = WindowInsets.safeDrawing,
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection)
             .keepScreenOnIf(resumed && view.transferring),
@@ -217,8 +217,7 @@ internal fun DownloadScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DownloadsBar(
-    view: DownloadDisplay, behavior: TopAppBarScrollBehavior, back: () -> Unit, refresh: () -> Unit,
-    delete: () -> Unit,
+    view: DownloadDisplay, behavior: TopAppBarScrollBehavior, back: () -> Unit, delete: () -> Unit,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
     TopAppBar(
@@ -228,10 +227,6 @@ private fun DownloadsBar(
             ToolbarNavigationIcon(onClick = back)
         },
         actions = {
-            TooltipIconButton(
-                R.drawable.ic_outline_refresh_24, stringResource(R.string.refresh),
-                enabled = !view.state.busy, onClick = refresh,
-            )
             if (view.installed.isNotEmpty() && view.state.canRead) {
                 Box {
                     TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options", enabled = !view.state.busy) {

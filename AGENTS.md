@@ -74,6 +74,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
   shared page padding and spacing at 16 dp. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
+- Omit the app bar **Refresh** button where pull-to-refresh is available.
+  Keep refresh actions on maps without the gesture and preserve inline retries.
 - Use Material 3 text fields with `TextFieldState` for editable text.
   Keep each editor above responsive layout branches and lazy rows. Use
   `InputTransformation` for edit limits and `OutputTransformation` for
@@ -512,7 +514,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   unreadable files. Show dates in the preferred zone and apply the
   [time remaining](#time-remaining) rule. Use side-by-side lists when
   width and font size allow. Keep the last valid manifest on failure.
-  Reuse it for ten minutes. Refresh and pull-to-refresh force a check.
+  Reuse it for ten minutes. Pull down to force a check.
 - From Airport Details, Instrument Procedures and airport-relative Obstacles,
   show the requested database, airport, status, dates and download size
   first. Prefer an effective edition and label a preload explicitly. Keep
@@ -1206,7 +1208,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Show **Weather near KTTN** with the airport's ICAO or FAA identifier
   and the station count and radius below. When no stations are in range
   offer **Switch airport** on List and keep the radius ring on Map.
-  Disable **Refresh** until there are reports to request or a lookup to retry.
+  Where shown, disable **Refresh** until there are reports to request or a lookup to retry.
 - Open **Search** from either Weather home tab and offer a shortcut when
   Nearby or Favorites is empty. Search the installed
   station catalog in `wx/search/` without GPS or report downloads. Match
@@ -1252,8 +1254,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   tabs, including stations without reports and those outside the map view.
   For a map opened from station search keep the station ID and radius
   beside the count.
-- Keep **Sort** beside **Refresh** in the toolbar on **List** when there
-  are results. Mark the current order. Keep **Refresh** on both tabs.
+- Show **Sort** on **List** when there are results. Mark the current
+  order. Keep **Refresh** on **Map** and in list states without the pull gesture.
   Offer **Nearest first**, **Station name**, **Flight category** and
   **Latest observation**. Sort flight categories in LIFR, IFR, MVFR,
   VFR, Unknown order, then by distance and station name. Put missing
@@ -1262,7 +1264,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Show the same stations and observations on both tabs. Share the METAR
   cache through `wx/metar/MetarRepository.kt`. Use the 30-minute download
   interval and respect the mobile data setting. Refresh the selected source
-  from the toolbar or pull down on **List**. Switching tabs, sorting and
+  from the **Map** toolbar or pull down on **List**. Switching tabs, sorting and
   moving the map must not request reports. Key updates by station ID.
   Keep the last valid observation and original file age
   on failures, missing or older reports. Label saved fallbacks on both tabs
@@ -1640,8 +1642,8 @@ its Details entry. Never fall back to an airport for a missing radio.
   name first. Keep counts in the filter chips.
   Pull to refresh only on a gesture started at the top.
 - Share the Material 3 toolbar and preview indicator with TFRs through
-  `ui/NoticeToolbar.kt`. Share Search, Refresh and the pull gesture in
-  `ui/NoticeSearch.kt`. Keep Search before Refresh. Focus the search
+  `ui/NoticeToolbar.kt`. Share Search and the pull gesture in
+  `ui/NoticeSearch.kt`. Focus the search
   field on opening. Keep it above the filters when they scroll away.
   Leave 8 dp above and below the search field on both TFR and NOTAM
   screens. On landscape phones, size the inline toolbar for the full
@@ -1828,8 +1830,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Pin one Material 3 toolbar above **List** and **Map**. Show **TFRs**
   with the drawer button nationwide. From Airport Details show Back and
   include the selected airport ID in the title, such as **TFRs near KTTN**.
-  Keep Search and Refresh available on both tabs. Disable Refresh while
-  loading. Only refresh on a pull that starts at the top of List.
+  Keep **Search** on both tabs. Show **Refresh** after it on **Map** only
+  and disable it while loading. Only refresh on a pull that starts at the
+  top of **List**.
 - Show the result count, total when filtered and nearby radius where
   applicable. When fewer notices can be drawn, show **3 of 4 mapped**
   on Map using the same unexpired areas as the renderer. Count notices

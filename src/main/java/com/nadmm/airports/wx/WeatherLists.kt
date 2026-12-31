@@ -173,10 +173,12 @@ internal fun WeatherLists(
         nearby, choose, scroll, feedback, startOnMap = airport?.initial?.map ?: (fixedOrigin?.isStation == true),
         toolbar = { list, behavior ->
             val count = state.results?.rows?.size.takeIf { location == null }
+            // Only a populated WeatherList supports pull-to-refresh.
+            val listResults = results.takeIf { list }
             @Composable
             fun Actions() = WeatherActions(
-                search, refresh.takeIf { location == null },
-                canRefresh = !state.refreshing && (results != null || state.retry), sortable = results.takeIf { list },
+                search, refresh.takeIf { location == null && listResults == null },
+                canRefresh = !state.refreshing && (results != null || state.retry), sortable = listResults,
             ) { order ->
                 if (order != results?.order) {
                     page.select(order)

@@ -56,18 +56,20 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.nadmm.airports.R
 
-/** Keep Search and Refresh in the same order on the TFR and NOTAM screens. */
+/** Lists support pull-to-refresh. Maps use the toolbar so panning never refreshes the feed. */
 @Composable
 internal fun NoticeActions(
-    searchOpen: Boolean, toggleSearch: () -> Unit, refreshEnabled: Boolean, refresh: () -> Unit,
+    searchOpen: Boolean, toggleSearch: () -> Unit, refresh: (() -> Unit)? = null, refreshEnabled: Boolean = true,
 ) {
     TooltipIconButton(
         R.drawable.ic_outline_search_24, if (searchOpen) "Close search" else stringResource(R.string.search),
         onClick = toggleSearch,
     )
-    TooltipIconButton(
-        R.drawable.ic_outline_refresh_24, stringResource(R.string.refresh), enabled = refreshEnabled, onClick = refresh,
-    )
+    if (refresh != null) {
+        TooltipIconButton(
+            R.drawable.ic_outline_refresh_24, stringResource(R.string.refresh), enabled = refreshEnabled, onClick = refresh,
+        )
+    }
 }
 
 /** Keep focus independent of where a responsive toolbar places its search field. */

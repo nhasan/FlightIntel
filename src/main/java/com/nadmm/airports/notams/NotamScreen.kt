@@ -102,7 +102,7 @@ internal fun NotamScreen(
     }
     BackHandler(enabled = interactive && search.open, onBack = ::navigate)
     Column(Modifier.fillMaxSize()) {
-        NotamListHeader(state, live, list.canScrollBackward, search, ::navigate, refreshing, onRefresh, onSwitch)
+        NotamListHeader(state, live, list.canScrollBackward, search, ::navigate, onSwitch)
         NotamIndicators(
             state as? NotamState.Loaded, preview?.instant, live, zone,
             onNow = { selectTime(null) }, retry = onRefresh, refreshing = refreshing,
@@ -123,7 +123,7 @@ internal fun NotamScreen(
 @Composable
 private fun NotamListHeader(
     state: NotamState, live: Instant, lifted: Boolean, search: SearchFieldState,
-    navigate: () -> Unit, refreshing: Boolean, refresh: () -> Unit, switchAirport: (() -> Unit)?,
+    navigate: () -> Unit, switchAirport: (() -> Unit)?,
 ) {
     val target = state.target
     val requester = rememberNoticeSearchFocus(search.open)
@@ -140,8 +140,6 @@ private fun NotamListHeader(
         NoticeActions(
             searchOpen = search.open,
             toggleSearch = { if (search.open) search.close() else search.open() },
-            refreshEnabled = !refreshing && state !is NotamState.Loading,
-            refresh = refresh,
         )
     }
 }
