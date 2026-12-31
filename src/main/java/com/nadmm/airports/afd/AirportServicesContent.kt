@@ -24,13 +24,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.afd.communications.ContactRows
 
@@ -75,7 +84,19 @@ private fun AgencyServices(services: AirportServices, actions: AirportOverviewAc
             AirportInfoHeading("FAA services")
             FactRow("FAA region", services.region)
             FactRow("ARTCC", services.center)
-            FactRow("NOTAM facility", services.notamFacility, onClick = actions.notams)
+            if (services.notamFacility.isNotBlank()) {
+                ListItem(
+                    onClick = actions.notams,
+                    modifier = Modifier.heightIn(min = 48.dp).semantics {
+                        role = Role.Button
+                        onClick(label = "Open airport NOTAMs", action = null)
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    contentPadding = AirportRowPadding,
+                    verticalAlignment = Alignment.CenterVertically,
+                    trailingContent = { Chevron() },
+                ) { FactLabelAndValue("NOTAM facility", services.notamFacility) }
+            }
             FactRow("NOTAM D available", services.notamD)
         }
         HorizontalDivider(color = line)

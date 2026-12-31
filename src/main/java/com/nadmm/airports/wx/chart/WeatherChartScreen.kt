@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,6 +44,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,10 +61,14 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.nadmm.airports.R
@@ -203,14 +210,7 @@ private fun ChartLayout(
                         Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
                             ChartPreview(state, toggle, Modifier.fillMaxWidth().padding(8.dp).aspectRatio(ratio))
                             if (fetched != null) {
-                                Row(
-                                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
-                                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    ChartInfo(fetched, state.chart.product.source, Modifier.weight(1f))
-                                    Icon(painterResource(R.drawable.ic_outline_fullscreen_24), "Full screen")
-                                }
+                                ChartInfo(fetched, state.chart.product.source, expand = toggle)
                             }
                         }
                     }
@@ -271,12 +271,34 @@ private fun ChartFooter(zoom: ChartZoom, fetched: String?, source: String, modif
 }
 
 @Composable
-private fun ChartInfo(fetched: String?, source: String, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun ChartInfo(fetched: String?, source: String, modifier: Modifier = Modifier, expand: (() -> Unit)? = null) {
+    val timestamp = @Composable {
         Text(fetched?.let { "Fetched $it" } ?: "Loading chart…", style = MaterialTheme.typography.bodySmall)
+    }
+    val attribution = @Composable {
         Text(
-            source, style = MaterialTheme.typography.bodySmall,
+            source, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (expand == null) {
+        Column(modifier) {
+            timestamp()
+            attribution()
+        }
+    } else {
+        ListItem(
+            onClick = expand,
+            modifier = modifier.heightIn(min = 48.dp).semantics {
+                role = Role.Button
+                onClick(label = "Full screen", action = null)
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            trailingContent = { Icon(painterResource(R.drawable.ic_outline_fullscreen_24), null) },
+            supportingContent = attribution,
+            content = timestamp,
         )
     }
 }

@@ -234,6 +234,29 @@ class AirportResultsTest {
         assertEquals(listOf("ATIS 115.200"), airport.copy(ctaf = "", unicom = "").frequencies)
     }
 
+    @Test fun frequencyLabelsUseTheSpaceAvailableOnEachCard() {
+        val compact = listOf("TWR 118.600", "GND Multiple", "ATIS 135.275")
+        val full = listOf("Tower 118.600", "Ground Multiple", "ATIS 135.275")
+        fun fit(width: Int) = fitFrequencyLabels(compact, width, spacing = 2, measure = String::length)
+
+        assertEquals(full, fit(44))
+        assertEquals(listOf("Tower 118.600", "GND Multiple", "ATIS 135.275"), fit(43))
+        assertEquals(compact, fit(39))
+        assertEquals(full, fit(30))
+        // ATIS can move beside Ground on the second line, leaving room for Tower.
+        assertEquals(listOf("Tower 118.600", "GND Multiple", "ATIS 135.275"), fit(26))
+        assertEquals(compact, fit(25))
+        assertEquals(full, fit(15))
+        assertEquals(compact, fit(12))
+    }
+
+    @Test fun frequencyLabelsKeepOtherServiceNamesAndExpandGroundWithoutTower() {
+        val other = listOf("CTAF 118.600", "ATIS Multiple")
+        assertEquals(other, fitFrequencyLabels(other, 60, 2, String::length))
+        assertEquals(listOf("Ground 121.400"), fitFrequencyLabels(listOf("GND 121.400"), 14, 2, String::length))
+        assertEquals("GND/P", frequencyTitle("GND/P"))
+    }
+
     @Test fun multipleIsIndependentForTowerAndGroundAndCountsDistinctFrequencies() {
         val radio = TowerFrequencies()
         radio.add("LCL/P", "120.75 ;RWY 04R/22L")
