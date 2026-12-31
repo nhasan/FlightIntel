@@ -20,7 +20,6 @@
 package com.nadmm.airports.ui.map
 
 import android.content.Context
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -33,12 +32,8 @@ import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -56,7 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.TooltipIconButton
+import com.nadmm.airports.ui.FlightIntelFloatingToolbar
+import com.nadmm.airports.ui.FloatingToolbarButton
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.utils.OsmMaps
 
@@ -128,14 +124,14 @@ private fun MapButtons(
 ) {
     @Composable
     fun Groups() {
-        if (layout.showZoom) ButtonGroup(layout.horizontal) {
+        if (layout.showZoom) FlightIntelFloatingToolbar(layout.horizontal, overMap = true) {
             ZoomButton(map, inward = !layout.horizontal)
             ZoomButton(map, inward = layout.horizontal)
         }
-        ButtonGroup(layout.horizontal) {
-            MapButton(R.drawable.ic_outline_info_24, legendLabel, onClick = openLegend)
+        FlightIntelFloatingToolbar(layout.horizontal, overMap = true) {
+            FloatingToolbarButton(R.drawable.ic_outline_info_24, legendLabel, onClick = openLegend)
             val icon = if (useLocation) R.drawable.ic_outline_my_location_24 else R.drawable.ic_outline_fit_screen_24
-            MapButton(icon, recenterLabel) {
+            FloatingToolbarButton(icon, recenterLabel) {
                 map.stopAnimation()
                 recenter()
             }
@@ -149,32 +145,8 @@ private fun MapButtons(
 @Composable
 private fun ZoomButton(map: MapContainer, inward: Boolean) {
     if (inward) {
-        MapButton(R.drawable.ic_outline_add_24, "Zoom in", map.zoomInEnabled) { map.zoom(true) }
+        FloatingToolbarButton(R.drawable.ic_outline_add_24, "Zoom in", map.zoomInEnabled) { map.zoom(true) }
     } else {
-        MapButton(R.drawable.ic_outline_remove_24, "Zoom out", map.zoomOutEnabled) { map.zoom(false) }
+        FloatingToolbarButton(R.drawable.ic_outline_remove_24, "Zoom out", map.zoomOutEnabled) { map.zoom(false) }
     }
-}
-
-@Composable
-private fun ButtonGroup(horizontal: Boolean, buttons: @Composable () -> Unit) {
-    MapActionSurface(Modifier) {
-        if (horizontal) Row { buttons() } else Column { buttons() }
-    }
-}
-
-@Composable
-internal fun MapActionSurface(modifier: Modifier, content: @Composable () -> Unit) {
-    Surface(
-        modifier, shape = CircleShape, shadowElevation = 3.dp,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-        contentColor = MaterialTheme.colorScheme.onSurface, content = content,
-    )
-}
-
-@Composable
-internal fun MapButton(@DrawableRes icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    TooltipIconButton(
-        icon, label, Modifier.size(MAP_ACTION_SIZE.dp), enabled = enabled, above = true,
-        iconModifier = Modifier.size(24.dp), onClick = onClick,
-    )
 }
