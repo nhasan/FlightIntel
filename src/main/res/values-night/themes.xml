@@ -20,10 +20,11 @@
  */
  -->
 <resources>
-    <color name="window_background">@color/md_theme_dark_background</color>
+    <color name="window_background">#1B1B1B</color>
+    <color name="window_accent">#64B5F6</color>
 
     <style name="Theme.FlightIntel" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorBackground">@color/window_background</item>
-        <item name="android:colorAccent">@color/md_theme_dark_primary</item>
+        <item name="android:colorAccent">@color/window_accent</item>
     </style>
 </resources>

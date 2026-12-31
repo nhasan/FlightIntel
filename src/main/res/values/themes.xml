@@ -20,11 +20,12 @@
  */
  -->
 <resources>
-    <color name="window_background">@color/md_theme_light_background</color>
+    <color name="window_background">#FDFCFF</color>
+    <color name="window_accent">#1565C0</color>
 
     <style name="Theme.FlightIntel" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorBackground">@color/window_background</item>
-        <item name="android:colorAccent">@color/md_theme_light_primary</item>
+        <item name="android:colorAccent">@color/window_accent</item>
     </style>
 
     <style name="Theme.FlightIntel.Launcher" parent="Theme.SplashScreen">
