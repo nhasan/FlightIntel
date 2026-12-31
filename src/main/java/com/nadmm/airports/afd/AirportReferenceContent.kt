@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CornerSize
@@ -265,30 +264,27 @@ internal fun Facts(facts: List<AirportFact>, wide: Boolean = false) {
 }
 
 @Composable
-internal fun FactRow(label: String, value: String, note: String = "", onClick: (() -> Unit)? = null) {
+internal fun FactRow(label: String, value: String, note: String = "") {
     if (value.isBlank()) return
-    val action = if (onClick == null) Modifier else {
-        Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp)
-    }
     Column(
-        Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) {}
-            .padding(start = 16.dp, end = if (onClick == null) 16.dp else 10.dp, top = 5.dp, bottom = 5.dp),
-        verticalArrangement = Arrangement.Center,
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 5.dp),
     ) {
-        FlowRow(
-            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                label, Modifier.padding(end = 12.dp),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                if (onClick != null) Chevron()
-            }
-        }
+        FactLabelAndValue(label, value)
         if (note.isNotEmpty()) Text(note, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+internal fun FactLabelAndValue(label: String, value: String) {
+    FlowRow(
+        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label, Modifier.padding(end = 12.dp),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
     }
 }
 
