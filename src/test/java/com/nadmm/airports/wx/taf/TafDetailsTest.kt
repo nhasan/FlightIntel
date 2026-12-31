@@ -63,6 +63,23 @@ class TafDetailsTest {
         rawText = "TAF KAAA 221900Z 2220/2308 20008KT P6SM SCT030", forecasts = arrayListOf(*groups),
     )
 
+    @Test fun timelineUsesTheSameChangeBoundaryAcrossTracksAndLeavesNoTrailingGap() {
+        val details = TafDetails(report(period(0, 3), period(3, 12, "FM"), period(3, 6, "TEMPO")), utc)
+        val [base, changes] = details.tracks
+        assertEquals(0 to 28, details.timelinePlacement(base.first(), width = 121, gap = 2))
+        assertEquals(30 to 91, details.timelinePlacement(base.last(), width = 121, gap = 2))
+        assertEquals(30 to 29, details.timelinePlacement(changes.single(), width = 121, gap = 2))
+    }
+
+    @Test fun shortTimelineWindowsKeepOnePixelInsideTheTrack() {
+        val brief = period(3, 4, "TEMPO").apply { timeTo = timeFrom + 60_000L }
+        val last = period(11, 12, "PROB30").apply { timeFrom = timeTo - 60_000L }
+        val details = TafDetails(report(period(0, 12), brief, last), utc)
+        val windows = details.tracks.last()
+        assertEquals(30 to 1, details.timelinePlacement(windows.first(), width = 120, gap = 2))
+        assertEquals(119 to 1, details.timelinePlacement(windows.last(), width = 120, gap = 2))
+    }
+
     @Test fun conditionalChangesDoNotAlterThePrevailingForecastOrEachOther() {
         val base = period(0, 12, null, 6.1f, SkyCondition.of("SCT", 3000))
         val rain = period(1, 4, "TEMPO", 2f, SkyCondition.of("OVC", 400))
