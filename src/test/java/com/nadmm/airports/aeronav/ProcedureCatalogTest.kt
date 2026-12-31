@@ -68,6 +68,16 @@ class ProcedureCatalogTest {
     }
 
     @Test
+    fun findHighlightsOnlyTheCategoryTermAndCountsOnlyVisibleCharts() {
+        val terms = procedureTerms("approach 30L")
+        val group = groups.findProcedures(terms).single()
+        val matches = group.title.procedureMatches(terms.filter(group::matchesCategory))
+        assertEquals(listOf("Approach"), matches.map { group.title.substring(it) })
+        assertEquals(2, group.charts.size)
+        assertEquals(3, groups.single { it.type == group.type }.charts.size)
+    }
+
+    @Test
     fun categoryAliasesAndCodesCanBeCombinedWithOtherTerms() {
         assertEquals(listOf(3, 4), ids("STAR"))
         assertEquals(listOf(3, 4), ids("arrivals"))
