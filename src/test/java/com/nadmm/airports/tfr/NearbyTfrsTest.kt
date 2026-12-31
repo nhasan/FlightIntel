@@ -1,9 +1,11 @@
 package com.nadmm.airports.tfr
 
+import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -116,6 +118,21 @@ class NearbyTfrsTest {
         assertEquals(60.04, closest.distanceNm, 0.01)
         assertEquals(270.0, closest.bearing, 0.001)
         assertNull(rows.last().distance)
+    }
+
+    @Test fun cachedThenCurrentDevicePositionsReorderTheSameFeedAndLeaveAirportResultsAlone() {
+        val west = notice(box(-0.1, 0.1)).apply { notamId = "1" }
+        val east = notice(box(2.0, 3.0)).apply { notamId = "2" }
+        val entries = listOf(east, west)
+        val feed = TfrResults(entries, changes = mapOf("1" to NotamChange.NEW))
+        assertNull(feed.rowsAt(100).first().distance)
+        val cached = feed.withDevice(search)
+        assertSame(west, cached.rowsAt(100).first().tfr)
+        val fresh = cached.withDevice(TfrSearch(0.0, 2.5))
+        assertSame(east, fresh.rowsAt(100).first().tfr)
+        assertEquals(NotamChange.NEW, fresh.rowsAt(100).last().change)
+        val airport = TfrResults(entries, airport = search)
+        assertSame(airport, airport.withDevice(TfrSearch(0.0, 2.5)))
     }
 
     @Test fun aClockTickMovesTheDistanceToTheNextFootprintWithoutAnotherFix() {

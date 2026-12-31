@@ -143,7 +143,7 @@ object GeoUtils {
             Priority.PRIORITY_BALANCED_POWER_ACCURACY
         return LocationRequest.Builder(priority, interval)
             .setMinUpdateIntervalMillis(interval / 2)
-            .setMaxUpdateDelayMillis(interval * 2)
+            .setWaitForAccurateLocation(false)
             .build()
     }
 

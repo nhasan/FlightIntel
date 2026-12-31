@@ -57,6 +57,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -95,7 +96,8 @@ internal fun <T : MapContainer> MapControls(
             key(mapKey) {
                 val scale = rememberMapScaleRenderer()
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    // Keep osmdroid tiles clear of adjacent pages while the obstacle map tracks the device.
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
                     factory = { context ->
                         OsmMaps.configure(context)
                         factory(context).also {

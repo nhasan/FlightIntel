@@ -51,11 +51,9 @@ internal class PermissionCoordinator(private val saved: SavedStateHandle) : View
 
     /** Keep the same deadline across source changes and rotation. */
     fun begin(now: Long, retry: Boolean = false) {
-        if (location == LocationPermissionState.READY && remaining(now) > Duration.ZERO) return
+        if (location == LocationPermissionState.READY) return
         if (location == LocationPermissionState.TIMED_OUT && !retry) return
         if (waitingSince == null || retry) waitingSince = now
-        lastFix = null
-        position = null
         location = LocationPermissionState.FINDING
     }
 
@@ -78,14 +76,11 @@ internal class PermissionCoordinator(private val saved: SavedStateHandle) : View
         return true
     }
 
-    fun remaining(now: Long): Duration {
-        lastFix?.let { return maximumFixAge - (now - it).nanoseconds }
-        waitingSince?.let { return locationTimeout - (now - it).nanoseconds }
-        return Duration.ZERO
-    }
+    fun remaining(now: Long): Duration = waitingSince?.let { locationTimeout - (now - it).nanoseconds }
+        ?: Duration.ZERO
 
     fun expire(now: Long): Boolean {
-        if ((lastFix == null && waitingSince == null) || remaining(now).isPositive()) return false
+        if (waitingSince == null || remaining(now).isPositive()) return false
         clear(LocationPermissionState.TIMED_OUT)
         return true
     }

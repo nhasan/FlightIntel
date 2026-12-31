@@ -142,14 +142,9 @@ internal class LocationSession(
         val next = Subscription()
         subscription = next
         if (locationEnabled()) {
-            val hadFix = coordinator.location == LocationPermissionState.READY
             coordinator.begin(elapsedRealtimeNanos(), retry)
-            if (hadFix) {
-                if (coordinator.location == LocationPermissionState.READY) {
-                    // Re-evaluate the radius immediately, even if the provider has no cached position.
-                    coordinator.position?.let(onPosition)
-                } else onReacquiring()
-            }
+            // Re-evaluate the radius immediately, even if the provider has no cached position.
+            coordinator.position?.let(onPosition)
             // Google Play services can still report the previous setting just after a change.
             // Start listening as soon as Android allows it. Resolve settings only if needed.
             next.subscribe()
@@ -195,14 +190,16 @@ internal class LocationSession(
         }
 
         fun subscribe() {
-            if (coordinator.location == LocationPermissionState.TIMED_OUT) checkSettings() else watchPosition()
+            if (coordinator.location == LocationPermissionState.TIMED_OUT) checkSettings()
+            if (coordinator.location == LocationPermissionState.FINDING) watchFirstFix()
             try {
                 subscribed = true
+                // Start both requests without waiting for either one to finish.
+                fused.lastLocation.addOnSuccessListener { if (it != null) receive(it) }
                 fused.requestLocationUpdates(request, this, Looper.getMainLooper())
                     .addOnCompleteListener { task ->
                         if (subscription === this && subscribed && !task.isSuccessful) failed(task.exception)
                     }
-                fused.lastLocation.addOnSuccessListener { if (it != null) receive(it) }
             } catch (error: SecurityException) {
                 failed(error)
             }
@@ -226,20 +223,19 @@ internal class LocationSession(
                 return
             }
             if (!coordinator.accept(location, elapsedRealtimeNanos())) return
-            watchPosition()
+            timer?.cancel()
+            timer = null
             onPosition(location)
         }
 
-        private fun watchPosition() {
-            timer?.cancel()
+        private fun watchFirstFix() {
             timer = scope.launch {
                 var remaining = coordinator.remaining(elapsedRealtimeNanos())
                 while (remaining.isPositive()) {
                     delay(remaining)
                     remaining = coordinator.remaining(elapsedRealtimeNanos())
                 }
-                // Retry is now available, but we're still listening. Keep a manual map view
-                // while waiting for a late fix, just as on return with an expired one.
+                // Retry is now available, but we're still listening for a first fix.
                 if (subscription === this@Subscription && coordinator.expire(elapsedRealtimeNanos())) {
                     onReacquiring()
                     checkSettings()

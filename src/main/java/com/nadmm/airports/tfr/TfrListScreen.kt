@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -259,9 +261,11 @@ internal fun TfrListScreen(
                         LazyColumn(
                             state = scroll,
                             modifier = Modifier.fillMaxSize().nestedScroll(filterScroll),
-                            contentPadding = PaddingValues(8.dp, inset + 8.dp, 8.dp, 8.dp),
+                            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            // Anchor the top to the filters when a new fix reorders the notices.
+                            item(key = "controls", contentType = "controls") { Spacer(Modifier.height(inset)) }
                             if (visible.isEmpty()) item("empty") {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { emptyContent() }
                             }
@@ -352,7 +356,7 @@ private fun TfrPages(
     val height = if (showControls) filterHeight else 0
     val inset = with(LocalDensity.current) { height.toDp() }
     val reveal by filterScroll.revealFraction(keepVisible = pager.currentPage == 1)
-    // The list scrolls through its top padding. Move the controls together over
+    // The list scrolls through its leading spacer. Move the controls together over
     // that space so neither a reversal nor a tab change resizes the list.
     fun offset() = scroll.filterBarOffset(height.toFloat(), reveal)
 

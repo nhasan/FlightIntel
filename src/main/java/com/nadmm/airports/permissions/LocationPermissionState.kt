@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.permissions
 
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 internal enum class LocationPermissionState {
@@ -40,11 +39,9 @@ internal fun locationFailure(enabled: Boolean, resolvable: Boolean) = when {
 }
 
 internal val locationTimeout = 15.seconds
-internal val maximumFixAge = 1.minutes
 
-/** Use time since boot, independent of clock changes, for both cached and live device fixes. */
+/** Compare times since boot so clock changes cannot make a cached fix appear newer. */
 internal fun usableFix(
     latitude: Double, longitude: Double, measured: Long, now: Long, previous: Long?,
 ): Boolean = latitude in -90.0..90.0 && longitude in -180.0..180.0 &&
-    measured > 0 && measured <= now && now - measured < maximumFixAge.inWholeNanoseconds &&
-    (previous == null || measured >= previous)
+    measured > 0 && measured <= now && (previous == null || measured > previous)
