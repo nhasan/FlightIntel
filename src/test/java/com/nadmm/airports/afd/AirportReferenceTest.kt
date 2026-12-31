@@ -65,6 +65,16 @@ class AirportReferenceTest {
         assertNull(field.copy(longitude = Double.POSITIVE_INFINITY).sectionalChart())
     }
 
+    @Test fun neighboringChartRowsDetermineTheirDestinationsIndependently() {
+        val [procedures, charts] = field.chartLinks(ProcedureAvailability.NONE, "")
+        assertNull(procedures.destination)
+        assertEquals(AirportDetailPage.CHARTS, charts.destination)
+
+        val [repair, unavailable] = field.copy(longitude = null).chartLinks(ProcedureAvailability.MISSING, "")
+        assertEquals(AirportDetailPage.DOWNLOADS, repair.destination)
+        assertNull(unavailable.destination)
+    }
+
     @Test fun missingOrDamagedProcedureDataIsDistinctFromNoPublishedProcedures() {
         fun row(availability: ProcedureAvailability?) = field.chartLinks(availability, "").first()
         assertNull(row(null).destination)
