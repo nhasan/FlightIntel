@@ -32,7 +32,7 @@ internal class ScratchPadViewport(
     val density: Float,
     private val legacy: PadSize?,
 ) {
-    val window = PadSize(pixels.width / density, pixels.height / density)
+    val window = PadSize.fromPixels(pixels.width, pixels.height, density)
     var extent = window
         private set
 

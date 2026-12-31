@@ -47,6 +47,8 @@ internal data class PadSize(val width: Float, val height: Float) {
         ceil(height * scale).toInt().coerceAtLeast(1)
 
     companion object {
+        fun fromPixels(width: Int, height: Int, density: Float) = PadSize(width / density, height / density)
+
         fun parse(saved: String?): PadSize? {
             val parts = saved?.split(',') ?: return null
             if (parts.size != 2) return null

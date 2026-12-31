@@ -50,6 +50,20 @@ class ScratchPadPageTest {
     }
 
     @Test
+    fun legacyPixelsKeepTheirFractionalBoundsOnThePageAndInAScaledExport() {
+        val density = 2.625f
+        val mask = PadSize.fromPixels(1301, 2391, density)
+        val page = PadSize(411f, 780f).including(emptyList(), mask)
+        assertEquals(1301f, page.width * density, 0.001f)
+        assertEquals(2391f, page.height * density, 0.001f)
+        val extended = page.including(listOf(Stroke(floatArrayOf(400f, 3800f), 4f)))
+        val scale = extended.exportScale(density)
+        assertTrue(scale < density)
+        assertEquals(1301f * (scale / density), mask.width * scale, 0.001f)
+        assertEquals(2391f * (scale / density), mask.height * scale, 0.001f)
+    }
+
+    @Test
     fun largeExportsScaleTheEntirePageAndInvalidPreferencesAreIgnored() {
         val form = PadSize(2700f, 4500f)
         assertEquals(form, PadSize.parse(form.encode()))

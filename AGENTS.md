@@ -311,6 +311,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   by the first finger. Preserve form dimensions and ink in the same dp
   coordinates on rotation and resize. Share the entire page, including
   offscreen handwriting.
+- Measure and draw template labels and CRAFT letters with Compose text in
+  `ScratchPadText.kt`. Cache the current form's layouts separately for
+  the screen and PNG export. Fit labels inside their cells without moving
+  the rules or ink. Leave the lower half of each cell for writing. Center
+  the letters in the 40 dp margin and keep them clear of the next rule.
+  Draw legacy handwriting as a tinted Compose image using its original
+  pixel dimensions and the display density, even for a scaled export.
 - Keep independent Undo and Redo histories in the ViewModel across template
   changes and rotation. A single erase gesture is one edit. Discard Redo
   only after a new edit. Persist the selected template and completed
