@@ -19,12 +19,17 @@
 
 package com.nadmm.airports.notams
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.nadmm.airports.ui.map.ENLARGED_OBSTACLE_SCALE
 import com.nadmm.airports.ui.map.ObstacleMark
 import com.nadmm.airports.ui.map.mapActionBounds
+import com.nadmm.airports.ui.map.mapViewport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,6 +42,22 @@ class NotamMapLayoutTest {
     private val layout = NotamMapLayout(1f)
     private val mark = ObstacleMark(true, 1f, ENLARGED_OBSTACLE_SCALE)
     private val base = Offset(220f, 200f)
+
+    @Test fun fractionalDensityKeepsReferenceGapsAndTapTargetsIndependentOfTextSize() {
+        val viewport = WindowInsets(bottom = 63).mapViewport(
+            IntSize(1080, 1955), Density(2.625f, fontScale = 2f), LayoutDirection.Ltr, popup = false,
+        )
+        val layout = NotamMapLayout(viewport.pixelsPerDp)
+        layout.reset(viewport.safe, viewport.buttons)
+        val point = Offset(540f, 800f)
+        val label = checkNotNull(layout.reference(point, Size(380f, 90f)))
+        assertEquals(26.25f, point.y - label.bottom)
+        assertFalse(layout.acceptsTap(viewport.buttons.center))
+        val target = NotamSymbolTarget(viewport.pixelsPerDp) {}
+        target.place(point.x, point.y)
+        assertTrue(target.tap(point.x + 63f, point.y))
+        assertFalse(target.tap(point.x + 64f, point.y))
+    }
 
     @Test fun heightFlipsAroundBothDotsAndReappearsAfterPanning() {
         val size = Size(96f, 18f)

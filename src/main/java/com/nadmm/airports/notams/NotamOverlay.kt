@@ -26,7 +26,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.CanvasHolder
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.utils.GeoUtils
@@ -46,8 +45,7 @@ internal class NotamOverlay(
     private class Distance(val measure: NotamDistance, val label: NotamLabel)
 
     val geometry = NotamMapGeometry(item.shapes)
-    private val density = map.resources.displayMetrics.density
-    private val canvasDensity = Density(density, map.resources.configuration.fontScale)
+    private val density = map.viewport.pixelsPerDp
     private val holder = CanvasHolder()
     private val scope = CanvasDrawScope()
     private val layout = NotamMapLayout(density)
@@ -81,7 +79,7 @@ internal class NotamOverlay(
 
     private inline fun drawInPixels(canvas: Canvas, block: DrawScope.() -> Unit) {
         holder.drawInto(canvas) {
-            scope.draw(canvasDensity, LayoutDirection.Ltr, this, map.viewport.size, block)
+            scope.draw(map.viewport.density, LayoutDirection.Ltr, this, map.viewport.size, block)
         }
     }
 

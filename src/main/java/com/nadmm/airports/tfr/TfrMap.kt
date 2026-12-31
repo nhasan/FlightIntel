@@ -57,6 +57,7 @@ import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapBottomSheet
 import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.ui.map.MapControls
+import com.nadmm.airports.ui.map.MapViewport
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 
@@ -108,8 +109,8 @@ internal fun TfrMap(
         legend = { TfrLegend(airport, symbols, it) },
         // A time change can reorder equal-distance rows without changing any geometry.
         mapKey = remember(mapped, symbols, origin) { Triple(mapped.toSet(), symbols, origin) },
-        factory = {
-            TfrMapView(activity).apply {
+        factory = { _, viewport ->
+            TfrMapView(activity, viewport).apply {
                 renderer.drawOverview(mapped, origin?.location?.let(::GeoPoint), state, symbols)
             }
         },
@@ -128,7 +129,9 @@ internal fun TfrDetailMap(
         recenter = recenter, recenterLabel = "Fit all TFR areas",
         legendLabel = "TFR area legend", legend = { TfrDetailLegend(symbols, it) },
         mapKey = remember(row.tfr, symbols) { row.tfr to symbols },
-        factory = { TfrMapView(activity).apply { renderer.drawDetail(row, state, symbols) { select(it) } } },
+        factory = { _, viewport ->
+            TfrMapView(activity, viewport).apply { renderer.drawDetail(row, state, symbols) { select(it) } }
+        },
         update = { it.renderer.updateDetail(now, focused) },
     )
 }
@@ -189,6 +192,6 @@ private fun OverlapControls(pager: PagerState) {
 }
 
 @SuppressLint("ViewConstructor")
-private class TfrMapView(activity: ActivityBase) : MapContainer(activity) {
+private class TfrMapView(activity: ActivityBase, viewport: MapViewport) : MapContainer(activity, viewport) {
     val renderer = TfrMapRenderer(this, activity)
 }

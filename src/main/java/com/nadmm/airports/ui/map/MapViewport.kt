@@ -24,8 +24,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 
 /** The map starts below the app bar and tabs. Tiles always fill [size], including the unsafe edges. */
@@ -36,24 +38,26 @@ internal fun WindowInsets.mapViewport(
     val right = (size.width - getRight(density, direction)).coerceIn(left, size.width)
     val bottom = (size.height - getBottom(density)).coerceIn(0, size.height)
     val safe = Rect(left.toFloat(), 0f, right.toFloat(), bottom.toFloat())
-    return MapViewport(size.toSize(), safe, density.density, popup)
+    return MapViewport(size.toSize(), safe, density, popup)
 }
 
 /** osmdroid projects into full-map pixels. Compose places cards and buttons inside the safe area. */
-internal data class MapViewport(val size: Size, val safe: Rect, val density: Float, val popup: Boolean) {
-    val safeDp = Rect(safe.topLeft / density, safe.bottomRight / density)
+internal data class MapViewport(val size: Size, val safe: Rect, val density: Density, val popup: Boolean) {
+    val pixelsPerDp = density.density
+    val safeDp = Rect(safe.topLeft / pixelsPerDp, safe.bottomRight / pixelsPerDp)
     val controls = mapControlLayout(Rect(Offset.Zero, safeDp.size), popup)
     val buttons = with(controls.bounds) {
-        Rect(topLeft * density + safe.topLeft, bottomRight * density + safe.topLeft)
+        Rect(topLeft * pixelsPerDp + safe.topLeft, bottomRight * pixelsPerDp + safe.topLeft)
     }
-    val labels = safe.mapLabelArea(density)
-    val scale = mapScaleBounds(safe, density)
+    val labels = safe.mapLabelArea(pixelsPerDp)
+    val scale = mapScaleBounds(safe, pixelsPerDp)
+
+    /** Fit to the full tile surface, leaving at least half of the shorter side for the map. */
+    fun fitPadding(margin: Dp = 32.dp): Int = with(density) {
+        minOf(margin.toPx().toInt(), size.minDimension.toInt() / 4)
+    }
 
     fun popupAnchor(projected: Offset): Offset = projected - safe.topLeft
 
     fun cardOnMap(boundsDp: Rect): Rect = boundsDp.translate(safeDp.topLeft)
-
-    companion object {
-        val Empty = MapViewport(Size.Zero, Rect.Zero, 1f, false)
-    }
 }

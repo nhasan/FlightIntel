@@ -77,8 +77,17 @@ class ObstacleSymbolTest {
         assertEquals(plain.halo, selected.halo)
     }
 
+    @Test fun collisionCellsUseTenDpTruncatedToProjectedPixels() {
+        val grid = ObstacleGrid(pixelsPerDp = 2.625f)
+        grid.reset(200, 100)
+        assertTrue(grid.reserve(0, 0))
+        assertFalse(grid.reserve(25, 25))
+        assertTrue(grid.reserve(26, 0))
+        assertTrue(grid.reserve(0, 26))
+    }
+
     @Test fun eachCellKeepsItsFirstRowAndResetsOnPanAndResize() {
-        val grid = ObstacleGrid(10)
+        val grid = ObstacleGrid(pixelsPerDp = 1f)
         grid.reset(110, 70)
         assertTrue(grid.reserve(0, 0))
         assertFalse(grid.reserve(9, 9))

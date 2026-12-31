@@ -42,10 +42,9 @@ import org.osmdroid.views.overlay.Overlay
 /** The view owns its tiles and drawables. Each source retains only its camera and selected ID. */
 @SuppressLint("ViewConstructor") // Created exclusively by AndroidView with a painter and camera.
 internal class FacilityMapView<M : FacilityMarker>(
-    context: Context, state: FacilityMapState,
+    context: Context, initialViewport: MapViewport, state: FacilityMapState,
     private val painter: FacilityPainter<M>, radius: SearchRadiusRenderer, onAnchor: (Offset) -> Unit,
-) : MapContainer(context) {
-    private val density = resources.displayMetrics.density
+) : MapContainer(context, initialViewport) {
     private val overlay = FacilityOverlay(this, state, painter, radius, onAnchor)
     private val camera: MapCameraController
 
@@ -61,8 +60,7 @@ internal class FacilityMapView<M : FacilityMarker>(
         }) {
             val points = overlay.area?.ring ?: overlay.markers.map { it.point }
             val box = mapBounds(points) ?: return@MapCameraController
-            val margin = minOf((32 * density).toInt(), minOf(width, height) / 4)
-            zoomToBoundingBox(box, false, margin, 11.0, null)
+            zoomToBoundingBox(box, false, viewport.fitPadding(), 11.0, null)
         }
     }
 
@@ -103,7 +101,7 @@ private class FacilityOverlay<M : FacilityMarker>(
 
     override fun draw(canvas: Canvas, projection: Projection) {
         val viewport = map.viewport
-        val pixelsPerDp = viewport.density
+        val pixelsPerDp = viewport.pixelsPerDp
         visible.clear()
         for (facility in markers) {
             projection.toPixels(facility.point, pixel)
@@ -149,9 +147,9 @@ private class FacilityOverlay<M : FacilityMarker>(
     }
 
     override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
-        val density = map.viewport.density
-        val id = pickFacility(visible, Offset(e.x / density, e.y / density), selected)
-        visible.firstOrNull { it.id == id }?.let { onAnchor(it.center * density) }
+        val pixelsPerDp = map.viewport.pixelsPerDp
+        val id = pickFacility(visible, Offset(e.x / pixelsPerDp, e.y / pixelsPerDp), selected)
+        visible.firstOrNull { it.id == id }?.let { onAnchor(it.center * pixelsPerDp) }
         state.selectedId = id
         return true
     }

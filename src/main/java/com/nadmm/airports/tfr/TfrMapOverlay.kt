@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.nadmm.airports.ui.map.MapContainer
 import org.osmdroid.views.Projection
@@ -34,14 +33,13 @@ import org.osmdroid.views.overlay.Overlay
 
 /** One Compose drawing scope per map, in the same projected pixels used for taps. */
 internal abstract class TfrMapOverlay(protected val map: MapContainer) : Overlay() {
-    protected val density = map.resources.displayMetrics.density
-    private val canvasDensity = Density(density, map.resources.configuration.fontScale)
+    protected val density = map.viewport.pixelsPerDp
     private val holder = CanvasHolder()
     private val scope = CanvasDrawScope()
 
     final override fun draw(canvas: Canvas, projection: Projection) {
         holder.drawInto(canvas) {
-            scope.draw(canvasDensity, LayoutDirection.Ltr, this, map.viewport.size) {
+            scope.draw(map.viewport.density, LayoutDirection.Ltr, this, map.viewport.size) {
                 drawMap(this, projection)
             }
         }

@@ -29,9 +29,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +42,44 @@ class MapViewportTest {
     private val landscape = IntSize(1600, 720)
     private val bars = WindowInsets(left = 120, top = 66, right = 40, bottom = 80)
     private val density = Density(2f)
+
+    @Test fun changingOnlyFontScaleUpdatesTheCanvasWithoutMovingTheMapOrControls() {
+        val original = bars.mapViewport(landscape, density, LayoutDirection.Ltr, popup = true)
+        val largeText = Density(2f, fontScale = 2f)
+        val updated = bars.mapViewport(landscape, largeText, LayoutDirection.Ltr, popup = true)
+        assertSame(largeText, updated.density)
+        assertNotEquals(original, updated)
+        assertEquals(original.pixelsPerDp, updated.pixelsPerDp)
+        assertEquals(original.safeDp, updated.safeDp)
+        assertEquals(original.controls, updated.controls)
+        assertEquals(original.buttons, updated.buttons)
+        assertEquals(original.labels, updated.labels)
+        assertEquals(original.scale, updated.scale)
+        val marker = Offset(800f, 300f)
+        val before = FacilityPopup(original, marker)
+        val after = FacilityPopup(updated, marker)
+        assertEquals(before.maxWidth, after.maxWidth)
+        assertEquals(before.maxHeight, after.maxHeight)
+        assertEquals(before.position(420, 200), after.position(420, 200))
+    }
+
+    @Test fun cameraMarginsUseLogicalDensityAndTruncateFractionalPixels() {
+        for ([factor, expected] in listOf(1f to 32, 2.1f to 67, 2.625f to 84, 3f to 96)) {
+            val viewport = bars.mapViewport(landscape, Density(factor, 1.5f), LayoutDirection.Ltr, popup = false)
+            assertEquals(expected, viewport.fitPadding())
+        }
+        val viewport = bars.mapViewport(landscape, Density(2.1f), LayoutDirection.Ltr, popup = false)
+        assertEquals(100, viewport.fitPadding(48.dp))
+    }
+
+    @Test fun shortMapFitsUseTheTileSurfaceIncludingTheInsetStrip() {
+        val display = Density(3f, fontScale = 2f)
+        for (size in listOf(IntSize(1200, 203), IntSize(203, 1200))) {
+            val viewport = bars.mapViewport(size, display, LayoutDirection.Ltr, popup = false)
+            assertEquals(50, viewport.fitPadding())
+            assertEquals(50, viewport.fitPadding(48.dp))
+        }
+    }
 
     @Test fun tilesFillTheMapWhileControlsAndLabelsClearPhysicalEdgesInEitherDirection() {
         for (direction in LayoutDirection.entries) {

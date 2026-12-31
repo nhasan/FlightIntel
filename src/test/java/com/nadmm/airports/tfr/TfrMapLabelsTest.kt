@@ -1,13 +1,18 @@
 package com.nadmm.airports.tfr
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType.AGL
 import com.nadmm.airports.tfr.TfrList.AltitudeType.MSL
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.map.mapViewport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +33,24 @@ class TfrMapLabelsTest {
 
     private fun area(x: Int, y: Int, width: Int, height: Int = 101) =
         Rect(Offset(x - width / 2f, y - height / 2f), Size(width.toFloat(), height.toFloat()))
+
+    @Test
+    fun enlargedLabelsAtTheMapEdgeClearTheScaleAndZoomControls() {
+        val map = WindowInsets(bottom = 63).mapViewport(
+            IntSize(1080, 2114), Density(2.625f, fontScale = 2f), LayoutDirection.Ltr, popup = false,
+        )
+        val desired = area(940, 1970, 440, 180)
+        val halo = 3 * map.pixelsPerDp
+        val margin = 12 * map.pixelsPerDp
+        val available = Rect(margin, margin, map.safe.right - margin, map.labels.bottom - halo)
+        val placed = TfrMapLabels.layout(
+            listOf(desired), map.safe, available, null, map.buttons.inflate(halo), halo, margin,
+        ).single()
+        assertEquals(desired.size, placed.size)
+        assertEquals(placed, placed.intersect(available))
+        assertFalse(placed.overlaps(map.buttons))
+        assertTrue(placed.bottom < map.scale.top)
+    }
 
     @Test
     fun mayportLandscapeKeepsBothSidesInGeographicOrder() {

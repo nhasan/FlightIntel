@@ -35,10 +35,11 @@ import org.osmdroid.views.MapView
 
 /** One view per map page. Only the camera and selection outlive a released AndroidView. */
 @SuppressLint("ViewConstructor")
-internal abstract class MapContainer(context: Context) : MapView(context), DefaultLifecycleObserver {
-    private val scale = MapScaleOverlay(this)
-    var viewport = MapViewport.Empty
+internal abstract class MapContainer(context: Context, initialViewport: MapViewport) :
+    MapView(context), DefaultLifecycleObserver {
+    var viewport = initialViewport
         private set
+    private val scale = MapScaleOverlay(this)
     private lateinit var owner: LifecycleOwner
     var zoomInEnabled by mutableStateOf(false)
         private set
