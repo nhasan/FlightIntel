@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -32,12 +33,15 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -90,34 +94,33 @@ private fun ContactCard(section: ContactSection, contacts: List<Contact>, dial: 
 @Composable
 internal fun ContactRows(contacts: List<Contact>, dial: (String) -> Unit, minInlineWidth: Dp = 320.dp) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < minInlineWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val narrow = maxWidth < minInlineWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
         Column {
             for ([index, contact] in contacts.withIndex()) {
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                val action = contact.dial?.let { number ->
-                    Modifier.clickable(role = Role.Button, onClickLabel = "Dial ${contact.phone}") { dial(number) }
-                } ?: Modifier
-                val row = Modifier.fillMaxWidth().then(action).heightIn(min = 52.dp)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                if (stacked || contact.phone.length > 17) {
-                    Column(row, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Roles(contact.roles)
-                        if (contact.phone.isNotBlank()) Phone(contact.phone, contact.dial != null, Modifier.align(Alignment.End))
-                    }
-                } else {
-                    Row(row, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Roles(contact.roles, Modifier.weight(1f))
-                        if (contact.phone.isNotBlank()) Phone(contact.phone, contact.dial != null)
+                val stacked = narrow || contact.phone.length > 17
+                val phone = contact.phone.takeIf { it.isNotBlank() }?.let { text ->
+                    @Composable {
+                        val layout = if (stacked) Modifier.fillMaxWidth().padding(top = 4.dp) else Modifier
+                        Phone(text, contact.dial != null, layout)
                     }
                 }
+                ListItem(
+                    modifier = Modifier.dialAction(contact.phone, contact.dial, dial).heightIn(min = 52.dp),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    trailingContent = phone.takeUnless { stacked },
+                    supportingContent = phone.takeIf { stacked },
+                ) { Roles(contact.roles) }
             }
         }
     }
 }
 
 @Composable
-private fun Roles(roles: List<ContactRole>, modifier: Modifier = Modifier) {
-    Column(modifier) {
+private fun Roles(roles: List<ContactRole>) {
+    Column {
         for ([detail, shared] in roles.groupBy { it.detail }) {
             val labels = shared.joinToString(if (detail.isBlank()) " / " else "\n") { it.label }
             Text(labels, style = MaterialTheme.typography.bodyMedium)
@@ -131,16 +134,26 @@ private fun Roles(roles: List<ContactRole>, modifier: Modifier = Modifier) {
     }
 }
 
+internal fun Modifier.dialAction(phone: String, number: String?, dial: (String) -> Unit): Modifier =
+    if (number == null) this else clickable(role = Role.Button, onClickLabel = "Dial $phone") { dial(number) }
+        .heightIn(min = 48.dp)
+
 @Composable
 internal fun Phone(text: String, callable: Boolean, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        modifier, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+    ) {
         if (callable) {
             Icon(
                 painterResource(R.drawable.ic_outline_phone_16), null, Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+        Text(
+            text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -160,11 +173,11 @@ private fun ClearanceCard(instructions: List<ClearanceInstruction>, dial: (Strin
             )
             for (phone in entry.phones) {
                 val number = dialNumber(phone) ?: continue
-                Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Dial $phone") { dial(number) }
-                        .heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically,
-                ) { Phone(phone, true) }
+                ListItem(
+                    modifier = Modifier.dialAction(phone, number, dial),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                ) { Phone(phone, true, Modifier.fillMaxWidth()) }
             }
         }
     }

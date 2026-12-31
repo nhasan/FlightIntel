@@ -1088,6 +1088,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   duty and business offices and retain all roles for shared numbers.
   Keep clearance conditions with the applicable phone numbers. Open the
   dialer only for an unambiguous number. Keep other entries readable.
+  Use Material 3 `ListItem` and share `Phone` and `dialAction` in
+  `afd/communications/ContactContent.kt`. Let Communications and Services
+  dial from the whole contact row. In Ownership, only the number dials
+  so names and addresses stay selectable.
   Verify special service numbers against the FAA Chart Supplement and
   honor regional and Alaska exceptions.
 
