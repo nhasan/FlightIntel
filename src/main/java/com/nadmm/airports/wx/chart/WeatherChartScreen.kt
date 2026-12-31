@@ -20,7 +20,6 @@
 package com.nadmm.airports.wx.chart
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -175,7 +174,7 @@ private fun ChartLayout(
                 } else {
                     // Keep the toolbar scrollable even if the fitted image fills the viewport.
                     Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        ChartPreview(
+                        WideChartPreview(
                             state, toggle, Modifier.fillMaxWidth().height(height)
                                 .padding(end = ScreenPadding, top = 4.dp, bottom = 4.dp),
                         )
@@ -206,13 +205,7 @@ private fun ChartLayout(
                             .padding(screenContentPadding()),
                     ) {
                         ChartStatus(state, refresh)
-                        val ratio = state.image?.let { it.width.toFloat() / it.height } ?: state.chart.product.aspectRatio
-                        Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
-                            ChartPreview(state, toggle, Modifier.fillMaxWidth().padding(8.dp).aspectRatio(ratio))
-                            if (fetched != null) {
-                                ChartInfo(fetched, state.chart.product.source, expand = toggle)
-                            }
-                        }
+                        ChartPreviewCard(state, fetched, toggle)
                     }
                 }
             }
@@ -271,7 +264,9 @@ private fun ChartFooter(zoom: ChartZoom, fetched: String?, source: String, modif
 }
 
 @Composable
-private fun ChartInfo(fetched: String?, source: String, modifier: Modifier = Modifier, expand: (() -> Unit)? = null) {
+private fun ChartInfo(
+    fetched: String?, source: String, modifier: Modifier = Modifier, showFullScreenIcon: Boolean = false,
+) {
     val timestamp = @Composable {
         Text(fetched?.let { "Fetched $it" } ?: "Loading chart…", style = MaterialTheme.typography.bodySmall)
     }
@@ -281,18 +276,14 @@ private fun ChartInfo(fetched: String?, source: String, modifier: Modifier = Mod
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    if (expand == null) {
+    if (!showFullScreenIcon) {
         Column(modifier) {
             timestamp()
             attribution()
         }
     } else {
         ListItem(
-            onClick = expand,
-            modifier = modifier.heightIn(min = 48.dp).semantics {
-                role = Role.Button
-                onClick(label = "Full screen", action = null)
-            },
+            modifier = modifier.heightIn(min = 48.dp),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -303,13 +294,35 @@ private fun ChartInfo(fetched: String?, source: String, modifier: Modifier = Mod
     }
 }
 
+private fun Modifier.fullScreenAction() = semantics {
+    role = Role.Button
+    onClick(label = "Full screen", action = null)
+}
+
 @Composable
-private fun ChartPreview(state: ChartState<ImageBitmap>, expand: () -> Unit, modifier: Modifier) {
+private fun ChartPreviewCard(state: ChartState<ImageBitmap>, fetched: String?, expand: () -> Unit) {
+    val image = state.image
+    val preview = Modifier.fillMaxWidth().padding(8.dp)
+    if (image != null) {
+        Card(onClick = expand, modifier = Modifier.fillMaxWidth().fullScreenAction(), colors = weatherCardColors()) {
+            Image(image, state.chart.description, preview.aspectRatio(image.width.toFloat() / image.height))
+            ChartInfo(fetched, state.chart.product.source, showFullScreenIcon = true)
+        }
+    } else if (state.loading) {
+        Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
+            Box(preview.aspectRatio(state.chart.product.aspectRatio), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+    }
+}
+
+@Composable
+private fun WideChartPreview(state: ChartState<ImageBitmap>, expand: () -> Unit, modifier: Modifier) {
     if (state.image != null) {
-        Image(
-            bitmap = state.image, contentDescription = state.chart.description,
-            modifier = modifier.clickable(onClickLabel = "Full screen", role = Role.Button, onClick = expand),
-        )
+        Surface(onClick = expand, modifier = modifier.fullScreenAction(), color = Color.Transparent) {
+            Image(state.image, state.chart.description, Modifier.fillMaxSize())
+        }
     } else if (state.loading) {
         Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     }

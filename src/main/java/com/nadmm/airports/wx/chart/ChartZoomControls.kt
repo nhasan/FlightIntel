@@ -19,30 +19,17 @@
 
 package com.nadmm.airports.wx.chart
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.TooltipIconButton
+import com.nadmm.airports.ui.FlightIntelFloatingToolbar
+import com.nadmm.airports.ui.FloatingToolbarButton
 
 @Composable
 internal fun ChartZoomControls(zoom: ChartZoom, enabled: Boolean, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row {
-            ZoomButton(R.drawable.ic_outline_remove_24, "Zoom out", enabled && zoom.canZoomOut, zoom::zoomOut)
-            ZoomButton(R.drawable.ic_outline_fit_screen_24, "Fit chart", enabled && zoom.canZoomOut, zoom::fit)
-            ZoomButton(R.drawable.ic_outline_add_24, "Zoom in", enabled && zoom.canZoomIn, zoom::zoomIn)
-        }
+    FlightIntelFloatingToolbar(horizontal = true, modifier = modifier) {
+        FloatingToolbarButton(R.drawable.ic_outline_remove_24, "Zoom out", enabled && zoom.canZoomOut, zoom::zoomOut)
+        FloatingToolbarButton(R.drawable.ic_outline_fit_screen_24, "Fit chart", enabled && zoom.canZoomOut, zoom::fit)
+        FloatingToolbarButton(R.drawable.ic_outline_add_24, "Zoom in", enabled && zoom.canZoomIn, zoom::zoomIn)
     }
-}
-
-@Composable
-private fun ZoomButton(@DrawableRes icon: Int, label: String, enabled: Boolean, action: () -> Unit) {
-    TooltipIconButton(icon, label, Modifier.size(48.dp), enabled = enabled, above = true, onClick = action)
 }

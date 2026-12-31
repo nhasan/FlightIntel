@@ -21,9 +21,10 @@ package com.nadmm.airports.ui.map
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntRect
+import com.nadmm.airports.ui.TOOLBAR_BUTTON_SIZE
 import kotlin.math.roundToInt
 
-internal const val MAP_ACTION_SIZE = 48f
+private const val MAP_ACTION_SIZE = TOOLBAR_BUTTON_SIZE
 internal const val MAP_GROUP_GAP = 8f
 internal const val MAP_SCALE_CLEARANCE = 38f
 private const val EDGE = 12f

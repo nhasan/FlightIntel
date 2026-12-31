@@ -72,10 +72,10 @@ import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.ChartWindow
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelFloatingToolbar
+import com.nadmm.airports.ui.FloatingToolbarButton
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.TooltipIconButton
-import com.nadmm.airports.ui.map.MapActionSurface
-import com.nadmm.airports.ui.map.MapButton
 import com.nadmm.airports.ui.map.MapOfflineBanner
 import com.nadmm.airports.ui.screenInsets
 import kotlinx.coroutines.delay
@@ -154,20 +154,21 @@ internal fun AirportCharts(
                 }
                 val recenter = viewer.onMap && failure == null && !viewer.loading
                 if (fullScreen || recenter) {
-                    MapActionSurface(
-                        Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+                    FlightIntelFloatingToolbar(
+                        horizontal = false, overMap = true,
+                        modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing)
                             .padding(end = 12.dp, bottom = 38.dp),
                     ) {
-                        Column {
-                            if (fullScreen) {
-                                MapButton(R.drawable.ic_outline_fullscreen_exit_24, "Exit full screen") { fullScreen = false }
+                        if (fullScreen) {
+                            FloatingToolbarButton(R.drawable.ic_outline_fullscreen_exit_24, "Exit full screen") {
+                                fullScreen = false
                             }
-                            if (recenter) {
-                                MapButton(
-                                    R.drawable.ic_outline_fit_screen_24, "Recenter on ${overview.airport.code}",
-                                    onClick = viewer::recenter,
-                                )
-                            }
+                        }
+                        if (recenter) {
+                            FloatingToolbarButton(
+                                R.drawable.ic_outline_fit_screen_24, "Recenter on ${overview.airport.code}",
+                                onClick = viewer::recenter,
+                            )
                         }
                     }
                 }

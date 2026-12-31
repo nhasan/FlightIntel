@@ -61,6 +61,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `ui/ActionTooltip.kt` for icon-only toolbar, map and chart actions. Share
   the accessible name with the tooltip. Place it below top bars and above
   bottom controls. Preserve existing long-press actions.
+- Share `FlightIntelFloatingToolbar` and `FloatingToolbarButton` from
+  `ui/FlightIntelFloatingToolbar.kt` across maps, Airport Charts and Weather
+  charts. Keep the Material 3 toolbars fixed, with 48 dp buttons and no
+  extra container padding. Use translucent backgrounds over maps and an
+  opaque background for Weather zoom. Expose only the available actions.
 - Use Material 3 `ListItem` for standard rows and `SegmentedListItem` with
   `ListItemDefaults.segmentedShapes` for calculators, procedures and checklists.
   Derive corners from the visible group after filtering. Keep each row's
@@ -1426,7 +1431,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   BECMG begin together, show both groups on the same card. Update the
   current period and countdown every minute. A timeline tap jumps to
   its card, opening **Earlier periods** for a past forecast.
-- Keep the TAF timeline's lightly tinted blocks and colored bottom bars.
+- Use clickable Material 3 surfaces for the TAF timeline's lightly tinted
+  blocks with colored bottom bars. Preserve proportional widths down to
+  one pixel and announce the forecast and time range even if no text fits.
   Use a neutral red for **IFR** in dark mode and keep **LIFR** magenta.
 - Use **From** and **30% probability** (with the published percentage)
   on decoded TAF cards. Keep FM and PROB codes in the raw report.
@@ -1502,7 +1509,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   changes tabs. Share the bottom sheet between Icing and GFA.
 - Share the Compose viewer in `wx/chart/` across GFA, SIGMETs, Prog Charts
   and Icing. Tap the inline chart or its Material Symbols Outlined
-  full-screen icon to enlarge it. Preserve each tab's selection on
+  full-screen icon to enlarge it. Give the loaded compact preview card
+  one **Full screen** action for the image and footer. On wide layouts
+  keep the side panel button alongside the clickable chart. Leave a
+  preview without an image non-interactive. Preserve each tab's selection on
   rotation and tab switches. Keep selectors accessible in full screen.
   Place **Zoom out**, **Fit chart** and
   **Zoom in** beside the footer or in the landscape side panel. Keep

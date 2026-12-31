@@ -20,7 +20,6 @@
 package com.nadmm.airports.wx.taf
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -29,12 +28,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -44,6 +45,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -90,7 +93,10 @@ internal fun TafTimeline(details: TafDetails, now: Long, open: (TafPeriod) -> Un
                         color = muted, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                ForecastTrack(details, row, open)
+                // Keep short periods proportional. Compose expands touch targets independently.
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                    ForecastTrack(details, row, open)
+                }
             }
             TimelineLabels(details)
         }
@@ -113,31 +119,38 @@ private fun ForecastTrack(details: TafDetails, periods: List<TafPeriod>, open: (
                 val groups = period.groups.joinToString { "${it.label}, ${it.category.label}" }
                 val description = "$groups, ${details.range(period.from, period.to)}"
                 val tint = period.category.contentColor()
-                val shape = RoundedCornerShape(6.dp)
-                BoxWithConstraints(
-                    Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(shape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .background(tint.copy(alpha = 0.14f))
-                        .drawBehind {
-                            val bottom = 4.dp.toPx()
-                            drawRect(tint, Offset(0f, size.height - bottom), Size(size.width, bottom))
-                        }
-                        .semantics { contentDescription = description }
-                        .clickable(role = Role.Button, onClickLabel = "Show forecast period") { open(period) }
-                        .padding(vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
+                Surface(
+                    onClick = { open(period) },
+                    modifier = Modifier.semantics {
+                        role = Role.Button
+                        contentDescription = description
+                        onClick(label = "Show forecast period", action = null)
+                    },
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = tint,
                 ) {
-                    val category = period.category.label
-                    val chance = period.probability?.takeUnless { it == details.sharedProbability }
-                    val label = chance?.let { "$category $it%" }
-                        ?.takeIf { measure.measure(it, compact).size.width <= constraints.maxWidth } ?: category
-                    val style = if (measure.measure(label, regular).size.width <= constraints.maxWidth) regular else compact
-                    // A very short group keeps its exact width, click target and spoken description.
-                    if (measure.measure(label, style).size.width <= constraints.maxWidth) {
-                        Text(
-                            label, Modifier.clearAndSetSemantics { }.padding(bottom = 2.dp),
-                            color = tint, style = style, maxLines = 1,
-                        )
+                    BoxWithConstraints(
+                        Modifier.heightIn(min = 36.dp).background(tint.copy(alpha = 0.14f))
+                            .drawBehind {
+                                val bottom = 4.dp.toPx()
+                                drawRect(tint, Offset(0f, size.height - bottom), Size(size.width, bottom))
+                            }
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val category = period.category.label
+                        val chance = period.probability?.takeUnless { it == details.sharedProbability }
+                        val label = chance?.let { "$category $it%" }
+                            ?.takeIf { measure.measure(it, compact).size.width <= constraints.maxWidth } ?: category
+                        val style = if (measure.measure(label, regular).size.width <= constraints.maxWidth) regular else compact
+                        // Keep the spoken description even when a period is too short for a label.
+                        if (measure.measure(label, style).size.width <= constraints.maxWidth) {
+                            Text(
+                                label, Modifier.clearAndSetSemantics { }.padding(bottom = 2.dp),
+                                style = style, maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -146,10 +159,7 @@ private fun ForecastTrack(details: TafDetails, periods: List<TafPeriod>, open: (
         val width = constraints.maxWidth
         val gap = 2.dp.roundToPx()
         val items = measurables.mapIndexed { i, measurable ->
-            val period = periods[i]
-            val start = (details.fraction(period.from) * width).roundToInt()
-            val end = (details.fraction(period.to) * width).roundToInt()
-            val size = (end - start - if (end < width) gap else 0).coerceAtLeast(1)
+            val [start, size] = details.timelinePlacement(periods[i], width, gap)
             start to measurable.measure(Constraints.fixedWidth(size))
         }
         val height = items.maxOfOrNull { it.second.height } ?: 0
@@ -157,6 +167,13 @@ private fun ForecastTrack(details: TafDetails, periods: List<TafPeriod>, open: (
             for ([x, child] in items) child.place(x, (height - child.height) / 2)
         }
     }
+}
+
+/** Pixel offset and width, leaving a gap at changes and at least one pixel for short periods. */
+internal fun TafDetails.timelinePlacement(period: TafPeriod, width: Int, gap: Int): Pair<Int, Int> {
+    val start = (fraction(period.from) * width).roundToInt().coerceAtMost((width - 1).coerceAtLeast(0))
+    val end = (fraction(period.to) * width).roundToInt()
+    return start to (end - start - if (end < width) gap else 0).coerceAtLeast(1)
 }
 
 /** Label actual change times, reserving both endpoints first so adjacent labels never collide. */
