@@ -44,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +58,7 @@ import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.wx.utils.observationAge
 
@@ -132,7 +132,8 @@ internal fun AirportHeader(
 ) {
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 12.dp)) {
-            val wide = booleanResource(R.bool.facility_wide_layout) && maxWidth >= 540.dp * LocalDensity.current.fontScale
+            val layout = screenLayout
+            val wide = layout.isWide && maxWidth >= 540.dp * layout.fontScale
             if (wide) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     AirportIdentity(overview, favorite, actions, Modifier.weight(1f))

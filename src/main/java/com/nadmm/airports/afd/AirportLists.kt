@@ -48,7 +48,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +67,7 @@ import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.ui.screenSideInsets
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -197,7 +197,7 @@ private fun AirportFilters(
     results: AirportResults, page: AirportPage, scroll: LazyListState, showSort: Boolean = false,
 ) {
     val options = results.options
-    FacilityListControls(booleanResource(R.bool.facility_wide_layout), filters = {
+    FacilityListControls(screenLayout.isWide, filters = {
         for (filter in AirportFilter.entries) {
             val selected = filter in options.filters
             FilterChip(
@@ -239,7 +239,7 @@ internal fun AirportList(
     setFavorite: (AirportListDataModel, Boolean) -> Unit,
     search: AirportPage? = null,
 ) {
-    val wide = booleanResource(R.bool.facility_wide_layout)
+    val wide = screenLayout.isWide
     // Full search results still own their collapsible controls. The other lists use the pinned pager controls.
     val filterScroll = if (search != null) rememberFilterBarScroll(scroll, settleLeadingBar = true) else null
     FacilityList(scroll, filterScroll, controls = if (search == null) null else {

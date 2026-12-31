@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.e6b
 
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -40,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -56,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.DropdownField
 import com.nadmm.airports.ui.NumberField
+import com.nadmm.airports.ui.screenLayout
 
 @Composable
 internal fun CalculatorScreen(
@@ -66,13 +65,12 @@ internal fun CalculatorScreen(
 ) {
     val state = remember(calculator, texts) { calculator.evaluate(texts) }
     val readings = calculator.readings(state)
-    val config = LocalConfiguration.current
-    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val layout = screenLayout
+    val scale = layout.fontScale.coerceAtLeast(1f)
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
         val paired = maxWidth >= 600.dp * scale
-        val across = landscape && config.smallestScreenWidthDp < 600 && paired
+        val across = layout.isLandscape && !layout.isTablet && paired
         if (across) {
             val compact = calculator.inputs.size > 2 && maxWidth >= 820.dp * scale
             Row(

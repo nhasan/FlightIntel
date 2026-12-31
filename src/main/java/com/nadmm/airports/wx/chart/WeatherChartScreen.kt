@@ -65,7 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -73,6 +72,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ScreenPadding
+import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.gfa.GfaControls
@@ -144,7 +145,6 @@ private fun ChartLayout(
     state: ChartState<Bitmap>, zone: ZoneId, fetched: String?, select: (WeatherChart) -> Unit, refresh: () -> Unit,
     zoom: ChartZoom?, toggle: () -> Unit, modifier: Modifier,
 ) {
-    val padding = dimensionResource(R.dimen.item_padding)
     val close = toggle.takeIf { zoom != null }
     BoxWithConstraints(modifier) {
         val height = maxHeight
@@ -160,7 +160,7 @@ private fun ChartLayout(
             Row(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.width(panel).verticalScroll(rememberScrollState())
-                        .padding(horizontal = padding, vertical = 4.dp),
+                        .padding(horizontal = ScreenPadding, vertical = 4.dp),
                 ) {
                     ChartControls(state.chart, zone, select, close)
                     ChartStatus(state, refresh)
@@ -184,7 +184,7 @@ private fun ChartLayout(
                     Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         ChartPreview(
                             state, toggle, Modifier.fillMaxWidth().height(height)
-                                .padding(end = padding, top = 4.dp, bottom = 4.dp),
+                                .padding(end = ScreenPadding, top = 4.dp, bottom = 4.dp),
                         )
                     }
                 }
@@ -194,7 +194,7 @@ private fun ChartLayout(
                 // Keep the chart reachable with enlarged selectors in a short window.
                 Column(
                     Modifier.heightIn(max = height * .5f).verticalScroll(rememberScrollState())
-                        .padding(horizontal = padding, vertical = 4.dp),
+                        .padding(horizontal = ScreenPadding, vertical = 4.dp),
                 ) {
                     ChartControls(state.chart, zone, select, close)
                     if (zoom != null) ChartStatus(state, refresh)
@@ -204,13 +204,13 @@ private fun ChartLayout(
                     if (fetched != null || state.loading) {
                         ChartFooter(
                             zoom, fetched, state.chart.product.source,
-                            Modifier.fillMaxWidth().padding(horizontal = padding, vertical = 8.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 8.dp),
                         )
                     }
                 } else {
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                            .padding(horizontal = padding).padding(bottom = padding),
+                            .padding(screenContentPadding()),
                     ) {
                         ChartStatus(state, refresh)
                         val ratio = state.image?.let { it.width.toFloat() / it.height } ?: state.chart.product.aspectRatio

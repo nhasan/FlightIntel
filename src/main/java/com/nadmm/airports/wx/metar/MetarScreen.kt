@@ -43,13 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.FlightCategory
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReport
@@ -100,7 +99,7 @@ internal fun MetarScreen(
                 metar.rawText?.let { RawReport("METAR", it, expanded, { expanded = !expanded }, copy, share) }
             }
             val sections = details.sections
-            if (booleanResource(R.bool.facility_wide_layout) && sections.isNotEmpty()) {
+            if (screenLayout.isWide && sections.isNotEmpty()) {
                 // Keep the current observation and its original text together as the page scrolls.
                 // Allow for the taller overview, and keep each section in place when Raw METAR opens.
                 val split = (sections.size - 3).coerceAtLeast(0) / 2

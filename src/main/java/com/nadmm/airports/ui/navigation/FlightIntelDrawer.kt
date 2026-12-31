@@ -63,7 +63,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -76,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.screenLayout
 import kotlinx.coroutines.launch
 
 /** Pager pages can register a Back handler after the drawer, even when composed underneath it. */
@@ -139,7 +139,7 @@ private fun DrawerSheet(
     onClose: () -> Unit,
     onSelect: (DrawerDestination) -> Unit,
 ) {
-    val width = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) 360.dp else 320.dp
+    val width = if (screenLayout.isTablet) 360.dp else 320.dp
     val selected = remember { BringIntoViewRequester() }
     BoxWithConstraints {
         ModalDrawerSheet(

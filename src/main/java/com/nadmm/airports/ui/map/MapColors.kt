@@ -21,6 +21,7 @@ package com.nadmm.airports.ui.map
 
 import androidx.compose.ui.graphics.Color
 
-/** NOTAM and TFR maps and their legends keep these colors in both themes. */
+/** Maps and their legends keep these colors in both themes. */
+internal val DashedLineColor = Color(0xFF64B5F6)
 internal val NoticeRed = Color(0xFFD32F2F)
 internal val ReferenceBlue = Color(0xFF1565C0)

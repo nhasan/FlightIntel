@@ -31,11 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.taf.TafStation
 import com.nadmm.airports.wx.utils.isStaleObservation
@@ -47,7 +46,7 @@ internal fun WxStationHeader(
     issuer: TafStation? = null, airportPosition: String? = null,
 ) {
     val station = state.details?.station
-    val wide = booleanResource(R.bool.facility_wide_layout)
+    val wide = screenLayout.isWide
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

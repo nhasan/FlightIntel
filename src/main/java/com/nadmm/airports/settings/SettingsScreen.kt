@@ -64,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -85,6 +84,7 @@ import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.screenLayout
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -128,8 +128,7 @@ internal fun SettingsScreen(model: SettingsViewModel, back: () -> Unit, chooseHo
     ) { padding ->
         val values = state.values
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            val wide = booleanResource(R.bool.facility_wide_layout) &&
-                maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val wide = screenLayout.fitsTwoColumns(maxWidth)
             val spacing = Arrangement.spacedBy(14.dp)
             val personal: @Composable () -> Unit = {
                 HomeAirport(state, chooseHome, model::setHome)

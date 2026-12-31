@@ -66,9 +66,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +79,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenLayout
 import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,8 +154,7 @@ internal fun DownloadScreen(
             if (state.installed == null && view.checking) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             } else BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = booleanResource(R.bool.facility_wide_layout) &&
-                    maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val wide = screenLayout.fitsTwoColumns(maxWidth)
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),

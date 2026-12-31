@@ -54,8 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -68,6 +66,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ScreenColumn
+import com.nadmm.airports.ui.ScreenPadding
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.WeatherStation
@@ -100,12 +100,11 @@ internal fun WindsAloftScreen(
         }
         val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
         val details = remember(winds, hour, zone) { WindsAloftDetails(winds, hour, zone) }
-        val padding = dimensionResource(R.dimen.item_padding)
-        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = padding)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = ScreenPadding)) {
             val size = MaterialTheme.typography.bodyMedium.fontSize
             val em = with(LocalDensity.current) { size.toDp() }
             // Allow for four wind readings, their symbols and the altitude at the user's text size.
-            val wide = booleanResource(R.bool.facility_wide_layout) && maxWidth >= em * 25 + 116.dp
+            val wide = screenLayout.isWide && maxWidth >= em * 25 + 116.dp
             val compact = maxWidth < em * 17 + 44.dp
             Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 WindsStation(id, station)

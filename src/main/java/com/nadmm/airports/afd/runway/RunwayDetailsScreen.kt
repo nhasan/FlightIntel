@@ -22,7 +22,6 @@ package com.nadmm.airports.afd.runway
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,8 +46,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -59,8 +56,11 @@ import com.nadmm.airports.afd.AirportDataFooter
 import com.nadmm.airports.afd.AirportSubscreen
 import com.nadmm.airports.afd.SectionHeading
 import com.nadmm.airports.afd.SectionPair
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenContentPadding
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.wx.metar.StationReport
 import com.nadmm.airports.wx.utils.observationAge
@@ -79,15 +79,13 @@ internal fun RunwayDetailsScreen(
     val obstructions = remember(ends) { ends.filter { it.obstruction != null } }
     var help by rememberSaveable(data.area.id) { mutableStateOf(false) }
     AirportSubscreen(data.field.overview) { maxWidth ->
-        val start = dimensionResource(R.dimen.padding_left)
-        val end = dimensionResource(R.dimen.padding_right)
         // The pair needs a 16 dp gutter and 16 dp on both sides inside each card.
-        val wide = booleanResource(R.bool.facility_wide_layout) &&
-            maxWidth - start - end >= (comparisonWidth() + 32.dp) * 2 + 16.dp
+        val wide = screenLayout.isWide &&
+            maxWidth - ScreenPadding * 2 >= (comparisonWidth() + 32.dp) * 2 + 16.dp
         val paired = wide && wind != null
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = start, end = end, top = if (paired) 0.dp else 12.dp, bottom = 16.dp),
+            contentPadding = screenContentPadding(top = if (paired) 0.dp else 12.dp),
         ) {
             item("overview") {
                 SectionPair(paired, first = {

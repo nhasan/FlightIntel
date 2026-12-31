@@ -24,7 +24,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,9 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -67,7 +63,9 @@ import com.nadmm.airports.ui.ExpandableSection
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.ui.screenInsets
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.utils.TimeUtils
 import kotlinx.coroutines.launch
 
@@ -125,16 +123,12 @@ internal fun AirportDetailsScreen(
             },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = booleanResource(R.bool.facility_wide_layout) &&
-                maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val wide = screenLayout.fitsTwoColumns(maxWidth)
             // Long reports need the full width. Keep the usual paired layout at other airports.
             val pairedRadios = wide && overview.datis == null
             LazyColumn(
                 Modifier.fillMaxSize(), state = list,
-                contentPadding = PaddingValues(
-                    start = dimensionResource(R.dimen.padding_left), end = dimensionResource(R.dimen.padding_right),
-                    bottom = 12.dp,
-                ),
+                contentPadding = screenContentPadding(bottom = 12.dp),
             ) {
                 items(Section.entries, key = { it.name }) { section ->
                     when (section) {

@@ -50,7 +50,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.nadmm.airports.R
@@ -97,7 +96,7 @@ internal fun NoticeSearchField(
         onValueChange = onQueryChange,
         modifier = Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = dimensionResource(R.dimen.item_padding))
+            .padding(horizontal = ScreenPadding)
             .focusRequester(requester),
         label = { Text(label) },
         trailingIcon = {

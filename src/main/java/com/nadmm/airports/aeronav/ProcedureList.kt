@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,7 +55,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -73,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DownloadDates
+import com.nadmm.airports.ui.screenContentPadding
 
 @Composable
 internal fun ProcedureSearch(
@@ -128,10 +127,7 @@ internal fun ProcedureList(
     val background = MaterialTheme.colorScheme.surface
     LazyColumn(
         modifier = Modifier.fillMaxSize(), state = list,
-        contentPadding = PaddingValues(
-            start = dimensionResource(R.dimen.padding_left), end = dimensionResource(R.dimen.padding_right),
-            top = 4.dp, bottom = 16.dp,
-        ),
+        contentPadding = screenContentPadding(top = 4.dp),
     ) {
         if (!finding) {
             item("cycle") { ProcedureSummary(catalog, dates, wide, state, offline, downloadAll) }

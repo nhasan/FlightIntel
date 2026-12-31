@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.e6b
 
-import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -51,8 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +64,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.screenLayout
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -80,8 +78,8 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
     val matches = key(query) { rememberLazyListState() }
     val feedback = rememberFeedback()
     val focus = LocalFocusManager.current
-    val config = LocalConfiguration.current
-    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val layout = screenLayout
+    val scale = layout.fontScale.coerceAtLeast(1f)
     val titleStyle = MaterialTheme.typography.titleLarge
     val titleSize = remember(titleStyle) { TextAutoSize.StepBased(16.sp, titleStyle.fontSize, 1.sp) }
 
@@ -92,8 +90,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val split = config.smallestScreenWidthDp >= 600 && config.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-            maxWidth >= 840.dp * scale
+        val split = layout.isTablet && layout.isLandscape && maxWidth >= 840.dp * scale
         val catalogWidth = (maxWidth * 0.36f).coerceIn(320.dp, 440.dp)
         val tool = E6bMenus.find(selected) ?: if (split) {
             recents.firstOrNull() ?: E6bMenus.groups.first().entries.first()

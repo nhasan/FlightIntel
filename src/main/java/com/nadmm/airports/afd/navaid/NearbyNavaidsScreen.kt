@@ -37,9 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDataFooter
 import com.nadmm.airports.afd.AirportResult
 import com.nadmm.airports.afd.AirportSortAction
@@ -52,6 +50,7 @@ import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.map.rememberDetailMapState
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
+import com.nadmm.airports.ui.screenLayout
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,8 +94,7 @@ internal fun NearbyNavaidsScreen(
             )
             else -> BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
                 val rows = remember(data, order) { order.sort(data.rows) }
-                val wide = booleanResource(R.bool.facility_wide_layout) &&
-                    maxWidth >= 540.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val wide = screenLayout.fitsTwoColumns(maxWidth, minWidth = 540.dp)
                 FacilityList(scroll) {
                     items(rows, key = { it.rowId }) { navaid ->
                         Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) {

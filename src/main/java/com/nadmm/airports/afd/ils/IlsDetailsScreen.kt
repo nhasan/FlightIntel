@@ -22,7 +22,6 @@ package com.nadmm.airports.afd.ils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,14 +35,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportDataFooter
 import com.nadmm.airports.afd.AirportRemarks
 import com.nadmm.airports.afd.AirportSubscreen
@@ -53,18 +48,17 @@ import com.nadmm.airports.afd.SectionPair
 import com.nadmm.airports.afd.runway.RunwayFact
 import com.nadmm.airports.afd.runway.TableDivider
 import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.ui.screenContentPadding
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.staleColor
 
 @Composable
 internal fun IlsDetailsScreen(data: IlsDetails, localTime: Boolean, notams: () -> Unit) {
     AirportSubscreen(data.overview) { maxWidth ->
-        val start = dimensionResource(R.dimen.padding_left)
-        val end = dimensionResource(R.dimen.padding_right)
-        val wide = booleanResource(R.bool.facility_wide_layout) &&
-            maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val wide = screenLayout.fitsTwoColumns(maxWidth)
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = start, end = end, top = 12.dp, bottom = 16.dp),
+            contentPadding = screenContentPadding(top = 12.dp),
         ) {
             item("overview") { Overview(data, wide) }
             if (data.localizer != null || data.glideSlope != null) item("guidance") {

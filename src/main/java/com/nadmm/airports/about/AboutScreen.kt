@@ -51,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.Application
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.screenLayout
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,8 +88,7 @@ internal fun AboutScreen(back: () -> Unit) {
         snackbarHost = { FeedbackHost(links.feedback) },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            val wide = booleanResource(R.bool.facility_wide_layout) &&
-                maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val wide = screenLayout.fitsTwoColumns(maxWidth)
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (wide) {
                     AppDetails(version, links, Modifier.weight(1f).verticalScroll(helpScroll).padding(vertical = 8.dp))
