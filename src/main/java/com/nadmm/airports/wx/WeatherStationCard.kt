@@ -21,7 +21,6 @@ package com.nadmm.airports.wx
 
 import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,9 +33,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
@@ -242,13 +247,29 @@ private fun StationPhone(station: WeatherStation, dial: (String) -> Unit) {
     if (station.phone.isBlank()) return
     val context = LocalContext.current
     val canDial = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) }
-    val action = if (!canDial) Modifier else Modifier.clickable(
-        role = Role.Button, onClickLabel = "Dial ${station.id}",
-    ) { dial(station.phone) }
-    Row(action, verticalAlignment = Alignment.CenterVertically) {
+    if (!canDial) {
+        PhoneNumber(station.phone)
+        return
+    }
+    // Keep the phone aligned with its frequency. Compose expands the touch target independently.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        Surface(
+            onClick = { dial(station.phone) },
+            modifier = Modifier.semantics {
+                role = Role.Button
+                onClick(label = "Dial ${station.id}", action = null)
+            },
+            color = Color.Transparent,
+        ) { PhoneNumber(station.phone) }
+    }
+}
+
+@Composable
+private fun PhoneNumber(phone: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_outline_phone_16), "Phone", Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        StationText(station.phone, Modifier.padding(start = 4.dp))
+        StationText(phone, Modifier.padding(start = 4.dp))
     }
 }
 
