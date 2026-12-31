@@ -22,16 +22,14 @@ package com.nadmm.airports.notams
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -54,12 +51,10 @@ import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.R
+import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
@@ -265,25 +260,15 @@ private fun EmptyNotams(
 
 @Composable
 private fun GroupHeader(title: String, count: Int, open: Boolean, onToggle: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(onClick = onToggle)
-            .padding(horizontal = ScreenPadding, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    ExpandableHeader(
+        expanded = open, onToggle = onToggle,
+        contentPadding = PaddingValues(horizontal = ScreenPadding, vertical = 12.dp),
+        onClickLabel = if (open) "Fold $title" else "Show $title",
     ) {
         Text(
             "$title ($count)",
-            modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall,
-        )
-        Icon(
-            painterResource(R.drawable.ic_outline_expand_more_24),
-            contentDescription = if (open) "Fold $title" else "Show $title",
-            modifier = Modifier.rotate(if (open) 180f else 0f),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

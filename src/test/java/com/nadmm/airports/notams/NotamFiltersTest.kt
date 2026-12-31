@@ -129,6 +129,15 @@ class NotamFiltersTest {
         assertEquals(3, results().subjects.size)
     }
 
+    @Test fun filteredJumpCountsOnlyVisibleHeadersAndRows() {
+        val matches = results(query = "CLSD")
+        val runways = NotamSubject.RUNWAYS.name
+        val taxiways = NotamSubject.TAXIWAYS.name
+        assertEquals(NotamJump(4, emptySet()), matches.jumpTo(notices[2].key, setOf(taxiways)))
+        assertEquals(NotamJump(3, setOf(runways)), matches.jumpTo(notices[2].key, setOf(runways, taxiways)))
+        assertNull(matches.jumpTo(notices[4].key, setOf(taxiways)))
+    }
+
     @Test fun jumpOpensJustTheRequestedGroupAndUsesCurrentSortOrderAndFolds() {
         val all = results()
         val folded = setOf(NotamSubject.RUNWAYS.name, NotamSubject.TAXIWAYS.name, NotamSubject.NAVAIDS.name)
