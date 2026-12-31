@@ -40,7 +40,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,6 +64,7 @@ import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.TextBadge
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.screenLayout
 
@@ -233,8 +233,8 @@ private fun VolumeCard(
 private fun VolumeMenu(code: String, enabled: Boolean, delete: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }, enabled = enabled) {
-            Icon(painterResource(R.drawable.ic_outline_more_vert_24), "More options for $code")
+        TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options for $code", enabled = enabled) {
+            expanded = true
         }
         ActionMenu(expanded, { expanded = false }) {
             listOf(MenuAction("Delete downloaded charts", destructive = true, onClick = delete))

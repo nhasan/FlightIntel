@@ -40,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +79,7 @@ import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
@@ -329,10 +329,9 @@ private fun ChecklistRow(
         },
         trailingContent = {
             Box {
-                IconButton(onClick = { menu = true }, enabled = enabled) {
-                    Icon(painterResource(R.drawable.ic_outline_more_vert_24),
-                        contentDescription = "More options for ${checklist.name}")
-                }
+                TooltipIconButton(
+                    R.drawable.ic_outline_more_vert_24, "More options for ${checklist.name}", enabled = enabled,
+                ) { menu = true }
                 ActionMenu(menu, { menu = false }) {
                     listOf(
                         MenuAction(stringResource(R.string.checklist_edit), onClick = onEdit),

@@ -41,7 +41,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -76,6 +75,7 @@ import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.PdfViewer
 import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlinx.coroutines.launch
 
@@ -228,8 +228,8 @@ private fun BookRow(
         trailingContent = {
             when (state) {
                 is BookState.Failed -> Unit
-                BookState.NotDownloaded -> IconButton(onClick = { model.open(book) }) {
-                    Icon(painterResource(R.drawable.ic_outline_download_24), contentDescription = "Download")
+                BookState.NotDownloaded -> TooltipIconButton(R.drawable.ic_outline_download_24, "Download") {
+                    model.open(book)
                 }
                 BookState.Queued -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                 is BookState.Downloading -> if (state.total > 0) {
@@ -247,9 +247,7 @@ private fun BookRow(
                         contentDescription = "On this device",
                         tint = MaterialTheme.colorScheme.primary,
                     )
-                    IconButton(onClick = { confirming = true }) {
-                        Icon(painterResource(R.drawable.ic_outline_delete_24), contentDescription = "Delete from this device")
-                    }
+                    TooltipIconButton(R.drawable.ic_outline_delete_24, "Delete from this device") { confirming = true }
                 }
             }
         },
