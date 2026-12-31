@@ -54,8 +54,8 @@ Builds and checks the data files for a cycle. Nothing is published without
   -a, --accept-changes  Accept the differences from the previous cycle that
                         the last run listed
   -f, --format FORMAT   Load the airport data from the FAA's csv or txt files.
-                        The default is txt up to the February 2027 cycle, the
-                        last one with text files, and csv after that
+                        The default is csv from the 21 January 2027 cycle and
+                        txt before that. The text files end in February 2027
   -p, --publish         Publish the cycle once it is built and checked
   -s, --serial          Build one data set at a time, with full output on the
                         console
@@ -133,7 +133,7 @@ fmt_time() {
 NAMES=$(./data_cycle.py "${CYCLE}") || exit 2
 eval "${NAMES}"
 if [[ -z ${FORMAT} ]]; then
-    [[ ${DATA_CYCLE} < 270318 ]] && FORMAT=txt || FORMAT=csv
+    [[ ${DATA_CYCLE} < 270121 ]] && FORMAT=txt || FORMAT=csv
 fi
 
 DATA_DIR=${FLIGHTINTEL_DATA:-data}

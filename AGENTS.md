@@ -1930,9 +1930,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   source before using `--accept-changes`. Never loosen a check to get a
   cycle through. For a changed record layout, check the offsets in
   `load_fadds.pl` before running `--update-layouts`.
-- The FAA's text files end with the 18 February 2027 cycle. From 18 March
-  `build_data.sh` loads the airport data from the CSV files with
-  `tool/load_nasr.py`. Use `--format csv` or `--format txt` to choose, and
+- From the 21 January 2027 cycle `build_data.sh` loads the airport data from
+  the CSV files with `tool/load_nasr.py`. The FAA's text files end with the
+  18 February cycle. Use `--format csv` or `--format txt` to choose, and
   `tool/compare_nasr.py` to compare the two databases. Remove the text loader,
   its layout check and the comparison once a CSV cycle has been published.
 - Keep the tables in `tool/nasr_schema.sql` and their value formats, including
