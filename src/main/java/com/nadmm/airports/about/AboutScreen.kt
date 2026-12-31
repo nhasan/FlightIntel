@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.about
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -38,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,12 +53,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.Application
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.screenLayout
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,12 +144,15 @@ private fun AppDetails(version: AppVersion, links: AboutLinks, modifier: Modifie
 
 @Composable
 private fun VersionCard(version: AppVersion, links: AboutLinks) {
-    InformationCard {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Copy version and build number") {
-                links.copy("App version", version.description)
-            }.padding(16.dp),
-        ) {
+    Card(
+        onClick = { links.copy("App version", version.description) },
+        modifier = Modifier.fillMaxWidth().semantics {
+            role = Role.Button
+            onClick(label = "Copy version and build number", action = null)
+        },
+        colors = facilityCardColors(),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)) {
             val name = stringResource(R.string.app_name)
             val styles = MaterialTheme.typography
             val measure = rememberTextMeasurer()
