@@ -23,6 +23,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.edit
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
@@ -36,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The old PNG is kept in memory for as long as a Clear can still be undone. */
-internal class LegacyInk(val mask: Bitmap, val png: ByteArray)
+internal class LegacyInk(val mask: ImageBitmap, val png: ByteArray)
 
 /** One session per template. Only the stroke list and form dimensions survive a fresh launch. */
 internal class ScratchPad(
@@ -76,7 +78,7 @@ internal class ScratchPadRepository(private val context: Context) {
         val restored = readScratchPad(directory(), template) { png ->
             BitmapFactory.decodeByteArray(png, 0, png.size)?.let { bitmap ->
                 try {
-                    LegacyInk(bitmap.inkMask(), png)
+                    LegacyInk(bitmap.inkMask().asImageBitmap(), png)
                 } finally {
                     bitmap.recycle()
                 }

@@ -24,6 +24,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
@@ -68,7 +69,7 @@ private fun ScratchPadImage.writePng(directory: File): File {
         it.name.startsWith("scratchpad-") && it.extension == "png" && it.lastModified() < cutoff
     }?.forEach { it.delete() }
     val file = File.createTempFile("scratchpad-", ".png", directory)
-    val bitmap = render()
+    val bitmap = render().asAndroidBitmap()
     try {
         if (!file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 0, it) }) {
             throw IOException("Unable to write scratch pad PNG")

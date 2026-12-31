@@ -45,9 +45,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLocaleList
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -72,10 +74,7 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
     val sharing = request != null
     var menu by remember { mutableStateOf<PadMenu?>(null) }
     BackHandler(enabled = active && menu != null) { menu = null }
-    val theme = MaterialTheme.colorScheme
-    val style = with(LocalDensity.current) {
-        PadStyle(theme.surface.toArgb(), theme.onSurface.toArgb(), density, 12.sp.toPx() / density)
-    }
+    val style = rememberPadStyle()
     if (active) KeepScreenOn(true)
 
     fun dismiss() {
@@ -192,6 +191,21 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
                 ScratchPadMenu(it, state, sharing, ::select, ::sharePad, ::clearPad) { menu = null }
             }
         }
+    }
+}
+
+@Composable
+private fun rememberPadStyle(): PadStyle {
+    val colors = MaterialTheme.colorScheme
+    val body = MaterialTheme.typography.bodySmall
+    val density = LocalDensity.current
+    val fonts = LocalFontFamilyResolver.current
+    val locales = LocalLocaleList.current
+    return remember(colors, body, density, fonts, locales) {
+        // The page transform applies display density. Only scale the label for the user's font size here.
+        val size = with(density) { 12.sp.toDp().value.sp }
+        val label = TextStyle(fontFamily = body.fontFamily, fontWeight = body.fontWeight, fontSize = size)
+        PadStyle(colors.surface, colors.onSurface, density.density, label, fonts, locales)
     }
 }
 

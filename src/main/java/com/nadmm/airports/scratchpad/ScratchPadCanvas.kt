@@ -63,7 +63,7 @@ internal fun ScratchPadCanvas(
         val renderer = remember(style, pixels) { ScratchPadRenderer(style, pixels.width, pixels.height) }
         val surface = remember(pad, renderer) {
             val viewport = ScratchPadViewport(pad, pixels, style.density, style.legacySize(pad.legacy?.mask))
-            PadSurface(viewport, renderer, Color(style.ink))
+            PadSurface(viewport, renderer, style.ink)
         }
         SideEffect { surface.sync() }
         val input = if (interactive) {
