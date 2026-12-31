@@ -46,9 +46,9 @@ import com.nadmm.airports.wx.SkyCondition
 import com.nadmm.airports.wx.WeatherRow
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.WxSymbol
+import com.nadmm.airports.wx.baseColor
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.StationReport
-import com.nadmm.airports.wx.utils.WxUtils
 
 @Composable
 internal fun StationPlotLegend() {
@@ -59,8 +59,7 @@ internal fun StationPlotLegend() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(painterResource(R.drawable.ovc), null, Modifier.size(12.dp),
-                    tint = Color(WxUtils.getFlightCategoryColor(category.name)))
+                Icon(painterResource(R.drawable.ovc), null, Modifier.size(12.dp), tint = category.baseColor)
                 Text(category.label, style = MaterialTheme.typography.labelLarge)
             }
         }

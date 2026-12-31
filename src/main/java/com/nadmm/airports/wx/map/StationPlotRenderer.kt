@@ -101,7 +101,7 @@ internal class StationPlotRenderer(
     ) = with(scope) {
         translate(center.x, center.y) {
             val plot = marker.plot
-            val tint = Color(plot.color)
+            val tint = plot.color
             val radius = PlotMarker.SKY_RADIUS
             if (selected) {
                 drawCircle(Color.White, radius + 6f, Offset.Zero, style = SelectionHalo)

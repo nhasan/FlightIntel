@@ -22,6 +22,7 @@ package com.nadmm.airports.wx.map
 import com.nadmm.airports.wx.SkyCondition
 import com.nadmm.airports.wx.WeatherRow
 import com.nadmm.airports.wx.WxSymbol
+import com.nadmm.airports.wx.baseColor
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.utils.WindBarb
 import com.nadmm.airports.wx.utils.WxUtils
@@ -34,7 +35,7 @@ import kotlin.math.roundToInt
 internal class StationPlot(val row: WeatherRow, now: Long) {
     private val metar = row.report?.metar
     val id = row.station.id
-    val color = WxUtils.getFlightCategoryColor(row.category.name)
+    val color = row.category.baseColor
     val saved = row.report?.saved == true
     val stale = row.observedAt?.let { isStaleObservation(it, now) } == true
     val sky = metar?.let {

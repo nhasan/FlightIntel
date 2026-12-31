@@ -102,7 +102,7 @@ private fun StationReportRow(
 
 @Composable
 internal fun FlightCategoryBadge(category: FlightCategory) {
-    val tint = flightCategoryTint(category.name)
+    val tint = category.contentColor()
     Surface(shape = CircleShape, color = tint.copy(alpha = 0.13f), contentColor = tint) {
         Text(
             category.label, Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
