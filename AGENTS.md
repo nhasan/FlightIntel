@@ -306,8 +306,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Keep the two native Material 3 screens and their shared offline notices
   in `about/`. Use `ui/ExpandableSection.kt` for independent information
-  sections here and in Airport Details. On wide screens let Help and
-  the longer notices in About scroll independently. Preserve expansion
+  sections here and in Airport Details. Use a Material 3 `ListItem` header
+  with a button role and chevron only when the section can expand. Keep
+  counts inline and stack long summaries when needed. On wide screens let
+  Help and the longer notices in About scroll independently. Preserve expansion
   and scroll position on rotation and return.
 - On first launch, display the entire disclaimer with **Privacy** and
   **License** initially collapsed. Pin **I Disagree** and **I Agree** above

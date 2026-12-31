@@ -19,10 +19,10 @@
 
 package com.nadmm.airports.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -32,6 +32,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,9 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -61,50 +65,47 @@ internal fun ExpandableSection(
     // Only a tap should move the list. Restoring several open groups must leave the reader's place intact.
     var reveal by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
-        val action = if (toggle == null) Modifier else Modifier.clickable(role = Role.Button) {
-            reveal = !expanded && revealOnExpand
-            toggle()
-        }.semantics {
-            stateDescription = if (expanded) "Expanded" else "Collapsed"
-        }
-        val paddingEnd = if (compact && toggle != null) 10.dp else 16.dp
-        Row(
-            Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) { heading() }
-                .heightIn(min = if (compact) 48.dp else 52.dp)
-                .padding(start = 16.dp, end = paddingEnd, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (summary == null) {
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (count != null) {
-                    Text(
-                        count.toString(), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                FlowRow(
-                    Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween,
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                    maxItemsInEachRow = if (stackSummary) 1 else 2,
-                ) {
-                    Text(
-                        title, Modifier.padding(end = 8.dp),
-                        style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        summary, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+        val header = Modifier.heightIn(min = if (compact) 48.dp else 52.dp).semantics {
+            heading()
             if (toggle != null) {
-                Icon(
-                    painterResource(R.drawable.ic_outline_expand_more_24), null,
-                    Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                role = Role.Button
+                stateDescription = if (expanded) "Expanded" else "Collapsed"
             }
+        }
+        val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        val padding = PaddingValues(
+            start = 16.dp, end = if (compact && toggle != null) 10.dp else 16.dp, top = 10.dp, bottom = 10.dp,
+        )
+        val label = @Composable { SectionLabel(title, summary, compact, stackSummary) }
+        val counter = count?.let {
+            @Composable { Text(it.toString(), style = MaterialTheme.typography.bodyMedium) }
+        }
+        if (toggle == null) {
+            ListItem(
+                modifier = header, colors = colors, contentPadding = padding, trailingContent = counter, content = label,
+            )
+        } else {
+            ListItem(
+                onClick = {
+                    reveal = !expanded && revealOnExpand
+                    toggle()
+                },
+                modifier = header, colors = colors, contentPadding = padding,
+                verticalAlignment = Alignment.CenterVertically,
+                trailingContent = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        counter?.invoke()
+                        Icon(
+                            painterResource(R.drawable.ic_outline_expand_more_24), null,
+                            Modifier.size(20.dp).rotate(if (expanded) 180f else 0f),
+                        )
+                    }
+                },
+                content = label,
+            )
         }
         if (expanded && toggle != null) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -116,5 +117,22 @@ internal fun ExpandableSection(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SectionLabel(title: String, summary: String?, compact: Boolean, stackSummary: Boolean) {
+    val type = MaterialTheme.typography
+    val style = if (compact) type.bodyLarge else type.titleMedium
+    if (summary == null) {
+        Text(title, style = style)
+        return
+    }
+    FlowRow(
+        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically, maxItemsInEachRow = if (stackSummary) 1 else 2,
+    ) {
+        Text(title, Modifier.padding(end = 8.dp), style = style)
+        Text(summary, style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
