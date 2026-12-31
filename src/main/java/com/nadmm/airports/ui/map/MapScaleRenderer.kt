@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
@@ -139,8 +138,7 @@ internal class MapScaleRenderer(
         path.lineTo(bar.right.toFloat(), bar.top.toFloat())
     }
 
-    fun draw(scope: DrawScope, safe: Rect, notice: String, distance: (IntRect) -> Double) {
-        val bounds = mapScaleBounds(safe, dp)
+    fun draw(scope: DrawScope, bounds: IntRect, notice: String, distance: (IntRect) -> Double) {
         if (bounds.isEmpty) return
         layout(bounds, notice)
         credit?.let { scope.drawCaption(it, area.left.toFloat(), area.bottom.toFloat(), creditScale) }

@@ -23,22 +23,20 @@ import android.graphics.Canvas
 import android.location.Location
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CanvasHolder
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.nadmm.airports.ui.map.actionBounds
+import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.utils.GeoUtils
-import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 
 /** One drawing pass in osmdroid's projected pixels, from the connector up to the labels. */
 internal class NotamOverlay(
-    private val map: MapView, item: NotamItem, private val symbols: NotamSymbolRenderer,
+    private val map: MapContainer, item: NotamItem, private val symbols: NotamSymbolRenderer,
     private val labels: NotamLabelRenderer, private val showNotice: () -> Unit,
 ) : Overlay() {
     private class Point(val position: NotamPosition, val target: NotamSymbolTarget)
@@ -82,14 +80,13 @@ internal class NotamOverlay(
     )
 
     private inline fun drawInPixels(canvas: Canvas, block: DrawScope.() -> Unit) {
-        val size = Size(map.width.toFloat(), map.height.toFloat())
         holder.drawInto(canvas) {
-            scope.draw(canvasDensity, LayoutDirection.Ltr, this, size, block)
+            scope.draw(canvasDensity, LayoutDirection.Ltr, this, map.viewport.size, block)
         }
     }
 
     override fun draw(canvas: Canvas, projection: Projection) {
-        layout.reset(OsmMaps.safeArea(map), map.actionBounds())
+        layout.reset(map.viewport.safe, map.viewport.buttons)
         // Give both blue dots priority over the height, then place names and finally the distance.
         for (reference in references) {
             reference.center = projection.project(reference.position)

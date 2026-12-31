@@ -101,10 +101,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   groups horizontally on short maps. Disable zoom at each limit.
   Show the location icon for the device and the fit icon for other
   targets. Name the target in the tooltip and accessibility label.
-- Use the same safe bounds from `MapControlLayout.kt` for controls,
-  cards, map labels and hit testing. Hide the zoom pair while a
-  facility card needs that space or when a very short map needs it
-  for the tile credit. Keep pinch and double-tap zoom.
+- Derive `MapViewport` in `MapControls` from the full map size and
+  unconsumed Compose `screenInsets`. Share its safe bounds and
+  `MapControlLayout` across controls, cards, labels, hit testing and
+  the scale. Keep marker projections in full-map pixels. Offset them
+  once for card placement inside the inset content. Hide the zoom pair
+  while a facility card needs that space or when a very short map needs
+  it for the tile credit. Keep pinch and double-tap zoom.
   Put the offline banner above the map, keep cached tiles available
   and resume tile requests on reconnect without resetting a manual view.
 - Draw Airports, Navaids and Weather with Compose Canvas on the projected
@@ -882,6 +885,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   airport heading and system bars. Back exits full screen, then steps
   through provider pages before returning to Airport Details. Restore
   system bars on departure and leave ordinary Back previews to Navigation 3.
+- Use `ui/ChartWindow.kt` with Compose's `LocalWindow` for both chart
+  viewers. Hide system bars only while full-screen Airport Charts is
+  resumed. Apply Weather's light or dark bar icons to its dialog window.
 - Use the shared fit icon to recenter on the airport. Never use device
   location. Recenter and **Share chart link** use the airport's coordinates
   with the live layer and zoom. **Open in browser** and **Reload** use the

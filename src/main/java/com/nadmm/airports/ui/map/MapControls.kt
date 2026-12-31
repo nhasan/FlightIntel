@@ -27,9 +27,12 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -54,8 +57,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -71,15 +76,22 @@ internal fun <T : MapContainer> MapControls(
     factory: (Context) -> T, update: (T) -> Unit,
     useLocation: Boolean = false, popup: Boolean = false, showControls: Boolean = true,
     refreshing: Boolean = false, mapKey: Any? = null,
-    content: @Composable BoxScope.(Rect) -> Unit = {},
+    content: @Composable BoxScope.(MapViewport) -> Unit = {},
 ) {
     val owner = LocalLifecycleOwner.current
     val offline = mapOffline()
     var showLegend by rememberSaveable { mutableStateOf(false) }
     var view by remember(mapKey) { mutableStateOf<MapContainer?>(null) }
+    var consumed by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }
     Column(Modifier.fillMaxSize()) {
         if (offline) MapOfflineBanner()
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).onConsumedWindowInsetsChanged { consumed = it }) {
+            // Match the padding Compose applies to the controls without shrinking the tile surface.
+            val insets = screenInsets
+            val size = IntSize(constraints.maxWidth, constraints.maxHeight)
+            val viewport = insets.exclude(consumed).mapViewport(
+                size, LocalDensity.current, LocalLayoutDirection.current, popup,
+            )
             key(mapKey) {
                 val scale = rememberMapScaleRenderer()
                 AndroidView(
@@ -92,18 +104,18 @@ internal fun <T : MapContainer> MapControls(
                         }
                     },
                     update = {
-                        it.updateMap(offline, scale)
+                        it.updateMap(offline, scale, viewport)
                         update(it)
                     },
                     onRelease = { it.release() },
                 )
             }
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
-                val layout = mapControlLayout(Rect(0f, 0f, maxWidth.value, maxHeight.value), popup)
-                content(layout.bounds)
+            Box(Modifier.fillMaxSize().windowInsetsPadding(insets)) {
+                val layout = viewport.controls
+                content(viewport)
                 if (showControls) {
-                    val map = view ?: return@BoxWithConstraints
+                    val map = view ?: return@Box
                     MapButtons(
                         layout, map, useLocation, recenterLabel, legendLabel, recenter, { showLegend = true },
                         Modifier.align(AbsoluteAlignment.TopLeft)
@@ -144,9 +156,9 @@ private fun MapButtons(
 @Composable
 private fun ZoomButton(map: MapContainer, inward: Boolean) {
     if (inward) {
-        MapButton(R.drawable.ic_outline_add_24, "Zoom in", map.canZoomIn) { map.zoom(true) }
+        MapButton(R.drawable.ic_outline_add_24, "Zoom in", map.zoomInEnabled) { map.zoom(true) }
     } else {
-        MapButton(R.drawable.ic_outline_remove_24, "Zoom out", map.canZoomOut) { map.zoom(false) }
+        MapButton(R.drawable.ic_outline_remove_24, "Zoom out", map.zoomOutEnabled) { map.zoom(false) }
     }
 }
 

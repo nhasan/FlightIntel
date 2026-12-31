@@ -21,9 +21,7 @@ package com.nadmm.airports.ui.map
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntRect
-import com.nadmm.airports.utils.OsmMaps
 import kotlin.math.roundToInt
-import org.osmdroid.views.MapView
 
 internal const val MAP_ACTION_SIZE = 48f
 internal const val MAP_GROUP_GAP = 8f
@@ -102,14 +100,6 @@ internal fun mapScaleBounds(safe: Rect, density: Float): IntRect {
 /** Reserve space for text only. Symbols and their touch targets still use the whole map. */
 internal fun Rect.mapLabelArea(density: Float = 1f) =
     copy(bottom = (bottom - MAP_SCALE_CLEARANCE * density).coerceAtLeast(top))
-
-/** osmdroid overlays draw in pixels and include the space behind system bars. */
-internal fun MapView.actionBounds(): Rect {
-    val density = resources.displayMetrics.density
-    val safe = OsmMaps.safeArea(this)
-    val area = mapActionBounds(Rect(safe.left / density, 0f, safe.right / density, safe.bottom / density))
-    return Rect(area.left * density, area.top * density, area.right * density, area.bottom * density)
-}
 
 /** Keep a reference label aligned with its point, shifting it just enough to clear the controls. */
 internal fun mapLabelLeft(

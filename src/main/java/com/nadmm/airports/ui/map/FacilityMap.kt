@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlin.math.roundToInt
@@ -116,9 +117,10 @@ internal fun <M : FacilityMarker> FacilityMap(
         mapKey = painter,
         factory = { context -> FacilityMapView(context, state, painter, radius) { anchor = it } },
         update = { it.show(markers, origin, selected?.id, cardBounds) },
-    ) { buttons ->
+    ) { viewport ->
         if (selected != null && anchor != Offset.Unspecified) key(selected.id) {
-            Box(Modifier.clearOfMarker(anchor, buttons) { cardBounds = it }.verticalScroll(rememberScrollState())) {
+            val position = Modifier.clearOfMarker(viewport, anchor) { cardBounds = it }
+            Box(position.verticalScroll(rememberScrollState())) {
                 popup(selected)
             }
         }
@@ -127,39 +129,53 @@ internal fun <M : FacilityMarker> FacilityMap(
 
 /** Let a long card scroll on the side with the most room. Never pan the map to accommodate it. */
 private fun Modifier.clearOfMarker(
-    anchor: Offset, buttons: Rect, onBounds: (Rect) -> Unit,
+    viewport: MapViewport, anchor: Offset, onBounds: (Rect) -> Unit,
 ) = layout { measurable, constraints ->
-    val width = constraints.maxWidth
-    val height = constraints.maxHeight
-    val wide = width > height && width >= 500.dp.roundToPx()
-    val gap = 10.dp.roundToPx()
-    val clearance = 24.dp.roundToPx()
-    val right = wide && anchor.x < width / 2
-    val actions = width - buttons.left.dp.roundToPx()
-    val rightInset = if (right) actions else 0
-    val panelWidth = minOf(
-        460.dp.roundToPx(), if (wide) width / 2 - 3 * gap else width - 2 * gap,
-        if (right) width - rightInset - gap - anchor.x.roundToInt() - clearance else width,
-    )
-    // In portrait, leave room below the card unless the buttons fit beside it.
-    val stacked = !wide && (width - panelWidth) / 2 < actions + gap
-    val bottom = if (stacked) buttons.top.dp.roundToPx() - gap else height - MAP_SCALE_CLEARANCE.dp.roundToPx()
-    val above = minOf(bottom, anchor.y.roundToInt() - clearance) - gap
-    val below = bottom - anchor.y.roundToInt() - clearance
+    val space = FacilityPopup(viewport, anchor)
     val panel = measurable.measure(constraints.copy(
-        minWidth = 0, minHeight = 0,
-        maxWidth = panelWidth.coerceAtLeast(0),
-        maxHeight = (if (wide) bottom - gap else maxOf(above, below)).coerceAtLeast(0),
+        minWidth = 0, minHeight = 0, maxWidth = space.maxWidth, maxHeight = space.maxHeight,
     ))
-    layout(width, height) {
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        val position = space.position(panel.width, panel.height)
+        // Only the visible part of a scrollable card obscures the labels behind it.
+        val [x, y] = position
+        onBounds(Rect(x / density, y / density, (x + panel.width) / density, (y + panel.height) / density))
+        panel.place(position)
+    }
+}
+
+/** Size and place the card inside the inset Compose content, in physical pixels. */
+internal class FacilityPopup(viewport: MapViewport, projected: Offset) {
+    private val width = viewport.safe.width.toInt()
+    private val height = viewport.safe.height.toInt()
+    private val density = viewport.density
+    private val anchor = viewport.popupAnchor(projected)
+    private val buttons = viewport.controls.bounds
+    private val wide = width > height && width >= (500 * density).roundToInt()
+    private val gap = (10 * density).roundToInt()
+    private val clearance = (24 * density).roundToInt()
+    private val right = wide && anchor.x < width / 2
+    private val actions = width - (buttons.left * density).roundToInt()
+    private val rightInset = if (right) actions else 0
+    val maxWidth = minOf(
+        (460 * density).roundToInt(), if (wide) width / 2 - 3 * gap else width - 2 * gap,
+        if (right) width - rightInset - gap - anchor.x.roundToInt() - clearance else width,
+    ).coerceAtLeast(0)
+    // In portrait, leave room below the card unless the buttons fit beside it.
+    private val stacked = !wide && (width - maxWidth) / 2 < actions + gap
+    private val bottom = if (stacked) (buttons.top * density).roundToInt() - gap
+        else height - (MAP_SCALE_CLEARANCE * density).roundToInt()
+    private val above = minOf(bottom, anchor.y.roundToInt() - clearance) - gap
+    private val below = bottom - anchor.y.roundToInt() - clearance
+    val maxHeight = (if (wide) bottom - gap else maxOf(above, below)).coerceAtLeast(0)
+
+    fun position(panelWidth: Int, panelHeight: Int): IntOffset {
         val x = when {
-            !wide -> (width - panel.width) / 2
-            right -> width - gap - rightInset - panel.width
+            !wide -> (width - panelWidth) / 2
+            right -> width - gap - rightInset - panelWidth
             else -> gap
         }
-        val y = if (wide || below >= panel.height) bottom - panel.height else gap
-        // Report the visible part of a scrollable card, relative to the safe area in dp.
-        onBounds(Rect(x / density, y / density, (x + panel.width) / density, (y + panel.height) / density))
-        panel.place(x, y)
+        val y = if (wide || below >= panelHeight) bottom - panelHeight else gap
+        return IntOffset(x, y)
     }
 }

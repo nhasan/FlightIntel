@@ -20,18 +20,15 @@
 package com.nadmm.airports.ui.map
 
 import android.graphics.Canvas
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CanvasHolder
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.LayoutDirection
-import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
 
 /** The final, passive overlay. Measure the ground distance at the two visible end ticks. */
-internal class MapScaleOverlay(private val map: MapView) : Overlay() {
+internal class MapScaleOverlay(private val map: MapContainer) : Overlay() {
     private val holder = CanvasHolder()
     private val scope = CanvasDrawScope()
     private val start = GeoPoint(0.0, 0.0)
@@ -40,15 +37,14 @@ internal class MapScaleOverlay(private val map: MapView) : Overlay() {
 
     override fun draw(canvas: Canvas, projection: Projection) {
         val scale = renderer ?: return
-        val safe = OsmMaps.safeArea(map)
-        if (safe.isEmpty) return
+        val viewport = map.viewport
+        if (viewport.safe.isEmpty) return
         val notice = map.tileProvider.tileSource.copyrightNotice.orEmpty()
-        val size = Size(map.width.toFloat(), map.height.toFloat())
         projection.save(canvas, false, true)
         try {
             holder.drawInto(canvas) {
-                scope.draw(scale.density, LayoutDirection.Ltr, this, size) {
-                    scale.draw(this, safe, notice) { bar ->
+                scope.draw(scale.density, LayoutDirection.Ltr, this, viewport.size) {
+                    scale.draw(this, viewport.scale, notice) { bar ->
                         projection.fromPixels(bar.left, bar.bottom, start)
                         projection.fromPixels(bar.right, bar.bottom, end)
                         start.distanceToAsDouble(end)

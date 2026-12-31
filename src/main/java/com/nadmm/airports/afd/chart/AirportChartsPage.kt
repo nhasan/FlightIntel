@@ -63,7 +63,7 @@ internal fun ActivityBase.AirportChartsPage(
         onPauseOrDispose { viewer.pause() }
     }
     AirportCharts(
-        title, overview, viewer, window, feedback, offline, back,
+        title, overview, viewer, feedback, offline, back,
         switch = { viewer.readChart { switch(AirportRoute.Charts(it.layer, it.zoom)) } },
         share = { chart ->
             val label = "${overview.toolbarSubtitle} · ${chart.layer.title}"

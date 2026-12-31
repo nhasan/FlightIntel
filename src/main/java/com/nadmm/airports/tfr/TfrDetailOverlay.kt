@@ -27,15 +27,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.tfr.TfrList.TfrArea
-import com.nadmm.airports.ui.map.actionBounds
-import com.nadmm.airports.ui.map.mapLabelArea
-import com.nadmm.airports.utils.OsmMaps
+import com.nadmm.airports.ui.map.MapContainer
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 
 /** Project and paint the complete notice. Only the current frame's visible labels receive taps. */
 internal class TfrDetailOverlay(
-    map: MapView,
+    map: MapContainer,
     private val activity: ActivityBase,
     row: TfrRow,
     private val symbols: TfrDetailRenderer,
@@ -97,7 +95,7 @@ internal class TfrDetailOverlay(
     }
 
     fun fitPadding(): Int {
-        measureTitle(OsmMaps.safeArea(map))
+        measureTitle(map.viewport.safe)
         val titleHeight = (titleLayout?.size?.height ?: 0) + 2 * margin
         return minOf(maxOf(zoomPadding, titleHeight).toInt(), minOf(map.width, map.height) / 3)
     }
@@ -111,10 +109,10 @@ internal class TfrDetailOverlay(
             symbols.drawArea(scope, area, style)
         }
 
-        val safe = OsmMaps.safeArea(map)
+        val safe = map.viewport.safe
         measureTitle(safe)
         val halo = symbols.haloWidth
-        val buttons = map.actionBounds().inflate(halo)
+        val buttons = map.viewport.buttons.inflate(halo)
         titleBounds = titleLayout?.let {
             val width = it.size.width
             val left = safe.left + if (safe.width > safe.height && width + 2 * margin <= safe.width / 2) margin
@@ -134,7 +132,7 @@ internal class TfrDetailOverlay(
             visible.add(label)
         }
         val available = Rect(
-            safe.left + margin, margin, safe.right - margin, safe.mapLabelArea(density).bottom - halo,
+            safe.left + margin, margin, safe.right - margin, map.viewport.labels.bottom - halo,
         )
         val boxes = TfrMapLabels.layout(
             visible.map { it.bounds }, safe, available, titleBounds?.inflate(halo), buttons, halo, margin,
@@ -152,7 +150,7 @@ internal class TfrDetailOverlay(
 
     override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
         val point = Offset(e.x, e.y)
-        if (point in map.actionBounds() || titleBounds?.contains(point) == true) return false
+        if (point in map.viewport.buttons || titleBounds?.contains(point) == true) return false
         val label = visible.lastOrNull { point in it.bounds }
         val matches = label?.areas ?: run {
             val projection = map.projection

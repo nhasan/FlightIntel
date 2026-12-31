@@ -27,7 +27,6 @@ import com.nadmm.airports.ui.map.MapContainer
 import kotlin.math.cos
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
 
 /** The map owns its overlays. Recomposition, opening a sheet and the live clock leave them alone. */
 @SuppressLint("ViewConstructor") // AndroidView supplies the selected notice and camera.
@@ -41,14 +40,14 @@ internal class NotamMapView(
     labels: NotamLabelRenderer,
     showNotice: () -> Unit,
 ) : MapContainer(context) {
-    private val overlay = NotamOverlay(map, item, symbols, labels, showNotice)
+    private val overlay = NotamOverlay(this, item, symbols, labels, showNotice)
     private val fit = overlay.geometry.fit.toMutableList()
     private var referencesDrawn = false
-    private val camera = MapCameraController(map, state) { zoomTo(map, fit) }
+    private val camera = MapCameraController(this, state) { zoomTo(fit) }
 
     init {
-        map.setVerticalMapRepetitionEnabled(false)
-        map.overlays.add(overlay)
+        setVerticalMapRepetitionEnabled(false)
+        overlays.add(overlay)
     }
 
     fun show(resolved: Boolean, named: NotamReference?) {
@@ -58,13 +57,13 @@ internal class NotamMapView(
             val references = NotamMapReferences(item.shapes, airport, named, stated)
             overlay.setReferences(references)
             for (reference in references.points) fit += reference.position.geoPoint()
-            map.invalidate()
+            invalidate()
         }
         camera.update(boundsChanged = addReferences)
     }
 
     /** Fit the NOTAM and the reference points actually drawn on the map. */
-    private fun zoomTo(map: MapView, fit: List<GeoPoint>) {
+    private fun zoomTo(fit: List<GeoPoint>) {
         if (fit.isEmpty()) return
         val north = fit.maxOf { it.latitude }
         val south = fit.minOf { it.latitude }
@@ -74,8 +73,8 @@ internal class NotamMapView(
         val scale = cos(Math.toRadians(center)).coerceAtLeast(0.01)
         val [west, east] = NotamGeometry.mapLongitudes(fit.map { it.longitude }, minDegrees / scale)
         val box = BoundingBox(center + halfLat, east, center - halfLat, west).increaseByScale(1 + 2 * MARGIN)
-        val padding = minOf((ZOOM_PADDING_DP * resources.displayMetrics.density).toInt(), minOf(map.width, map.height) / 4)
-        map.zoomToBoundingBox(box, false, padding)
+        val padding = minOf((ZOOM_PADDING_DP * resources.displayMetrics.density).toInt(), minOf(width, height) / 4)
+        zoomToBoundingBox(box, false, padding)
     }
 
     private companion object {
