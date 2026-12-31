@@ -34,9 +34,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   layouts. Let Android handle Back at the root unless a screen has an exit
   condition. Let the activity supply Compose's view tree owners.
 - Follow the system light or dark setting. Keep platform window backgrounds
-  and the AndroidX splash in sync with `FlightIntelTheme`. Keep Material 3
-  screen colors in Compose and avoid AppCompat and Material Components for
-  Views. Let Compose supply the tint for shared action icons.
+  and the AndroidX splash in sync with `FlightIntelTheme`. Define the light
+  and dark Material 3 palettes in `ui/FlightIntelColors.kt` and use
+  `MaterialTheme.colorScheme` in screens. Match the Android theme's
+  `window_background` and `window_accent` to each palette's background
+  and primary. Keep aviation colors independent of the Material palette.
+  Avoid AppCompat and Material Components for Views. Let Compose supply
+  the tint for shared action icons.
 - Host the root Navigation 3 display in `FlightIntel`. Install the splash before
   `super.onCreate` and let the destination draw the first frame. Check
   local data off the main thread once across rotation. Route once while
