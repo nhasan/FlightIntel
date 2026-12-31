@@ -44,6 +44,7 @@ import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeChangeBadge
 import com.nadmm.airports.ui.NoticePreviewIndicator
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.utils.TimeUtils
 import java.time.ZoneId
@@ -121,22 +122,22 @@ internal fun StatusBadge(status: TfrStatus, compact: Boolean = false) {
         TfrStatus.UPCOMING -> colors.tertiaryContainer to colors.onTertiaryContainer
         TfrStatus.CHECK, TfrStatus.EXPIRED -> colors.surfaceVariant to colors.onSurfaceVariant
     }
-    Badge(status.label, background, foreground, compact)
+    TfrBadge(status.label, background, foreground, compact)
 }
 
 @Composable
 internal fun CountdownBadge(timing: TfrTiming, now: Long, compact: Boolean) {
     val colors = MaterialTheme.colorScheme
-    timing.countdown(now)?.let { Badge(it, colors.primaryContainer, colors.onPrimaryContainer, compact) }
+    timing.countdown(now)?.let { TfrBadge(it, colors.primaryContainer, colors.onPrimaryContainer, compact) }
 }
 
 @Composable
-private fun Badge(text: String, background: Color, foreground: Color, compact: Boolean) {
-    Surface(color = background, contentColor = foreground, shape = MaterialTheme.shapes.small) {
-        Text(text,
-            Modifier.padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
-            style = MaterialTheme.typography.labelMedium)
-    }
+private fun TfrBadge(text: String, background: Color, foreground: Color, compact: Boolean) {
+    TextBadge(
+        text, background, foreground,
+        horizontalInset = if (compact) 1.dp else 4.dp,
+        verticalInset = if (compact) 2.dp else 4.dp,
+    )
 }
 
 @Composable
@@ -157,7 +158,7 @@ internal fun TfrHeader(
         NoticeChangeBadge(change, compact)
         StatusBadge(timing.status, compact)
         tfr.type?.takeIf { it.isNotBlank() }?.let {
-            Badge(it, colors.secondaryContainer, colors.onSecondaryContainer, compact)
+            TfrBadge(it, colors.secondaryContainer, colors.onSecondaryContainer, compact)
         }
         CountdownBadge(timing, now, compact)
     }

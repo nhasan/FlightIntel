@@ -64,6 +64,7 @@ import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.data.formatBytes
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.screenLayout
 
@@ -147,8 +148,11 @@ private fun VolumeCard(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(volume.title, style = MaterialTheme.typography.titleMedium)
-            if (home) Surface(color = colors.surfaceVariant, shape = MaterialTheme.shapes.small) {
-                Text("Home", Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+            if (home) {
+                TextBadge(
+                    "Home", colors.surfaceVariant, colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall, horizontalInset = 2.dp,
+                )
             }
         }
     }

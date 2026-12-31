@@ -46,7 +46,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +74,7 @@ import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.PdfViewer
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlinx.coroutines.launch
@@ -296,14 +296,10 @@ private fun BookRow(
 
 @Composable
 private fun NewBadge() {
-    Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small) {
-        Text(
-            "New",
-            Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-            color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.labelSmall,
-        )
-    }
+    TextBadge(
+        "New", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary,
+        style = MaterialTheme.typography.labelSmall, horizontalInset = 2.dp, verticalInset = 1.dp,
+    )
 }
 
 /** How many of the category's books are downloaded, and their size; or how to get one */

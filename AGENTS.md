@@ -76,6 +76,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   only that filter. Show counts and check the selected option. Keep one
   dropdown arrow on the chip and omit individual clear buttons. Let each
   feature handle counts, saved selections and responsive grouping.
+- Use `ui/TextBadge.kt` for non-interactive Material 3 status labels.
+  Keep the feature's colors and let longer labels wrap. Retain filter
+  chips for actions and announce running timers on the tab itself.
 - Reuse `ScreenColumn`, `ScreenPadding`, `screenContentPadding`, `screenInsets`
   and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
   shared page padding and spacing at 16 dp. For custom lists, preserve

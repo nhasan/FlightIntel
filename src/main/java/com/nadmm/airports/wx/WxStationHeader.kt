@@ -24,15 +24,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.metar.StationReport
@@ -102,10 +102,20 @@ private fun StationReportRow(
 @Composable
 internal fun FlightCategoryBadge(category: FlightCategory) {
     val tint = category.contentColor()
-    Surface(shape = CircleShape, color = tint.copy(alpha = 0.13f), contentColor = tint) {
-        Text(
-            category.label, Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-        )
-    }
+    WeatherBadge(category.label, tint.copy(alpha = 0.13f), tint, bold = true)
+}
+
+@Composable
+internal fun WeatherBadge(
+    text: String,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    bold: Boolean = false,
+) {
+    val style = MaterialTheme.typography.labelLarge
+    TextBadge(
+        text, containerColor, contentColor,
+        style = if (bold) style.copy(fontWeight = FontWeight.Bold) else style,
+        horizontalInset = 6.dp, verticalInset = 3.dp,
+    )
 }

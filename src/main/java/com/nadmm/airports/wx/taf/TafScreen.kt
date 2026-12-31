@@ -31,12 +31,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -69,6 +67,7 @@ import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReport
 import com.nadmm.airports.wx.ReportCard
 import com.nadmm.airports.wx.RetryMessage
+import com.nadmm.airports.wx.WeatherBadge
 import com.nadmm.airports.wx.contentColor
 import com.nadmm.airports.wx.staleColor
 import com.nadmm.airports.wx.utils.ReportField
@@ -224,11 +223,7 @@ private fun ForecastSummary(details: TafDetails, now: Long) {
         }
         if (status != null || details.text.revision != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                details.text.revision?.let {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Text(it, Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = MaterialTheme.typography.labelLarge)
-                    }
-                }
+                details.text.revision?.let { WeatherBadge(it) }
                 status?.let { Text(it, color = staleColor(), style = MaterialTheme.typography.labelLarge) }
             }
         }

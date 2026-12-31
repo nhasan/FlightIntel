@@ -37,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +54,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.wx.staleColor
 
@@ -80,9 +80,9 @@ internal fun RequestedDatabase(
             ) {
                 Text(focus.type.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 when {
-                    focus.status == null -> Badge("Missing", MaterialTheme.colorScheme.onSurfaceVariant)
+                    focus.status == null -> DownloadBadge("Missing", MaterialTheme.colorScheme.onSurfaceVariant)
                     focus.status == EditionStatus.EXPIRED && offer != null ->
-                        Badge("Installed copy expired", MaterialTheme.colorScheme.error)
+                        DownloadBadge("Installed copy expired", MaterialTheme.colorScheme.error)
                     else -> StatusLabel(focus.status)
                 }
             }
@@ -376,7 +376,7 @@ private fun CycleDates(cycle: DataCycle, dates: DownloadDates) {
                 }
             }
             dates.countdown(cycle)?.let {
-                Badge(it, if (dates.now < cycle.start) MaterialTheme.colorScheme.onSurfaceVariant else staleColor())
+                DownloadBadge(it, if (dates.now < cycle.start) MaterialTheme.colorScheme.onSurfaceVariant else staleColor())
             }
         }
     }
@@ -389,14 +389,12 @@ private fun StatusLabel(status: EditionStatus) {
         EditionStatus.UPCOMING -> MaterialTheme.colorScheme.onSurfaceVariant
         EditionStatus.EXPIRED, EditionStatus.DAMAGED -> MaterialTheme.colorScheme.error
     }
-    Badge(status.label, tint)
+    DownloadBadge(status.label, tint)
 }
 
 @Composable
-private fun Badge(label: String, tint: Color) {
-    Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.12f), contentColor = tint) {
-        Text(label, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
-    }
+private fun DownloadBadge(label: String, tint: Color) {
+    TextBadge(label, tint.copy(alpha = 0.12f), tint, verticalInset = 3.dp)
 }
 
 @Composable
