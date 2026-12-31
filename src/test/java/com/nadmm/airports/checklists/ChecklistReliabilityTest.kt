@@ -115,8 +115,11 @@ class ChecklistReliabilityTest {
             val result = Validation.check(text)
             assertNull(result.preview)
             assertEquals(listOf(4, 5), result.errors.map { it.line })
-            val range = lineSelection(text, result.errors.first().line)
-            assertEquals("== Unexpected", text.substring(range.start, range.end))
+            val selections = result.errors.map { error ->
+                val range = lineSelection(text, error.line)
+                text.substring(range.start, range.end)
+            }
+            assertEquals(listOf("== Unexpected", "##"), selections)
         }
     }
 
