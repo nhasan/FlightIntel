@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -50,7 +51,9 @@ import com.nadmm.airports.ui.DropdownField
 import com.nadmm.airports.ui.NumberField
 
 @Composable
-internal fun UnitConverterScreen(conversion: Conversion, update: (Conversion) -> Unit) {
+internal fun UnitConverterScreen(
+    conversion: Conversion, amount: TextFieldState, update: ((Conversion) -> Conversion) -> Unit,
+) {
     val focus = LocalFocusManager.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -59,7 +62,7 @@ internal fun UnitConverterScreen(conversion: Conversion, update: (Conversion) ->
     ) {
         val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
         DropdownField(
-            measureUnits.keys.toList(), conversion.category, { update(conversion.select(it)) },
+            measureUnits.keys.toList(), conversion.category, { category -> update { it.select(category) } },
             modifier = width, label = stringResource(R.string.category),
         )
         Surface(modifier = width, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -67,13 +70,13 @@ internal fun UnitConverterScreen(conversion: Conversion, update: (Conversion) ->
                 ConversionRow(
                     amount = {
                         NumberField(
-                            "Value", conversion.input, { update(conversion.enter(it)) }, Modifier.fillMaxWidth(),
+                            "Value", amount, Modifier.fillMaxWidth(),
                             keys = conversion.keys, error = conversion.error, imeAction = ImeAction.Done,
                         )
                     },
                     unit = {
                         DropdownField(
-                            conversion.units, conversion.from, { update(conversion.selectFrom(conversion.units.indexOf(it))) },
+                            conversion.units, conversion.from, { from -> update { it.selectFrom(it.units.indexOf(from)) } },
                             Modifier.fillMaxWidth(), stringResource(R.string.from),
                         )
                     },
@@ -87,7 +90,7 @@ internal fun UnitConverterScreen(conversion: Conversion, update: (Conversion) ->
                     FilledTonalButton(
                         onClick = {
                             focus.clearFocus()
-                            update(conversion.swap())
+                            update(Conversion::swap)
                         },
                         enabled = conversion.from !== conversion.to &&
                             (conversion.input.isBlank() || conversion.result.isNotEmpty()),
@@ -106,7 +109,7 @@ internal fun UnitConverterScreen(conversion: Conversion, update: (Conversion) ->
                     },
                     unit = {
                         DropdownField(
-                            conversion.units, conversion.to, { update(conversion.selectTo(conversion.units.indexOf(it))) },
+                            conversion.units, conversion.to, { to -> update { it.selectTo(it.units.indexOf(to)) } },
                             Modifier.fillMaxWidth(), stringResource(R.string.to),
                         )
                     },

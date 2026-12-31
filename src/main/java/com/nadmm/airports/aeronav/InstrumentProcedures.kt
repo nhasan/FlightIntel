@@ -75,6 +75,7 @@ import com.nadmm.airports.ui.SearchLayout
 import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.rememberSearchField
 import com.nadmm.airports.ui.screenLayout
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -94,22 +95,23 @@ internal fun InstrumentProcedures(
     val now = liveTimeMillis()
     val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
     var folded by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var query by rememberSaveable { mutableStateOf<String?>(null) }
+    val search = rememberSearchField()
     var deleteCycle by rememberSaveable { mutableStateOf<String?>(null) }
     var focusSearch by remember { mutableStateOf(false) }
     var opened by rememberSaveable { mutableStateOf<Long?>(null) }
     var highlighted by rememberSaveable { mutableStateOf<Long?>(null) }
     val list = rememberLazyListState()
     val results = rememberLazyListState()
-    val finding = query != null && catalog != null
+    val finding = search.open && catalog != null
     val canDelete = !state.busy && !state.storageUnavailable && state.downloads.removable.isNotEmpty()
-    val navigate: () -> Unit = { if (finding) query = null else back() }
+    val navigate: () -> Unit = { if (finding) search.close() else back() }
     val find: () -> Unit = {
         focusSearch = true
-        query = ""
+        search.open()
         results.requestScrollToItem(0)
     }
-    BackHandler(finding && resumed) { query = null }
+    search.OnQueryChange { if (finding) results.requestScrollToItem(0) }
+    BackHandler(finding && resumed) { search.close() }
     // A cancelled predictive Back can compose this page without ever returning to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         model.resume()
@@ -132,7 +134,8 @@ internal fun InstrumentProcedures(
         }
     }
 
-    val terms = remember(query) { procedureTerms(query.orEmpty()) }
+    val query = search.query.orEmpty()
+    val terms = remember(query) { procedureTerms(query) }
     val groups = remember(catalog?.groups, terms) { catalog?.groups.orEmpty().findProcedures(terms) }
     BoxWithConstraints(Modifier.fillMaxSize().imePadding().keepScreenOnIf(resumed && state.downloads.bulk)) {
         val layout = screenLayout
@@ -166,8 +169,7 @@ internal fun InstrumentProcedures(
                         state.page.airport?.let { AirportSubscreenHeader(it) }
                         if (finding) {
                             ProcedureSearch(
-                                query.orEmpty(), groups.sumOf { it.charts.size },
-                                change = { query = it; results.requestScrollToItem(0) }, close = { query = null },
+                                search.field, groups.sumOf { it.charts.size }, close = search::close,
                                 focus = focusSearch, focused = { focusSearch = false },
                             )
                         }

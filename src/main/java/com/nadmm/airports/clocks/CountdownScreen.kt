@@ -30,8 +30,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.insert
+import androidx.compose.foundation.text.input.maxLengthReject
+import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,7 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -55,14 +61,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.SelectAllOnFocus
 import java.time.Instant
 import java.time.ZoneId
 
@@ -77,15 +82,16 @@ internal fun CountdownScreen(
     val focus = LocalFocusManager.current
     val face: @Composable () -> Unit = {
         if (phase == CountdownPhase.SETTING) {
-            DurationFields(timer.input, model::editCountdown)
+            DurationFields(model.duration)
         } else {
             CountdownFace(timer, phase, now)
         }
     }
     val controls: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val input = model.duration.input
             if (phase == CountdownPhase.SETTING) {
-                Presets(timer.input.totalSeconds) { seconds ->
+                Presets(input.totalSeconds) { seconds ->
                     focus.clearFocus()
                     model.editCountdown(DurationInput.fromSeconds(seconds))
                 }
@@ -99,9 +105,9 @@ internal fun CountdownScreen(
                         focus.clearFocus()
                         model.startCountdown()
                     },
-                    enabled = timer.durationMillis > 0L,
+                    enabled = input.totalSeconds > 0,
                     secondary = "Clear",
-                    secondaryEnabled = !timer.input.valid || timer.durationMillis > 0L,
+                    secondaryEnabled = !input.valid || input.totalSeconds > 0,
                     onSecondary = {
                         focus.clearFocus()
                         model.editCountdown(DurationInput())
@@ -166,7 +172,7 @@ private fun Presets(selected: Int, select: (Int) -> Unit) {
 }
 
 @Composable
-private fun DurationFields(input: DurationInput, change: (DurationInput) -> Unit) {
+private fun DurationFields(editor: DurationEditor) {
     ClockCard(Modifier.fillMaxWidth()) {
         Text("Set duration", style = MaterialTheme.typography.titleMedium)
         Row(
@@ -174,15 +180,11 @@ private fun DurationFields(input: DurationInput, change: (DurationInput) -> Unit
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DurationField(Modifier.weight(1f), "Minutes", input.minutes, ImeAction.Next) {
-                change(input.copy(minutes = it))
-            }
+            DurationField(Modifier.weight(1f), "Minutes", editor.minutes, ImeAction.Next)
             Text(":", style = MaterialTheme.typography.headlineLarge)
-            DurationField(Modifier.weight(1f), "Seconds", input.seconds, ImeAction.Done) {
-                change(input.copy(seconds = it))
-            }
+            DurationField(Modifier.weight(1f), "Seconds", editor.seconds, ImeAction.Done)
         }
-        if (!input.valid) {
+        if (!editor.input.valid) {
             Text(
                 "Enter 00 to 59 for each field.", color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
@@ -191,31 +193,31 @@ private fun DurationFields(input: DurationInput, change: (DurationInput) -> Unit
     }
 }
 
+// Keep 60–99 editable so the field can explain the range error.
+internal val DurationDigits = InputTransformation.maxLengthReject(2).then {
+    if (asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
+}
+
+internal val DurationPadding = OutputTransformation {
+    if (length < 2) insert(0, "0".repeat(2 - length))
+}
+
 @Composable
-private fun DurationField(modifier: Modifier, label: String, raw: String, ime: ImeAction, change: (String) -> Unit) {
+private fun DurationField(modifier: Modifier, label: String, field: TextFieldState, ime: ImeAction) {
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
-    var selection by remember { mutableStateOf(TextRange.Zero) }
-    val shown = if (focused) raw else raw.padStart(2, '0')
-    // Select after the initial tap positions the cursor. A second tap can still place it.
-    LaunchedEffect(focused) {
-        if (focused) selection = TextRange(0, raw.length)
-    }
+    SelectAllOnFocus(field, focused)
     OutlinedTextField(
-        value = TextFieldValue(shown, selection),
-        onValueChange = { edited ->
-            if (edited.text.length <= 2 && edited.text.all { it in '0'..'9' }) {
-                selection = edited.selection
-                if (edited.text != shown) change(edited.text)
-            }
-        },
+        state = field,
         modifier = modifier.onFocusChanged { focused = it.isFocused },
         label = { Text(label) },
         textStyle = MaterialTheme.typography.displaySmall.copy(textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
-        singleLine = true,
-        isError = !DurationInput.validField(raw),
+        inputTransformation = DurationDigits,
+        outputTransformation = if (focused) null else DurationPadding,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        isError = !DurationInput.validField(field.text.toString()),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ime),
-        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        onKeyboardAction = if (ime == ImeAction.Done) KeyboardActionHandler { focus.clearFocus() } else null,
     )
 }
 

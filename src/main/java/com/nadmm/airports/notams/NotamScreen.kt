@@ -68,10 +68,12 @@ import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.ScreenPadding
+import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
+import com.nadmm.airports.ui.rememberSearchField
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.scrollingFilterBar
 import java.time.Instant
@@ -89,21 +91,18 @@ internal fun NotamScreen(
     val live = Instant.ofEpochMilli(liveTimeMillis())
     val zone = state.target?.displayZone(localTime)
     val list = rememberLazyListState()
-    var query by rememberSaveable { mutableStateOf<String?>(null) }
-    fun search(value: String?) {
-        if (query.orEmpty() != value.orEmpty()) list.requestScrollToItem(0)
-        query = value
-    }
+    val search = rememberSearchField()
+    search.OnQueryChange { list.requestScrollToItem(0) }
     fun selectTime(value: FlightPreview?) {
         onPreview(value)
         list.requestScrollToItem(0)
     }
     fun navigate() {
-        if (query != null) search(null) else onBack()
+        if (search.open) search.close() else onBack()
     }
-    BackHandler(enabled = interactive && query != null, onBack = ::navigate)
+    BackHandler(enabled = interactive && search.open, onBack = ::navigate)
     Column(Modifier.fillMaxSize()) {
-        NotamListHeader(state, live, list.canScrollBackward, query, ::search, ::navigate, refreshing, onRefresh, onSwitch)
+        NotamListHeader(state, live, list.canScrollBackward, search, ::navigate, refreshing, onRefresh, onSwitch)
         NotamIndicators(
             state as? NotamState.Loaded, preview?.instant, live, zone,
             onNow = { selectTime(null) }, retry = onRefresh, refreshing = refreshing,
@@ -113,7 +112,7 @@ internal fun NotamScreen(
             is NotamState.Failed -> NotamUnavailable("Couldn’t load NOTAMs. ${state.error}", retry = onRefresh)
             is NotamState.Loaded -> NoticeRefreshBox(list, refreshing, onRefresh) {
                 NotamList(
-                    state, list, cards, initialKey, query.orEmpty(), { search(null) },
+                    state, list, cards, initialKey, search.query.orEmpty(), search::close,
                     zone, live, preview, ::selectTime, onShowMap, interactive, takeHighlight,
                 )
             }
@@ -123,24 +122,24 @@ internal fun NotamScreen(
 
 @Composable
 private fun NotamListHeader(
-    state: NotamState, live: Instant, lifted: Boolean, query: String?, search: (String?) -> Unit,
+    state: NotamState, live: Instant, lifted: Boolean, search: SearchFieldState,
     navigate: () -> Unit, refreshing: Boolean, refresh: () -> Unit, switchAirport: (() -> Unit)?,
 ) {
     val target = state.target
-    val requester = rememberNoticeSearchFocus(query != null)
+    val requester = rememberNoticeSearchFocus(search.open)
     NoticeToolbar(
         title = target?.let { "${it.displayCode} NOTAMs" } ?: "NOTAMs",
         subtitle = target?.name,
         detail = target?.navaidType,
         age = (state as? NotamState.Loaded)?.let { NotamDisplay.age(it.fetchedAt, live) },
         lifted = lifted, navigate = navigate, switchAirport = switchAirport,
-        searchField = query?.let { text ->
-            @Composable { NoticeSearchField("Search NOTAMs", text, requester, search) { search(null) } }
-        },
+        searchField = if (search.open) {
+            { NoticeSearchField("Search NOTAMs", search.field, requester, search::close) }
+        } else null,
     ) {
         NoticeActions(
-            searchOpen = query != null,
-            toggleSearch = { search(if (query == null) "" else null) },
+            searchOpen = search.open,
+            toggleSearch = { if (search.open) search.close() else search.open() },
             refreshEnabled = !refreshing && state !is NotamState.Loading,
             refresh = refresh,
         )

@@ -80,11 +80,13 @@ import com.nadmm.airports.ui.NoticeActions
 import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
+import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.filterBarOffset
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
+import com.nadmm.airports.ui.rememberSearchField
 import com.nadmm.airports.ui.revealFraction
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.screenSideInsets
@@ -109,19 +111,19 @@ internal fun TfrListScreen(
     switchAirport: ((Boolean, FlightPreview?) -> Unit)?,
     open: (Tfr) -> Unit,
 ) {
-    // Null closes search. An empty query leaves the field open with all results visible.
-    var query by rememberSaveable { mutableStateOf<String?>(null) }
-    fun search(text: String?) {
+    val search = rememberSearchField()
+    search.OnQueryChange { model.mapState.pick = null }
+    fun setSearchOpen(show: Boolean) {
         model.mapState.pick = null
-        query = text
+        if (show) search.open() else search.close()
     }
-    val term = query.orEmpty().trim()
+    val term = search.query.orEmpty().trim()
     val pager = rememberPagerState(initialPage = if (initialMap) 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
     val scroll = rememberLazyListState()
     val focus = LocalFocusManager.current
     LaunchedEffect(pager.currentPage) {
-        if (query != null) focus.clearFocus()
+        if (search.open) focus.clearFocus()
     }
     // Hold the map steady while typing. On the list each edit takes effect immediately.
     var appliedTerm by remember { mutableStateOf(term) }
@@ -163,9 +165,9 @@ internal fun TfrListScreen(
         }
     }
     fun dismissOrNavigate() {
-        if (query != null) search(null) else navigate()
+        if (search.open) setSearchOpen(false) else navigate()
     }
-    BackHandler(enabled = interactive && query != null && !LocalDrawerOpen.current, onBack = ::dismissOrNavigate)
+    BackHandler(enabled = interactive && search.open && !LocalDrawerOpen.current, onBack = ::dismissOrNavigate)
 
     fun selectTime(selection: FlightPreview?) {
         model.selectTime(selection)
@@ -197,7 +199,7 @@ internal fun TfrListScreen(
             Text(emptyMessage)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!rows.isNullOrEmpty()) {
-                    if (appliedTerm.isNotEmpty()) TextButton(onClick = { search(null) }) { Text("Clear search") }
+                    if (appliedTerm.isNotEmpty()) TextButton(onClick = { setSearchOpen(false) }) { Text("Clear search") }
                     if (filters.filterCount > 0) TextButton(onClick = ::clearFilters) { Text("Clear filters") }
                 }
                 if (preview != null) TextButton(onClick = { selectTime(null) }) { Text("Return to Now") }
@@ -207,11 +209,11 @@ internal fun TfrListScreen(
     Surface {
         Column(Modifier.fillMaxSize()) {
             TfrListHeader(
-                activity, state, airport, query,
+                activity, state, airport, search,
                 subtitle = state.subtitle(airport != null, visible.size, if (onMap) mapped.size else null),
                 lifted = !onMap && scroll.canScrollBackward,
                 navigate = if (airport == null) navigate else ::dismissOrNavigate,
-                search = ::search, refresh = refresh, now = { selectTime(null) },
+                setSearchOpen = ::setSearchOpen, refresh = refresh, now = { selectTime(null) },
                 switchAirport = switchAirport?.let { switch -> { switch(onMap, model.browse.preview.value) } },
             )
 
@@ -293,11 +295,11 @@ internal fun TfrListScreen(
 
 @Composable
 private fun TfrListHeader(
-    activity: ActivityBase, state: TfrListState, airport: String?, query: String?,
+    activity: ActivityBase, state: TfrListState, airport: String?, search: SearchFieldState,
     subtitle: String, lifted: Boolean, navigate: () -> Unit,
-    search: (String?) -> Unit, refresh: () -> Unit, now: () -> Unit, switchAirport: (() -> Unit)?,
+    setSearchOpen: (Boolean) -> Unit, refresh: () -> Unit, now: () -> Unit, switchAirport: (() -> Unit)?,
 ) {
-    val requester = rememberNoticeSearchFocus(query != null)
+    val requester = rememberNoticeSearchFocus(search.open)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth >= 600.dp && maxHeight < 540.dp
         Column {
@@ -306,13 +308,13 @@ private fun TfrListHeader(
                 subtitle = subtitle,
                 age = state.age(if (state.preview == null) state.now else liveTimeMillis()),
                 lifted = lifted, drawer = airport == null, navigate = navigate, switchAirport = switchAirport,
-                searchField = query?.let { text ->
-                    @Composable { NoticeSearchField("Search TFRs", text, requester, search) { search(null) } }
-                },
+                searchField = if (search.open) {
+                    { NoticeSearchField("Search TFRs", search.field, requester) { setSearchOpen(false) } }
+                } else null,
             ) {
                 NoticeActions(
-                    searchOpen = query != null,
-                    toggleSearch = { search(if (query == null) "" else null) },
+                    searchOpen = search.open,
+                    toggleSearch = { setSearchOpen(!search.open) },
                     refreshEnabled = !state.loading,
                     refresh = refresh,
                 )

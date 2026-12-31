@@ -23,6 +23,10 @@ import android.app.Application
 import android.database.sqlite.SQLiteException
 import android.os.Parcelable
 import android.os.SystemClock
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -48,6 +52,22 @@ internal data class ClockExit(val destination: DrawerDestination?) : Parcelable
 
 private const val LAST_DURATION = "clocks_countdown_seconds"
 
+/** Keep raw edits across pager and layout changes. Save only the duration in the task. */
+internal class DurationEditor(input: DurationInput) {
+    val minutes = TextFieldState(input.minutes)
+    val seconds = TextFieldState(input.seconds)
+
+    var input: DurationInput
+        get() = DurationInput(minutes.text.toString(), seconds.text.toString())
+        set(value) = Snapshot.withMutableSnapshot {
+            // Observers must see both halves of a preset at once.
+            minutes.setTextAndPlaceCursorAtEnd(value.minutes)
+            seconds.setTextAndPlaceCursorAtEnd(value.seconds)
+            minutes.undoState.clearHistory()
+            seconds.undoState.clearHistory()
+        }
+}
+
 /** Save only user actions. Drawing a new tenth never changes either timer's state. */
 internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app) {
     private val preferences = app.flightPreferences
@@ -62,11 +82,18 @@ internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : Andr
         "countdown", Countdown(DurationInput.fromSeconds(preferences.getInt(LAST_DURATION, 0))),
     )
     val countdown = timer.asStateFlow()
+    val duration = DurationEditor(timer.value.input)
     private val exit = saved.getMutableStateFlow<ClockExit?>("pendingExit", null)
     val pendingExit = exit.asStateFlow()
 
     private val reset = MutableStateFlow<Stopwatch?>(null)
     val undo = reset.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            snapshotFlow { duration.input }.collect(::saveDuration)
+        }
+    }
 
     fun refreshPreferences() {
         lookup?.cancel()
@@ -80,6 +107,7 @@ internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : Andr
     }
 
     fun leave() {
+        saveDuration(duration.input)
         lookup?.cancel()
         reset.value = null
     }
@@ -132,12 +160,21 @@ internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : Andr
 
     fun editCountdown(input: DurationInput) {
         if (timer.value.active) return
+        duration.input = input
+        saveDuration(input)
+    }
+
+    private fun saveDuration(input: DurationInput) {
+        if (timer.value.active || timer.value.input == input) return
         timer.value = timer.value.edit(input)
         if (input.valid) preferences.edit { putInt(LAST_DURATION, input.totalSeconds) }
     }
 
     fun startCountdown() {
-        timer.value = timer.value.start(SystemClock.elapsedRealtime())
+        val now = SystemClock.elapsedRealtime()
+        // Start can be tapped before the observer has received the last keystroke.
+        saveDuration(duration.input)
+        timer.value = timer.value.start(now)
     }
 
     fun pauseCountdown() {
@@ -151,6 +188,7 @@ internal class ClocksViewModel(app: Application, saved: SavedStateHandle) : Andr
     fun resetCountdown() {
         if (timer.value.phase(SystemClock.elapsedRealtime()) != CountdownPhase.RUNNING) {
             timer.value = timer.value.reset()
+            duration.input = timer.value.input
         }
     }
 

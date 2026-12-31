@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -86,14 +88,12 @@ internal fun rememberNoticeSearchFocus(open: Boolean): FocusRequester {
 @Composable
 internal fun NoticeSearchField(
     label: String,
-    query: String,
+    field: TextFieldState,
     requester: FocusRequester,
-    onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
 ) {
     OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        state = field,
         modifier = Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = ScreenPadding)
@@ -104,7 +104,7 @@ internal fun NoticeSearchField(
                 Icon(painterResource(R.drawable.ic_cancel_24), contentDescription = "Close search")
             }
         },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
     )
 }
 

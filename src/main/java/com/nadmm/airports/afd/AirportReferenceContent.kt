@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ExpandableSection
+import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.wx.staleColor
 
@@ -159,7 +160,7 @@ internal enum class AirportGroup(val title: String) {
 
 internal fun LazyListScope.airportInformation(
     data: AirportDetailsData, wide: Boolean, expanded: Set<AirportGroup>, actions: AirportOverviewActions,
-    sun: AirportSunDisplay?, matches: List<RemarkMatch>, query: String?, onQuery: (String?) -> Unit,
+    sun: AirportSunDisplay?, matches: List<RemarkMatch>, remarkSearch: SearchFieldState, revealRemarks: () -> Unit,
     toggle: (AirportGroup) -> Unit,
 ) {
     // Keep one continuous card while composing only the remarks currently in view.
@@ -200,7 +201,7 @@ internal fun LazyListScope.airportInformation(
                         AirportGroup.SERVICES -> AirportServicesContent(data.services, wide, actions)
                         AirportGroup.OWNERSHIP -> AirportOwnershipContent(data.ownership, wide, actions.dial)
                         AirportGroup.ADDITIONAL_REMARKS -> if (data.additionalRemarks.size >= MIN_REMARKS_FOR_FIND) {
-                            RemarkFind(data.additionalRemarks.size, matches.size, query, onQuery)
+                            RemarkFind(data.additionalRemarks.size, matches.size, remarkSearch, revealRemarks)
                         }
                         AirportGroup.SUN_TIMES -> if (sun != null) AirportSunTimesContent(sun, wide)
                     }

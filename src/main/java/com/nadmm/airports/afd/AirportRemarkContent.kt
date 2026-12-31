@@ -24,8 +24,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,16 +52,18 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.facilityCardColors
 
 @Composable
-internal fun RemarkFind(total: Int, matches: Int, query: String?, onQuery: (String?) -> Unit) {
+internal fun RemarkFind(total: Int, matches: Int, search: SearchFieldState, revealRemarks: () -> Unit) {
     // Show the keyboard on a tap, never when restoring the list or scrolling back to the heading.
     var opening by remember { mutableStateOf(false) }
-    if (query == null) {
+    if (!search.open) {
         TextButton(onClick = {
             opening = true
-            onQuery("")
+            revealRemarks()
+            search.open()
         }, modifier = Modifier.padding(start = 8.dp)) {
             Icon(painterResource(R.drawable.ic_outline_search_24), null, Modifier.size(18.dp))
             Text("Find", Modifier.padding(start = 6.dp))
@@ -72,18 +74,18 @@ internal fun RemarkFind(total: Int, matches: Int, query: String?, onQuery: (Stri
     val requester = remember { FocusRequester() }
     val focus = LocalFocusManager.current
     OutlinedTextField(
-        value = query, onValueChange = onQuery,
+        state = search.field,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(requester),
         label = { Text("Find in remarks") },
         trailingIcon = {
             IconButton(onClick = {
                 focus.clearFocus()
-                onQuery(null)
+                search.close()
             }) {
                 Icon(painterResource(R.drawable.ic_cancel_24), "Close search")
             }
         },
-        supportingText = if (query.isBlank()) null else {
+        supportingText = if (search.field.text.isBlank()) null else {
             {
                 Text(
                     if (matches == 0) "No matching remarks" else "$matches of $total remarks",
@@ -91,9 +93,9 @@ internal fun RemarkFind(total: Int, matches: Int, query: String?, onQuery: (Stri
                 )
             }
         },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        onKeyboardAction = { focus.clearFocus() },
     )
     LaunchedEffect(requester) {
         if (opening) {

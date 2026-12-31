@@ -61,6 +61,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
   shared page padding and spacing at 16 dp. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
+- Use Material 3 text fields with `TextFieldState` for editable text.
+  Keep each editor above responsive layout branches and lazy rows. Use
+  `InputTransformation` for edit limits and `OutputTransformation` for
+  display-only formatting. Keep calculation and search rules in the models.
+  Share `ui/SearchFieldState.kt` for optional search fields. Restore an
+  open search without reopening the keyboard or resetting results.
 - Use `screenLayout.isWide` for landscape or tablet layouts. Use
   `screenLayout.fitsTwoColumns` for columns that need a minimum width
   adjusted for enlarged text. Keep screen-specific measurements.
