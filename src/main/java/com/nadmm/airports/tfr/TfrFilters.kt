@@ -46,13 +46,18 @@ internal fun List<TfrRow>.matchingText(query: String): List<TfrRow> {
 
 internal enum class TfrField(val title: String, val prefKey: String) {
     STATE("State", "tfr_filter_state"),
-    CENTER("Center", "tfr_filter_center"),
     TYPE("Type", "tfr_filter_type"),
     STATUS("Status", "tfr_filter_status"),
 }
 
+private const val LEGACY_CENTER_FILTER = "tfr_filter_center"
+
 /** Both pager tabs share one set of choices. Airport searches never read them. */
 internal class TfrFilterState(private val prefs: SharedPreferences) {
+    init {
+        if (prefs.contains(LEGACY_CENTER_FILTER)) prefs.edit { remove(LEGACY_CENTER_FILTER) }
+    }
+
     var selected by mutableStateOf(TfrField.entries.mapNotNull { field ->
         prefs.getString(field.prefKey, null)?.let { field to it }
     }.toMap())
@@ -87,7 +92,6 @@ internal class TfrFilters(
     private class Item(val row: TfrRow, val status: TfrStatus) {
         fun key(field: TfrField): String = when (field) {
             TfrField.STATE -> row.tfr.state
-            TfrField.CENTER -> row.tfr.facility
             TfrField.TYPE -> row.tfr.type
             TfrField.STATUS -> status.name
         }.orEmpty()
@@ -117,8 +121,8 @@ internal class TfrFilters(
         } else {
             // Keep a saved choice available even if it now has no matches.
             (counts.keys + listOfNotNull(selected[field])).sortedWith(compareBy(
-                { label(field, it) in setOf("None", "Unknown") },
-                { label(field, it).lowercase() },
+                { it.isEmpty() },
+                { it.lowercase() },
             ))
         }
         return listOf(FilterChoice.all(matching.size)) + keys.map {
@@ -128,11 +132,6 @@ internal class TfrFilters(
 
     fun label(field: TfrField, key: String): String = when {
         field == TfrField.STATUS -> statusOptions.firstOrNull { it.name == key }?.label ?: field.title
-        field == TfrField.CENTER && (key.isEmpty() || key == "Not") -> "None"
-        field == TfrField.CENTER -> items.firstNotNullOfOrNull { item ->
-            val tfr = item.row.tfr
-            tfr.facilityName?.takeIf { tfr.facility == key && it.isNotBlank() }
-        } ?: key
         key.isEmpty() -> "Unknown"
         else -> key
     }
@@ -148,7 +147,7 @@ internal fun TfrFilterBar(
     timeChips: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Long state and center names can push a trailing action offscreen. Keep it on
+        // Long selections can push a trailing action offscreen. Keep it on
         // the first row, outside the scroller. Empty results have their own recovery action.
         val clear = clearFilters.takeIf { filters.filterCount > 1 && filters.visible.isNotEmpty() }
         // Keep all the controls reachable on short maps, even with preview and saved data.

@@ -1883,7 +1883,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   choices and change filters together without clearing search or preview.
   On empty results offer the applicable actions to clear search, clear
   filters, return to Now or retry.
-  Share State, Center, Type and Status across both tabs. Offer only **All**,
+  Share **State**, **Type** and **Status** across both tabs. Discard the
+  retired Center filter on upgrade. Offer only **All**,
   **Active** and **Upcoming** in Status. Include **Check schedule** notices
   under All and keep their warnings. Match the status on each notice's
   card and update it every minute in live mode. Keep saved nationwide
