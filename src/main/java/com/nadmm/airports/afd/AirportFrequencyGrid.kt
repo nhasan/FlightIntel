@@ -19,8 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,6 +33,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +51,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -117,35 +117,42 @@ internal fun FrequencyGrid(frequencies: List<AirportFrequency>, selected: String
 @Composable
 private fun FrequencyCell(item: AirportFrequency, expanded: Boolean, toggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val multiple = item.assignments.isNotEmpty()
-    val action = if (multiple) {
-        Modifier.clip(MaterialTheme.shapes.medium)
-            .background(if (expanded) colors.primaryContainer else Color.Transparent)
-            .clickable(role = Role.Button, onClick = toggle)
-            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-    } else Modifier.semantics(mergeDescendants = true) {}
-    Column(
-        Modifier.fillMaxWidth().then(action).heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.Center,
+    val layout = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp)
+    if (item.assignments.isEmpty()) {
+        Column(Modifier.semantics(mergeDescendants = true) {}.then(layout), verticalArrangement = Arrangement.Center) {
+            FrequencyServiceName(item.service, MaterialTheme.typography.bodySmall, colors.onSurfaceVariant)
+            Text(item.value, style = MaterialTheme.typography.titleMedium)
+        }
+        return
+    }
+    Surface(
+        onClick = toggle,
+        modifier = Modifier.semantics {
+            role = Role.Button
+            stateDescription = if (expanded) "Expanded" else "Collapsed"
+            onClick(label = if (expanded) "Collapse" else "Expand", action = null)
+        },
+        shape = MaterialTheme.shapes.medium,
+        color = if (expanded) colors.primaryContainer else Color.Transparent,
+        contentColor = if (expanded) colors.onPrimaryContainer else colors.onSurface,
     ) {
-        FrequencyServiceName(
-            item.service, style = MaterialTheme.typography.bodySmall,
-            color = if (expanded) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        )
-        if (multiple) {
-            val tint = if (expanded) colors.onPrimaryContainer else colors.onSurface
+        Column(layout, verticalArrangement = Arrangement.Center) {
+            FrequencyServiceName(
+                item.service, style = MaterialTheme.typography.bodySmall,
+                color = if (expanded) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     item.value, Modifier.clearAndSetSemantics {
                         contentDescription = "${item.assignments.size} frequencies"
-                    }, style = MaterialTheme.typography.titleMedium, color = tint,
+                    }, style = MaterialTheme.typography.titleMedium,
                 )
                 Icon(
                     painterResource(R.drawable.ic_outline_expand_more_24), null,
-                    Modifier.size(18.dp).rotate(if (expanded) 180f else 0f), tint = tint,
+                    Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
                 )
             }
-        } else Text(item.value, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
