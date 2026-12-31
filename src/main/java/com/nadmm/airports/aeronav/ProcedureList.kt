@@ -35,8 +35,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,7 +77,7 @@ import com.nadmm.airports.ui.screenContentPadding
 
 @Composable
 internal fun ProcedureSearch(
-    query: String, count: Int, change: (String) -> Unit, close: () -> Unit, focus: Boolean, focused: () -> Unit,
+    field: TextFieldState, count: Int, close: () -> Unit, focus: Boolean, focused: () -> Unit,
 ) {
     val requester = remember { FocusRequester() }
     val manager = LocalFocusManager.current
@@ -90,26 +92,26 @@ internal fun ProcedureSearch(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedTextField(
-            value = query, onValueChange = change,
+            state = field,
             modifier = Modifier.weight(1f).focusRequester(requester),
             label = {
                 val matches = if (count == 1) "1 match" else "$count matches"
                 Text(
-                    if (query.isBlank()) "Find a procedure" else "Find · $matches",
+                    if (field.text.isBlank()) "Find a procedure" else "Find · $matches",
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             },
             trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { change("") }) {
+                if (field.text.isNotEmpty()) {
+                    IconButton(onClick = { field.clearText() }) {
                         Icon(painterResource(R.drawable.ic_cancel_24), "Clear text")
                     }
                 }
             },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
-            keyboardActions = KeyboardActions(onSearch = { manager.clearFocus() }),
+            onKeyboardAction = { manager.clearFocus() },
         )
         TextButton(onClick = { manager.clearFocus(); close() }) { Text("Done") }
     }

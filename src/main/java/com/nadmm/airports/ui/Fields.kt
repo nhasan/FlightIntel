@@ -19,14 +19,18 @@
 
 package com.nadmm.airports.ui
 
-import android.text.InputType
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -47,33 +51,41 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 
 /** The keys a number field's keyboard offers */
-enum class NumberKeys(val decimal: Boolean, val signed: Boolean) {
-    Whole(decimal = false, signed = false),
-    Decimal(decimal = true, signed = false),
-    SignedWhole(decimal = false, signed = true),
-    SignedDecimal(decimal = true, signed = true),
+enum class NumberKeys(val decimal: Boolean, val signed: Boolean, val keyboard: KeyboardType) {
+    Whole(decimal = false, signed = false, keyboard = KeyboardType.Number),
+    Decimal(decimal = true, signed = false, keyboard = KeyboardType.Decimal),
+    SignedWhole(decimal = false, signed = true, keyboard = KeyboardType.NumberSigned),
+    SignedDecimal(decimal = true, signed = true, keyboard = KeyboardType.DecimalSigned),
+}
+
+// A long paste must remain visibly invalid. Never calculate with its truncated prefix.
+internal val LimitNumberLength = InputTransformation {
+    if (length > 64) replace(64, length, "…")
+}
+
+/** Select after the initial tap places the cursor. A second tap can then move it. */
+@Composable
+internal fun SelectAllOnFocus(field: TextFieldState, focused: Boolean) {
+    LaunchedEffect(field, focused) {
+        if (focused) field.edit { selectAll() }
+    }
 }
 
 /** The unit stays visible even with an empty field. Focusing an existing value selects it. */
 @Composable
 internal fun NumberField(
     label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
+    field: TextFieldState,
     modifier: Modifier = Modifier,
     unit: String? = null,
     keys: NumberKeys = NumberKeys.Decimal,
@@ -83,69 +95,37 @@ internal fun NumberField(
     val focus = LocalFocusManager.current
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
-    var selection by remember { mutableStateOf(TextRange.Zero) }
-    LaunchedEffect(focused) {
-        if (focused) selection = TextRange(0, value.length)
-    }
-    val clear = focused && value.isNotEmpty()
-    val field = @Composable {
-        OutlinedTextField(
-            value = TextFieldValue(value, selection),
-            onValueChange = { edit ->
-                selection = edit.selection
-                // Bound saved text without silently calculating with a truncated paste.
-                if (edit.text != value) onValueChange(if (edit.text.length <= 64) edit.text else edit.text.take(64) + "…")
-            },
-            modifier = modifier,
-            label = { Text(label) },
-            textStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-            trailingIcon = if (unit == null && !clear) null else {
-                {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (clear) {
-                            IconButton(
-                                onClick = { onValueChange("") },
-                                modifier = Modifier.focusProperties { canFocus = false },
-                            ) {
-                                Icon(painterResource(R.drawable.ic_cancel_24), stringResource(R.string.clear_text))
-                            }
-                        }
-                        if (unit != null) {
-                            Text(unit, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
+    SelectAllOnFocus(field, focused)
+    val clear = focused && field.text.isNotEmpty()
+    OutlinedTextField(
+        state = field,
+        modifier = modifier,
+        inputTransformation = LimitNumberLength,
+        label = { Text(label) },
+        textStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+        trailingIcon = if (unit == null && !clear) null else {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (clear) {
+                        IconButton(
+                            onClick = field::clearText,
+                            modifier = Modifier.focusProperties { canFocus = false },
+                        ) {
+                            Icon(painterResource(R.drawable.ic_cancel_24), stringResource(R.string.clear_text))
                         }
                     }
-                }
-            },
-            supportingText = error?.let { { Text(it) } },
-            isError = error != null,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (keys.decimal) KeyboardType.Decimal else KeyboardType.Number,
-                imeAction = imeAction,
-            ),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            singleLine = true,
-            interactionSource = interactionSource,
-        )
-    }
-    if (keys.signed) SignedNumberInput(field) else field()
-}
-
-/**
- * Compose has no keyboard type for signed numbers, so this asks the
- * keyboard for a minus key itself, for the text fields in [content].
- */
-@Composable
-private fun SignedNumberInput(content: @Composable () -> Unit) {
-    InterceptPlatformTextInput(
-        interceptor = { request, nextHandler ->
-            val signed = PlatformTextInputMethodRequest { outAttributes ->
-                request.createInputConnection(outAttributes).also {
-                    outAttributes.inputType = outAttributes.inputType or InputType.TYPE_NUMBER_FLAG_SIGNED
+                    if (unit != null) {
+                        Text(unit, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
-            nextHandler.startInputMethod(signed)
         },
-        content = content,
+        supportingText = error?.let { { Text(it) } },
+        isError = error != null,
+        keyboardOptions = KeyboardOptions(keyboardType = keys.keyboard, imeAction = imeAction),
+        onKeyboardAction = if (imeAction == ImeAction.Done) KeyboardActionHandler { focus.clearFocus() } else null,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        interactionSource = interactionSource,
     )
 }
 

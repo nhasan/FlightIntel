@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -60,7 +61,8 @@ import com.nadmm.airports.ui.screenLayout
 internal fun CalculatorScreen(
     calculator: E6bCalculator,
     texts: List<String>,
-    onEnter: (Int, String) -> Unit,
+    numberField: (Int) -> TextFieldState,
+    onChoice: (Int, String) -> Unit,
     onGradientUnit: ((Boolean) -> Unit)?,
 ) {
     val state = remember(calculator, texts) { calculator.evaluate(texts) }
@@ -78,7 +80,7 @@ internal fun CalculatorScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Inputs(
-                    calculator, texts, state, onEnter, onGradientUnit, paired = compact,
+                    calculator, texts, state, numberField, onChoice, onGradientUnit, paired = compact,
                     modifier = Modifier.weight(if (compact) 1.35f else 1f)
                         .verticalScroll(scroll).padding(vertical = 8.dp),
                 )
@@ -96,7 +98,7 @@ internal fun CalculatorScreen(
             ) {
                 Results(readings, state.message)
                 Inputs(
-                    calculator, texts, state, onEnter, onGradientUnit, paired = paired,
+                    calculator, texts, state, numberField, onChoice, onGradientUnit, paired = paired,
                     modifier = (if (pin) Modifier.weight(1f).verticalScroll(scroll) else Modifier).padding(bottom = 16.dp),
                 )
             }
@@ -109,7 +111,8 @@ private fun Inputs(
     calculator: E6bCalculator,
     texts: List<String>,
     state: E6bCalculator.State,
-    onEnter: (Int, String) -> Unit,
+    numberField: (Int) -> TextFieldState,
+    onChoice: (Int, String) -> Unit,
     onGradientUnit: ((Boolean) -> Unit)?,
     paired: Boolean,
     modifier: Modifier,
@@ -140,14 +143,14 @@ private fun Inputs(
                     val label = stringResource(input.label)
                     when (input) {
                         is NumberInput -> NumberField(
-                            label = label, value = texts[i], onValueChange = { onEnter(i, it) },
+                            label = label, field = numberField(i),
                             modifier = Modifier.weight(1f), unit = input.unit?.let { stringResource(it) },
                             keys = input.keys, error = state.errors[i],
                             imeAction = if (i == last) ImeAction.Done else ImeAction.Next,
                         )
                         is ChoiceInput -> DropdownField(
                             options = input.choices.map { it.first }, selected = texts[i].ifEmpty { null },
-                            onSelect = { onEnter(i, it) }, modifier = Modifier.weight(1f), label = label,
+                            onSelect = { onChoice(i, it) }, modifier = Modifier.weight(1f), label = label,
                         )
                     }
                 }

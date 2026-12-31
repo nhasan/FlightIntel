@@ -70,7 +70,7 @@ import com.nadmm.airports.ui.screenLayout
 @Composable
 internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
     val selected by model.selected.collectAsStateWithLifecycle()
-    val query by model.search.collectAsStateWithLifecycle()
+    val query = model.search.query
     val recents by model.recents.collectAsStateWithLifecycle()
     val work by model.work.collectAsStateWithLifecycle()
     val undo by model.undo.collectAsStateWithLifecycle()
@@ -93,7 +93,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
         val split = layout.isTablet && layout.isLandscape && maxWidth >= 840.dp * scale
         val catalogWidth = (maxWidth * 0.36f).coerceIn(320.dp, 440.dp)
         val tool = E6bMenus.find(selected) ?: if (split) {
-            recents.firstOrNull() ?: E6bMenus.groups.first().entries.first()
+            model.defaultCalculator
         } else null
         val showCatalog = split || tool == null
         val menuModifier = if (split) Modifier.width(catalogWidth) else Modifier
@@ -104,7 +104,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
             focus.clearFocus()
             when (action) {
                 E6bBackAction.CLOSE_TOOL -> model.closeTool()
-                E6bBackAction.CLOSE_SEARCH -> model.searchFor(null)
+                E6bBackAction.CLOSE_SEARCH -> model.search.close()
                 E6bBackAction.SYSTEM -> Unit
             }
         }
@@ -133,7 +133,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
                             },
                             actions = {
                                 if (query == null) {
-                                    IconButton(onClick = { model.searchFor("") }) {
+                                    IconButton(onClick = model.search::open) {
                                         Icon(painterResource(R.drawable.ic_outline_search_24), stringResource(R.string.search))
                                     }
                                 }
@@ -177,7 +177,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
             Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 if (showCatalog) {
                     E6bCatalog(
-                        query, recents, tool, catalog, matches, menuModifier, model::searchFor,
+                        model.search, recents, tool, catalog, matches, menuModifier,
                     ) { entry ->
                         focus.clearFocus()
                         model.open(entry)
@@ -191,11 +191,12 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
                             val calculator = if (gradient && work.percent) E6bMenus.climbPercent else tool
                             CalculatorScreen(
                                 calculator, work.texts(tool),
-                                onEnter = { index, value -> model.enter(tool, index, value) },
+                                numberField = { index -> model.editor.field(tool, index, work) },
+                                onChoice = { index, value -> model.enter(tool, index, value) },
                                 onGradientUnit = if (gradient) model::usePercent else null,
                             )
                         }
-                        is E6bUnitConverter -> UnitConverterScreen(work.conversion, model::convert)
+                        is E6bUnitConverter -> UnitConverterScreen(work.conversion, model.editor.amount, model::convert)
                         else -> Unit
                     }
                 }

@@ -53,42 +53,42 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.NoticeSearchField
+import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
 
 @Composable
 internal fun E6bCatalog(
-    query: String?,
+    search: SearchFieldState,
     recents: List<E6bCalculator>,
     selected: E6bEntry?,
     catalog: LazyListState,
     matches: LazyListState,
     modifier: Modifier,
-    onQuery: (String?) -> Unit,
     onOpen: (E6bEntry) -> Unit,
 ) {
     val focus = LocalFocusManager.current
-    val requester = rememberNoticeSearchFocus(query != null)
-    val search = query.orEmpty()
-    val groups = remember(search) {
+    val requester = rememberNoticeSearchFocus(search.open)
+    val query = search.query.orEmpty()
+    val groups = remember(query) {
         E6bMenus.groups.mapNotNull { group ->
-            val rows = group.entries.filter { E6bMenus.matches(it, search) }
+            val rows = group.entries.filter { E6bMenus.matches(it, query) }
             if (rows.isEmpty()) null else group to rows
         }
     }
-    val converter = E6bMenus.converter.takeIf { E6bMenus.matches(it, search) }
+    val converter = E6bMenus.converter.takeIf { E6bMenus.matches(it, query) }
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (query != null) {
+        if (search.open) {
             NoticeSearchField(
-                "Search calculators", query, requester, onQuery,
+                "Search calculators", search.field, requester,
                 onClose = {
                     focus.clearFocus()
-                    onQuery(null)
+                    search.close()
                 },
             )
         }
         LazyColumn(
             modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
-            state = if (search.isBlank()) catalog else matches,
+            state = if (query.isBlank()) catalog else matches,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -100,7 +100,7 @@ internal fun E6bCatalog(
                     CatalogRow(converter, selected, onOpen)
                 }
             }
-            if (recents.isNotEmpty() && search.isBlank()) item("recent") {
+            if (recents.isNotEmpty() && query.isBlank()) item("recent") {
                 CatalogGroup("Recently used", R.drawable.ic_outline_history_24, recents, null, onOpen)
             }
             for ([group, entries] in groups) {

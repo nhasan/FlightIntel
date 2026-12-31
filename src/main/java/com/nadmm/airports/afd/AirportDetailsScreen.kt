@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,6 +64,7 @@ import com.nadmm.airports.ui.ExpandableSection
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberSearchField
 import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.screenLayout
@@ -94,7 +96,8 @@ internal fun AirportDetailsScreen(
     val sun = rememberSunDisplay(data, now, localTime)
     val site = overview.airport.siteNumber
     var expanded by rememberSaveable(site) { mutableStateOf(emptySet<AirportGroup>()) }
-    var remarkQuery by rememberSaveable(site) { mutableStateOf<String?>(null) }
+    val remarkSearch = key(site) { rememberSearchField() }
+    val remarkQuery = remarkSearch.query
     val remarksOpen = AirportGroup.ADDITIONAL_REMARKS in expanded
     val matches = remember(data.additionalRemarks, remarksOpen, remarkQuery) {
         if (remarksOpen) matchingRemarks(data.additionalRemarks, remarkQuery) else emptyList()
@@ -174,13 +177,10 @@ internal fun AirportDetailsScreen(
                         }
                     }
                 }
-                airportInformation(data, wide, expanded, actions, sun, matches, remarkQuery, onQuery = {
-                    if (remarkQuery == null && it != null) revealRemarks()
-                    remarkQuery = it
-                }) { group ->
+                airportInformation(data, wide, expanded, actions, sun, matches, remarkSearch, ::revealRemarks) { group ->
                     if (group == AirportGroup.ADDITIONAL_REMARKS) {
                         if (!remarksOpen) revealRemarks()
-                        remarkQuery = null
+                        remarkSearch.close()
                     }
                     expanded = if (group in expanded) expanded - group else expanded + group
                 }
