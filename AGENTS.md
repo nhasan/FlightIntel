@@ -1914,6 +1914,7 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## Data cycle updates
 
+- Follow `tool/README.md` step by step and update it when the workflow changes.
 - Build the downloadable databases with `tool/build_data.sh`. It defaults to
   the next 28-day cycle and only builds and checks. Use `--cycle current` or
   a start date as YYMMDD for another one. `tool/data_cycle.py` derives the
