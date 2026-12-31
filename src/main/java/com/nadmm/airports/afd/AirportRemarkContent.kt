@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.SearchFieldState
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.facilityCardColors
 
 @Composable
@@ -78,11 +78,9 @@ internal fun RemarkFind(total: Int, matches: Int, search: SearchFieldState, reve
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(requester),
         label = { Text("Find in remarks") },
         trailingIcon = {
-            IconButton(onClick = {
+            TooltipIconButton(R.drawable.ic_cancel_24, "Close search") {
                 focus.clearFocus()
                 search.close()
-            }) {
-                Icon(painterResource(R.drawable.ic_cancel_24), "Close search")
             }
         },
         supportingText = if (search.field.text.isBlank()) null else {
