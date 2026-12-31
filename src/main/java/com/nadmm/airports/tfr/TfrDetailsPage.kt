@@ -18,11 +18,11 @@
  */
 package com.nadmm.airports.tfr
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +38,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -60,12 +62,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
+import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.FeedbackHost
@@ -226,29 +234,47 @@ private fun DetailPages(
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     for (i in indices) {
                         val area = tfr.areas.getOrNull(i) ?: continue
-                        val schedules = remember(tfr, area) { tfr.schedules(area) }
-                        val timing = schedules.timingAt(now)
-                        Column(Modifier.fillMaxWidth().clickable {
+                        AreaChoice(activity, tfr, area, now) {
                             dismiss()
                             showText(area)
-                        }.heightIn(min = 48.dp).padding(vertical = 8.dp)) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                itemVerticalAlignment = Alignment.CenterVertically) {
-                                Text(area.label, style = MaterialTheme.typography.titleMedium)
-                                StatusBadge(timing.status, compact = true)
-                                CountdownBadge(timing, now, compact = true)
-                            }
-                            TfrAreaFormat.formatAltitudeRange(area.minAltitude, area.maxAltitude)?.let { Text(it) }
-                            if (area.activeTime != null || area.expireTime != null) {
-                                Text(TfrAreaFormat.period(activity, area.activeTime, area.expireTime))
-                            }
-                            schedules.label(activity, now)?.let { Text(it) }
                         }
                     }
                 }
             },
             confirmButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun AreaChoice(activity: ActivityBase, tfr: Tfr, area: TfrArea, now: Long, choose: () -> Unit) {
+    val schedules = remember(tfr, area) { tfr.schedules(area) }
+    val timing = schedules.timingAt(now)
+    ListItem(
+        onClick = choose,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+            role = Role.Button
+            onClick(label = "Show ${area.label} details", action = null)
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        contentPadding = PaddingValues(vertical = 8.dp),
+        supportingContent = {
+            Column {
+                TfrAreaFormat.formatAltitudeRange(area.minAltitude, area.maxAltitude)?.let { Text(it) }
+                if (area.activeTime != null || area.expireTime != null) {
+                    Text(TfrAreaFormat.period(activity, area.activeTime, area.expireTime))
+                }
+                schedules.label(activity, now)?.let { Text(it) }
+            }
+        },
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(area.label, style = MaterialTheme.typography.titleMedium)
+            StatusBadge(timing.status, compact = true)
+            CountdownBadge(timing, now, compact = true)
+        }
     }
 }
 
