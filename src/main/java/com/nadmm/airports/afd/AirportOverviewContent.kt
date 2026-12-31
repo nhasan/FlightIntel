@@ -59,6 +59,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.afd.runway.LandingAreaIcon
 import com.nadmm.airports.data.FavoriteActions
 import com.nadmm.airports.tfr.NearbyTfrSummary
+import com.nadmm.airports.ui.ActionTooltip
 import com.nadmm.airports.ui.FavoriteButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.screenLayout
@@ -205,11 +206,11 @@ private fun AirportIdentity(
             }
             FavoriteButton(overview.airport.code, favorite, actions.favorite)
             overview.mapUri?.let { uri ->
-                IconButton(onClick = { actions.map(uri) }) {
-                    Icon(
-                        painterResource(R.drawable.ic_outline_map_24), "Show ${overview.airport.code} on map",
-                        tint = secondary,
-                    )
+                val label = "Show ${overview.airport.code} on map"
+                ActionTooltip(label) {
+                    IconButton(onClick = { actions.map(uri) }) {
+                        Icon(painterResource(R.drawable.ic_outline_map_24), label, tint = secondary)
+                    }
                 }
             }
         }

@@ -58,9 +58,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   In Compose, use Material 3 `Icon` with `painterResource`. Remove unused icon
   dependencies and avoid adding `material-icons-core` or `material-icons-extended`.
 - Use `ToolbarNavigationIcon`, `TooltipIconButton` and `ActionTooltip` from
-  `ui/ActionTooltip.kt` for icon-only toolbar, map and chart actions. Share
-  the accessible name with the tooltip. Place it below top bars and above
-  bottom controls. Preserve existing long-press actions.
+  `ui/ActionTooltip.kt` for icon-only actions in toolbars, maps, charts,
+  cards, rows and text fields. Share the accessible name with the tooltip.
+  Place it below top bars and above bottom controls. Wrap favorite toggles
+  in `ActionTooltip` to keep their checked state and Add or Remove label.
+  Preserve field focus, independent row actions and existing long presses.
 - Share `FlightIntelFloatingToolbar` and `FloatingToolbarButton` from
   `ui/FlightIntelFloatingToolbar.kt` across maps, Airport Charts and Weather
   charts. Keep the Material 3 toolbars fixed, with 48 dp buttons and no

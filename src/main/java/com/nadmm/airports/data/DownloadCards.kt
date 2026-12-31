@@ -35,7 +35,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -59,6 +58,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.TextBadge
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.wx.staleColor
 
@@ -281,9 +281,10 @@ private fun AvailableRow(file: DatabaseFile, view: DownloadDisplay, dates: Downl
         trailingContent = if (!individual) null else {
             {
                 val label = "Download ${file.type.title}, effective ${dates.at(file.cycle.start)}"
-                IconButton(onClick = download, enabled = !view.offline && !view.state.busy) {
-                    Icon(painterResource(R.drawable.ic_outline_download_24), label)
-                }
+                TooltipIconButton(
+                    R.drawable.ic_outline_download_24, label,
+                    enabled = !view.offline && !view.state.busy, onClick = download,
+                )
             }
         },
     ) {

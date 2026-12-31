@@ -49,7 +49,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -236,25 +235,24 @@ private fun FacilitySearchField(
             // The field already announces this label, including while the query is empty.
             Text(placeholder, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        leadingIcon = {
-            IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_outline_arrow_back_24), "Back") }
-        },
+        leadingIcon = { ToolbarNavigationIcon(onClick = back) },
         trailingIcon = if (field.text.isNotEmpty()) {
             {
-                IconButton(onClick = {
+                TooltipIconButton(R.drawable.ic_cancel_24, "Clear search") {
                     field.clearText()
                     setShowKeyboard(true)
                     requester.requestFocus()
                     keyboard?.show()
-                }) { Icon(painterResource(R.drawable.ic_cancel_24), "Clear search") }
+                }
             }
         } else if (voice != null) {
             {
                 // The microphone can be directly under the toolbar button that just opened Search.
                 val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-                IconButton(onClick = voice, enabled = lifecycle == Lifecycle.State.RESUMED) {
-                    Icon(painterResource(R.drawable.ic_outline_mic_24), "Voice search")
-                }
+                TooltipIconButton(
+                    R.drawable.ic_outline_mic_24, "Voice search",
+                    enabled = lifecycle == Lifecycle.State.RESUMED, onClick = voice,
+                )
             }
         } else null,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, showKeyboardOnFocus = showKeyboardOnFocus),
@@ -323,9 +321,9 @@ private fun RecentSearchList(
                 leadingContent = { Icon(painterResource(R.drawable.ic_outline_history_24), null) },
                 supportingContent = entry.detail?.takeIf(String::isNotBlank)?.let { { Text(it) } },
                 trailingContent = {
-                    IconButton(onClick = { remove(entry) }) {
-                        Icon(painterResource(R.drawable.ic_outline_cancel_24), "Remove ${entry.code ?: entry.text} from history")
-                    }
+                    TooltipIconButton(
+                        R.drawable.ic_outline_cancel_24, "Remove ${entry.code ?: entry.text} from history",
+                    ) { remove(entry) }
                 },
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

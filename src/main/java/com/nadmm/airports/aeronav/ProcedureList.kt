@@ -39,7 +39,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -56,6 +55,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -72,6 +72,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.TextBadge
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.screenContentPadding
 
 @Composable
@@ -103,9 +104,9 @@ internal fun ProcedureSearch(
             },
             trailingIcon = {
                 if (field.text.isNotEmpty()) {
-                    IconButton(onClick = { field.clearText() }) {
-                        Icon(painterResource(R.drawable.ic_cancel_24), "Clear text")
-                    }
+                    TooltipIconButton(
+                        R.drawable.ic_cancel_24, stringResource(R.string.clear_text), onClick = field::clearText,
+                    )
                 }
             },
             lineLimits = TextFieldLineLimits.SingleLine,

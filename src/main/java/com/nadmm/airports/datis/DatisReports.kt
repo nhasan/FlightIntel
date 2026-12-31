@@ -32,8 +32,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -56,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.ReportActions
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.share
 import com.nadmm.airports.utils.TimeUtils
@@ -92,9 +90,7 @@ internal fun DatisReports(
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
             state.failed -> TextButton(onClick = refresh) { Text("Retry") }
-            else -> IconButton(onClick = refresh) {
-                Icon(painterResource(R.drawable.ic_outline_refresh_24), "Refresh D-ATIS")
-            }
+            else -> TooltipIconButton(R.drawable.ic_outline_refresh_24, "Refresh D-ATIS", onClick = refresh)
         }
     }
     if (feed == null) return

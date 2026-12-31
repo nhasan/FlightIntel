@@ -43,7 +43,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +83,7 @@ import com.nadmm.airports.afd.AirportName
 import com.nadmm.airports.afd.AirportPicker
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
@@ -199,9 +199,9 @@ private fun HomeAirport(state: SettingsState, open: () -> Unit, setHome: (String
                     if (code.isEmpty()) {
                         Icon(painterResource(R.drawable.ic_outline_search_24), null, Modifier.padding(12.dp))
                     } else {
-                        IconButton(onClick = { setHome("") }, modifier = Modifier.size(48.dp)) {
-                            Icon(painterResource(R.drawable.ic_outline_cancel_24), "Clear home airport")
-                        }
+                        TooltipIconButton(
+                            R.drawable.ic_outline_cancel_24, "Clear home airport", modifier = Modifier.size(48.dp),
+                        ) { setHome("") }
                     }
                 },
             ) {

@@ -33,8 +33,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -52,7 +50,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.nadmm.airports.R
 
@@ -100,9 +97,7 @@ internal fun NoticeSearchField(
             .focusRequester(requester),
         label = { Text(label) },
         trailingIcon = {
-            IconButton(onClick = onClose) {
-                Icon(painterResource(R.drawable.ic_cancel_24), contentDescription = "Close search")
-            }
+            TooltipIconButton(R.drawable.ic_cancel_24, "Close search", onClick = onClose)
         },
         lineLimits = TextFieldLineLimits.SingleLine,
     )

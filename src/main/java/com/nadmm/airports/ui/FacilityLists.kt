@@ -80,12 +80,15 @@ internal fun facilityCardColors(popup: Boolean = false) = CardDefaults.cardColor
 
 @Composable
 internal fun FavoriteButton(code: String, favorite: Boolean, onChange: (Boolean) -> Unit) {
-    IconToggleButton(checked = favorite, onCheckedChange = onChange) {
-        Icon(
-            painterResource(if (favorite) R.drawable.ic_outline_favorite_24 else R.drawable.ic_outline_favorite_border_24),
-            if (favorite) "Remove $code from favorites" else "Add $code to favorites",
-            tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val label = if (favorite) "Remove $code from favorites" else "Add $code to favorites"
+    ActionTooltip(label) {
+        IconToggleButton(checked = favorite, onCheckedChange = onChange) {
+            val icon = if (favorite) R.drawable.ic_outline_favorite_24 else R.drawable.ic_outline_favorite_border_24
+            Icon(
+                painterResource(icon), label,
+                tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

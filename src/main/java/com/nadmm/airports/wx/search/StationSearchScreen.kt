@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +33,6 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,6 +41,7 @@ import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
 import com.nadmm.airports.ui.SearchMessage
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.wx.StationHeading
 import com.nadmm.airports.wx.WeatherRoute
@@ -125,9 +123,7 @@ private fun StationResult(
         WeatherStationCard(station.id, selected, open, favorite, heading = {
             StationHeading(station.id, station.name, station.subtitle, Modifier.weight(1f).padding(top = 8.dp))
             if (nearby != null && station.latitude != null && station.longitude != null) {
-                IconButton(onClick = nearby) {
-                    Icon(painterResource(R.drawable.ic_outline_map_24), "Weather near ${station.id}")
-                }
+                TooltipIconButton(R.drawable.ic_outline_map_24, "Weather near ${station.id}", onClick = nearby)
             }
         })
     }

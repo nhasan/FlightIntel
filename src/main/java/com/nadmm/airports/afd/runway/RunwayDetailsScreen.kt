@@ -31,8 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -46,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +54,7 @@ import com.nadmm.airports.afd.AirportSubscreen
 import com.nadmm.airports.afd.SectionHeading
 import com.nadmm.airports.afd.SectionPair
 import com.nadmm.airports.ui.ScreenPadding
+import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenContentPadding
@@ -129,8 +127,8 @@ internal fun RunwayDetailsScreen(
                     SectionPair(wide && showDistances && obstructions.isNotEmpty(), first = {
                         if (showDistances) {
                             SectionHeading(ends.distanceHeading()) {
-                                IconButton(onClick = { help = true }) {
-                                    Icon(painterResource(R.drawable.ic_outline_info_24), "Explain runway distances")
+                                TooltipIconButton(R.drawable.ic_outline_info_24, "Explain runway distances") {
+                                    help = true
                                 }
                             }
                             ComparisonCard(distances)

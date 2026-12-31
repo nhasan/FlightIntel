@@ -36,8 +36,6 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -51,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -106,12 +103,11 @@ internal fun NumberField(
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (clear) {
-                        IconButton(
-                            onClick = field::clearText,
+                        TooltipIconButton(
+                            R.drawable.ic_cancel_24, stringResource(R.string.clear_text),
                             modifier = Modifier.focusProperties { canFocus = false },
-                        ) {
-                            Icon(painterResource(R.drawable.ic_cancel_24), stringResource(R.string.clear_text))
-                        }
+                            onClick = field::clearText,
+                        )
                     }
                     if (unit != null) {
                         Text(unit, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
