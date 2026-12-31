@@ -39,32 +39,29 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.map.ReferenceBlue
 import com.nadmm.airports.ui.map.SearchRadiusRenderer
 import com.nadmm.airports.ui.map.mapLabelLeft
 
 @Composable
 internal fun rememberTfrOverviewRenderer(airport: String?): TfrOverviewRenderer {
     val density = LocalDensity.current
-    val colors = rememberTfrColors()
-    val blue = colorResource(R.color.blue_800)
     val line = colorResource(R.color.dashed_line)
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    return remember(airport, density, colors, blue, line, measurer) {
+    return remember(airport, density, line, measurer) {
         val label = airport?.let {
             measurer.measure(
                 it, TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp),
                 softWrap = false, overflow = TextOverflow.Visible,
             )
         }
-        TfrOverviewRenderer(density.density, colors, blue, line, label)
+        TfrOverviewRenderer(density.density, line, label)
     }
 }
 
 /** The overview and its legend share projected pixel sizes, styles and drawing operations. */
 internal class TfrOverviewRenderer(
     private val density: Float,
-    private val colors: Map<TfrStatus, Color>,
-    private val blue: Color,
     line: Color,
     private val label: TextLayoutResult?,
 ) {
@@ -94,7 +91,7 @@ internal class TfrOverviewRenderer(
     }
 
     private fun drawOutline(scope: DrawScope, status: TfrStatus, focused: Boolean) {
-        val color = colors.getValue(status)
+        val color = status.mapColor
         scope.drawPath(path, color, alpha = (if (focused) 85 else 30) / 255f)
         if (focused) scope.drawPath(path, Color.White, style = halo)
         scope.drawPath(path, color, style = if (focused) selected else outline)
@@ -102,13 +99,13 @@ internal class TfrOverviewRenderer(
 
     fun drawDot(scope: DrawScope, center: Offset, status: TfrStatus, focused: Boolean = false) {
         val radius = if (focused) 6 * density else dotRadius
-        scope.drawCircle(colors.getValue(status), radius, center)
+        scope.drawCircle(status.mapColor, radius, center)
         scope.drawCircle(Color.White, radius, center, style = dotEdge)
     }
 
     fun drawAirportPoint(scope: DrawScope, center: Offset) {
         scope.drawCircle(Color.White, 8 * density, center)
-        scope.drawCircle(blue, 6 * density, center)
+        scope.drawCircle(ReferenceBlue, 6 * density, center)
     }
 
     fun drawAirport(scope: DrawScope, center: Offset, safe: Rect, buttons: Rect) {
@@ -124,6 +121,6 @@ internal class TfrOverviewRenderer(
         ) ?: return
         val at = Offset(left, top)
         scope.drawText(text, Color.White, at, drawStyle = textHalo)
-        scope.drawText(text, blue, at, drawStyle = Fill)
+        scope.drawText(text, ReferenceBlue, at, drawStyle = Fill)
     }
 }

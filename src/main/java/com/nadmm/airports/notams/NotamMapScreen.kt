@@ -53,6 +53,8 @@ import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.map.MapBottomSheet
 import com.nadmm.airports.ui.map.MapControls
+import com.nadmm.airports.ui.map.NoticeRed
+import com.nadmm.airports.ui.map.ReferenceBlue
 import com.nadmm.airports.ui.map.rememberDetailMapState
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenSideInsets
@@ -154,11 +156,9 @@ private fun NotamMap(
 ) {
     val map = rememberDetailMapState()
     val density = LocalDensity.current
-    val notice = colorResource(R.color.red_700)
-    val reference = colorResource(R.color.blue_800)
     val line = colorResource(R.color.dashed_line)
-    val symbols = remember(density, notice, reference, line) {
-        NotamSymbolRenderer(density.density, notice, reference, line)
+    val symbols = remember(density, line) {
+        NotamSymbolRenderer(density.density, NoticeRed, ReferenceBlue, line)
     }
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val labels = remember(measurer, symbols) { NotamLabelRenderer(measurer, symbols, density.density) }

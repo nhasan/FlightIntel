@@ -67,6 +67,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   keep nested scrolling for collapsible app bars.
 - Always use `R.color.dashed_line` for dashed lines and outlines, including
   NOTAM reference lines and TFR radius circles.
+- Share `NoticeRed` and `ReferenceBlue` from `ui/map/NoticeMapColors.kt`
+  across NOTAM and TFR maps and their legends in both themes. Use
+  `TfrStatus.mapColor` from `tfr/TfrMapColors.kt` for TFR areas, dots,
+  labels and leader lines. Keep status chips on the Material 3 palette.
 - Run every map edge to edge below its toolbar and tabs, including
   Airports, Weather, Navaids, Obstacles, NOTAMs, the TFR lists and TFR Details. Let the
   tiles extend behind the navigation bar and side cutouts. Apply insets to
