@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -46,14 +46,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
@@ -95,21 +100,7 @@ internal fun NoticeToolbar(
                         val style = if (narrow) MaterialTheme.typography.titleMedium else LocalTextStyle.current
                         if (switchAirport == null) {
                             Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
-                        } else {
-                            val label = "Switch airport"
-                            ActionTooltip(label) {
-                                Row(
-                                    Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = switchAirport),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        title, Modifier.weight(1f, fill = false), maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis, style = style,
-                                    )
-                                    Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), null)
-                                }
-                            }
-                        }
+                        } else SwitchAirportTitle(title, style, switchAirport)
                     },
                     subtitle = { if (!narrow) NoticeSubtitle(subtitle, detail, age) },
                     navigationIcon = { ToolbarNavigationIcon(drawer = drawer, onClick = navigate) },
@@ -128,6 +119,32 @@ internal fun NoticeToolbar(
                 }
                 if (!inline && searchField != null) {
                     Box(Modifier.padding(vertical = searchMargin)) { searchField() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchAirportTitle(title: String, style: TextStyle, switchAirport: () -> Unit) {
+    val label = "Switch airport"
+    ActionTooltip(label) {
+        // Keep the subtitle close to the title. Compose expands the touch target independently.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Surface(
+                onClick = switchAirport,
+                modifier = Modifier.semantics {
+                    role = Role.Button
+                    onClick(label = label, action = null)
+                },
+                color = Color.Transparent,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title, Modifier.weight(1f, fill = false), maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, style = style,
+                    )
+                    Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), null)
                 }
             }
         }

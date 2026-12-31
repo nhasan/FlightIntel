@@ -68,6 +68,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Use `ui/OptionalActionListItem.kt` for airport links, contact rows,
   FSS outlets and publications. When no action is available, use a static
   Material 3 `ListItem` and keep the explanation or progress readable.
+- Use clickable Material 3 `Surface` for expandable frequency cells,
+  runway ILS links, interactive Winds Aloft rows and the compact template
+  and airport selectors. Give each control one labeled button action.
+  Keep single frequencies, unlinked readings and empty altitudes read-only.
 - Share `ExpandableHeader` in `ui/ExpandableSection.kt` for NOTAM and
   procedure groups, Weather reports and earlier TAF periods, TFR Details
   and Checklists. Keep expansion state, lazy row keys and scrolling with
