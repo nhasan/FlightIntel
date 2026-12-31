@@ -112,6 +112,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   it for the tile credit. Keep pinch and double-tap zoom.
   Put the offline banner above the map, keep cached tiles available
   and resume tile requests on reconnect without resetting a manual view.
+- Pass the initial `MapViewport` into each `MapContainer`. Use its Compose
+  `Density` from `LocalDensity` for projected canvases and its `pixelsPerDp`
+  for geometry, camera padding and taps. Refresh cached measurements when
+  density or font scale changes. Keep sectional and station plot text in
+  fixed map units. Use physical `xdpi` only for the scale bar.
 - Draw Airports, Navaids and Weather with Compose Canvas on the projected
   osmdroid overlay in `ui/map/FacilityMapView.kt`. Use the same dp coordinates
   for drawing, label placement and taps. Reuse `FacilityLayers` for visible,

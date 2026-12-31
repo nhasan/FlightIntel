@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -48,8 +47,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 @Composable
-internal fun rememberMapScaleRenderer(): MapScaleRenderer {
-    val density = LocalDensity.current
+internal fun rememberMapScaleRenderer(density: Density): MapScaleRenderer {
     val xdpi = LocalResources.current.displayMetrics.xdpi
     val locale = LocalConfiguration.current.locales[0]
     val measurer = rememberTextMeasurer(cacheSize = 0)
@@ -94,7 +92,7 @@ internal fun mapScaleBar(area: IntRect, creditWidth: Int, density: Float, xdpi: 
 
 /** Only the current path and text layouts live with the map. A pan can change the scale without a zoom. */
 internal class MapScaleRenderer(
-    val density: Density, private val xdpi: Float, private val locale: Locale,
+    density: Density, private val xdpi: Float, private val locale: Locale,
     private val measurer: TextMeasurer, private val ink: Color, private val outline: Color,
     private val creditStyle: TextStyle, private val labelStyle: TextStyle,
 ) {

@@ -170,9 +170,9 @@ private fun NotamMap(
         recenter = map::recenter, recenterLabel = "Fit NOTAM and references",
         legendLabel = "NOTAM map legend", legend = { NotamLegend(symbols, it) },
         mapKey = labels,
-        factory = { context ->
+        factory = { context, viewport ->
             val airport = target.airport?.let { NotamReference(target.location, it, airport = true) }
-            NotamMapView(context, map, item, airport, stated, symbols, labels, showNotice)
+            NotamMapView(context, viewport, map, item, airport, stated, symbols, labels, showNotice)
         },
         update = { it.show(resolved, named) },
     )

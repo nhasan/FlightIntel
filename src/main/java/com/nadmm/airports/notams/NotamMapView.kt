@@ -21,9 +21,11 @@ package com.nadmm.airports.notams
 
 import android.annotation.SuppressLint
 import android.content.Context
+import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapCameraController
 import com.nadmm.airports.ui.map.MapContainer
+import com.nadmm.airports.ui.map.MapViewport
 import kotlin.math.cos
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -32,6 +34,7 @@ import org.osmdroid.util.GeoPoint
 @SuppressLint("ViewConstructor") // AndroidView supplies the selected notice and camera.
 internal class NotamMapView(
     context: Context,
+    initialViewport: MapViewport,
     state: FacilityMapState,
     private val item: NotamItem,
     private val airport: NotamReference?,
@@ -39,7 +42,7 @@ internal class NotamMapView(
     symbols: NotamSymbolRenderer,
     labels: NotamLabelRenderer,
     showNotice: () -> Unit,
-) : MapContainer(context) {
+) : MapContainer(context, initialViewport) {
     private val overlay = NotamOverlay(this, item, symbols, labels, showNotice)
     private val fit = overlay.geometry.fit.toMutableList()
     private var referencesDrawn = false
@@ -73,8 +76,7 @@ internal class NotamMapView(
         val scale = cos(Math.toRadians(center)).coerceAtLeast(0.01)
         val [west, east] = NotamGeometry.mapLongitudes(fit.map { it.longitude }, minDegrees / scale)
         val box = BoundingBox(center + halfLat, east, center - halfLat, west).increaseByScale(1 + 2 * MARGIN)
-        val padding = minOf((ZOOM_PADDING_DP * resources.displayMetrics.density).toInt(), minOf(width, height) / 4)
-        zoomToBoundingBox(box, false, padding)
+        zoomToBoundingBox(box, false, viewport.fitPadding(48.dp))
     }
 
     private companion object {
@@ -82,6 +84,5 @@ internal class NotamMapView(
         const val MIN_SPAN_NM = 2.0
         // Each side, as a share of what the map fits
         const val MARGIN = 0.15f
-        const val ZOOM_PADDING_DP = 48f
     }
 }

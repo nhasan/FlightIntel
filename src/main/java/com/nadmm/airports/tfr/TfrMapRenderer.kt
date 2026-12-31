@@ -32,7 +32,6 @@ import org.osmdroid.util.TileSystem
 
 /** One renderer for the details tab, the nationwide list and an airport search. */
 internal class TfrMapRenderer(private val map: MapContainer, private val activityBase: ActivityBase) {
-    private val density = map.resources.displayMetrics.density
     private var overview: TfrOverviewOverlay? = null
     private var fitRequest = -1
     private var detail: TfrDetailOverlay? = null
@@ -67,8 +66,7 @@ internal class TfrMapRenderer(private val map: MapContainer, private val activit
 
     private fun fit(bounds: List<GeoPoint>) {
         val box = mapBounds(bounds) ?: return
-        val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
-        map.zoomToBoundingBox(box, false, margin)
+        map.zoomToBoundingBox(box, false, map.viewport.fitPadding())
     }
 
     fun drawOverview(

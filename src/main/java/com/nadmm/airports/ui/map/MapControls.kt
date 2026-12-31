@@ -74,15 +74,16 @@ import com.nadmm.airports.utils.OsmMaps
 internal fun <T : MapContainer> MapControls(
     recenter: () -> Unit, recenterLabel: String, legendLabel: String,
     legend: @Composable (dismiss: () -> Unit) -> Unit,
-    factory: (Context) -> T, update: (T) -> Unit,
+    factory: (Context, MapViewport) -> T, update: (T) -> Unit,
     useLocation: Boolean = false, popup: Boolean = false, showControls: Boolean = true,
     refreshing: Boolean = false, mapKey: Any? = null,
     content: @Composable BoxScope.(MapViewport) -> Unit = {},
 ) {
     val owner = LocalLifecycleOwner.current
+    val density = LocalDensity.current
     val offline = mapOffline()
     var showLegend by rememberSaveable { mutableStateOf(false) }
-    var view by remember(mapKey) { mutableStateOf<MapContainer?>(null) }
+    var view by remember(mapKey, density) { mutableStateOf<MapContainer?>(null) }
     var consumed by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }
     Column(Modifier.fillMaxSize()) {
         if (offline) MapOfflineBanner()
@@ -90,17 +91,16 @@ internal fun <T : MapContainer> MapControls(
             // Match the padding Compose applies to the controls without shrinking the tile surface.
             val insets = screenInsets
             val size = IntSize(constraints.maxWidth, constraints.maxHeight)
-            val viewport = insets.exclude(consumed).mapViewport(
-                size, LocalDensity.current, LocalLayoutDirection.current, popup,
-            )
-            key(mapKey) {
-                val scale = rememberMapScaleRenderer()
+            val viewport = insets.exclude(consumed).mapViewport(size, density, LocalLayoutDirection.current, popup)
+            // Overlays cache measured text and hit targets at construction. Resizing only updates the viewport.
+            key(mapKey, density) {
+                val scale = rememberMapScaleRenderer(density)
                 AndroidView(
                     // Keep osmdroid tiles clear of adjacent pages while the obstacle map tracks the device.
                     modifier = Modifier.fillMaxSize().clipToBounds(),
                     factory = { context ->
                         OsmMaps.configure(context)
-                        factory(context).also {
+                        factory(context, viewport).also {
                             it.attach(owner)
                             view = it
                         }

@@ -115,7 +115,7 @@ internal fun <M : FacilityMarker> FacilityMap(
         },
         useLocation = origin != null && originId == null, popup = selected != null, refreshing = refreshing,
         mapKey = painter,
-        factory = { context -> FacilityMapView(context, state, painter, radius) { anchor = it } },
+        factory = { context, viewport -> FacilityMapView(context, viewport, state, painter, radius) { anchor = it } },
         update = { it.show(markers, origin, selected?.id, cardBounds) },
     ) { viewport ->
         if (selected != null && anchor != Offset.Unspecified) key(selected.id) {
@@ -148,7 +148,7 @@ private fun Modifier.clearOfMarker(
 internal class FacilityPopup(viewport: MapViewport, projected: Offset) {
     private val width = viewport.safe.width.toInt()
     private val height = viewport.safe.height.toInt()
-    private val density = viewport.density
+    private val density = viewport.pixelsPerDp
     private val anchor = viewport.popupAnchor(projected)
     private val buttons = viewport.controls.bounds
     private val wide = width > height && width >= (500 * density).roundToInt()

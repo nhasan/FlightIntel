@@ -29,7 +29,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.CanvasHolder
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.utils.GeoUtils
@@ -52,8 +51,7 @@ internal class ObstacleOverlay(
     private val text: ObstacleLabelRenderer,
     private val onSelect: (ObstacleRow?) -> Unit,
 ) : Overlay() {
-    private val density = map.resources.displayMetrics.density
-    private val canvasDensity = Density(density, map.resources.configuration.fontScale)
+    private val density = map.viewport.pixelsPerDp
     private val holder = CanvasHolder()
     private val scope = CanvasDrawScope()
     private val sprites = ObstacleSymbolCache(symbols)
@@ -76,7 +74,7 @@ internal class ObstacleOverlay(
     private val plain = ArrayList<ObstacleRow>()
     // Reuse the projected points in reverse order without boxing an Offset for each symbol.
     private val positions = MutableLongList()
-    private val grid = ObstacleGrid((CELL_DP * density).toInt().coerceAtLeast(1))
+    private val grid = ObstacleGrid(density)
 
     fun release() {
         sprites.clear()
@@ -137,7 +135,7 @@ internal class ObstacleOverlay(
             positions.add(point.offset().packedValue)
         }
         holder.drawInto(canvas) {
-            scope.draw(canvasDensity, LayoutDirection.Ltr, this, map.viewport.size) {
+            scope.draw(map.viewport.density, LayoutDirection.Ltr, this, map.viewport.size) {
                 drawObstacles(projection, canvas.isHardwareAccelerated)
             }
         }
@@ -242,8 +240,6 @@ internal class ObstacleOverlay(
         }
 
         private const val TAP_SLOP_DP = 24f
-        // Where symbols are closer than this, only the tallest shows
-        private const val CELL_DP = 10f
     }
 }
 
@@ -251,8 +247,9 @@ internal class ObstacleOverlay(
 internal inline fun withinOneNm(latitudeDelta: Double, distanceMeters: () -> Float) =
     abs(latitudeDelta) * 60 <= 1 && distanceMeters() <= GeoUtils.METERS_PER_NAUTICAL_MILE
 
-/** Rows visit cells tallest first. Clear the occupied cells without allocating a new grid on every pan. */
-internal class ObstacleGrid(private val cell: Int) {
+/** Keep the tallest obstacle in each 10 dp cell. Reuse the grid across pans. */
+internal class ObstacleGrid(pixelsPerDp: Float) {
+    private val cell = (10 * pixelsPerDp).toInt().coerceAtLeast(1)
     private var columns = 0
     private var occupied = BooleanArray(0)
 

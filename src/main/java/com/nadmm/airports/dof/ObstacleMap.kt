@@ -42,6 +42,7 @@ import androidx.core.view.isInvisible
 import androidx.lifecycle.LifecycleOwner
 import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.ui.map.MapControls
+import com.nadmm.airports.ui.map.MapViewport
 import com.nadmm.airports.ui.map.mapBounds
 import com.nadmm.airports.utils.GeoUtils
 import org.osmdroid.events.MapListener
@@ -89,7 +90,7 @@ internal fun ObstacleMap(
         showControls = position != null,
         refreshing = refreshing && nearby != null,
         mapKey = labels,
-        factory = { ObstacleMapView(it, state, symbols, labels, onViewport) },
+        factory = { context, viewport -> ObstacleMapView(context, viewport, state, symbols, labels, onViewport) },
         update = { it.show(nearby, position, state.selected, state.recenterRequest, sheetHeight) },
     ) { viewport ->
         if (status != null) {
@@ -130,17 +131,17 @@ private fun Projection.cameraCenter(): GeoPoint {
 
 @SuppressLint("ViewConstructor")
 private class ObstacleMapView(
-    context: Context, private val state: ObstacleMapState,
+    context: Context, initialViewport: MapViewport, private val state: ObstacleMapState,
     symbols: ObstacleSymbolRenderer, labels: ObstacleLabelRenderer,
     private val onViewport: (BoundingBox) -> Unit,
-) : MapContainer(context) {
+) : MapContainer(context, initialViewport) {
     private val overlay = ObstacleOverlay(this, symbols, labels) { state.selected = it }
     private var positioned = false
     private var request = state.recenterRequest
     private var lastPosition: Location? = null
     private var selection: ObstacleRow? = null
     private var sheet = 0
-    private val padding = (16 * resources.displayMetrics.density).toInt()
+    private val padding = (16 * viewport.pixelsPerDp).toInt()
     private val settled = Runnable {
         if (positioned && width > 0 && height > 0) {
             saveCamera()

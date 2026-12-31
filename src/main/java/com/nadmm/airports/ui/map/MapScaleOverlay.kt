@@ -43,7 +43,7 @@ internal class MapScaleOverlay(private val map: MapContainer) : Overlay() {
         projection.save(canvas, false, true)
         try {
             holder.drawInto(canvas) {
-                scope.draw(scale.density, LayoutDirection.Ltr, this, viewport.size) {
+                scope.draw(viewport.density, LayoutDirection.Ltr, this, viewport.size) {
                     scale.draw(this, viewport.scale, notice) { bar ->
                         projection.fromPixels(bar.left, bar.bottom, start)
                         projection.fromPixels(bar.right, bar.bottom, end)
