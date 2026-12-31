@@ -189,7 +189,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Retry the original airport site number or weather station ID and desired
   favorite state. Offer **Undo** after list and map removals. A successful
   addition only updates the heart.
-- Use `ui/ExternalActions.kt` to copy and share original reports. Write
+- Use `ui/ReportActions.kt` for the paired Copy and Share tooltip buttons
+  on Weather, D-ATIS, NOTAM and TFR reports. Let each caller supply the
+  accessible labels and original text, even when collapsed or decoded.
+  Use `ui/ExternalActions.kt` to copy and share original reports. Write
   plain text through `LocalClipboard` in the screen or sheet's feedback
   scope. Only confirm a successful copy in the app below Android 13.
   When a dialer, map, browser or text share target is unavailable,

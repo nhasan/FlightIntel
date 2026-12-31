@@ -194,6 +194,16 @@ class NotamDisplayTest {
     }
 
     @Test
+    fun reportActionsPreserveLineBreaksInTheNotice() {
+        val text = "RWY 06/24 CLSD\nEXC XNG"
+        val notice = items[1].copy(text = text)
+        assertEquals(
+            "TTN 12/025 (A1234/26) - $text\n9 Dec 12:00Z – 12 Dec 05:10Z",
+            NotamDisplay.asText(notice, "TTN", null, now),
+        )
+    }
+
+    @Test
     fun endedOnesAreLeftOut() {
         // 12/025 ends at 05:10Z
         assertEquals(4, NotamDisplay.current(items, now).size)

@@ -31,7 +31,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.NoticeChangeBadge
+import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.share
@@ -99,8 +99,10 @@ internal fun NotamContent(
             )
             // Copy and Share give the text as issued, its times as shown
             val asText = { NotamDisplay.asText(item, location, zone, now) }
-            CardAction(R.drawable.ic_outline_content_copy_24, "Copy NOTAM") { feedback.copy("NOTAM", asText()) }
-            CardAction(R.drawable.ic_outline_share_24, "Share NOTAM") { feedback.share("NOTAM", asText()) }
+            ReportActions(
+                "Copy NOTAM", "Share NOTAM",
+                onCopy = { feedback.copy("NOTAM", asText()) }, onShare = { feedback.share("NOTAM", asText()) },
+            )
         }
         Column(
             Modifier.padding(end = 12.dp),
@@ -166,18 +168,6 @@ internal fun NotamContent(
             if (options.icao) item.icaoText?.let { IcaoText(it) }
             if (options.qLine && qLine != null) Detail(qLine)
         }
-    }
-}
-
-/** One of a card's actions, as an icon at its top right */
-@Composable
-private fun CardAction(icon: Int, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(
-            painterResource(icon),
-            contentDescription = description,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

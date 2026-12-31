@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +67,7 @@ import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrAreaPart
 import com.nadmm.airports.tfr.TfrList.TfrVertex
 import com.nadmm.airports.tfr.TfrList.TfrVertexType
+import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.utils.TimeUtils
 import java.time.ZoneId
 
@@ -139,13 +139,10 @@ internal fun TfrDetailScreen(
             if (separateInfo) item("information") { info() }
             if (original != null) item("original") {
                 Section("Original TFR text", originalOpen, { originalOpen = !originalOpen }, actions = {
-                    val tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    IconButton(onClick = { onCopy(original) }) {
-                        Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy original TFR text", tint = tint)
-                    }
-                    IconButton(onClick = { onShare(original) }) {
-                        Icon(painterResource(R.drawable.ic_outline_share_24), "Share original TFR text", tint = tint)
-                    }
+                    ReportActions(
+                        "Copy original TFR text", "Share original TFR text",
+                        onCopy = { onCopy(original) }, onShare = { onShare(original) },
+                    )
                 }) {
                     SelectionContainer {
                         Text(original, style = MaterialTheme.typography.bodyMedium)
