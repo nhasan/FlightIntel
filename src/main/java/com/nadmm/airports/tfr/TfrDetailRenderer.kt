@@ -45,17 +45,15 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun rememberTfrDetailRenderer(): TfrDetailRenderer {
     val density = LocalDensity.current
-    val colors = rememberTfrColors()
     val measurer = rememberTextMeasurer()
-    return remember(density, colors, measurer) {
-        TfrDetailRenderer(density.density, colors, measurer)
+    return remember(density, measurer) {
+        TfrDetailRenderer(density.density, measurer)
     }
 }
 
 /** Draw in projected pixels. The detail map and its legend use the same fills, strokes and leaders. */
 internal class TfrDetailRenderer(
     private val density: Float,
-    private val colors: Map<TfrStatus, Color>,
     private val measurer: TextMeasurer,
 ) {
     private val path = Path()
@@ -84,20 +82,20 @@ internal class TfrDetailRenderer(
     }
 
     private fun drawOutline(scope: DrawScope, style: TfrDetailStyle) {
-        val color = colors.getValue(style.status)
+        val color = style.status.mapColor
         scope.drawPath(path, color, alpha = style.fillAlpha)
         scope.drawPath(path, color, style = if (style.surface) surface else outline)
     }
 
     fun drawLabel(scope: DrawScope, text: TextLayoutResult, topLeft: Offset, status: TfrStatus? = null) {
-        val color = status?.let(colors::getValue) ?: Color.Black
+        val color = status?.mapColor ?: Color.Black
         scope.drawText(text, Color.White, topLeft, drawStyle = halo)
         scope.drawText(text, color, topLeft, drawStyle = Fill)
     }
 
     fun drawLeader(scope: DrawScope, start: Offset, end: Offset, status: TfrStatus) {
         if (start == end) return
-        val color = colors.getValue(status)
+        val color = status.mapColor
         scope.drawLine(Color.White, start, end, 3.5f * density, StrokeCap.Round)
         scope.drawCircle(Color.White, 4 * density, start)
         scope.drawLine(color, start, end, 1.5f * density, StrokeCap.Round)

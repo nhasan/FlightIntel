@@ -22,12 +22,5 @@
 
 <resources>
     <color name="blue_300">#64b5f6</color>
-    <color name="blue_800">#1565c0</color>
-
     <color name="dashed_line">@color/blue_300</color>
-
-    <!-- What a TFR or NOTAM covers, on its map -->
-    <color name="red_700">#d32f2f</color>
-    <color name="tfr_upcoming">#805295</color>
-    <color name="tfr_check_schedule">#B45D08</color>
 </resources>

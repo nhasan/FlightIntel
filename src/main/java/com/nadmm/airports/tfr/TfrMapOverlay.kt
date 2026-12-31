@@ -20,38 +20,18 @@
 package com.nadmm.airports.tfr
 
 import android.graphics.Canvas
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CanvasHolder
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.nadmm.airports.R
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
-
-@Composable
-internal fun rememberTfrColors(): Map<TfrStatus, Color> {
-    val active = colorResource(R.color.red_700)
-    val upcoming = colorResource(R.color.tfr_upcoming)
-    val check = colorResource(R.color.tfr_check_schedule)
-    return remember(active, upcoming, check) {
-        mapOf(
-            TfrStatus.ACTIVE to active,
-            TfrStatus.UPCOMING to upcoming,
-            TfrStatus.CHECK to check,
-            TfrStatus.EXPIRED to Color.Gray,
-        )
-    }
-}
 
 /** One Compose drawing scope per map, in the same projected pixels used for taps. */
 internal abstract class TfrMapOverlay(protected val map: MapView) : Overlay() {
