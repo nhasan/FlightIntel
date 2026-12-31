@@ -20,8 +20,9 @@
 package com.nadmm.airports.wx.chart
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.nadmm.airports.utils.NetworkUtils
 import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.wx.NoaaService
@@ -38,7 +39,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
 internal object WeatherChartRepository {
-    fun charts(context: Context, request: ChartState<Bitmap>, force: Boolean): Flow<ChartState<Bitmap>> = flow {
+    fun charts(context: Context, request: ChartState<ImageBitmap>, force: Boolean): Flow<ChartState<ImageBitmap>> = flow {
         val product = request.chart.product
         val directory = SystemUtils.getCacheDir(context, product.cacheDirectory)
         val latest = load(directory, request, force, decode = { decode(it, product) }, onCached = { emit(it) }) { file ->
@@ -49,13 +50,13 @@ internal object WeatherChartRepository {
         emit(latest)
     }.flowOn(Dispatchers.IO)
 
-    internal fun decode(file: File, product: ChartProduct): Bitmap? = try {
+    internal fun decode(file: File, product: ChartProduct): ImageBitmap? = try {
         // ImageDecoder rejects partial images. Check the header before allocating the full bitmap.
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { _, info, _ ->
             if (!product.accepts(info.mimeType, info.size.width, info.size.height)) {
                 throw IOException("Invalid $product chart")
             }
-        }
+        }.asImageBitmap()
     } catch (_: IOException) {
         null
     }

@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -77,6 +78,34 @@ class WeatherChartRepositoryTest {
         assertEquals("chart 2", file.readText())
         assertEquals(time, file.lastModified())
         assertEquals(listOf(file), folder.root.listFiles()?.toList())
+    }
+
+    @Test fun refreshReusesTheDecodedImageUntilAValidReplacementArrives() = runBlocking {
+        seed()
+        val replacement = Any()
+        var decodes = 0
+        suspend fun refresh(state: ChartState<Any>, data: String) = WeatherChartRepository.load(
+            folder.root, state.beginLoad(state.chart), force = true,
+            decode = {
+                decodes++
+                if (it.readText() == "chart 2") replacement else null
+            },
+            now = { time },
+        ) { temp ->
+            temp.writeText(data)
+            true
+        }
+
+        val shown = ChartState(request.chart, Any(), expired, ReportStatus.AVAILABLE)
+        val failed = refresh(shown, "incomplete")
+        assertSame(shown.image, failed.image)
+        assertEquals(expired, failed.fetched)
+        assertEquals(ReportStatus.FAILED, failed.status)
+        val updated = refresh(failed, "chart 2")
+        assertSame(replacement, updated.image)
+        assertEquals(ReportStatus.AVAILABLE, updated.status)
+        assertEquals(time, updated.fetched)
+        assertEquals(2, decodes)
     }
 
     @Test fun showsExpiredChartDuringDownloadAndRetainsItOnAnyFailure() = runBlocking {

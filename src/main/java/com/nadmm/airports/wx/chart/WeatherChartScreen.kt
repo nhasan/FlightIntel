@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.wx.chart
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -62,7 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -92,7 +91,7 @@ import java.time.ZoneId
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WeatherChartScreen(
-    state: ChartState<Bitmap>, viewport: MutableState<ChartViewport>, localTime: Boolean,
+    state: ChartState<ImageBitmap>, viewport: MutableState<ChartViewport>, localTime: Boolean,
     select: (WeatherChart) -> Unit, refresh: () -> Unit,
 ) {
     var fullScreen by rememberSaveable { mutableStateOf(false) }
@@ -142,7 +141,7 @@ internal fun WeatherChartScreen(
 
 @Composable
 private fun ChartLayout(
-    state: ChartState<Bitmap>, zone: ZoneId, fetched: String?, select: (WeatherChart) -> Unit, refresh: () -> Unit,
+    state: ChartState<ImageBitmap>, zone: ZoneId, fetched: String?, select: (WeatherChart) -> Unit, refresh: () -> Unit,
     zoom: ChartZoom?, toggle: () -> Unit, modifier: Modifier,
 ) {
     val close = toggle.takeIf { zoom != null }
@@ -253,7 +252,7 @@ internal fun ExitFullScreenButton(close: () -> Unit) {
 }
 
 @Composable
-private fun ChartStatus(state: ChartState<Bitmap>, refresh: () -> Unit) {
+private fun ChartStatus(state: ChartState<ImageBitmap>, refresh: () -> Unit) {
     // Reserve the same space during a refresh to keep a zoomed chart still.
     Box(Modifier.fillMaxWidth().height(4.dp)) {
         if (state.loading && state.image != null) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -298,10 +297,10 @@ private fun ChartInfo(fetched: String?, source: String, modifier: Modifier) {
 }
 
 @Composable
-private fun ChartPreview(state: ChartState<Bitmap>, expand: () -> Unit, modifier: Modifier) {
+private fun ChartPreview(state: ChartState<ImageBitmap>, expand: () -> Unit, modifier: Modifier) {
     if (state.image != null) {
         Image(
-            bitmap = state.image.asImageBitmap(), contentDescription = state.chart.description,
+            bitmap = state.image, contentDescription = state.chart.description,
             modifier = modifier.clickable(onClickLabel = "Full screen", role = Role.Button, onClick = expand),
         )
     } else if (state.loading) {
@@ -310,7 +309,7 @@ private fun ChartPreview(state: ChartState<Bitmap>, expand: () -> Unit, modifier
 }
 
 @Composable
-private fun ChartImage(state: ChartState<Bitmap>, zoom: ChartZoom, modifier: Modifier) {
+private fun ChartImage(state: ChartState<ImageBitmap>, zoom: ChartZoom, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         if (state.image != null) {
             key(zoom) { ZoomableChart(state.image, state.chart.description, zoom, Modifier.fillMaxSize()) }

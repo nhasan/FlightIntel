@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.wx.chart
 
-import android.graphics.Bitmap
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.VectorConverter
@@ -53,7 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,7 +84,7 @@ internal fun SavedStateHandle.chartViewport(): MutableState<ChartViewport> =
 
 @Composable
 internal fun rememberChartZoom(
-    state: ChartState<Bitmap>, saved: MutableState<ChartViewport>,
+    state: ChartState<ImageBitmap>, saved: MutableState<ChartViewport>,
 ): ChartZoom = key(state.chart.zoomKey) {
     val scope = rememberCoroutineScope()
     val zoom = remember(scope, saved) { ChartZoom(saved, scope) }
@@ -160,8 +159,7 @@ internal class ChartZoom(saved: MutableState<ChartViewport>, private val scope: 
 }
 
 @Composable
-internal fun ZoomableChart(image: Bitmap, description: String, zoom: ChartZoom, modifier: Modifier) {
-    val bitmap = remember(image) { image.asImageBitmap() }
+internal fun ZoomableChart(image: ImageBitmap, description: String, zoom: ChartZoom, modifier: Modifier) {
     val decay = rememberSplineBasedDecay<Offset>()
     DisposableEffect(zoom, image) { onDispose { zoom.stop() } }
     Canvas(
@@ -173,12 +171,12 @@ internal fun ZoomableChart(image: Bitmap, description: String, zoom: ChartZoom, 
     ) {
         // Read the moving position only during drawing. Always sample the original bitmap.
         val bounds = zoom.bounds(size)
-        val scale = bounds.width / bitmap.width
+        val scale = bounds.width / image.width
         withTransform({
             translate(bounds.left, bounds.top)
             scale(scale, scale, Offset.Zero)
         }) {
-            drawImage(bitmap)
+            drawImage(image)
         }
     }
 }
