@@ -27,7 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StationSymbolTest {
-    @Test fun stationsSharingABarbUseTheirOwnFlightCategoryForTheWholeSymbol() {
+    @Test fun stationSymbolsKeepTheExactWindAndResolveSkyCoverIndependentlyOfCategory() {
         val kfzy = Metar(
             stationId = "KFZY", isValid = true, flightCategory = "VFR",
             windSpeedKnots = 4, windDirDegrees = 320,
@@ -38,15 +38,12 @@ class StationSymbolTest {
             skyConditions = mutableListOf(SkyCondition.of("OVC", 2900)),
         )
 
-        val green = WxUtils.stationSymbol(kfzy, 12f)
-        val blue = WxUtils.stationSymbol(kvgc, 12f)
-        assertEquals(R.drawable.ovc, green.sky)
-        assertEquals(WindBarb(332, 4), green.barb)
-        assertEquals(WindBarb(332, 5), blue.barb)
-        assertEquals(0xFF00A020.toInt(), green.tint)
-        assertEquals(green.copy(barb = WindBarb(332, 5), tint = 0xFF0090E0.toInt()), blue)
-        assertEquals(green, WxUtils.stationSymbol(kfzy, 12f))
-        assertEquals(blue, WxUtils.stationSymbol(kvgc, 12f))
+        val first = WxUtils.stationSymbol(kfzy, 12f)
+        val second = WxUtils.stationSymbol(kvgc, 12f)
+        assertEquals(R.drawable.ovc, first.sky)
+        assertEquals(WindBarb(332, 4), first.barb)
+        assertEquals(first.copy(barb = WindBarb(332, 5)), second)
+        assertEquals(first, WxUtils.stationSymbol(kfzy.copy(flightCategory = "IFR"), 12f))
     }
 
     @Test fun calmVariableAndMissingWindsKeepJustTheSkySymbol() {
@@ -61,7 +58,6 @@ class StationSymbolTest {
             val symbol = WxUtils.stationSymbol(observation, 12f)
             assertEquals(R.drawable.bkn, symbol.sky)
             assertNull(symbol.barb)
-            assertEquals(0xFFC02000.toInt(), symbol.tint)
         }
     }
 }

@@ -50,12 +50,13 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.wx.FlightCategory
 import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReport
 import com.nadmm.airports.wx.ReportCard
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.StationDetailState
-import com.nadmm.airports.wx.flightCategoryTint
+import com.nadmm.airports.wx.contentColor
 import com.nadmm.airports.wx.staleColor
 import com.nadmm.airports.wx.utils.isStaleObservation
 import com.nadmm.airports.wx.utils.observationAge
@@ -93,7 +94,7 @@ internal fun MetarScreen(
             }
             val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
             val details = remember(metar, state.details, zone) { MetarDetails(metar, state.details, zone) }
-            val tint = flightCategoryTint(metar.flightCategory)
+            val tint = FlightCategory.of(metar.flightCategory).contentColor()
             val overview: @Composable () -> Unit = {
                 ObservationCard(metar, details, tint)
                 metar.rawText?.let { RawReport("METAR", it, expanded, { expanded = !expanded }, copy, share) }

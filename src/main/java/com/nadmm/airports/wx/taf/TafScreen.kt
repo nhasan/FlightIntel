@@ -69,7 +69,7 @@ import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReport
 import com.nadmm.airports.wx.ReportCard
 import com.nadmm.airports.wx.RetryMessage
-import com.nadmm.airports.wx.flightCategoryTint
+import com.nadmm.airports.wx.contentColor
 import com.nadmm.airports.wx.staleColor
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.observationAge
@@ -261,7 +261,7 @@ private fun ForecastCard(
     val current = period.contains(now)
     val timing = period.timing(now)
     val timingIndex = if (current) period.groups.lastIndex else 0
-    val tint = flightCategoryTint(period.category.name)
+    val tint = period.category.contentColor()
     val colors = MaterialTheme.colorScheme
     val outline = when {
         selected -> Modifier.border(2.dp, tint, MaterialTheme.shapes.medium)
@@ -270,7 +270,7 @@ private fun ForecastCard(
     }
     ReportCard(modifier.padding(start = if (period.conditional) 14.dp else 0.dp).then(outline)) {
         for ([i, group] in period.groups.withIndex()) {
-            val groupTint = flightCategoryTint(group.category.name)
+            val groupTint = group.category.contentColor()
             if (i > 0) HorizontalDivider(color = colors.outlineVariant)
             FlowRow(
                 Modifier.fillMaxWidth().semantics { heading() },

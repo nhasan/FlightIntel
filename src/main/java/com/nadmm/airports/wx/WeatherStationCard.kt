@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -164,7 +163,7 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val tint = flightCategoryTint(metar.flightCategory)
+                val tint = row.category.contentColor()
                 WeatherSymbols(metar, station.declination, tint)
                 Column(Modifier.weight(1f)) {
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -187,15 +186,6 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
 
 @Composable
 internal fun staleColor() = if (isSystemInDarkTheme()) Color(0xFFFFCA76) else Color(0xFF865000)
-
-@Composable
-internal fun flightCategoryTint(category: String): Color = flightCategoryTint(category, isSystemInDarkTheme())
-
-internal fun flightCategoryTint(category: String, dark: Boolean): Color {
-    if (dark && category == FlightCategory.IFR.name) return Color(0xFFFF6666)
-    val base = Color(WxUtils.getFlightCategoryColor(category))
-    return if (dark) lerp(base, Color.White, 0.34f) else lerp(base, Color.Black, 0.23f)
-}
 
 @Composable
 private fun ObservationAge(row: WeatherRow, now: Long) {

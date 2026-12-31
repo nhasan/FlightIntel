@@ -1220,6 +1220,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and zooming. Tapping a station opens a card clear of the symbol. Tapping
   the card opens station details. Preserve selection on return. Clear it
   on an empty tap, Back, pan, zoom, recenter or source change.
+- Resolve flight category colors through `wx/FlightCategoryColors.kt`.
+  Use `FlightCategory.baseColor` for station plots and their legend in
+  both themes. Use `FlightCategory.contentColor()` for station cards,
+  badges, decoded reports and the TAF timeline. Keep the category
+  separate from the reusable sky and wind geometry.
 - Keep the sky cover symbol at 18 dp at every map zoom. Reserve its full
   size and halo before adding details. Hide labels and wind barbs as
   needed to fit the available space. Use one flight category color for

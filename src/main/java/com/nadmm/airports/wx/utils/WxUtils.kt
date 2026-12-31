@@ -19,8 +19,6 @@
 
 package com.nadmm.airports.wx.utils
 
-import android.graphics.Color
-import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.wx.SkyCondition
@@ -32,10 +30,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 object WxUtils {
-    private const val FLIGHT_CATEGORY_VFR = "VFR"
-    private const val FLIGHT_CATEGORY_MVFR = "MVFR"
-    private const val FLIGHT_CATEGORY_IFR = "IFR"
-    private const val FLIGHT_CATEGORY_LIFR = "LIFR"
     const val FLIGHT_CATEGORY_UNKN = "UNKN"
 
     const val ISA_PRESSURE_HG = 29.9212
@@ -58,21 +52,9 @@ object WxUtils {
         }
     }
 
-    @ColorInt
-    internal fun getFlightCategoryColor(flightCategory: String): Int {
-        return when (flightCategory) {
-            FLIGHT_CATEGORY_VFR -> 0xFF00A020.toInt()
-            FLIGHT_CATEGORY_MVFR -> 0xFF0090E0.toInt()
-            FLIGHT_CATEGORY_IFR -> 0xFFC02000.toInt()
-            FLIGHT_CATEGORY_LIFR -> 0xFFC800A0.toInt()
-            else -> Color.GRAY
-        }
-    }
-
     internal data class StationSymbol(
         @param:DrawableRes val sky: Int,
         val barb: WindBarb?,
-        @param:ColorInt val tint: Int,
     )
 
     internal fun stationSymbol(metar: Metar, declination: Float): StationSymbol {
@@ -81,7 +63,6 @@ object WxUtils {
             barb = if (isWindAvailable(metar)) {
                 WindBarb(GeoUtils.applyDeclination(metar.windDirDegrees, declination), metar.windSpeedKnots)
             } else null,
-            tint = getFlightCategoryColor(metar.flightCategory),
         )
     }
 

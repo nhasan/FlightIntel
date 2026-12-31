@@ -50,7 +50,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.wx.ReportCard
-import com.nadmm.airports.wx.flightCategoryTint
+import com.nadmm.airports.wx.contentColor
 import kotlin.math.roundToInt
 
 @Composable
@@ -112,7 +112,7 @@ private fun ForecastTrack(details: TafDetails, periods: List<TafPeriod>, open: (
             for (period in periods) {
                 val groups = period.groups.joinToString { "${it.label}, ${it.category.label}" }
                 val description = "$groups, ${details.range(period.from, period.to)}"
-                val tint = flightCategoryTint(period.category.name)
+                val tint = period.category.contentColor()
                 val shape = RoundedCornerShape(6.dp)
                 BoxWithConstraints(
                     Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(shape)

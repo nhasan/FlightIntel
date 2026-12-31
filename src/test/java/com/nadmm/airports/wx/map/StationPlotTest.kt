@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.map
 
+import androidx.compose.ui.graphics.Color
 import com.nadmm.airports.R
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.SkyCondition
@@ -27,7 +28,6 @@ import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.WxSymbol
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.StationReport
-import com.nadmm.airports.wx.utils.WxUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,13 +55,26 @@ class StationPlotTest {
         assertEquals("008", plot.ceiling)
         assertEquals(R.drawable.ovc, plot.sky)
         assertEquals(R.drawable.l_sn, plot.weather)
-        assertEquals(WxUtils.getFlightCategoryColor("IFR"), plot.color)
+        assertEquals(Color(0xFFC02000), plot.color)
         val barb = checkNotNull(plot.barb)
         assertEquals(320, barb.degrees)
         assertEquals(1, barb.pennants)
         assertEquals(1, barb.fullBarbs)
         assertTrue(barb.halfBarb)
         assertEquals("G84", plot.gust)
+    }
+
+    @Test fun plotColorChangesWhenSkyAndWindStayTheSame() {
+        val metar = Metar(
+            flightCategory = "VFR", windDirDegrees = 320, windSpeedKnots = 15,
+            skyConditions = mutableListOf(SkyCondition.of("OVC", 4800)),
+        )
+        val first = plot(metar)
+        val second = plot(metar.copy(flightCategory = "MVFR", visibilitySM = 4f))
+        assertEquals(first.sky, second.sky)
+        assertEquals(first.barb, second.barb)
+        assertEquals(Color(0xFF00A020), first.color)
+        assertEquals(Color(0xFF0090E0), second.color)
     }
 
     @Test fun noSyntheticCeilingAndNoRoundingOfVisibilityThresholds() {
