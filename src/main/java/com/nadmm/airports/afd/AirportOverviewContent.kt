@@ -223,8 +223,8 @@ private fun Altitudes(overview: AirportOverview, modifier: Modifier) {
     FlowRow(
         modifier, horizontalArrangement = Arrangement.spacedBy(26.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Reading("Elevation", overview.elevation)
-        Reading(if (overview.estimated) "TPA (est.)" else "TPA", overview.pattern)
+        AirportReading("Elevation", overview.elevation)
+        AirportReading(if (overview.estimated) "TPA (est.)" else "TPA", overview.pattern)
     }
 }
 
@@ -234,9 +234,11 @@ private fun Warning(message: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Reading(label: String, value: String) {
+internal fun AirportReading(label: String, value: String) {
     Column(Modifier.semantics(mergeDescendants = true) {}) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (label.isNotBlank()) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(value, style = MaterialTheme.typography.titleMedium)
     }
 }
