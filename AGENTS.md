@@ -66,9 +66,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Derive corners from the visible group after filtering. Keep each row's
   action and accessibility role intact, including independent clear buttons.
 - Share `FilterChipRow` and `FilterMenuChip` in `ui/FilterControls.kt` across
-  NOTAMs, TFRs and Obstacles. Check the selected menu option, show counts
-  and keep a separate 48 dp clear target beside the selected chip. Let
-  each feature handle counts, saved selections and responsive grouping.
+  NOTAMs, TFRs and Obstacles. Put **All** first in each dropdown to clear
+  only that filter. Show counts and check the selected option. Keep one
+  dropdown arrow on the chip and omit individual clear buttons. Let each
+  feature handle counts, saved selections and responsive grouping.
 - Reuse `ScreenColumn`, `ScreenPadding`, `screenContentPadding`, `screenInsets`
   and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
   shared page padding and spacing at 16 dp. For custom lists, preserve
@@ -1629,8 +1630,8 @@ its Details entry. Never fall back to an airport for a missing radio.
   **Clear filters** keeps the search and preview. **Now** keeps other
   selections. Tapping an already selected **All** resets search, filters,
   preview and folded groups.
-  Check the selected subject in the menu and give its clear action a
-  48 dp target. Omit the filter rows on an empty live feed with no
+  The **All** entry in the Subject menu clears only the subject.
+  Omit the filter rows on an empty live feed with no
   selections to clear. Name the airport or navaid type in the empty state.
 - Pin the Material 3 toolbar on both NOTAM lists. Show the facility ID
   in the title and the name, navaid type when applicable and fetch age

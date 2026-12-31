@@ -81,7 +81,7 @@ internal class NotamResults(private val index: NotamIndex, query: String, val fi
     val groups = ofSubject.filter { it.passes(filters.status) }.groupBy({ it.item.subject }, { it.item })
 
     fun subjectChoices() = buildList<FilterChoice<NotamSubject>> {
-        add(FilterChoice(null, "All subjects", subjectCounts.values.sum()))
+        add(FilterChoice.all(subjectCounts.values.sum()))
         for (subject in subjects) add(FilterChoice(subject, subject.title, subjectCounts[subject] ?: 0))
     }
 
@@ -152,7 +152,7 @@ internal fun NotamFilterBar(
                     FilterMenuChip(
                         title = "Subject", value = filters.subject, label = NotamSubject::title,
                         onSelect = { select(filters.copy(subject = it)) },
-                        choices = results::subjectChoices,
+                        revealSelection = false, choices = results::subjectChoices,
                     )
                 }
             }

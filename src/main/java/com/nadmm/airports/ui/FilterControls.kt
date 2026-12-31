@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -35,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +70,11 @@ internal fun FilterChipRow(
 }
 
 /** A null value means All. The count includes the other filters but excludes this one. */
-internal data class FilterChoice<out T : Any>(val value: T?, val label: String, val count: Int)
+internal data class FilterChoice<out T : Any>(val value: T?, val label: String, val count: Int) {
+    companion object {
+        fun all(count: Int) = FilterChoice(null, "All", count)
+    }
+}
 
 /** Build options when the menu opens. A saved filter can be cleared while options are loading. */
 @Composable
@@ -76,44 +83,53 @@ internal fun <T : Any> FilterMenuChip(
     value: T?,
     label: (T) -> String,
     onSelect: (T?) -> Unit,
-    modifier: Modifier = Modifier,
-    menuEnabled: Boolean = true,
+    choicesAvailable: Boolean = true,
+    revealSelection: Boolean = true,
     choices: () -> List<FilterChoice<T>>,
 ) {
-    var expanded by remember(menuEnabled) { mutableStateOf(false) }
-    val field = title.lowercase()
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box {
-            FilterChip(
-                enabled = menuEnabled,
-                selected = value != null,
-                onClick = { expanded = true },
-                label = { Text(value?.let(label) ?: title) },
-                trailingIcon = {
-                    Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), "Choose $field", Modifier.size(18.dp))
-                },
-            )
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                for ([key, text, count] in choices()) {
-                    DropdownMenuItem(
-                        text = { Text("$text ($count)") },
-                        modifier = Modifier.semantics { selected = key == value },
-                        trailingIcon = if (key == value) {
-                            { Icon(painterResource(R.drawable.ic_outline_check_24), null) }
-                        } else null,
-                        onClick = {
-                            expanded = false
-                            onSelect(key)
-                        },
-                    )
-                }
+    var expanded by remember(value) { mutableStateOf(false) }
+    val chip = remember { BringIntoViewRequester() }
+    LaunchedEffect(value, revealSelection) {
+        if (value != null && revealSelection) chip.bringIntoView()
+    }
+    fun choose(key: T?) {
+        expanded = false
+        onSelect(key)
+    }
+    Box(Modifier.bringIntoViewRequester(chip)) {
+        FilterChip(
+            enabled = choicesAvailable || value != null,
+            selected = value != null,
+            onClick = { expanded = true },
+            label = { Text(value?.let(label) ?: title) },
+            trailingIcon = {
+                Icon(
+                    painterResource(R.drawable.ic_outline_arrow_drop_down_24),
+                    "Choose ${title.lowercase()}", Modifier.size(18.dp),
+                )
+            },
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            // Reopen at All even after picking a value far down a long menu.
+            scrollState = remember(value) { ScrollState(0) },
+        ) {
+            // Saved obstacle filters can outlive the viewport data used to count choices.
+            if (!choicesAvailable) {
+                DropdownMenuItem(text = { Text("All") }, onClick = { choose(null) })
+                return@DropdownMenu
             }
-        }
-        if (value != null) {
-            TooltipIconButton(
-                R.drawable.ic_cancel_24, "Clear $field filter", modifier = Modifier.size(48.dp),
-                iconModifier = Modifier.size(20.dp),
-            ) { onSelect(null) }
+            for ([key, text, count] in choices()) {
+                DropdownMenuItem(
+                    text = { Text("$text ($count)") },
+                    modifier = Modifier.semantics { selected = key == value },
+                    trailingIcon = if (key == value) {
+                        { Icon(painterResource(R.drawable.ic_outline_check_24), null) }
+                    } else null,
+                    onClick = { choose(key) },
+                )
+            }
         }
     }
 }

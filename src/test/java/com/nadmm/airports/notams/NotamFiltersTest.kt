@@ -88,7 +88,7 @@ class NotamFiltersTest {
     @Test fun subjectMenuCountsAllMatchesAndKeepsAnEmptySelectionAvailableToClear() {
         val selected = NotamFilters(status = NotamFilter.ACTIVE, subject = NotamSubject.AERODROME)
         val choices = results(selected, query = "CLSD").subjectChoices()
-        assertEquals(FilterChoice(null, "All subjects", 2), choices.first())
+        assertEquals(FilterChoice(null, "All", 2), choices.first())
         assertEquals(1, choices.single { it.value == NotamSubject.RUNWAYS }.count)
         assertEquals(1, choices.single { it.value == NotamSubject.TAXIWAYS }.count)
         assertEquals(FilterChoice(NotamSubject.AERODROME, "Aerodrome", 0), choices.single { it.value == selected.subject })

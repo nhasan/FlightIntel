@@ -22,15 +22,11 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -125,7 +121,7 @@ internal class TfrFilters(
                 { label(field, it).lowercase() },
             ))
         }
-        return listOf(FilterChoice(null, "All", matching.size)) + keys.map {
+        return listOf(FilterChoice.all(matching.size)) + keys.map {
             FilterChoice(it, label(field, it), counts[it] ?: 0)
         }
     }
@@ -179,14 +175,9 @@ internal fun TfrFilterBar(
 @Composable
 private fun FilterChoices(filters: TfrFilters, choose: (TfrField, String?) -> Unit) {
     for (field in TfrField.entries) {
-        val value = filters.selected[field]
-        val chip = remember { BringIntoViewRequester() }
-        LaunchedEffect(value) {
-            if (value != null) chip.bringIntoView()
-        }
         FilterMenuChip(
-            title = field.title, value = value, label = { filters.label(field, it) },
-            onSelect = { choose(field, it) }, modifier = Modifier.bringIntoViewRequester(chip),
+            title = field.title, value = filters.selected[field], label = { filters.label(field, it) },
+            onSelect = { choose(field, it) },
         ) { filters.choices(field) }
     }
 }

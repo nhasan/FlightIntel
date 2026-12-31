@@ -230,7 +230,7 @@ private fun FilterBar(
         for (field in ObstacleField.entries) {
             FilterMenuChip(
                 title = field.title, value = selected[field], label = field::label,
-                onSelect = { onChoose(field, it) }, menuEnabled = field in choices,
+                onSelect = { onChoose(field, it) }, choicesAvailable = field in choices,
             ) { choices[field].orEmpty() }
         }
     }

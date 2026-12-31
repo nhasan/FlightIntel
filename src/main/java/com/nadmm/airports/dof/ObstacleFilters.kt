@@ -89,16 +89,15 @@ internal class ObstacleResults(rows: List<ObstacleRow>, val selected: Map<Obstac
         visible = matches
         countLabel = if (matches.size < inView) "%,d of %,d in view".format(Locale.US, matches.size, inView)
             else "%,d in view".format(Locale.US, inView)
-        fun all(count: Int) = FilterChoice(null, "All", count)
         choices = mapOf(
-            ObstacleField.HEIGHT to listOf(all(allHeights)) + heights.map { [height, count] ->
+            ObstacleField.HEIGHT to listOf(FilterChoice.all(allHeights)) + heights.map { [height, count] ->
                 FilterChoice(height.toString(), ObstacleField.HEIGHT.label(height.toString()), count)
             },
             ObstacleField.LIGHTING to listOf(
-                all(lighted + unlit), FilterChoice("lighted", "Lighted", lighted),
+                FilterChoice.all(lighted + unlit), FilterChoice("lighted", "Lighted", lighted),
                 FilterChoice("unlit", "Unlit", unlit),
             ),
-            ObstacleField.TYPE to listOf(all(types.values.sum())) + types.map { [name, count] ->
+            ObstacleField.TYPE to listOf(FilterChoice.all(types.values.sum())) + types.map { [name, count] ->
                 FilterChoice(name, name, count)
             },
         )
