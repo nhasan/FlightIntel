@@ -19,27 +19,30 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.afd.communications.Phone
+import com.nadmm.airports.afd.communications.dialAction
 
 @Composable
 internal fun AirportOwnershipContent(ownership: AirportOwnership, wide: Boolean, dial: (String) -> Unit) {
@@ -79,9 +82,14 @@ internal fun AirportOwnershipContent(ownership: AirportOwnership, wide: Boolean,
 
 @Composable
 private fun ContactDetails(contact: AirportContact, dial: (String) -> Unit, modifier: Modifier = Modifier) {
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val number = contact.dial
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    val details = contact.name.isNotEmpty() || contact.address.isNotEmpty() || contact.remarks.isNotEmpty()
+    ListItem(
+        modifier = modifier.heightIn(min = if (number == null) 36.dp else 48.dp),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        supportingContent = if (details) { { ContactAddress(contact) } } else null,
+    ) {
         FlowRow(
             Modifier.fillMaxWidth().padding(vertical = if (number == null) 8.dp else 0.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -92,27 +100,29 @@ private fun ContactDetails(contact: AirportContact, dial: (String) -> Unit, modi
                 style = MaterialTheme.typography.titleSmall,
             )
             if (contact.phone.isNotEmpty()) {
-                val action = if (number == null) Modifier else {
-                    Modifier.clickable(role = Role.Button, onClickLabel = "Dial " + contact.phone) { dial(number) }
-                        .heightIn(min = 48.dp)
-                }
-                Phone(contact.phone, number != null, action)
+                Phone(contact.phone, number != null, Modifier.dialAction(contact.phone, number, dial))
             }
         }
-        if (contact.name.isNotEmpty() || contact.address.isNotEmpty() || contact.remarks.isNotEmpty()) {
-            SelectionContainer {
-                Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (contact.name.isNotEmpty()) {
-                        Text(contact.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    }
-                    if (contact.address.isNotEmpty()) {
-                        Text(contact.address, style = MaterialTheme.typography.bodyMedium, color = secondary)
-                    }
-                    if (contact.remarks.isNotEmpty()) {
-                        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (remark in contact.remarks) RemarkRow(remark, secondary)
-                        }
-                    }
+    }
+}
+
+@Composable
+private fun ContactAddress(contact: AirportContact) {
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    SelectionContainer {
+        Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (contact.name.isNotEmpty()) {
+                Text(
+                    contact.name, style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (contact.address.isNotEmpty()) {
+                Text(contact.address, style = MaterialTheme.typography.bodyMedium, color = secondary)
+            }
+            if (contact.remarks.isNotEmpty()) {
+                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (remark in contact.remarks) RemarkRow(remark, secondary)
                 }
             }
         }

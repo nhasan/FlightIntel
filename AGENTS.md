@@ -62,7 +62,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the accessible name with the tooltip. Place it below top bars and above
   bottom controls. Preserve existing long-press actions.
 - Use Material 3 `ListItem` for standard rows and `SegmentedListItem` with
-  `ListItemDefaults.segmentedShapes` for grouped calculators and procedures.
+  `ListItemDefaults.segmentedShapes` for calculators, procedures and checklists.
   Derive corners from the visible group after filtering. Keep each row's
   action and accessibility role intact, including independent clear buttons.
 - Share `SingleChoiceMenuItems` in `ui/FlightIntelMenus.kt` for sorts, filters,
@@ -189,7 +189,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Retry the original airport site number or weather station ID and desired
   favorite state. Offer **Undo** after list and map removals. A successful
   addition only updates the heart.
-- Use `ui/ExternalActions.kt` to copy and share original reports. Write
+- Use `ui/ReportActions.kt` for the paired Copy and Share tooltip buttons
+  on Weather, D-ATIS, NOTAM and TFR reports. Let each caller supply the
+  accessible labels and original text, even when collapsed or decoded.
+  Use `ui/ExternalActions.kt` to copy and share original reports. Write
   plain text through `LocalClipboard` in the screen or sheet's feedback
   scope. Only confirm a successful copy in the app below Android 13.
   When a dialer, map, browser or text share target is unavailable,
@@ -306,8 +309,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Keep the two native Material 3 screens and their shared offline notices
   in `about/`. Use `ui/ExpandableSection.kt` for independent information
-  sections here and in Airport Details. On wide screens let Help and
-  the longer notices in About scroll independently. Preserve expansion
+  sections here and in Airport Details. Use a Material 3 `ListItem` header
+  with a button role and chevron only when the section can expand. Keep
+  counts inline and stack long summaries when needed. On wide screens let
+  Help and the longer notices in About scroll independently. Preserve expansion
   and scroll position on rotation and return.
 - On first launch, display the entire disclaimer with **Privacy** and
   **License** initially collapsed. Pin **I Disagree** and **I Agree** above
@@ -345,6 +350,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   its challenge when needed. Keep memory items bold and checked text
   readable without strikethrough. Offer Undo for section resets.
   Keep Checklist information and confirmed Reset all in the overflow.
+- Use the checked `SegmentedListItem` for each viewer item. Keep one
+  checkbox action on the row and preserve the section corners when checked.
+  Use the non-interactive overload in the editor preview.
 - Keep the existing offline plain-text format, file pickers, 1 MB import
   limit and POH or AFM reminder. Validate in the background and let users
   select a reported line. Reuse the viewer for a read-only preview,
@@ -533,6 +541,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   first. Prefer an effective edition and label a preload explicitly. Keep
   the full inventory accessible. Offer individual updates alongside
   **Download all** without repeating a single available action.
+- Use Material 3 `ListItem` for available and installed database rows
+  and expandable edition headers. Keep individual downloads on their own
+  icon buttons and give transfer progress and cycle dates the full width.
 - Always ask before downloading databases on a metered connection, even
   when **Use mobile data** is enabled. Confirm the size of the exact
   selection. Show total and per-file
@@ -1083,6 +1094,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   duty and business offices and retain all roles for shared numbers.
   Keep clearance conditions with the applicable phone numbers. Open the
   dialer only for an unambiguous number. Keep other entries readable.
+  Use Material 3 `ListItem` and share `Phone` and `dialAction` in
+  `afd/communications/ContactContent.kt`. Let Communications and Services
+  dial from the whole contact row. In Ownership, only the number dials
+  so names and addresses stay selectable.
   Verify special service numbers against the FAA Chart Supplement and
   honor regional and Alaska exceptions.
 

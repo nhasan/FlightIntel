@@ -21,17 +21,16 @@ package com.nadmm.airports.checklists.viewer
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -109,41 +108,45 @@ internal fun SectionHeader(
 internal fun ItemRow(row: Line.Item, isNext: Boolean, onToggle: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
     val stored = row.item
     val item = stored.item
-    val colors = MaterialTheme.colorScheme
-    val action = if (onToggle == null) Modifier else Modifier.toggleable(
-        value = stored.checked, role = Role.Checkbox, onValueChange = onToggle,
+    val scheme = MaterialTheme.colorScheme
+    val shapes = ListItemDefaults.segmentedShapes(row.index, row.count)
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = if (isNext) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+        contentColor = if (isNext) scheme.onSecondaryContainer else scheme.onSurface,
+        selectedContainerColor = scheme.surfaceContainerHigh,
+        selectedContentColor = scheme.onSurfaceVariant,
     )
-    Surface(
-        shape = ListItemDefaults.segmentedShapes(row.index, row.count).shape,
-        color = if (isNext) colors.secondaryContainer else colors.surfaceContainerHigh,
-        contentColor = when {
-            isNext -> colors.onSecondaryContainer
-            stored.checked -> colors.onSurfaceVariant
-            else -> colors.onSurface
-        },
-        modifier = modifier.padding(horizontal = 16.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().then(action).heightIn(min = 52.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Checkbox(checked = stored.checked, onCheckedChange = null)
-            ChecklistPair(Modifier.weight(1f), endWhenStacked = true) {
-                Text(
-                    item.challenge, style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (item.memory) FontWeight.Bold else FontWeight.Normal,
-                    modifier = if (item.memory) Modifier.semantics {
-                        contentDescription = "${item.challenge}, memory item"
-                    } else Modifier,
-                )
-                if (item.response.isNotEmpty()) {
-                    Text(item.response, style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                }
+    val layout = modifier.padding(horizontal = 16.dp).heightIn(min = 52.dp)
+    val padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+    val indicator = @Composable { Checkbox(checked = stored.checked, onCheckedChange = null) }
+    val content = @Composable {
+        ChecklistPair(Modifier.fillMaxWidth(), endWhenStacked = true) {
+            Text(
+                item.challenge, style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (item.memory) FontWeight.Bold else FontWeight.Normal,
+                modifier = if (item.memory) Modifier.semantics {
+                    contentDescription = "${item.challenge}, memory item"
+                } else Modifier,
+            )
+            if (item.response.isNotEmpty()) {
+                Text(item.response, style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
             }
         }
+    }
+    if (onToggle == null) {
+        SegmentedListItem(
+            shapes = shapes, modifier = layout, colors = colors, contentPadding = padding,
+            verticalAlignment = Alignment.CenterVertically, leadingContent = indicator, content = content,
+        )
+    } else {
+        SegmentedListItem(
+            checked = stored.checked, onCheckedChange = onToggle,
+            // Checking a line must preserve its position in the section's outline.
+            shapes = shapes.copy(selectedShape = shapes.shape), modifier = layout, colors = colors,
+            contentPadding = padding, verticalAlignment = Alignment.CenterVertically,
+            leadingContent = indicator, content = content,
+        )
     }
 }
 

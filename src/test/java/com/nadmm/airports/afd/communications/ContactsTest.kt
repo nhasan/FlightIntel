@@ -120,4 +120,13 @@ class ContactsTest {
         assertNull(ClearanceInstruction("FOR CD CTC TEST ARTCC AT 609-555-0102/0110.").contact)
         assertNull(ClearanceInstruction("FOR CD CTC TEST APCH AT 609-555-0102 MON-FRI.").contact)
     }
+
+    @Test fun conditionalClearanceKeepsOneDialActionPerDistinctNumber() {
+        val text = "DAY 609-555-0101, NIGHT (609) 555-0102, WEEKENDS (609) 555-0101."
+        val instruction = ClearanceInstruction(text)
+        assertNull(instruction.contact)
+        assertEquals(text, instruction.text)
+        assertEquals(listOf("609-555-0101", "(609) 555-0102"), instruction.phones)
+        assertEquals(listOf("6095550101", "6095550102"), instruction.phones.map(::dialNumber))
+    }
 }

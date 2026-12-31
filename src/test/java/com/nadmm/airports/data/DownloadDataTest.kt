@@ -172,6 +172,24 @@ class DownloadDataTest {
         assertTrue(DownloadDisplay(deleting, deleting.inventory(start), false, false, type).showSummary)
     }
 
+    @Test fun onlyIndependentEditionsHaveAnIndividualDownloadButton() {
+        val required = files.single { it.type == DatabaseType.PROCEDURES }
+        val state = DownloadState(installed = files - required, manifest = manifest)
+        fun DownloadState.display(target: DatabaseType? = null) =
+            DownloadDisplay(this, inventory(start), offline = false, setup = false, target)
+
+        val focused = state.display(required.type)
+        assertFalse(focused.showIndividualDownload(required))
+        assertTrue(future.all(focused::showIndividualDownload))
+        val single = state.copy(installed = files - required + future).display()
+        assertFalse(single.showIndividualDownload(required))
+
+        val transfer = state.copy(
+            work = DownloadWork.TRANSFERRING, progress = DownloadProgress(state.display().files, index = 1),
+        ).display()
+        assertTrue(transfer.files.none(transfer::showIndividualDownload))
+    }
+
     @Test fun effectiveIsInclusiveAndExpirationIsExclusive() {
         val inventory = DownloadInventory(files, manifest, start)
         assertEquals(files, inventory.current)

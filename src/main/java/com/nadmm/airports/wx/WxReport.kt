@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.WindBarbIcon
 
@@ -117,12 +117,7 @@ internal fun RawReportContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Raw $type", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        IconButton(onClick = { copy(text) }) {
-            Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy raw $type", tint = tint)
-        }
-        IconButton(onClick = { share(text) }) {
-            Icon(painterResource(R.drawable.ic_outline_share_24), "Share raw $type", tint = tint)
-        }
+        ReportActions("Copy raw $type", "Share raw $type", onCopy = { copy(text) }, onShare = { share(text) })
         Icon(
             painterResource(R.drawable.ic_outline_expand_more_24), null,
             Modifier.rotate(if (expanded) 180f else 0f), tint = tint,

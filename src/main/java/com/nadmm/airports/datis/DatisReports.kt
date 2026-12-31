@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.share
 import com.nadmm.airports.utils.TimeUtils
@@ -167,12 +168,12 @@ private fun Report(report: Datis, issued: String?, showRaw: Boolean, feedback: F
                     }
                     if (!compact) Text(issueTime, style = MaterialTheme.typography.bodySmall, color = secondary)
                 }
-                if (!compact) ReportActions(title, report.text, showRaw, feedback, toggleRaw)
+                if (!compact) DatisActions(title, report.text, showRaw, feedback, toggleRaw)
             }
             if (compact) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(issueTime, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = secondary)
-                    ReportActions(title, report.text, showRaw, feedback, toggleRaw)
+                    DatisActions(title, report.text, showRaw, feedback, toggleRaw)
                 }
             }
         }
@@ -187,16 +188,13 @@ private fun Report(report: Datis, issued: String?, showRaw: Boolean, feedback: F
 }
 
 @Composable
-private fun ReportActions(title: String, text: String, showRaw: Boolean, feedback: Feedback, toggleRaw: () -> Unit) {
+private fun DatisActions(title: String, text: String, showRaw: Boolean, feedback: Feedback, toggleRaw: () -> Unit) {
     val type = stringResource(R.string.datis)
-    val tint = MaterialTheme.colorScheme.onSurfaceVariant
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilterChip(showRaw, toggleRaw, { Text("Raw") })
-        IconButton(onClick = { feedback.copy(type, text) }) {
-            Icon(painterResource(R.drawable.ic_outline_content_copy_24), "Copy $title", tint = tint)
-        }
-        IconButton(onClick = { feedback.share(type, text) }) {
-            Icon(painterResource(R.drawable.ic_outline_share_24), "Share $title", tint = tint)
-        }
+        ReportActions(
+            "Copy $title", "Share $title",
+            onCopy = { feedback.copy(type, text) }, onShare = { feedback.share(type, text) },
+        )
     }
 }

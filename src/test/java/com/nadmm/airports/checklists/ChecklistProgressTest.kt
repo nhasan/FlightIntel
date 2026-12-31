@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.checklists
 
+import com.nadmm.airports.checklists.viewer.Line
 import com.nadmm.airports.checklists.viewer.SectionReset
 import com.nadmm.airports.checklists.viewer.TabPosition
 import com.nadmm.airports.checklists.viewer.initiallyOpen
@@ -75,6 +76,16 @@ class ChecklistProgressTest {
         assertEquals(keys.size, keys.toSet().size)
         assertTrue(preview.checkedItems().isEmpty())
         assertNotEquals(previous.id, preview.id)
+    }
+
+    @Test fun segmentedItemPositionsBelongToTheirOwnExpandedSection() {
+        val sections = previous.sections.filter { it.kind == normal }
+        fun items(vararg open: Long) = lines(sections, open.toSet()).filterIsInstance<Line.Item>()
+        val rows = items(10, 11)
+        assertEquals(listOf(0, 1, 2, 0), rows.map { it.index })
+        assertEquals(listOf(3, 3, 3, 1), rows.map { it.count })
+        assertEquals(rows.last(), items(11).single())
+        assertEquals(rows.dropLast(1), items(10))
     }
 
     @Test fun sectionResetAndUndoDoNotChangeOtherSections() {
