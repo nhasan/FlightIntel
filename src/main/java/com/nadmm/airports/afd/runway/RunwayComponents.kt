@@ -20,7 +20,6 @@
 package com.nadmm.airports.afd.runway
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,18 +33,21 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
@@ -188,16 +190,21 @@ private fun Reading(
 ) {
     val type = MaterialTheme.typography
     if (row.ils && end.aids.hasIlsDetails && value != null && openIls != null) {
-        Row(
-            modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
-                .clickable(role = Role.Button, onClickLabel = "Show $value details for runway ${end.id}") { openIls(end) },
-            horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            onClick = { openIls(end) },
+            modifier = modifier.heightIn(min = 48.dp).semantics {
+                role = Role.Button
+                onClick(label = "Show $value details for runway ${end.id}", action = null)
+            },
+            shape = MaterialTheme.shapes.small, color = Color.Transparent,
         ) {
-            Text(
-                value, Modifier.weight(1f, fill = false), textAlign = TextAlign.End,
-                style = type.titleSmall, color = MaterialTheme.colorScheme.primary,
-            )
-            Chevron()
+            Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    value, Modifier.weight(1f, fill = false), textAlign = TextAlign.End,
+                    style = type.titleSmall, color = MaterialTheme.colorScheme.primary,
+                )
+                Chevron()
+            }
         }
     } else {
         val style = if (compact) type.bodyMedium else type.bodyLarge
