@@ -146,11 +146,7 @@ private fun Modifier.clearOfMarker(
     )
     // In portrait, leave room below the card unless the buttons fit beside it.
     val stacked = !wide && (width - panelWidth) / 2 < actions + gap
-    val bottom = when {
-        stacked -> buttons.top.dp.roundToPx() - gap
-        wide -> height - clearance
-        else -> height - MAP_SCALE_CLEARANCE.dp.roundToPx()
-    }
+    val bottom = if (stacked) buttons.top.dp.roundToPx() - gap else height - MAP_SCALE_CLEARANCE.dp.roundToPx()
     val above = minOf(bottom, anchor.y.roundToInt() - clearance) - gap
     val below = bottom - anchor.y.roundToInt() - clearance
     val panel = measurable.measure(constraints.copy(

@@ -60,7 +60,7 @@ internal fun layoutSectionalLabels(
         fun fits(x: Float, y: Float): Boolean {
             val rect = Rect(x - width, y - height, x + width, y + height)
             if (rect.left < viewport.left || rect.right > viewport.right ||
-                rect.top < viewport.top || rect.bottom > viewport.bottom - 26f ||
+                rect.top < viewport.top || rect.bottom > viewport.bottom - MAP_SCALE_CLEARANCE ||
                 rect.overlaps(actions) || (location != null && rect.overlaps(location)) ||
                 (popup != null && rect.overlaps(popup))) return false
             if (visible.any { it !== marker && (rect.overlaps(it.symbol) || rect.overlaps(it.bounds)) }) return false

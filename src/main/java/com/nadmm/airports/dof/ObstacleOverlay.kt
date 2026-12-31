@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.nadmm.airports.ui.map.actionBounds
+import com.nadmm.airports.ui.map.mapLabelArea
 import com.nadmm.airports.utils.GeoUtils
 import com.nadmm.airports.utils.OsmMaps
 import kotlin.math.abs
@@ -111,7 +112,7 @@ internal class ObstacleOverlay(
 
     override fun draw(canvas: Canvas, projection: Projection) {
         buttons = map.actionBounds().inflate(3 * density)
-        safe = OsmMaps.safeArea(map)
+        safe = OsmMaps.safeArea(map).mapLabelArea(density)
         val bounds = projection.intrinsicScreenRect
         val margin = (TAP_SLOP_DP * density).toInt()
         // On screen, or near enough that part of its symbol, or its tap target, is

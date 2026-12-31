@@ -81,6 +81,7 @@ internal fun <T : MapContainer> MapControls(
         if (offline) MapOfflineBanner()
         Box(Modifier.fillMaxWidth().weight(1f)) {
             key(mapKey) {
+                val scale = rememberMapScaleRenderer()
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
@@ -91,7 +92,7 @@ internal fun <T : MapContainer> MapControls(
                         }
                     },
                     update = {
-                        it.setOffline(offline)
+                        it.updateMap(offline, scale)
                         update(it)
                     },
                     onRelease = { it.release() },

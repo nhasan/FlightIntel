@@ -50,9 +50,7 @@ internal class FacilityMapView<M : FacilityMarker>(
     private val camera: MapCameraController
 
     init {
-        map.setVerticalMapRepetitionEnabled(false)
-        val tiles = MapView.getTileSystem()
-        map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, 0)
+        OsmMaps.limitLatitude(map)
         map.overlays.add(overlay)
         map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val size = maxOf(map.width, map.height)

@@ -123,6 +123,18 @@ class StationPlotLayoutTest {
         assertEquals(plot.id, pickFacility(visible, plot.center, null))
     }
 
+    @Test fun plotsAndAirportIdentifiersLeaveTheScaleAndCreditClear() {
+        val plot = marker("KAAA", 150f, viewport.bottom - 62f)
+        val visible = listOf(plot)
+        layoutPlots(visible, viewport, 8.0)
+        assertTrue(plot.detail < PlotDetail.IDENTIFIED)
+        assertEquals(plot.id, pickFacility(visible, plot.center, null))
+
+        val origin = Offset(210f, viewport.bottom - 70f)
+        val label = checkNotNull(airportLabel("39N", origin, emptyList(), viewport, false, null))
+        assertTrue(label.bottom < origin.y)
+    }
+
     @Test fun anOnFieldStationKeepsItsFullSizeAndIdentificationAppearsOnlyOnce() {
         val station = marker("KAAA", 200f, 300f)
         val visible = listOf(station)

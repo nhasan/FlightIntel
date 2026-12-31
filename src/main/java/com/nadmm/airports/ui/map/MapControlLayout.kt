@@ -20,7 +20,9 @@
 package com.nadmm.airports.ui.map
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntRect
 import com.nadmm.airports.utils.OsmMaps
+import kotlin.math.roundToInt
 import org.osmdroid.views.MapView
 
 internal const val MAP_ACTION_SIZE = 48f
@@ -29,12 +31,16 @@ internal const val MAP_SCALE_CLEARANCE = 38f
 private const val EDGE = 12f
 private const val PAIR = 2 * MAP_ACTION_SIZE
 private const val BOTH = 2 * PAIR + MAP_GROUP_GAP
+// A compressed scale fits in 24 dp below a horizontal row. Otherwise it goes beside it.
+private const val MIN_STACK_HEIGHT = MAP_ACTION_SIZE + 24f
+private const val CREDIT_SPACE = 120f
 
 /** Coordinates are dp in the safe area, shared with the map's symbol and label renderers. */
 internal data class MapControlLayout(val bounds: Rect, val horizontal: Boolean, val showZoom: Boolean)
 
 internal fun mapControlLayout(viewport: Rect, popup: Boolean = false): MapControlLayout {
-    val wide = viewport.width >= BOTH + 2 * EDGE
+    val wide = viewport.width >= BOTH + 2 * EDGE &&
+        (viewport.height >= MIN_STACK_HEIGHT || viewport.width >= BOTH + 2 * EDGE + CREDIT_SPACE)
     val short = viewport.height < BOTH + MAP_SCALE_CLEARANCE
     // Keep space for a full-width phone card. A tablet can fit the card beside the controls.
     val zoom = (!popup || viewport.width >= 600f && viewport.height >= 360f) &&
@@ -75,8 +81,27 @@ internal fun mapFeedbackBounds(viewport: Rect): Rect {
 }
 
 /** A very short landscape map can fit the scale beside the buttons instead of beneath them. */
-internal fun mapScaleShift(width: Float, height: Float) =
-    if (width >= 500f && height < MAP_ACTION_SIZE + MAP_SCALE_CLEARANCE) BOTH + EDGE else 0f
+internal fun mapScaleShift(width: Float, height: Float): Float {
+    if (height >= MAP_ACTION_SIZE + MAP_SCALE_CLEARANCE || height >= MIN_STACK_HEIGHT && width < 500f) return 0f
+    return mapActionBounds(Rect(0f, 0f, width, height)).width + EDGE
+}
+
+/** Safe pixels inside the shared bottom strip, clear of controls and system bars. */
+internal fun mapScaleBounds(safe: Rect, density: Float): IntRect {
+    val shift = mapScaleShift(safe.width / density, safe.height / density)
+    val padding = 4 * density
+    val top = if (shift > 0) safe.top else safe.top + MAP_ACTION_SIZE * density
+    return IntRect(
+        (safe.left + padding).roundToInt(),
+        (maxOf(top, safe.bottom - MAP_SCALE_CLEARANCE * density) + padding).roundToInt(),
+        (safe.right - (EDGE + shift) * density).roundToInt(),
+        (safe.bottom - padding).roundToInt(),
+    )
+}
+
+/** Reserve space for text only. Symbols and their touch targets still use the whole map. */
+internal fun Rect.mapLabelArea(density: Float = 1f) =
+    copy(bottom = (bottom - MAP_SCALE_CLEARANCE * density).coerceAtLeast(top))
 
 /** osmdroid overlays draw in pixels and include the space behind system bars. */
 internal fun MapView.actionBounds(): Rect {
@@ -90,6 +115,7 @@ internal fun MapView.actionBounds(): Rect {
 internal fun mapLabelLeft(
     x: Float, width: Float, top: Float, bottom: Float, safe: Rect, buttons: Rect,
 ): Float? {
+    if (top < safe.top || bottom > safe.bottom) return null
     val right = if (bottom > buttons.top && top < buttons.bottom) buttons.left else safe.right
     if (x !in safe.left..right || right - safe.left < width) return null
     return (x - width / 2).coerceIn(safe.left, right - width)
@@ -100,6 +126,7 @@ internal fun obstacleLabelLeft(
     x: Float, halfSymbol: Float, width: Float, top: Float, bottom: Float, safe: Rect, buttons: Rect,
     occupied: List<Rect> = emptyList(),
 ): Float? {
+    if (top < safe.top || bottom > safe.bottom) return null
     fun fits(left: Float) = left >= safe.left && left + width <= safe.right &&
         (bottom <= buttons.top || top >= buttons.bottom || left + width <= buttons.left || left >= buttons.right) &&
         occupied.none { it.overlaps(Rect(left, top, left + width, bottom)) }

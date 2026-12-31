@@ -68,16 +68,25 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   tiles extend behind the navigation bar and side cutouts. Apply insets to
   list content, tabs, filters and popups separately.
 - Use `ui/map/MapControls.kt` and `MapContainer` for osmdroid maps.
-  Add the nautical-mile scale and attribution once, after the map's
-  own overlays. Keep osmdroid's zoom buttons off. Use two Material 3
-  groups at the lower right, zoom above legend and recenter. Keep
+  Add one passive Compose Canvas overlay for the scale and tile source
+  credit after the map's own overlays. Measure between the visible ticks
+  on each frame. Show tenths of a nautical mile from 0.1 NM and whole
+  feet below it. Show **<1 ft** for distances under a foot. Keep the full
+  credit at the lower left and the scale at the lower right, clear of
+  system bars, cards and controls. Wrap the credit and shorten the bar
+  on narrow maps. Give the credit priority if only one fits.
+  Use `OsmMaps.limitLatitude` on facility and TFR overview maps to keep
+  the full-world view steady at minimum zoom.
+  Keep osmdroid's zoom buttons off. Use two Material 3 groups at the
+  lower right, zoom above legend and recenter. Keep
   48 dp targets, opaque icons and 80% opaque backgrounds. Arrange the
   groups horizontally on short maps. Disable zoom at each limit.
   Show the location icon for the device and the fit icon for other
   targets. Name the target in the tooltip and accessibility label.
 - Use the same safe bounds from `MapControlLayout.kt` for controls,
   cards, map labels and hit testing. Hide the zoom pair while a
-  facility card needs that space. Keep pinch and double-tap zoom.
+  facility card needs that space or when a very short map needs it
+  for the tile credit. Keep pinch and double-tap zoom.
   Put the offline banner above the map, keep cached tiles available
   and resume tile requests on reconnect without resetting a manual view.
 - Draw Airports, Navaids and Weather with Compose Canvas on the projected

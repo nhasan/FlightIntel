@@ -80,6 +80,16 @@ class MapControlLayoutTest {
         }
     }
 
+    @Test fun theScaleStripIsUnavailableToReferenceAndHeightLabelsAtAnyDensity() {
+        val safe = Rect(16f, 0f, 800f, 900f)
+        val labels = safe.mapLabelArea(2f)
+        assertEquals(824f, labels.bottom)
+        assertEquals(40f, mapLabelLeft(80f, 80f, 800f, 824f, labels, buttons))
+        assertNull(mapLabelLeft(80f, 80f, 800f, 825f, labels, buttons))
+        assertNull(obstacleLabelLeft(80f, 12f, 80f, 800f, 825f, labels, buttons))
+        assertEquals(0f, safe.copy(bottom = 70f).mapLabelArea(2f).height)
+    }
+
     @Test fun referenceLabelsStayNearTheirPointAndClearOfTheControls() {
         val safe = portrait.copy(left = 25f)
         fun left(x: Float, y: Float) = mapLabelLeft(x, 60f, y, y + 20f, safe, buttons)
