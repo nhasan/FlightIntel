@@ -70,9 +70,9 @@ import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.FeedbackHost
-import com.nadmm.airports.ui.KeepScreenOn
 import com.nadmm.airports.ui.PdfViewer
 import com.nadmm.airports.ui.SearchLayout
+import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenLayout
@@ -110,7 +110,6 @@ internal fun InstrumentProcedures(
         results.requestScrollToItem(0)
     }
     BackHandler(finding && resumed) { query = null }
-    KeepScreenOn(resumed && state.downloads.bulk)
     // A cancelled predictive Back can compose this page without ever returning to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         model.resume()
@@ -135,7 +134,7 @@ internal fun InstrumentProcedures(
 
     val terms = remember(query) { procedureTerms(query.orEmpty()) }
     val groups = remember(catalog?.groups, terms) { catalog?.groups.orEmpty().findProcedures(terms) }
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding().keepScreenOnIf(resumed && state.downloads.bulk)) {
         val layout = screenLayout
         val compact = maxWidth < 164.dp + 234.dp * layout.fontScale
         val wide = layout.fitsTwoColumns(maxWidth)

@@ -65,7 +65,7 @@ import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.data.formatBytes
 import com.nadmm.airports.ui.CatalogUnavailable
 import com.nadmm.airports.ui.FeedbackHost
-import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
@@ -97,13 +97,13 @@ internal fun ChartDownloads(
     val now = liveTimeMillis()
     val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
 
-    if (resumed && state.progress != null) KeepScreenOn(true)
     LaunchedEffect(active, model) {
         if (active) model.messages.collect(feedback::show)
     }
+    // The volume list and the airport picker both show the active batch.
     val progress: @Composable () -> Unit = {
         state.progress?.let { batch ->
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(modifier = Modifier.keepScreenOnIf(resumed), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                     DownloadProgress(
                         batch.done, batch.total, batch.stopping, model::stop, catalog?.volume(batch.code)?.title,

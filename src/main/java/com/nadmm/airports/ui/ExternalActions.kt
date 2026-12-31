@@ -21,13 +21,14 @@ package com.nadmm.airports.ui
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.platform.toClipEntry
 import androidx.core.net.toUri
 import com.nadmm.airports.utils.DataUtils
+import kotlinx.coroutines.launch
 
 internal fun Context.tryStart(intent: Intent) = tryLaunch { startActivity(intent) }
 
@@ -40,15 +41,18 @@ internal inline fun tryLaunch(launch: () -> Unit): Boolean = try {
     false
 }
 
-internal fun needsCopyConfirmation(sdk: Int) = sdk < Build.VERSION_CODES.TIRAMISU
+internal suspend fun copyFeedback(label: String, sdk: Int, write: suspend () -> Unit): String? = try {
+    write()
+    if (sdk < Build.VERSION_CODES.TIRAMISU) "$label copied" else null
+} catch (_: SecurityException) {
+    "Clipboard unavailable"
+}
 
-@Suppress("UsePropertyAccessSyntax")
 internal fun Feedback.copy(label: String, text: String) {
-    try {
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
-        if (needsCopyConfirmation(Build.VERSION.SDK_INT)) show("$label copied")
-    } catch (_: SecurityException) {
-        show("Clipboard unavailable")
+    scope.launch {
+        copyFeedback(label, Build.VERSION.SDK_INT) {
+            clipboard.setClipEntry(ClipData.newPlainText(label, text).toClipEntry())
+        }?.let(::show)
     }
 }
 

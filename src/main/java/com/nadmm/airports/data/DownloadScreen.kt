@@ -77,7 +77,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.DownloadNetwork
-import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenLayout
 import java.time.Instant
@@ -131,12 +131,12 @@ internal fun DownloadScreen(
         if (empty || leaving && (exit == DownloadExit.BACK || exit == DownloadExit.RECOVERY)) navigate()
     }
 
-    KeepScreenOn(view.transferring && resumed)
     BackHandler(enabled = resumed && (exit != DownloadExit.BACK || leaving), onBack = navigate)
     Scaffold(
         topBar = { DownloadsBar(view, behavior, navigate, model::refresh) { delete = true } },
         contentWindowInsets = WindowInsets.safeDrawing,
-        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection)
+            .keepScreenOnIf(resumed && view.transferring),
     ) { padding ->
         var pullFromTop by remember { mutableStateOf(true) }
         PullToRefreshBox(

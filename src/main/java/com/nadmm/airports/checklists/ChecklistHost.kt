@@ -23,6 +23,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.createSavedStateHandle
@@ -37,7 +38,7 @@ import com.nadmm.airports.checklists.list.ChecklistListScreen
 import com.nadmm.airports.checklists.list.ChecklistListViewModel
 import com.nadmm.airports.checklists.viewer.ChecklistScreen
 import com.nadmm.airports.checklists.viewer.ChecklistViewModel
-import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.navigation.AppDestination
 import com.nadmm.airports.ui.navigation.AppDestinationContent
 import com.nadmm.airports.ui.navigation.AppDrawerContent
@@ -59,7 +60,6 @@ internal fun ActivityBase.ChecklistHost() {
     }
     val stores = rememberViewModelStoreProvider()
     val settings = rememberSettingsModel(stores, stack)
-    if (stack.last() is ChecklistRoute.Viewer) KeepScreenOn(true)
     AppNavDisplay(stack, stores, stack::popPage) { page ->
         appEntry(page) {
             val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -99,6 +99,7 @@ internal fun ActivityBase.ChecklistHost() {
                     model = viewModel { ChecklistViewModel(page.id, list.repository) },
                     onBack = ::back,
                     onEdit = { open(ChecklistRoute.Editor(id = page.id)) },
+                    modifier = Modifier.keepScreenOnIf(stack.last() == page),
                 )
                 is ChecklistRoute.Editor -> ChecklistEditorScreen(
                     model = viewModel { ChecklistEditorViewModel(page, list.repository, createSavedStateHandle()) },
