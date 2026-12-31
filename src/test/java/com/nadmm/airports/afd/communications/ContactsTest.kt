@@ -102,6 +102,18 @@ class ContactsTest {
         assertNull(dsn.dial)
     }
 
+    @Test fun extensionRemainsReadOnlyBesideADialableOfficeWithTheSameBaseNumber() {
+        val contacts = Contacts().apply {
+            add(ContactSection.AIRPORT, "Manager", "609-555-0100 EXT 2")
+            add(ContactSection.AIRPORT, "Owner", "(609) 555-0100")
+        }.groups().getValue(ContactSection.AIRPORT)
+        val [manager, owner] = contacts
+        assertEquals("609-555-0100 EXT 2", manager.phone)
+        assertNull(manager.dial)
+        assertEquals("(609) 555-0100", owner.phone)
+        assertEquals("6095550100", owner.dial)
+    }
+
     @Test fun clearanceInstructionsPreserveConditionsAndNeverGuessAbbreviatedNumbers() {
         val source = "FOR CD CTC TEST APCH AT 609-555-0101/0123, WHEN APCH CLSD CTC TEST ARTCC AT (800) 555-0102."
         val instruction = ClearanceInstruction(source)

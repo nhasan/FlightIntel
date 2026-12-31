@@ -152,6 +152,10 @@ class AirportOverviewTest {
             add("GND METERING", "121.675")
         }.channels()
         val [tower, ground] = overview(field.copy(channels = channels)).frequencies
+        // The grid saves the service code even when the full name fits or the counts match.
+        assertEquals("TWR", tower.service)
+        assertEquals("GND", ground.service)
+        assertEquals(tower.value, ground.value)
         assertEquals("Tower", tower.title)
         assertEquals("2 freqs", tower.value)
         assertEquals(listOf(

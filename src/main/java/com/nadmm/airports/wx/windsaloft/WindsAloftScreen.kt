@@ -20,7 +20,6 @@
 package com.nadmm.airports.wx.windsaloft
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -41,6 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -57,6 +57,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
@@ -232,21 +234,9 @@ private fun AltitudeRow(
 ) {
     val requester = remember { BringIntoViewRequester() }
     val background = if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-    val action = when {
-        wide -> if (active) "Clear highlight" else "Highlight altitude"
-        active -> "Collapse comparison"
-        else -> "Compare forecast times"
-    }
-    val interaction = if (level.hasValues) {
-        Modifier.clickable(onClickLabel = action, role = Role.Button, onClick = toggle).semantics {
-            stateDescription = if (wide) {
-                if (active) "Highlighted" else "Unselected"
-            } else if (active) "Expanded" else "Collapsed"
-        }
-    } else Modifier.semantics(mergeDescendants = true) {}
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester).background(background)) {
+    val readings = @Composable { modifier: Modifier ->
         Row(
-            Modifier.fillMaxWidth().then(interaction).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val altitudeWeight = when {
@@ -281,6 +271,28 @@ private fun AltitudeRow(
                 }
                 Text(reading.temperature, Modifier.weight(.85f), textAlign = TextAlign.End)
             }
+        }
+    }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester).background(background)) {
+        if (level.hasValues) {
+            val action = when {
+                wide -> if (active) "Clear highlight" else "Highlight altitude"
+                active -> "Collapse comparison"
+                else -> "Compare forecast times"
+            }
+            Surface(
+                onClick = toggle,
+                modifier = Modifier.semantics {
+                    role = Role.Button
+                    onClick(label = action, action = null)
+                    stateDescription = if (wide) {
+                        if (active) "Highlighted" else "Unselected"
+                    } else if (active) "Expanded" else "Collapsed"
+                },
+                color = Color.Transparent,
+            ) { readings(Modifier) }
+        } else {
+            readings(Modifier.semantics(mergeDescendants = true) {})
         }
         if (active && !wide) {
             Comparison(periods, level, selected, compact)

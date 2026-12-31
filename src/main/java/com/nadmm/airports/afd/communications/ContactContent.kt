@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd.communications
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -33,24 +32,21 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.afd.SectionHeading
 import com.nadmm.airports.afd.SectionPair
+import com.nadmm.airports.ui.OptionalActionListItem
 import com.nadmm.airports.ui.facilityCardColors
 
 internal fun LazyListScope.contactContent(
@@ -105,11 +101,11 @@ internal fun ContactRows(contacts: List<Contact>, dial: (String) -> Unit, minInl
                         Phone(text, contact.dial != null, layout)
                     }
                 }
-                ListItem(
-                    modifier = Modifier.dialAction(contact.phone, contact.dial, dial).heightIn(min = 52.dp),
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                OptionalActionListItem(
+                    onClick = contact.dial?.let { number -> { dial(number) } },
+                    modifier = Modifier.heightIn(min = 52.dp),
+                    onClickLabel = "Dial ${contact.phone}",
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                     trailingContent = phone.takeUnless { stacked },
                     supportingContent = phone.takeIf { stacked },
                 ) { Roles(contact.roles) }
@@ -133,10 +129,6 @@ private fun Roles(roles: List<ContactRole>) {
         }
     }
 }
-
-internal fun Modifier.dialAction(phone: String, number: String?, dial: (String) -> Unit): Modifier =
-    if (number == null) this else clickable(role = Role.Button, onClickLabel = "Dial $phone") { dial(number) }
-        .heightIn(min = 48.dp)
 
 @Composable
 internal fun Phone(text: String, callable: Boolean, modifier: Modifier = Modifier) {
@@ -173,9 +165,8 @@ private fun ClearanceCard(instructions: List<ClearanceInstruction>, dial: (Strin
             )
             for (phone in entry.phones) {
                 val number = dialNumber(phone) ?: continue
-                ListItem(
-                    modifier = Modifier.dialAction(phone, number, dial),
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                OptionalActionListItem(
+                    onClick = { dial(number) }, onClickLabel = "Dial $phone",
                     contentPadding = PaddingValues(horizontal = 16.dp),
                 ) { Phone(phone, true, Modifier.fillMaxWidth()) }
             }

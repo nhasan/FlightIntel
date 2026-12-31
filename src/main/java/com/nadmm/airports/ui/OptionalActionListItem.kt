@@ -33,28 +33,29 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** A missing destination or a transfer in progress leaves a readable row with no button action. */
+/** Keep the same readable row when its action is unavailable. */
 @Composable
 internal fun OptionalActionListItem(
     onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
     onClickLabel: String? = null,
     contentPadding: PaddingValues = ListItemDefaults.ContentPadding,
     supportingContent: @Composable (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val modifier = Modifier.heightIn(min = 48.dp)
+    val rowModifier = modifier.heightIn(min = 48.dp)
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     if (onClick == null) {
         ListItem(
-            modifier = modifier, colors = colors, contentPadding = contentPadding,
+            modifier = rowModifier, colors = colors, contentPadding = contentPadding,
             verticalAlignment = Alignment.CenterVertically, supportingContent = supportingContent,
             trailingContent = trailingContent, content = content,
         )
     } else {
         ListItem(
             onClick = onClick,
-            modifier = modifier.semantics {
+            modifier = rowModifier.semantics {
                 role = Role.Button
                 if (onClickLabel != null) onClick(label = onClickLabel, action = null)
             },

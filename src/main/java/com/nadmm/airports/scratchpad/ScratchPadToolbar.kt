@@ -60,7 +60,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -150,19 +152,24 @@ internal fun ScratchPadToolbar(
 @Composable
 private fun TemplateButton(current: ScratchPadTemplate, modifier: Modifier, open: () -> Unit) {
     val choose = stringResource(R.string.scratchpad_template)
-    Row(
-        modifier.clickable(role = Role.Button, onClickLabel = choose, onClick = open)
-            .heightIn(min = 48.dp).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        onClick = open,
+        modifier = modifier.heightIn(min = 48.dp).semantics {
+            role = Role.Button
+            onClick(label = choose, action = null)
+        },
+        color = Color.Transparent,
     ) {
-        Column(Modifier.weight(1f, fill = false)) {
-            Text(
-                stringResource(R.string.scratch_pad), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(current.title, style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(
+                    stringResource(R.string.scratch_pad), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(current.title, style = MaterialTheme.typography.titleMedium)
+            }
+            Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), null)
         }
-        Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), null)
     }
 }
 
