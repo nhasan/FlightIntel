@@ -41,7 +41,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -66,7 +66,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ActionMenuGroups
 import com.nadmm.airports.ui.ActionTooltip
+import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.SingleChoiceMenuItems
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
@@ -232,32 +234,32 @@ internal fun ScratchPadMenu(
         ).padding(start = if (templates) 52.dp else 4.dp, end = 4.dp),
         contentAlignment = if (templates) Alignment.TopStart else Alignment.TopEnd,
     ) {
-        Surface(
-            shape = MenuDefaults.shape, color = MenuDefaults.containerColor, shadowElevation = MenuDefaults.ShadowElevation,
-            modifier = Modifier.semantics { paneTitle = title },
-        ) {
-            Column(Modifier.width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                if (templates) {
+        Box(Modifier.width(IntrinsicSize.Max).semantics { paneTitle = title }) {
+            if (templates) {
+                DropdownMenuGroup(
+                    shapes = MenuDefaults.groupShapes(), modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
                     SingleChoiceMenuItems(
                         options = ScratchPadTemplate.entries,
                         isSelected = { it == state.template },
                         label = { it.title },
                         onSelect = select,
                     )
-                } else {
-                    if (menu == PadMenu.ACTIONS_WITH_SHARE) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.scratchpad_share)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_outline_share_24), null) },
-                            enabled = state.pad != null && !sharing, onClick = share,
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.scratchpad_clear)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_outline_delete_24), null) },
-                        enabled = state.pad?.strokes?.isEmpty == false, onClick = clear,
-                    )
                 }
+            } else {
+                val actions = buildList {
+                    if (menu == PadMenu.ACTIONS_WITH_SHARE) {
+                        add(MenuAction(
+                            stringResource(R.string.scratchpad_share), R.drawable.ic_outline_share_24,
+                            enabled = state.pad != null && !sharing, onClick = share,
+                        ))
+                    }
+                    add(MenuAction(
+                        stringResource(R.string.scratchpad_clear), R.drawable.ic_outline_delete_24,
+                        enabled = state.pad?.strokes?.isEmpty == false, destructive = true, onClick = clear,
+                    ))
+                }
+                ActionMenuGroups(actions, dismiss)
             }
         }
     }

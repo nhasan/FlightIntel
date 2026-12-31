@@ -71,6 +71,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   choice. Use FlightIntel's `primaryContainer` and `onPrimaryContainer`
   for the selected row, label and checkmark. Keep Scratch Pad menus in
   the drawing window for predictive Back.
+- Use `ActionMenu` in the same file for overflow actions and share
+  `ActionMenuGroups` with Scratch Pad. Put destructive actions in the last
+  group. Dismiss the menu before invoking an action and keep the existing
+  confirmations and Undo behavior.
 - Share `FilterChipRow` and `FilterMenuChip` in `ui/FilterControls.kt` across
   NOTAMs, TFRs and Obstacles. Put **All** first in each dropdown to clear
   only that filter. Show counts and check the selected option. Keep one

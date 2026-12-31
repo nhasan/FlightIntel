@@ -36,11 +36,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,8 +61,10 @@ import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportSubscreenHeader
 import com.nadmm.airports.afd.AirportToolbar
 import com.nadmm.airports.data.DownloadDates
+import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.PdfViewer
 import com.nadmm.airports.ui.SearchLayout
 import com.nadmm.airports.ui.TooltipIconButton
@@ -271,15 +269,11 @@ private fun ProcedureMenu(
     var more by remember { mutableStateOf(false) }
     Box {
         TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") { more = true }
-        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-            DropdownMenuItem(text = { Text("Expand all") }, onClick = { more = false; expand() })
-            DropdownMenuItem(text = { Text("Collapse all") }, onClick = { more = false; collapse() })
-            if (canDelete) {
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Delete downloaded charts", color = MaterialTheme.colorScheme.error) },
-                    onClick = { more = false; delete() },
-                )
+        ActionMenu(more, { more = false }) {
+            buildList {
+                add(MenuAction("Expand all", onClick = expand))
+                add(MenuAction("Collapse all", onClick = collapse))
+                if (canDelete) add(MenuAction("Delete downloaded charts", destructive = true, onClick = delete))
             }
         }
     }

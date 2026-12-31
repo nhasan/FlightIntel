@@ -34,10 +34,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -61,7 +58,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -72,9 +68,11 @@ import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportOverview
 import com.nadmm.airports.afd.AirportSubscreenHeader
 import com.nadmm.airports.afd.AirportToolbar
+import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.ChartWindow
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.map.MapActionSurface
 import com.nadmm.airports.ui.map.MapButton
@@ -232,25 +230,15 @@ private fun ChartMenu(viewer: ChartBrowser, share: (AirportChart) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") { expanded = true }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (viewer.onMap) {
-                DropdownMenuItem(
-                    text = { Text("Share chart link") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_outline_share_24), null) },
-                    onClick = { expanded = false; viewer.share(share) },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text("Open in browser") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_outline_open_in_new_24), null) },
-                onClick = { expanded = false; viewer.open() },
-            )
-            if (viewer.failure == null) {
-                DropdownMenuItem(
-                    text = { Text("Reload") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_outline_refresh_24), null) },
-                    onClick = { expanded = false; viewer.reload() },
-                )
+        ActionMenu(expanded, { expanded = false }) {
+            buildList {
+                if (viewer.onMap) {
+                    add(MenuAction("Share chart link", R.drawable.ic_outline_share_24) { viewer.share(share) })
+                }
+                add(MenuAction("Open in browser", R.drawable.ic_outline_open_in_new_24, onClick = viewer::open))
+                if (viewer.failure == null) {
+                    add(MenuAction("Reload", R.drawable.ic_outline_refresh_24, onClick = viewer::reload))
+                }
             }
         }
     }

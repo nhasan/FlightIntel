@@ -19,10 +19,18 @@
 
 package com.nadmm.airports.ui
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
@@ -57,6 +65,67 @@ internal fun <T> SingleChoiceMenuItems(
                 colors = colors,
                 selectedLeadingIcon = { Icon(painterResource(R.drawable.ic_outline_check_24), null) },
             )
+        }
+    }
+}
+
+internal class MenuAction(
+    val label: String,
+    @DrawableRes val icon: Int? = null,
+    val enabled: Boolean = true,
+    val destructive: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+/** Build the visible actions only while the menu is open. The caller owns the anchor. */
+@Composable
+internal fun ActionMenu(
+    expanded: Boolean,
+    dismiss: () -> Unit,
+    position: MenuAnchorPosition = MenuAnchorPosition.Below,
+    actions: @Composable () -> List<MenuAction>,
+) {
+    DropdownMenuPopup(
+        expanded = expanded,
+        onDismissRequest = dismiss,
+        popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(position),
+    ) {
+        ActionMenuGroups(actions(), dismiss)
+    }
+}
+
+/** Keep destructive actions in a separate final group, including when they are the only actions. */
+internal fun List<MenuAction>.menuGroups(): List<List<MenuAction>> {
+    val [destructive, regular] = partition { it.destructive }
+    return listOf(regular, destructive).filter { it.isNotEmpty() }
+}
+
+@Composable
+internal fun ActionMenuGroups(actions: List<MenuAction>, dismiss: () -> Unit) {
+    val groups = actions.menuGroups()
+    val error = MaterialTheme.colorScheme.error
+    Column(
+        Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
+    ) {
+        groups.forEachIndexed { index, group ->
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index, groups.size)) {
+                group.forEachIndexed { itemIndex, action ->
+                    DropdownMenuItem(
+                        onClick = {
+                            dismiss()
+                            action.onClick()
+                        },
+                        text = { Text(action.label) },
+                        shape = MenuDefaults.itemShape(itemIndex, group.size).shape,
+                        leadingIcon = action.icon?.let { { Icon(painterResource(it), null) } },
+                        enabled = action.enabled,
+                        colors = if (action.destructive) {
+                            MenuDefaults.itemColors(textColor = error, leadingIconColor = error)
+                        } else MenuDefaults.itemColors(),
+                    )
+                }
+            }
         }
     }
 }
