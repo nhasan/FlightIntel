@@ -19,15 +19,16 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +37,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,19 +73,25 @@ internal fun KeyNotamCard(notams: KeyNotams, refreshing: Boolean, actions: Airpo
         }
         notams.rows.forEachIndexed { index, notice ->
             if (index > 0 || notams.failed) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { actions.keyNotam(notice.key) }
-                    .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(notice.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            ListItem(
+                onClick = { actions.keyNotam(notice.key) },
+                modifier = Modifier.heightIn(min = 48.dp).semantics {
+                    role = Role.Button
+                    val label = if (notice.key == null) "Open airport NOTAMs" else "Show in NOTAM list"
+                    onClick(label = label, action = null)
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                contentPadding = AirportRowPadding,
+                verticalAlignment = Alignment.CenterVertically,
+                trailingContent = { Chevron() },
+                supportingContent = {
                     Text(
-                        notice.timing, style = MaterialTheme.typography.bodyMedium,
+                        notice.timing, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                Chevron()
+                },
+            ) {
+                Text(notice.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
         }
     }

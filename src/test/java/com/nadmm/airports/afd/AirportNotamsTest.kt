@@ -91,6 +91,22 @@ class AirportNotamsTest {
         assertNull(feed(notice()).preview(now, null).rows.single().key)
     }
 
+    @Test fun keyNoticeLinksFollowTheirRunwaysWhenThePreviewChangesOrder() {
+        val upcoming = notice("RWY 10/28 CLSD", 3600, 7200).apply {
+            classification = "DOM"
+            notamID = "12/101"
+        }
+        val active = notice().apply {
+            classification = "DOM"
+            notamID = "12/102"
+        }
+        val rows = feed(upcoming, active).preview(now, null).rows
+        assertEquals(
+            listOf("RUNWAY 06/24 CLOSED" to "DOM:12/102", "RUNWAY 10/28 CLOSED" to "DOM:12/101"),
+            rows.map { it.text to it.key },
+        )
+    }
+
     @Test fun livePreviewDecodesActiveFirstAndReevaluatesBothEdgesOfTheWindow() {
         val feed = feed(
             notice("RWY 10/28 CLSD", 3600, 7200), notice("TWY A CLSD"),
