@@ -21,6 +21,12 @@ package com.nadmm.airports.afd
 
 internal data class RadioAssignment(val frequency: String, val purpose: String)
 
+internal fun frequencyTitle(service: String) = when (service) {
+    "TWR" -> "Tower"
+    "GND" -> "Ground"
+    else -> service
+}
+
 internal data class AirportChannels(
     val tower: String?,
     val ground: String?,

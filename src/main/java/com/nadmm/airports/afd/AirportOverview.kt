@@ -39,11 +39,7 @@ import kotlin.math.round
 internal data class AirportFrequency(
     val service: String, val value: String, val assignments: List<RadioAssignment> = emptyList(),
 ) {
-    val title = when (service) {
-        "TWR" -> "Tower"
-        "GND" -> "Ground"
-        else -> service
-    }
+    val title = frequencyTitle(service)
 }
 
 /** Show both CTAF and UNICOM, including at towered fields. */

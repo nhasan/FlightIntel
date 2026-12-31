@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
@@ -127,7 +128,7 @@ private fun FrequencyCell(item: AirportFrequency, expanded: Boolean, toggle: () 
         Modifier.fillMaxWidth().then(action).heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
+        FrequencyServiceName(
             item.service, style = MaterialTheme.typography.bodySmall,
             color = if (expanded) colors.onPrimaryContainer else colors.onSurfaceVariant,
         )
@@ -145,6 +146,19 @@ private fun FrequencyCell(item: AirportFrequency, expanded: Boolean, toggle: () 
                 )
             }
         } else Text(item.value, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+internal fun FrequencyServiceName(service: String, style: TextStyle, color: Color = Color.Unspecified) {
+    val title = frequencyTitle(service)
+    if (title == service) {
+        Text(service, style = style, color = color)
+        return
+    }
+    BoxWithConstraints {
+        val fits = rememberTextMeasurer().measure(title, style).size.width <= constraints.maxWidth
+        Text(if (fits) title else service, style = style, color = color)
     }
 }
 

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.afd.AirportRemarks
+import com.nadmm.airports.afd.FrequencyServiceName
 import com.nadmm.airports.afd.SectionHeading
 import com.nadmm.airports.afd.SectionPair
 import com.nadmm.airports.ui.facilityCardColors
@@ -128,7 +129,7 @@ private fun StackedAssignments(group: FrequencyGroup, modifier: Modifier) {
 @Composable
 private fun ServiceName(group: FrequencyGroup, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(group.label, style = MaterialTheme.typography.titleSmall)
+        FrequencyServiceName(group.label, style = MaterialTheme.typography.titleSmall)
         if (group.facility.isNotBlank()) {
             Text(
                 group.facility, style = MaterialTheme.typography.bodySmall,

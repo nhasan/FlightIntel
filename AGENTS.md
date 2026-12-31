@@ -655,12 +655,16 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   when the line wraps. For non-operational airports omit elevation
   and show status in place of radio, runway and fuel. Use `surfaceContainerHigh`
   for dark airport cards and `surfaceContainer` in light mode.
-- On towered airport cards, show primary VHF **TWR** and **GND**
+- Prefer **Tower** and **Ground** on airport list and map cards, in Airport
+  Details and in Communications. Use **TWR** or **GND** when the full name
+  would wrap in its cell or add a line to the card. Keep published text
+  and service codes intact.
+- On towered airport cards, show primary VHF **Tower** and **Ground**
   frequencies from the offline tower3 records by FAA code. Include **ATIS**
   from ATIS and D-ATIS records wherever published, including non-towered
   airports. Show **Multiple** independently for each service with more
   than one distinct VHF frequency. Omit missing services. Keep CTAF with
-  UNICOM fallback at non-towered airports or when neither TWR nor GND
+  UNICOM fallback at non-towered airports or when neither Tower nor Ground
   is available, even if the airport has ATIS.
 - Keep the frequencies on their own line. Show the longest published
   runway ID and length in feet on the bottom line with available fuel.
@@ -781,13 +785,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   of which notices or weather reports are visible. Leave individual key
   notices tappable.
 - In the Communications preview, use the airport lists' `TowerFrequencies` rules.
-  Show **TWR**, **GND** and **ATIS** first at towered airports. Include
+  Show **Tower**, **Ground** and **ATIS** first at towered airports. Include
   both **CTAF** and **UNICOM** where published and put them first at
   non-towered fields. Open Communications from **All frequencies** or
   **Contacts**. At supported airports put the
   collapsed [D-ATIS](#d-atis) section below the frequencies in the same card.
 - In Airport Details only, show a single channel directly. For multiple
-  TWR, GND or ATIS channels, show the distinct frequency count with a
+  Tower, Ground or ATIS channels, show the distinct frequency count with a
   chevron. Tap to expand the service below the grid, switch services
   or tap the open service to collapse it. Keep the selected service across
   rotation and return from child screens, independent of D-ATIS.
@@ -1080,7 +1084,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   **Comms** only when screen width and font scale leave too little room.
   Preserve the selected tab, both scroll positions and independently
   expanded groups on rotation and return.
-- List local channels inline with TWR, GND and ATIS or D-ATIS first at
+- List local channels inline with Tower, Ground and ATIS or D-ATIS first at
   towered fields and CTAF and UNICOM first elsewhere. Combine shared CTAF
   and UNICOM. Keep primary before secondary, retain channel suffixes and
   every published assignment, and never infer a runway, sector or facility.

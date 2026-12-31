@@ -20,6 +20,7 @@
 package com.nadmm.airports.afd
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -29,12 +30,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.FavoriteButton
@@ -121,11 +125,7 @@ private fun AirportFacts(airport: AirportListDataModel, modifier: Modifier) {
                 color = MaterialTheme.colorScheme.error)
             return@Column
         }
-        if (airport.frequencies.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                for (frequency in airport.frequencies) AirportFact(frequency)
-            }
-        }
+        if (airport.frequencies.isNotEmpty()) FrequencyFacts(airport.frequencies)
         val landingArea = airport.landingAreaLabel
         val rightTraffic = airport.rightTrafficLabel
         if (landingArea != null || rightTraffic != null || airport.fuels.isNotEmpty()) {
@@ -142,10 +142,66 @@ private fun AirportFacts(airport: AirportListDataModel, modifier: Modifier) {
 }
 
 @Composable
+private fun FrequencyFacts(frequencies: List<String>) {
+    val gap = 16.dp
+    @Composable
+    fun Labels(labels: List<String>) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            for (label in labels) AirportFact(label)
+        }
+    }
+    if (frequencies.none { it.startsWith("TWR ") || it.startsWith("GND ") }) {
+        Labels(frequencies)
+        return
+    }
+    BoxWithConstraints {
+        val width = constraints.maxWidth
+        val spacing = with(LocalDensity.current) { gap.roundToPx() }
+        val text = rememberTextMeasurer()
+        val style = airportFactStyle
+        val labels = remember(frequencies, width, spacing, text, style) {
+            fitFrequencyLabels(frequencies, width, spacing) { text.measure(it, style).size.width }
+        }
+        Labels(labels)
+    }
+}
+
+/** Prefer full service names without adding a line to the card or breaking a frequency pair. */
+internal fun fitFrequencyLabels(
+    labels: List<String>, width: Int, spacing: Int, measure: (String) -> Int,
+): List<String> {
+    val widths = IntArray(labels.size) { measure(labels[it]) }
+    fun lines(): Int {
+        var count = 1
+        var used = 0
+        for (size in widths) {
+            if (used > 0 && used + spacing + size > width) {
+                count++
+                used = 0
+            }
+            used += if (used == 0) size else spacing + size
+        }
+        return count
+    }
+    val limit = lines()
+    return labels.mapIndexed { index, label ->
+        val service = label.substringBefore(' ')
+        val title = frequencyTitle(service)
+        if (title == service) return@mapIndexed label
+        val full = title + label.substring(service.length)
+        val compactWidth = widths[index]
+        widths[index] = measure(full)
+        if (widths[index] <= width && lines() <= limit) full else {
+            widths[index] = compactWidth
+            label
+        }
+    }
+}
+
+private val airportFactStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading)
+
+@Composable
 private fun AirportFact(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text, modifier,
-        style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Text(text, modifier, style = airportFactStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
