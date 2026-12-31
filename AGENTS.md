@@ -62,7 +62,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the accessible name with the tooltip. Place it below top bars and above
   bottom controls. Preserve existing long-press actions.
 - Use Material 3 `ListItem` for standard rows and `SegmentedListItem` with
-  `ListItemDefaults.segmentedShapes` for grouped calculators and procedures.
+  `ListItemDefaults.segmentedShapes` for calculators, procedures and checklists.
   Derive corners from the visible group after filtering. Keep each row's
   action and accessibility role intact, including independent clear buttons.
 - Share `SingleChoiceMenuItems` in `ui/FlightIntelMenus.kt` for sorts, filters,
@@ -345,6 +345,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   its challenge when needed. Keep memory items bold and checked text
   readable without strikethrough. Offer Undo for section resets.
   Keep Checklist information and confirmed Reset all in the overflow.
+- Use the checked `SegmentedListItem` for each viewer item. Keep one
+  checkbox action on the row and preserve the section corners when checked.
+  Use the non-interactive overload in the editor preview.
 - Keep the existing offline plain-text format, file pickers, 1 MB import
   limit and POH or AFM reminder. Validate in the background and let users
   select a reported line. Reuse the viewer for a read-only preview,
