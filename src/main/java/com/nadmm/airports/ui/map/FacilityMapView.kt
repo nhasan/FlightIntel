@@ -46,23 +46,23 @@ internal class FacilityMapView<M : FacilityMarker>(
     private val painter: FacilityPainter<M>, radius: SearchRadiusRenderer, onAnchor: (Offset) -> Unit,
 ) : MapContainer(context) {
     private val density = resources.displayMetrics.density
-    private val overlay = FacilityOverlay(map, state, painter, radius) { onAnchor(it.copy(x = it.x - paddingLeft)) }
+    private val overlay = FacilityOverlay(this, state, painter, radius, onAnchor)
     private val camera: MapCameraController
 
     init {
-        OsmMaps.limitLatitude(map)
-        map.overlays.add(overlay)
-        map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val size = maxOf(map.width, map.height)
-            if (size > 0) map.minZoomLevel = log2(size.toDouble() / TileSystem.getTileSize())
+        OsmMaps.limitLatitude(this)
+        overlays.add(overlay)
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val size = maxOf(width, height)
+            if (size > 0) minZoomLevel = log2(size.toDouble() / TileSystem.getTileSize())
         }
-        camera = MapCameraController(map, state, selectedPoint = { id ->
+        camera = MapCameraController(this, state, selectedPoint = { id ->
             overlay.markers.firstOrNull { it.marker.id == id }?.point
         }) {
             val points = overlay.area?.ring ?: overlay.markers.map { it.point }
             val box = mapBounds(points) ?: return@MapCameraController
-            val margin = minOf((32 * density).toInt(), minOf(map.width, map.height) / 4)
-            map.zoomToBoundingBox(box, false, margin, 11.0, null)
+            val margin = minOf((32 * density).toInt(), minOf(width, height) / 4)
+            zoomToBoundingBox(box, false, margin, 11.0, null)
         }
     }
 
@@ -76,7 +76,7 @@ internal class FacilityMapView<M : FacilityMarker>(
         overlay.selected = selected
         overlay.cardBounds = cardBounds
         camera.update(boundsChanged = refit)
-        map.invalidate()
+        invalidate()
     }
 
     override fun release() {
@@ -86,7 +86,7 @@ internal class FacilityMapView<M : FacilityMarker>(
 }
 
 private class FacilityOverlay<M : FacilityMarker>(
-    private val map: MapView,
+    private val map: MapContainer,
     private val state: FacilityMapState,
     private val painter: FacilityPainter<M>,
     private val radius: SearchRadiusRenderer,
@@ -96,21 +96,20 @@ private class FacilityOverlay<M : FacilityMarker>(
     var markers = emptyList<MappedFacility<M>>()
     var selected: String? = null
     var cardBounds: Rect? = null
-    private val density = map.resources.displayMetrics.density
     private val holder = CanvasHolder()
     private val scope = CanvasDrawScope()
     private val visible = mutableListOf<M>()
     private val pixel = Point()
 
     override fun draw(canvas: Canvas, projection: Projection) {
-        val safe = OsmMaps.safeArea(map)
-        val viewport = Rect(safe.left / density, 0f, safe.right / density, safe.bottom / density)
+        val viewport = map.viewport
+        val pixelsPerDp = viewport.density
         visible.clear()
         for (facility in markers) {
             projection.toPixels(facility.point, pixel)
             if (pixel.x !in 0 until map.width || pixel.y !in 0 until map.height) continue
             val marker = facility.marker
-            marker.center = Offset(pixel.x / density, pixel.y / density)
+            marker.center = Offset(pixel.x / pixelsPerDp, pixel.y / pixelsPerDp)
             if (marker.id == selected) {
                 visible.add(0, marker)
                 onAnchor(Offset(pixel.x.toFloat(), pixel.y.toFloat()))
@@ -119,15 +118,14 @@ private class FacilityOverlay<M : FacilityMarker>(
         val search = area
         val originPoint = search?.let {
             projection.toPixels(it.center, pixel)
-            Offset(pixel.x / density, pixel.y / density)
+            Offset(pixel.x / pixelsPerDp, pixel.y / pixelsPerDp)
         }
-        val card = cardBounds?.translate(viewport.topLeft)
-        painter.layout(visible, viewport, projection.zoomLevel, originPoint, selected, card)
+        val card = cardBounds?.let(viewport::cardOnMap)
+        painter.layout(visible, viewport.safeDp, projection.zoomLevel, originPoint, selected, card)
         // Draw on osmdroid's current projection, including intermediate pan and zoom frames.
         val accelerated = canvas.isHardwareAccelerated
         holder.drawInto(canvas) {
-            scope.draw(FacilityMapDensity, LayoutDirection.Ltr, this, viewport.size) {
-                val pixelsPerDp = this@FacilityOverlay.density
+            scope.draw(FacilityMapDensity, LayoutDirection.Ltr, this, viewport.safeDp.size) {
                 scale(pixelsPerDp, Offset.Zero) {
                     if (search != null && originPoint != null) {
                         radius.draw(this, projection, search.ring, originPoint.x, pixelsPerDp)
@@ -151,6 +149,7 @@ private class FacilityOverlay<M : FacilityMarker>(
     }
 
     override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
+        val density = map.viewport.density
         val id = pickFacility(visible, Offset(e.x / density, e.y / density), selected)
         visible.firstOrNull { it.id == id }?.let { onAnchor(it.center * density) }
         state.selectedId = id

@@ -20,10 +20,8 @@ package com.nadmm.airports.tfr
 
 import android.view.MotionEvent
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import com.nadmm.airports.ui.map.actionBounds
-import com.nadmm.airports.ui.map.mapLabelArea
+import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.ui.map.searchRadiusPoints
-import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -35,7 +33,7 @@ import org.osmdroid.views.Projection
 /** The browsing layer draws all notices, then handles a tap across all of them.
  * Independent polygon click listeners would consume the first overlapping hit. */
 internal class TfrOverviewOverlay(
-    map: MapView,
+    map: MapContainer,
     rows: List<TfrRow>,
     private val center: GeoPoint?,
     private val state: TfrMapState,
@@ -78,7 +76,7 @@ internal class TfrOverviewOverlay(
             symbols.drawArea(scope, outline)
         }
         if (airport != null) {
-            symbols.drawAirport(scope, airport, OsmMaps.safeArea(map).mapLabelArea(density), map.actionBounds())
+            symbols.drawAirport(scope, airport, map.viewport.labels, map.viewport.buttons)
         }
     }
 

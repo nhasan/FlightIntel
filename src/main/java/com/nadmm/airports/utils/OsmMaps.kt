@@ -20,13 +20,6 @@ package com.nadmm.airports.utils
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.view.ViewGroup
-import androidx.compose.ui.geometry.Rect
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.doOnAttach
-import androidx.core.view.updateLayoutParams
 import java.io.File
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -73,7 +66,6 @@ object OsmMaps {
                 false
             }
         }
-        runUnderSystemBars(map)
     }
 
     // The two Mercator limits can project to rows 0 and height - 1 at minimum zoom.
@@ -84,44 +76,5 @@ object OsmMaps {
         map.setVerticalMapRepetitionEnabled(false)
         val tiles = MapView.getTileSystem()
         map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, LATITUDE_TOLERANCE_PX)
-    }
-
-    /** Safe part of the full map, in projected pixels. */
-    internal fun safeArea(map: MapView): Rect {
-        val container = map.parent as? ViewGroup ?: return Rect(0f, 0f, map.width.toFloat(), map.height.toFloat())
-        return Rect(
-            container.paddingLeft.toFloat(), 0f,
-            (map.width - container.paddingRight).toFloat(), (map.height - container.paddingBottom).toFloat(),
-        )
-    }
-
-    /** Extend tiles under system bars. Keep the scale and attribution inside the safe area. */
-    private fun runUnderSystemBars(map: MapView) {
-        val container = map.parent as? ViewGroup ?: return
-        container.clipToPadding = false
-        var applied: Insets? = null
-        // Compose can consume the window insets before they reach an embedded AndroidView.
-        // All maps reach the window's sides and bottom, so read those edges at the root.
-        fun applyBars(insets: WindowInsetsCompat) {
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            if (bars == applied) return
-            applied = bars
-            container.setPadding(bars.left, 0, bars.right, bars.bottom)
-            map.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                leftMargin = -bars.left
-                rightMargin = -bars.right
-                bottomMargin = -bars.bottom
-            }
-            map.invalidate()
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
-            applyBars(ViewCompat.getRootWindowInsets(v) ?: insets)
-            insets
-        }
-        container.doOnAttach {
-            ViewCompat.getRootWindowInsets(it)?.let(::applyBars)
-            ViewCompat.requestApplyInsets(it)
-        }
     }
 }

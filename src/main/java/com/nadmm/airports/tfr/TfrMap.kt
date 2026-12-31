@@ -190,5 +190,5 @@ private fun OverlapControls(pager: PagerState) {
 
 @SuppressLint("ViewConstructor")
 private class TfrMapView(activity: ActivityBase) : MapContainer(activity) {
-    val renderer = TfrMapRenderer(map, activity)
+    val renderer = TfrMapRenderer(this, activity)
 }

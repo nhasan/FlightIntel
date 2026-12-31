@@ -26,16 +26,13 @@ import android.view.MotionEvent
 import androidx.collection.MutableLongList
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CanvasHolder
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.nadmm.airports.ui.map.actionBounds
-import com.nadmm.airports.ui.map.mapLabelArea
+import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.utils.GeoUtils
-import com.nadmm.airports.utils.OsmMaps
 import kotlin.math.abs
 import kotlin.math.hypot
 import org.osmdroid.util.GeoPoint
@@ -50,7 +47,7 @@ import org.osmdroid.views.overlay.Overlay
  * on the projected point even during a zoom. The map can contain tens of thousands of rows.
  */
 internal class ObstacleOverlay(
-    private val map: MapView,
+    private val map: MapContainer,
     private val symbols: ObstacleSymbolRenderer,
     private val text: ObstacleLabelRenderer,
     private val onSelect: (ObstacleRow?) -> Unit,
@@ -111,8 +108,8 @@ internal class ObstacleOverlay(
     }
 
     override fun draw(canvas: Canvas, projection: Projection) {
-        buttons = map.actionBounds().inflate(3 * density)
-        safe = OsmMaps.safeArea(map).mapLabelArea(density)
+        buttons = map.viewport.buttons.inflate(3 * density)
+        safe = map.viewport.labels
         val bounds = projection.intrinsicScreenRect
         val margin = (TAP_SLOP_DP * density).toInt()
         // On screen, or near enough that part of its symbol, or its tap target, is
@@ -139,9 +136,8 @@ internal class ObstacleOverlay(
             plain.add(item)
             positions.add(point.offset().packedValue)
         }
-        val size = Size(map.width.toFloat(), map.height.toFloat())
         holder.drawInto(canvas) {
-            scope.draw(canvasDensity, LayoutDirection.Ltr, this, size) {
+            scope.draw(canvasDensity, LayoutDirection.Ltr, this, map.viewport.size) {
                 drawObstacles(projection, canvas.isHardwareAccelerated)
             }
         }

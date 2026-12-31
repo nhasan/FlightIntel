@@ -21,7 +21,6 @@ package com.nadmm.airports.wx.chart
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,7 +51,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -63,14 +61,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ChartWindow
 import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.wx.ReportStatus
@@ -105,16 +101,7 @@ internal fun WeatherChartScreen(
             onDismissRequest = close, modifier = Modifier.fillMaxSize(),
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            val view = LocalView.current
-            val light = !isSystemInDarkTheme()
-            SideEffect {
-                (view.parent as? DialogWindowProvider)?.window?.let { window ->
-                    WindowCompat.getInsetsController(window, view).apply {
-                        isAppearanceLightStatusBars = light
-                        isAppearanceLightNavigationBars = light
-                    }
-                }
-            }
+            ChartWindow(immersive = false)
             Surface {
                 ChartLayout(
                     state, zone, fetched, select, refresh, zoom, toggle = close,

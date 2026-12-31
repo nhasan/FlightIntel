@@ -21,7 +21,6 @@ package com.nadmm.airports.ui.map
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,68 +35,69 @@ import org.osmdroid.views.MapView
 
 /** One view per map page. Only the camera and selection outlive a released AndroidView. */
 @SuppressLint("ViewConstructor")
-internal abstract class MapContainer(context: Context) : FrameLayout(context), DefaultLifecycleObserver {
-    protected val map = MapView(context)
-    private val scale = MapScaleOverlay(map)
-    private lateinit var owner: LifecycleOwner
-    var canZoomIn by mutableStateOf(false)
+internal abstract class MapContainer(context: Context) : MapView(context), DefaultLifecycleObserver {
+    private val scale = MapScaleOverlay(this)
+    var viewport = MapViewport.Empty
         private set
-    var canZoomOut by mutableStateOf(false)
+    private lateinit var owner: LifecycleOwner
+    var zoomInEnabled by mutableStateOf(false)
+        private set
+    var zoomOutEnabled by mutableStateOf(false)
         private set
 
     init {
-        addView(map)
-        OsmMaps.setUp(map)
+        OsmMaps.setUp(this)
     }
 
     /** Called after the map has added its own overlays and set any custom zoom limits. */
     fun attach(owner: LifecycleOwner) {
         this.owner = owner
-        map.overlays.add(scale)
-        map.addMapListener(object : MapListener {
+        overlays.add(scale)
+        addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = false
             override fun onZoom(event: ZoomEvent?): Boolean {
                 updateLimits()
                 return false
             }
         })
-        map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateLimits() }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateLimits() }
         owner.lifecycle.addObserver(this)
     }
 
     private fun updateLimits() {
-        canZoomIn = map.canZoomIn()
-        canZoomOut = map.canZoomOut()
+        zoomInEnabled = canZoomIn()
+        zoomOutEnabled = canZoomOut()
     }
 
-    protected open val zoomCenter get() = map.mapCenter
+    protected open val zoomCenter get() = mapCenter
 
     fun zoom(inward: Boolean) {
         // osmdroid otherwise ignores another tap until the first animation ends.
-        map.controller.stopAnimation(true)
-        val level = map.zoomLevelDouble
-        val next = (level + if (inward) 1 else -1).coerceIn(map.minZoomLevel, map.maxZoomLevel)
+        controller.stopAnimation(true)
+        val level = zoomLevelDouble
+        val next = (level + if (inward) 1 else -1).coerceIn(minZoomLevel, maxZoomLevel)
         // Fix the geographic center through the animation to avoid compounding pixel rounding.
         if (next == level) return
-        map.controller.animateTo(zoomCenter, next, Configuration.getInstance().animationSpeedShort.toLong())
+        controller.animateTo(zoomCenter, next, Configuration.getInstance().animationSpeedShort.toLong())
     }
 
-    fun stopAnimation() = map.controller.stopAnimation(false)
+    fun stopAnimation() = controller.stopAnimation(false)
 
-    fun updateMap(offline: Boolean, renderer: MapScaleRenderer) {
+    fun updateMap(offline: Boolean, renderer: MapScaleRenderer, viewport: MapViewport) {
         val online = !offline
-        if (map.useDataConnection() == online && scale.renderer === renderer) return
+        if (useDataConnection() == online && scale.renderer === renderer && this.viewport == viewport) return
+        this.viewport = viewport
         scale.renderer = renderer
-        if (map.useDataConnection() != online) map.setUseDataConnection(online)
-        map.invalidate()
+        if (useDataConnection() != online) setUseDataConnection(online)
+        invalidate()
     }
 
-    override fun onResume(owner: LifecycleOwner) = map.onResume()
-    override fun onPause(owner: LifecycleOwner) = map.onPause()
+    override fun onResume(owner: LifecycleOwner) = onResume()
+    override fun onPause(owner: LifecycleOwner) = onPause()
 
     open fun release() {
         owner.lifecycle.removeObserver(this)
         stopAnimation()
-        map.onDetach()
+        onDetach()
     }
 }

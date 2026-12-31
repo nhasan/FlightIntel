@@ -91,11 +91,12 @@ internal fun ObstacleMap(
         mapKey = labels,
         factory = { ObstacleMapView(it, state, symbols, labels, onViewport) },
         update = { it.show(nearby, position, state.selected, state.recenterRequest, sheetHeight) },
-    ) { buttons ->
+    ) { viewport ->
         if (status != null) {
             if (position == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ObstacleStatus(status, null) }
             } else {
+                val buttons = viewport.controls.bounds
                 val right = if (buttons.top < 96f) (buttons.width + 24).dp else 12.dp
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter)
@@ -133,7 +134,7 @@ private class ObstacleMapView(
     symbols: ObstacleSymbolRenderer, labels: ObstacleLabelRenderer,
     private val onViewport: (BoundingBox) -> Unit,
 ) : MapContainer(context) {
-    private val overlay = ObstacleOverlay(map, symbols, labels) { state.selected = it }
+    private val overlay = ObstacleOverlay(this, symbols, labels) { state.selected = it }
     private var positioned = false
     private var request = state.recenterRequest
     private var lastPosition: Location? = null
@@ -141,25 +142,24 @@ private class ObstacleMapView(
     private var sheet = 0
     private val padding = (16 * resources.displayMetrics.density).toInt()
     private val settled = Runnable {
-        if (positioned && map.width > 0 && map.height > 0) {
+        if (positioned && width > 0 && height > 0) {
             saveCamera()
-            val viewport = unshiftedProjection()
-            onViewport(viewport.boundingBox.clone())
+            onViewport(unshiftedProjection().boundingBox.clone())
             positionSelection()
         }
     }
 
     private fun saveCamera() {
-        if (!positioned || !map.isLaidOut) return
-        state.center = map.projection.cameraCenter()
-        state.zoom = map.zoomLevelDouble
+        if (!positioned || !isLaidOut) return
+        state.center = projection.cameraCenter()
+        state.zoom = zoomLevelDouble
     }
 
-    private fun unshiftedProjection() = map.projection.let {
-        if (map.mapCenterOffsetX == 0 && map.mapCenterOffsetY == 0) it
+    private fun unshiftedProjection() = projection.let {
+        if (mapCenterOffsetX == 0 && mapCenterOffsetY == 0) it
         else Projection(
-            it.zoomLevel, it.width, it.height, it.cameraCenter(), map.mapOrientation,
-            map.isHorizontalMapRepetitionEnabled, map.isVerticalMapRepetitionEnabled, 0, 0,
+            it.zoomLevel, it.width, it.height, it.cameraCenter(), mapOrientation,
+            isHorizontalMapRepetitionEnabled, isVerticalMapRepetitionEnabled, 0, 0,
         )
     }
 
@@ -167,30 +167,30 @@ private class ObstacleMapView(
         val item = selection
         var dx = 0
         var dy = 0
-        if (item != null && sheet > 0 && map.isLaidOut) {
+        if (item != null && sheet > 0 && isLaidOut) {
             val pixel = unshiftedProjection().toPixels(GeoPoint(item.latitude, item.longitude), null)
-            dx = obstacleSheetOffset(pixel.x, map.width, padding)
-            dy = obstacleSheetOffset(pixel.y, map.height - sheet, padding)
+            dx = obstacleSheetOffset(pixel.x, width, padding)
+            dy = obstacleSheetOffset(pixel.y, height - sheet, padding)
         }
-        if (map.mapCenterOffsetX != dx || map.mapCenterOffsetY != dy) {
-            map.setMapCenterOffset(dx, dy)
-            map.invalidate()
+        if (mapCenterOffsetX != dx || mapCenterOffsetY != dy) {
+            setMapCenterOffset(dx, dy)
+            invalidate()
         }
     }
 
     init {
-        map.minZoomLevel = 9.0
-        map.overlays.add(overlay)
-        map.overlays.add(DragWatcher(state))
-        map.addMapListener(object : MapListener {
+        minZoomLevel = 9.0
+        overlays.add(overlay)
+        overlays.add(DragWatcher(state))
+        addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = changed()
             override fun onZoom(event: ZoomEvent?): Boolean {
                 // Switch airport can open before the debounced viewport update.
-                if (positioned && map.isLaidOut) state.zoom = map.zoomLevelDouble
+                if (positioned && isLaidOut) state.zoom = zoomLevelDouble
                 return changed()
             }
         })
-        map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> changed() }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> changed() }
     }
 
     override val zoomCenter get() = overlay.origin?.takeIf { state.following } ?: super.zoomCenter
@@ -216,7 +216,7 @@ private class ObstacleMapView(
     }
 
     fun show(nearby: NearbyObstacles?, position: Location?, selected: ObstacleRow?, recenter: Int, sheetHeight: Int) {
-        map.isInvisible = position == null
+        isInvisible = position == null
         // Measure the real map before the first lookup, including when List is the restored tab.
         if (position == null) return
         val point = GeoPoint(position.latitude, position.longitude)
@@ -227,29 +227,29 @@ private class ObstacleMapView(
             !positioned -> {
                 positioned = true
                 val center = state.center
-                map.doOnLayout {
-                    if (state.zoom in map.minZoomLevel..map.maxZoomLevel) {
-                        map.controller.setZoom(state.zoom)
-                        map.controller.setCenter(center ?: point)
+                doOnLayout {
+                    if (state.zoom in minZoomLevel..maxZoomLevel) {
+                        controller.setZoom(state.zoom)
+                        controller.setCenter(center ?: point)
                     } else {
-                        map.zoomToBoundingBox(startBox(point), false, padding)
+                        zoomToBoundingBox(startBox(point), false, padding)
                     }
                     changed()
                 }
             }
             request != recenter -> {
                 request = recenter
-                map.zoomToBoundingBox(startBox(point), true, padding)
+                zoomToBoundingBox(startBox(point), true, padding)
             }
             state.following &&
                 (position.latitude != lastPosition?.latitude || position.longitude != lastPosition?.longitude) ->
-                map.controller.animateTo(point)
+                controller.animateTo(point)
         }
         selection = selected
         sheet = sheetHeight
         positionSelection()
         lastPosition = position
-        map.invalidate()
+        invalidate()
     }
 }
 

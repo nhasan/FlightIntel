@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd.chart
 
-import android.view.Window
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +45,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -68,9 +66,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -78,6 +73,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.afd.AirportOverview
 import com.nadmm.airports.afd.AirportSubscreenHeader
 import com.nadmm.airports.afd.AirportToolbar
+import com.nadmm.airports.ui.ChartWindow
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.map.MapActionSurface
@@ -116,7 +112,7 @@ internal fun ChartUnavailable(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AirportCharts(
-    title: String, overview: AirportOverview, viewer: ChartBrowser, window: Window, feedback: Feedback,
+    title: String, overview: AirportOverview, viewer: ChartBrowser, feedback: Feedback,
     offline: Boolean, navigate: () -> Unit, switch: () -> Unit, share: (AirportChart) -> Unit,
 ) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -137,18 +133,7 @@ internal fun AirportCharts(
     BackHandler(enabled = resumed && (fullScreen || viewer.canGoBack)) {
         if (fullScreen) fullScreen = false else viewer.back()
     }
-    if (fullScreen && resumed) {
-        DisposableEffect(window) {
-            val bars = WindowCompat.getInsetsController(window, window.decorView)
-            val previous = bars.systemBarsBehavior
-            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            bars.hide(WindowInsetsCompat.Type.systemBars())
-            onDispose {
-                bars.show(WindowInsetsCompat.Type.systemBars())
-                bars.systemBarsBehavior = previous
-            }
-        }
-    }
+    if (fullScreen && resumed) ChartWindow(immersive = true)
 
     Surface(Modifier.fillMaxSize()) {
         Column {

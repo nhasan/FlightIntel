@@ -23,15 +23,15 @@ import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapCameraController
+import com.nadmm.airports.ui.map.MapContainer
 import com.nadmm.airports.ui.map.mapBounds
 import com.nadmm.airports.utils.OsmMaps
 import kotlin.math.log2
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.TileSystem
-import org.osmdroid.views.MapView
 
 /** One renderer for the details tab, the nationwide list and an airport search. */
-internal class TfrMapRenderer(private val map: MapView, private val activityBase: ActivityBase) {
+internal class TfrMapRenderer(private val map: MapContainer, private val activityBase: ActivityBase) {
     private val density = map.resources.displayMetrics.density
     private var overview: TfrOverviewOverlay? = null
     private var fitRequest = -1
