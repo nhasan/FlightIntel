@@ -38,6 +38,7 @@ import org.osmdroid.views.MapView
 @SuppressLint("ViewConstructor")
 internal abstract class MapContainer(context: Context) : FrameLayout(context), DefaultLifecycleObserver {
     protected val map = MapView(context)
+    private val scale = MapScaleOverlay(map)
     private lateinit var owner: LifecycleOwner
     var canZoomIn by mutableStateOf(false)
         private set
@@ -52,7 +53,7 @@ internal abstract class MapContainer(context: Context) : FrameLayout(context), D
     /** Called after the map has added its own overlays and set any custom zoom limits. */
     fun attach(owner: LifecycleOwner) {
         this.owner = owner
-        OsmMaps.addScaleAndAttribution(map)
+        map.overlays.add(scale)
         map.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = false
             override fun onZoom(event: ZoomEvent?): Boolean {
@@ -83,10 +84,11 @@ internal abstract class MapContainer(context: Context) : FrameLayout(context), D
 
     fun stopAnimation() = map.controller.stopAnimation(false)
 
-    fun setOffline(offline: Boolean) {
+    fun updateMap(offline: Boolean, renderer: MapScaleRenderer) {
         val online = !offline
-        if (map.useDataConnection() == online) return
-        map.setUseDataConnection(online)
+        if (map.useDataConnection() == online && scale.renderer === renderer) return
+        scale.renderer = renderer
+        if (map.useDataConnection() != online) map.setUseDataConnection(online)
         map.invalidate()
     }
 

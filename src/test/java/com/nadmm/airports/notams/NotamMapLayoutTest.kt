@@ -72,6 +72,14 @@ class NotamMapLayoutTest {
         assertNull(layout.obstacle(Offset(200f, 5f), mark, Size(100f, 18f)))
     }
 
+    @Test fun theScaleHidesOverlappingTextButTheUnderlyingSymbolIsStillTappable() {
+        layout.reset(safe, controls)
+        val point = Offset(110f, safe.bottom - 3f)
+        assertNull(layout.obstacle(point, mark, Size(100f, 22f)))
+        assertNull(layout.reference(point, Size(80f, 24f)))
+        assertTrue(layout.acceptsTap(point))
+    }
+
     @Test fun referenceAndDistanceStayClearOfTheSymbolAndItsHeight() {
         layout.reset(safe, controls)
         val dot = Offset(270f, 200f)

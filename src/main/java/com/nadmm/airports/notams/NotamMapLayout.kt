@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.nadmm.airports.ui.map.ObstacleMark
+import com.nadmm.airports.ui.map.mapLabelArea
 import com.nadmm.airports.ui.map.mapLabelLeft
 import com.nadmm.airports.ui.map.obstacleLabelLeft
 
@@ -31,16 +32,18 @@ internal class NotamMapLayout(private val density: Float) {
     private val occupied = ArrayList<Rect>()
     private val margin = 3f * density
     private val gap = 6f * density
+    private var viewport = Rect.Zero
     private var safe = Rect.Zero
     private var buttons = Rect.Zero
 
     fun reset(safe: Rect, buttons: Rect) {
-        this.safe = safe
+        viewport = safe
+        this.safe = safe.mapLabelArea(density)
         this.buttons = buttons
         occupied.clear()
     }
 
-    fun acceptsTap(point: Offset) = point in safe && point !in buttons
+    fun acceptsTap(point: Offset) = point in viewport && point !in buttons
 
     fun reservePoint(center: Offset) {
         val radius = 9f * density

@@ -22,6 +22,7 @@ package com.nadmm.airports.wx.map
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.ui.map.FacilityMarker
+import com.nadmm.airports.ui.map.MAP_SCALE_CLEARANCE
 import com.nadmm.airports.ui.map.mapActionBounds
 import com.nadmm.airports.wx.utils.WindBarbGeometry
 import kotlin.math.cos
@@ -126,7 +127,7 @@ internal fun layoutPlots(
             if (level == PlotDetail.FULL && (zoom < 9.5 || marker.plot.sky == null)) continue
             val rect = marker.footprint(level)
             if (rect.left < viewport.left || rect.right > viewport.right ||
-                rect.top < viewport.top || rect.bottom > viewport.bottom - 26f ||
+                rect.top < viewport.top || rect.bottom > viewport.bottom - MAP_SCALE_CLEARANCE ||
                 rect.overlaps(actions) || panel?.overlaps(rect) == true) continue
             if (visible.any { other -> other !== marker && rect.overlaps(other.bounds) }) continue
             if (dot != null && !marker.bounds.overlaps(dot) && rect.overlaps(dot)) continue
@@ -153,7 +154,7 @@ internal fun airportLabel(
         val y = center.y + dy
         val box = Rect(x - width / 2, y - 10f, x + width / 2, y + 10f)
         if (box.left < viewport.left || box.right > viewport.right || box.top < viewport.top ||
-            box.bottom > viewport.bottom - 26f || box.overlaps(actions) || panel?.overlaps(box) == true) return null
+            box.bottom > viewport.bottom - MAP_SCALE_CLEARANCE || box.overlaps(actions) || panel?.overlaps(box) == true) return null
         val clearance = box.inflate(if (popup) 6f else 3f)
         return box.takeUnless { visible.any { clearance.overlaps(it.bounds) } }
     }

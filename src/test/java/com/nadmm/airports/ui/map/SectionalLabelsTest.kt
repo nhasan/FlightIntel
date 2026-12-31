@@ -59,6 +59,15 @@ class SectionalLabelsTest {
         assertEquals(146.5f, marker.bounds.width, .001f)
     }
 
+    @Test fun sectionalDetailsMoveAboveTheSymbolToClearTheScaleAndCredit() {
+        marker.center = Offset(150f, viewport.bottom - 90f)
+        layout(125f)
+        assertSame(full, marker.visibleBlock)
+        assertTrue(marker.bounds.bottom < marker.center.y)
+        assertEquals(marker.id, pickFacility(markers, marker.bounds.center, null))
+        assertNull(pickFacility(markers, Offset(150f, viewport.bottom - 34f), null))
+    }
+
     @Test fun movingTheSameLabelKeepsDrawingAndTapsOnTheCurrentSideOfTheSymbol() {
         layout(125.25f)
         val original = marker.bounds

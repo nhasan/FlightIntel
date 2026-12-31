@@ -24,6 +24,7 @@ import com.nadmm.airports.tfr.TfrList.TfrShape
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapCameraController
 import com.nadmm.airports.ui.map.mapBounds
+import com.nadmm.airports.utils.OsmMaps
 import kotlin.math.log2
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.TileSystem
@@ -76,9 +77,7 @@ internal class TfrMapRenderer(private val map: MapView, private val activityBase
         val overlay = TfrOverviewOverlay(map, rows, center, state, symbols)
         overview = overlay
         map.overlays.add(overlay)
-        map.setVerticalMapRepetitionEnabled(false)
-        val tiles = MapView.getTileSystem()
-        map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, 0)
+        OsmMaps.limitLatitude(map)
         map.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             // The search, filters and offline strip can resize a restored map after its first layout.
             val first = oldRight == oldLeft || oldBottom == oldTop

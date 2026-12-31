@@ -28,6 +28,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.ui.map.actionBounds
+import com.nadmm.airports.ui.map.mapLabelArea
 import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
@@ -132,7 +133,9 @@ internal class TfrDetailOverlay(
             label.bounds = Rect(anchor.x - w, anchor.y - h, anchor.x + w, anchor.y + h)
             visible.add(label)
         }
-        val available = Rect(safe.left + margin, margin, safe.right - margin, safe.bottom - 36 * density - halo)
+        val available = Rect(
+            safe.left + margin, margin, safe.right - margin, safe.mapLabelArea(density).bottom - halo,
+        )
         val boxes = TfrMapLabels.layout(
             visible.map { it.bounds }, safe, available, titleBounds?.inflate(halo), buttons, halo, margin,
         )

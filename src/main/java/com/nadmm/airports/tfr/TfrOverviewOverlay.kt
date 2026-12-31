@@ -21,6 +21,7 @@ package com.nadmm.airports.tfr
 import android.view.MotionEvent
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.nadmm.airports.ui.map.actionBounds
+import com.nadmm.airports.ui.map.mapLabelArea
 import com.nadmm.airports.ui.map.searchRadiusPoints
 import com.nadmm.airports.utils.OsmMaps
 import org.osmdroid.events.MapListener
@@ -77,7 +78,7 @@ internal class TfrOverviewOverlay(
             symbols.drawArea(scope, outline)
         }
         if (airport != null) {
-            symbols.drawAirport(scope, airport, OsmMaps.safeArea(map), map.actionBounds())
+            symbols.drawAirport(scope, airport, OsmMaps.safeArea(map).mapLabelArea(density), map.actionBounds())
         }
     }
 

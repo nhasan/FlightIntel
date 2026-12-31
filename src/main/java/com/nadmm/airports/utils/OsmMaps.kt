@@ -27,24 +27,16 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.updateLayoutParams
-import com.nadmm.airports.ui.map.mapScaleShift
 import java.io.File
-import java.util.Locale
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.CopyrightOverlay
-import org.osmdroid.views.overlay.ScaleBarOverlay
 
 /** Shared setup for the app's OpenStreetMap maps. */
 object OsmMaps {
     // Apply to the popup background only so text and controls stay opaque.
     internal const val POPUP_BACKGROUND_ALPHA = 0.85f
-
-    private const val SCALE_BAR_OFFSET_DP = 12f
-    // osmdroid's own offset for the attribution, from the bottom left
-    private const val COPYRIGHT_OFFSET_PX = 10
 
     /**
      * Configures osmdroid. The OSM tile usage policy requires an identifying
@@ -81,23 +73,17 @@ object OsmMaps {
                 false
             }
         }
+        runUnderSystemBars(map)
     }
 
-    /**
-     * Adds the scale bar in nautical miles at the bottom right, and the tile
-     * attribution at the bottom left. Add them after the map's own overlays
-     * and after attaching the map to its container.
-     */
-    fun addScaleAndAttribution(map: MapView) {
-        val scale = NmScaleBarOverlay(map).apply {
-            setUnitsOfMeasure(ScaleBarOverlay.UnitsOfMeasure.nautical)
-            setAlignBottom(true)
-            setAlignRight(true)
-        }
-        val attribution = CopyrightOverlay(map.context)
-        map.overlays.add(scale)
-        map.overlays.add(attribution)
-        runUnderSystemBars(map, scale, attribution)
+    // The two Mercator limits can project to rows 0 and height - 1 at minimum zoom.
+    // Without rounding room osmdroid shifts the map and its scale by one pixel on every redraw.
+    internal const val LATITUDE_TOLERANCE_PX = 1
+
+    internal fun limitLatitude(map: MapView) {
+        map.setVerticalMapRepetitionEnabled(false)
+        val tiles = MapView.getTileSystem()
+        map.setScrollableAreaLimitLatitude(tiles.maxLatitude, tiles.minLatitude, LATITUDE_TOLERANCE_PX)
     }
 
     /** Safe part of the full map, in projected pixels. */
@@ -110,20 +96,10 @@ object OsmMaps {
     }
 
     /** Extend tiles under system bars. Keep the scale and attribution inside the safe area. */
-    private fun runUnderSystemBars(map: MapView, scale: ScaleBarOverlay, attribution: CopyrightOverlay) {
+    private fun runUnderSystemBars(map: MapView) {
         val container = map.parent as? ViewGroup ?: return
-        val density = map.resources.displayMetrics.density
-        val offset = (SCALE_BAR_OFFSET_DP * density).toInt()
         container.clipToPadding = false
         var applied: Insets? = null
-        fun positionScale() {
-            val safe = safeArea(map)
-            val shift = mapScaleShift(safe.width / density, safe.height / density)
-            scale.setScaleBarOffset(
-                offset + container.paddingRight + (shift * density).toInt(), offset + container.paddingBottom,
-            )
-        }
-        map.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionScale() }
         // Compose can consume the window insets before they reach an embedded AndroidView.
         // All maps reach the window's sides and bottom, so read those edges at the root.
         fun applyBars(insets: WindowInsetsCompat) {
@@ -137,8 +113,6 @@ object OsmMaps {
                 rightMargin = -bars.right
                 bottomMargin = -bars.bottom
             }
-            positionScale()
-            attribution.setOffset(COPYRIGHT_OFFSET_PX + bars.left, COPYRIGHT_OFFSET_PX + bars.bottom)
             map.invalidate()
         }
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
@@ -148,18 +122,6 @@ object OsmMaps {
         container.doOnAttach {
             ViewCompat.getRootWindowInsets(it)?.let(::applyBars)
             ViewCompat.requestApplyInsets(it)
-        }
-    }
-
-    /**
-     * The scale bar labeled to the nearest 0.1 NM. osmdroid rounds to whole
-     * NM from 5 NM up; below 0.1 NM it keeps osmdroid's label in feet.
-     */
-    private class NmScaleBarOverlay(map: MapView) : ScaleBarOverlay(map) {
-        override fun scaleBarLengthText(meters: Double): String {
-            val nm = meters / GeoUtils.METERS_PER_NAUTICAL_MILE
-            return if (nm >= 0.1) String.format(Locale.getDefault(), "%.1f nm", nm)
-            else super.scaleBarLengthText(meters)
         }
     }
 }
