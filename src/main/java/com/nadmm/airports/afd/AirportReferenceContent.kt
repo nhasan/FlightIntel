@@ -19,7 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,15 +26,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -45,13 +41,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ExpandableSection
+import com.nadmm.airports.ui.OptionalActionListItem
 import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.wx.staleColor
@@ -138,12 +134,9 @@ internal val AirportRowPadding = PaddingValues(start = 16.dp, end = 10.dp, top =
 @Composable
 internal fun LinkRow(link: AirportLink, open: (AirportDestination) -> Unit) {
     val destination = link.destination
-    val action = if (destination == null) Modifier else Modifier.clickable(role = Role.Button) { open(destination) }
-    ListItem(
-        modifier = action.heightIn(min = 48.dp),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    OptionalActionListItem(
+        onClick = destination?.let { target -> { open(target) } },
         contentPadding = AirportRowPadding,
-        verticalAlignment = Alignment.CenterVertically,
         supportingContent = if (link.note.isEmpty()) null else { { Text(link.note) } },
         trailingContent = if (destination == null) null else { { Chevron() } },
     ) { Text(link.title) }

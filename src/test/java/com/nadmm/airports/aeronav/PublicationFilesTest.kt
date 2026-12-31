@@ -98,6 +98,17 @@ class PublicationFilesTest {
         assertNull(PublicationFile.Stale.action(offline = true))
     }
 
+    @Test fun publicationRowHasNoActionUntilTheTransferHasFinished() {
+        assertEquals("Download", PublicationFile.Missing.action(offline = false))
+        for (percent in listOf(null, 0, 42, 100)) {
+            val transfer = PublicationFile.Transferring(percent)
+            assertNull(transfer.action(offline = false))
+            assertNull(transfer.action(offline = true))
+        }
+        assertEquals("Retry", PublicationError.INCOMPLETE.action(offline = false))
+        assertEquals("Open", PublicationFile.Saved(page.name, now).action(offline = true))
+    }
+
     @Test fun lateCompletionCannotLaunchAnotherDocumentOrReopenAfterLeaving() {
         val initial = PublicationState(files = listOf(page, graphic).associateWith { PublicationFile.Missing })
         val downloading = initial.request(page)
