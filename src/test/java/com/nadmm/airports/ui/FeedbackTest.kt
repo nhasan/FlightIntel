@@ -21,8 +21,13 @@ package com.nadmm.airports.ui
 
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,10 +66,34 @@ class FeedbackTest {
         assertFalse(stackFeedbackAction(240.dp, 2f, null))
     }
 
-    @Test fun theSystemConfirmsCopiesFromAndroid13Onward() {
-        assertTrue(needsCopyConfirmation(32))
-        assertFalse(needsCopyConfirmation(33))
-        assertFalse(needsCopyConfirmation(37))
+    @Test fun aCopyWritesOnceAndOnlyConfirmsSuccessBelowAndroid13() = runBlocking {
+        var writes = 0
+        val write: suspend () -> Unit = {
+            yield()
+            writes++
+        }
+        assertEquals("METAR copied", copyFeedback("METAR", 32, write))
+        assertEquals(1, writes)
+        assertNull(copyFeedback("TAF", 33, write))
+        assertEquals(2, writes)
+        assertNull(copyFeedback("App version", 37, write))
+        assertEquals(3, writes)
+    }
+
+    @Test fun aDeniedWriteReportsTheFailureOnEitherSideOfAndroid13() = runBlocking {
+        for (sdk in listOf(32, 33, 37)) {
+            val message = copyFeedback("NOTAM", sdk) {
+                yield()
+                throw SecurityException("blocked")
+            }
+            assertEquals("Clipboard unavailable", message)
+        }
+    }
+
+    @Test fun copyCancellationPropagatesWithoutReportingFailure() {
+        assertThrows(CancellationException::class.java) {
+            runBlocking { copyFeedback("TFR", 37) { throw CancellationException() } }
+        }
     }
 
     @Test fun aBlockedExternalActionCanOfferAnotherWayToUseTheContent() {

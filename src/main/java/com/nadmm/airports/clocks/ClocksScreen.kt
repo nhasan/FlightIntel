@@ -75,7 +75,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
-import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.navigation.DrawerDestination
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
@@ -105,7 +105,6 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
 
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifecycle == Lifecycle.State.RESUMED
-    if (resumed && (watch.active || countdown.active)) KeepScreenOn(true)
     BackHandler(
         enabled = resumed && !LocalDrawerOpen.current && destination == null &&
             needsClockExitConfirmation(watch, phase),
@@ -123,6 +122,7 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
     }
 
     Scaffold(
+        modifier = Modifier.keepScreenOnIf(resumed && (watch.active || countdown.active)),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Column {

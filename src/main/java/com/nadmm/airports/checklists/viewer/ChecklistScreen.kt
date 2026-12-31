@@ -81,10 +81,14 @@ import com.nadmm.airports.ui.screenInsets
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ChecklistScreen(model: ChecklistViewModel, onBack: () -> Unit, onEdit: () -> Unit) {
+internal fun ChecklistScreen(
+    model: ChecklistViewModel, onBack: () -> Unit, onEdit: () -> Unit, modifier: Modifier = Modifier,
+) {
     val feedback = rememberFeedback()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
-    Scaffold(contentWindowInsets = screenInsets, snackbarHost = { FeedbackHost(feedback) }) { padding ->
+    Scaffold(
+        modifier = modifier, contentWindowInsets = screenInsets, snackbarHost = { FeedbackHost(feedback) },
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             val checklist = model.checklist
             if (checklist == null) {

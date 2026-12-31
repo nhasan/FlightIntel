@@ -19,20 +19,8 @@
 
 package com.nadmm.airports.ui
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 
-/**
- * Keeps the screen on while [on], as while a timer is in use or charts
- * download, so it doesn't lock part way through; set again whenever the
- * screen is rebuilt, as after it's turned.
- */
-@Composable
-fun KeepScreenOn(on: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(view, on) {
-        view.keepScreenOn = on
-        onDispose { view.keepScreenOn = false }
-    }
-}
+/** Let Compose count overlapping requests while navigation entries animate in and out. */
+internal fun Modifier.keepScreenOnIf(enabled: Boolean): Modifier = if (enabled) keepScreenOn() else this

@@ -40,6 +40,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,7 +71,7 @@ internal data class FeedbackMessage(val text: String, val action: String? = null
 
 /** One screen or open sheet owns its messages and action callbacks. Never queue a stream of old errors. */
 internal class Feedback(
-    val context: Context, private val scope: CoroutineScope, private val lifecycle: Lifecycle,
+    val context: Context, val clipboard: Clipboard, val scope: CoroutineScope, private val lifecycle: Lifecycle,
 ) {
     val host = SnackbarHostState()
     private var current: FeedbackMessage? = null
@@ -126,9 +128,10 @@ internal class Feedback(
 @Composable
 internal fun rememberFeedback(): Feedback {
     val context = LocalContext.current
+    val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val feedback = remember(context, scope, lifecycle) { Feedback(context, scope, lifecycle) }
+    val feedback = remember(context, clipboard, scope, lifecycle) { Feedback(context, clipboard, scope, lifecycle) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { feedback.dismiss() }
     return feedback
 }

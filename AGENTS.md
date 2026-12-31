@@ -33,6 +33,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep View Binding disabled. The app has no fragment hosts or XML screen
   layouts. Let Android handle Back at the root unless a screen has an exit
   condition. Let the activity supply Compose's view tree owners.
+- Apply `Modifier.keepScreenOnIf` to the screen root or the shared progress
+  indicator that stays visible throughout a transfer. Let Compose manage
+  overlapping requests during Navigation 3 transitions.
 - Follow the system light or dark setting. Keep platform window backgrounds
   and the AndroidX splash in sync with `FlightIntelTheme`. Define the light
   and dark Material 3 palettes in `ui/FlightIntelColors.kt` and use
@@ -142,10 +145,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Retry the original airport site number or weather station ID and desired
   favorite state. Offer **Undo** after list and map removals. A successful
   addition only updates the heart.
-- Use `ui/ExternalActions.kt` to copy and share original reports. Only show
-  an app copy confirmation below Android 13. When a dialer, map, browser
-  or text share target is unavailable, offer to copy the number,
-  coordinates, link or text.
+- Use `ui/ExternalActions.kt` to copy and share original reports. Write
+  plain text through `LocalClipboard` in the screen or sheet's feedback
+  scope. Only confirm a successful copy in the app below Android 13.
+  When a dialer, map, browser or text share target is unavailable,
+  offer to copy the number, coordinates, link or text.
 - Share `ui/PdfViewer.kt` across publications, procedures and Library.
   Preserve validity checks and read-only FileProvider access. Only search
   the store after **Find a viewer** and fall back to its website. Keep

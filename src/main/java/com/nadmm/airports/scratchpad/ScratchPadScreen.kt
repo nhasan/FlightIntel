@@ -58,7 +58,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.ui.FeedbackHost
-import com.nadmm.airports.ui.KeepScreenOn
+import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
 
@@ -75,7 +75,6 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
     var menu by remember { mutableStateOf<PadMenu?>(null) }
     BackHandler(enabled = active && menu != null) { menu = null }
     val style = rememberPadStyle()
-    if (active) KeepScreenOn(true)
 
     fun dismiss() {
         menu = null
@@ -141,6 +140,7 @@ internal fun ScratchPadScreen(model: ScratchPadViewModel, openDrawer: () -> Unit
     }
 
     Scaffold(
+        modifier = Modifier.keepScreenOnIf(active),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             ScratchPadToolbar(
