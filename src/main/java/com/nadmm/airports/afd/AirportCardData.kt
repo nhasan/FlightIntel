@@ -30,9 +30,25 @@ import com.nadmm.airports.utils.FormatUtils
 
 internal data class AirportRunway(
     val id: String, val lengthFeet: Int, val trueHeading: Int? = null, val surface: String = "",
+    val ends: RunwayEnds? = null,
 ) {
     val label: String
         get() = "Rwy\u00a0$id · " + FormatUtils.formatFeet(lengthFeet.toFloat()).replace(' ', '\u00a0')
+}
+
+internal data class RunwayEnds(
+    val baseLat: Double, val baseLon: Double, val reciprocalLat: Double, val reciprocalLon: Double,
+)
+
+internal fun runwayEnds(
+    baseLat: Double?, baseLon: Double?, reciprocalLat: Double?, reciprocalLon: Double?,
+): RunwayEnds? {
+    if (baseLat == null || baseLon == null || reciprocalLat == null || reciprocalLon == null) return null
+    fun valid(lat: Double, lon: Double) =
+        lat in -90.0..90.0 && lon in -180.0..180.0 && (lat != 0.0 || lon != 0.0)
+    if (!valid(baseLat, baseLon) || !valid(reciprocalLat, reciprocalLon)) return null
+    if (baseLat == reciprocalLat && baseLon == reciprocalLon) return null
+    return RunwayEnds(baseLat, baseLon, reciprocalLat, reciprocalLon)
 }
 
 internal data class AirportHelipad(val id: String, val lengthFeet: Int, val widthFeet: Int) {
@@ -90,7 +106,7 @@ internal class AirportRunways(includeMapData: Boolean = false) {
 
     fun add(
         publishedId: String, length: Int, width: Int, heading: Int, reciprocal: Int, edgeLights: String?,
-        baseRight: String?, reciprocalRight: String?, surface: String = "",
+        baseRight: String?, reciprocalRight: String?, surface: String = "", ends: RunwayEnds? = null,
     ) {
         val id = publishedId.trim()
         if (id.startsWith('H', ignoreCase = true)) {
@@ -99,7 +115,7 @@ internal class AirportRunways(includeMapData: Boolean = false) {
         }
         if (id.isEmpty() || length <= 0) return
         runway = longestRunway(runway, id, length, heading, reciprocal)
-        mapped?.add(AirportRunway(id, length, runwayAxis(heading, reciprocal), surface.trim()))
+        mapped?.add(AirportRunway(id, length, runwayAxis(heading, reciprocal), surface.trim(), ends))
         when (edgeLights) {
             "LOW", "MED", "HIGH", "NSTD" -> hasEdgeLights = true
         }
@@ -107,6 +123,11 @@ internal class AirportRunways(includeMapData: Boolean = false) {
         if (!reciprocalRight.isNullOrBlank()) rightTraffic.add(reciprocalRight)
     }
 }
+
+private val runwayEndColumns = arrayOf(
+    Runways.BASE_END_LATITUDE_DEGREES, Runways.BASE_END_LONGITUDE_DEGREES,
+    Runways.RECIPROCAL_END_LATITUDE_DEGREES, Runways.RECIPROCAL_END_LONGITUDE_DEGREES,
+)
 
 /** Read the one-to-many records off the UI thread without duplicating cards or querying on a map gesture. */
 internal fun List<AirportListDataModel>.withCardDetails(
@@ -163,11 +184,16 @@ internal fun List<AirportListDataModel>.withCardDetails(
         Runways.BASE_END_ID, Runways.BASE_END_RIGHT_TRAFFIC,
         Runways.RECIPROCAL_END_ID, Runways.RECIPROCAL_END_RIGHT_TRAFFIC,
     )
-    db.readCardRows(
-        Runways.TABLE_NAME,
-        if (includeMapData) runwayColumns + Runways.SURFACE_TYPE else runwayColumns,
-        sites,
-    ) { cursor ->
+    // Installed catalogs can predate runway coordinates. Check the current schema once per map load.
+    val hasEnds = includeMapData && db.rawQuery("SELECT * FROM ${Runways.TABLE_NAME} LIMIT 0", null).use { cursor ->
+        runwayEndColumns.all { cursor.getColumnIndex(it) >= 0 }
+    }
+    val columns = when {
+        hasEnds -> runwayColumns + Runways.SURFACE_TYPE + runwayEndColumns
+        includeMapData -> runwayColumns + Runways.SURFACE_TYPE
+        else -> runwayColumns
+    }
+    db.readCardRows(Runways.TABLE_NAME, columns, sites) { cursor ->
         val site = cursor.getString(0)
         fun rightEnd(index: Int) =
             if (cursor.getString(index + 1) == "Y") cursor.getString(index)?.trim() else null
@@ -175,6 +201,9 @@ internal fun List<AirportListDataModel>.withCardDetails(
             cursor.getString(1).orEmpty(), cursor.getInt(2), cursor.getInt(3),
             cursor.getInt(4), cursor.getInt(5), cursor.getString(6), rightEnd(7), rightEnd(9),
             surface = if (includeMapData) cursor.getString(11).orEmpty() else "",
+            ends = if (hasEnds) runwayEnds(
+                cursor.coordinate(12), cursor.coordinate(13), cursor.coordinate(14), cursor.coordinate(15),
+            ) else null,
         )
     }
 

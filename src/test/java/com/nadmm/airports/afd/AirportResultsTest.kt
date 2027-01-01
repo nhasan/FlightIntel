@@ -223,6 +223,28 @@ class AirportResultsTest {
         assertEquals(AirportHelipad("H1", 100, 100), runways.helipad)
     }
 
+    @Test fun mapPreservesBothRunwayEndsWithoutAssumingAHeadingOrChangingCardData() {
+        val ends = runwayEnds(37.6256123, -122.3914123, 37.6137123, -122.3566123)
+        assertEquals(RunwayEnds(37.6256123, -122.3914123, 37.6137123, -122.3566123), ends)
+        val runways = AirportRunways(includeMapData = true)
+        runways.add("10L/28R", 11870, 200, 0, 0, null, null, null, "ASPH", ends)
+        assertEquals(ends, runways.mapRunways.single().ends)
+        assertNull(runways.mapRunways.single().trueHeading)
+        assertEquals(AirportRunway("10L/28R", 11870), runways.runway)
+    }
+
+    @Test fun incompleteInvalidOrCoincidentRunwayEndsLeaveThePatternToTheHeading() {
+        assertNull(runwayEnds(null, -122.4, 37.61, -122.36))
+        assertNull(runwayEnds(37.62, -122.4, 37.61, null))
+        assertNull(runwayEnds(Double.NaN, -122.4, 37.61, -122.36))
+        assertNull(runwayEnds(37.62, -122.4, 37.61, Double.POSITIVE_INFINITY))
+        assertNull(runwayEnds(91.0, -122.4, 37.61, -122.36))
+        assertNull(runwayEnds(37.62, -122.4, 37.61, -181.0))
+        assertNull(runwayEnds(0.0, 0.0, 37.61, -122.36))
+        assertNull(runwayEnds(37.62, -122.4, 0.0, 0.0))
+        assertNull(runwayEnds(37.62, -122.4, 37.62, -122.4))
+    }
+
     @Test fun cardOnlyQueriesDoNotCollectMapRunways() {
         val runways = AirportRunways()
         runways.add("09/27", 4000, 75, 91, 271, null, null, null, "ASPH")
