@@ -96,8 +96,8 @@ class CheckTest(unittest.TestCase):
 
     def test_edition_dates(self):
         report = Report()
-        with closing(database("CREATE TABLE cycle (TPP_CYCLE, FROM_DATE)",
-                              "INSERT INTO cycle VALUES ('2613', '0901Z  12/24/26')")) as db:
+        with closing(database("CREATE TABLE cycle (TPP_CYCLE, FROM_DATE, TO_DATE)",
+                              "INSERT INTO cycle VALUES ('2613', '0901Z  12/24/26', '0901Z  01/21/27')")) as db:
             check_data.check_edition("dtpp", db, CURRENT.day, CURRENT.dtpp, report)
             self.assertEqual([], report.errors)
             check_data.check_edition("dtpp", db, NEXT.day, NEXT.dtpp, report)
@@ -120,9 +120,11 @@ class CheckTest(unittest.TestCase):
 class FakeStore:
     def __init__(self, objects):
         self.objects, self.log, self.corrupt = dict(objects), [], None
+        self.generations, self.composite = {}, set()
 
     def list(self, prefix):
-        return {name: (len(content), publish_data.md5(content))
+        return {name: publish_data.Object(len(content), None if name in self.composite else publish_data.md5(content),
+                                          self.generations.get(name, 1))
                 for name, content in self.objects.items() if name.startswith(prefix)}
 
     def read(self, name):
@@ -130,11 +132,19 @@ class FakeStore:
 
     download = read
 
-    def upload(self, file, name):
+    def check_generation(self, name, previous):
+        current = self.generations.get(name, 1) if name in self.objects else 0
+        if current != (previous.generation if previous else 0):
+            raise publish_data.PublishError(f"{name} generation mismatch")
+
+    def upload(self, file, name, previous):
+        self.check_generation(name, previous)
         self.log.append(("+", name))
+        self.generations[name] = self.generations.get(name, 1) + 1
         self.objects[name] = b"broken" if name == self.corrupt else Path(file).read_bytes()
 
-    def delete(self, name):
+    def delete(self, name, previous):
+        self.check_generation(name, previous)
         self.log.append(("-", name))
         del self.objects[name]
 
@@ -142,8 +152,8 @@ class FakeStore:
 def library(folder, cycle, *names):
     path = Path(folder) / f"library_{cycle.data}.db"
     with closing(sqlite3.connect(path)) as db:
-        db.execute("CREATE TABLE library (CATEGORY_CODE, BOOK_NAME)")
-        db.executemany("INSERT INTO library VALUES ('regs', ?)", [(name,) for name in names])
+        db.execute("CREATE TABLE library (CATEGORY_CODE, BOOK_NAME, DOWNLOAD_SIZE)")
+        db.executemany("INSERT INTO library VALUES ('regs', ?, ?)", [(name, len(name.encode())) for name in names])
         db.commit()
     content = gzip.compress(path.read_bytes())
     path.unlink()
@@ -164,7 +174,7 @@ class PublishTest(unittest.TestCase):
             (self.data / f"database/{name}_{NEXT.data}.db.gz").write_bytes(content)
 
         ended = CURRENT.plus(-1)
-        objects = {"library/regs/aim_old.pdf.gz": b"old", "library/regs/far.pdf.gz": b"far.pdf",
+        objects = {"library/regs/aim_old.pdf.gz": b"aim_old.pdf", "library/regs/far.pdf.gz": b"far.pdf",
                    "library/regs/gone.pdf.gz": b"gone", "database/notes.txt": b"keep",
                    "database/fadds_prev.db.gz": b"keep"}
         entries = []
@@ -238,12 +248,64 @@ class PublishTest(unittest.TestCase):
     def test_publishing_again_changes_nothing(self):
         self.publish()
         plan = self.plan()
-        self.assertEqual(([], [], []), (plan.uploads, plan.deletes, plan.replaced))
+        self.assertEqual(([], []), (plan.uploads, plan.deletes))
 
-    def test_warns_about_replacing_an_edition(self):
+    def test_refuses_to_replace_a_published_database(self):
         self.publish()
+        before = self.store.objects.copy()
         (self.data / f"database/dof_{NEXT.data}.db.gz").write_bytes(b"fixed")
-        self.assertEqual([f"dof_{NEXT.data}.db.gz"], self.plan().replaced)
+        with self.assertRaisesRegex(publish_data.PublishError, "Refusing to replace database/dof_"):
+            self.publish()
+        self.assertEqual(before, self.store.objects)
+
+    def test_refuses_to_change_a_shared_pdf_even_at_the_same_size(self):
+        name = "library/regs/far.pdf.gz"
+        self.store.composite.add(name)
+        self.assertNotIn(name, [upload[1] for upload in self.plan().uploads])
+        (self.data / name).write_bytes(b"new.pdf")
+        with self.assertRaisesRegex(publish_data.PublishError, "Refusing to replace library/regs/far"):
+            self.publish()
+        self.assertFalse(self.store.log)
+
+    def test_requires_the_compressed_size_in_the_new_catalog(self):
+        (self.data / "library/regs/aim_new.pdf.gz").write_bytes(b"short")
+        with self.assertRaisesRegex(publish_data.PublishError, "aim_new.pdf.gz is 5 bytes"):
+            self.plan()
+
+    def test_checks_each_pdf_in_the_kept_catalog(self):
+        name = "library/regs/aim_old.pdf.gz"
+        self.store.objects[name] = b"short"
+        with self.assertRaisesRegex(publish_data.PublishError, name):
+            self.plan()
+        del self.store.objects[name]
+        with self.assertRaisesRegex(publish_data.PublishError, name):
+            self.plan()
+
+    def test_stale_plan_stops_before_any_write(self):
+        plan = self.plan()
+        self.store.generations[publish_data.MANIFEST] = 2
+        with self.assertRaisesRegex(publish_data.PublishError, "fresh plan"):
+            publish_data.run(self.store, plan, say=lambda _: None)
+        self.assertFalse(self.store.log)
+
+    def test_rechecks_unchanged_files_after_uploading(self):
+        def remove_kept_pdf(message):
+            if "Uploading" in message:
+                self.store.objects.pop("library/regs/aim_old.pdf.gz", None)
+
+        with self.assertRaisesRegex(publish_data.PublishError, "aim_old.pdf.gz failed verification"):
+            publish_data.run(self.store, self.plan(), say=remove_kept_pdf)
+        self.assertNotIn(("+", publish_data.MANIFEST), self.store.log)
+
+    def test_conditional_manifest_write(self):
+        def other_publisher(message):
+            if "Publishing the manifest" in message:
+                self.store.generations[publish_data.MANIFEST] = 2
+
+        with self.assertRaisesRegex(publish_data.PublishError, "generation mismatch"):
+            publish_data.run(self.store, self.plan(), say=other_publisher)
+        self.assertNotIn(("+", publish_data.MANIFEST), self.store.log)
+        self.assertNotIn("-", {mark for mark, _ in self.store.log})
 
     def test_a_bad_upload_leaves_the_manifest_alone(self):
         before = self.store.objects[publish_data.MANIFEST]
@@ -252,6 +314,9 @@ class PublishTest(unittest.TestCase):
             self.publish()
         self.assertEqual(before, self.store.objects[publish_data.MANIFEST])
         self.assertNotIn("-", {mark for mark, _ in self.store.log})
+        # Only the failed object needs another upload. The live manifest never referenced it.
+        self.store.corrupt = None
+        self.assertEqual([f"database/dof_{NEXT.data}.db.gz"], [u[1] for u in self.publish().uploads])
 
     def test_refuses_an_ended_cycle(self):
         with self.assertRaisesRegex(publish_data.PublishError, "already ended"):

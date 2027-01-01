@@ -53,10 +53,10 @@ if ( $ret != 200 )
 print "done\n";
 $| = 1;
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1, PrintError => 0 } );
 
 $dbh->do( "PRAGMA page_size=4096" );
-$dbh->do( "PRAGMA synchronous=OFF" );
+$dbh->begin_work;
 
 my $create_wxs_table = "CREATE TABLE wxs ("
         ."_id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -98,6 +98,10 @@ my $twig= new XML::Twig( twig_handlers =>
                       Station => \&station } );
 $twig->parse( $z );
 $z->close();
+$twig->dispose;
+undef $sth_wxs;
+$dbh->commit;
+$dbh->disconnect;
 
 print "\rDone loading $count wx stations\n";
 

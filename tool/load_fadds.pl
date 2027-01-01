@@ -21,6 +21,7 @@
 
 use strict;
 use DBI;
+use IO::Handle;
 use Text::Autoformat;
 
 my $reTrim = qr/^\s+|\s+$/;
@@ -116,10 +117,10 @@ my %site_number;
 # number and end, such as "02204.*A|12R": for estimating localizer widths
 my %runway_threshold;
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1, PrintError => 0 } );
 
 $dbh->do( "PRAGMA page_size=4096" );
-$dbh->do( "PRAGMA synchronous=OFF" );
+$dbh->begin_work;
 
 my $create_metadata_table = "CREATE TABLE android_metadata ( locale TEXT );";
 my $insert_metadata_record = "INSERT INTO android_metadata VALUES ( 'en_US' );";
@@ -1279,11 +1280,6 @@ while ( my $line = <APT_FILE> )
 {
     ++$i;
 
-    if ( ($i % 1000) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
-
     my $type = substrim( $line, 0, 3 );
 
     if ( $type eq "APT" )
@@ -1672,7 +1668,6 @@ while ( my $line = <APT_FILE> )
     {
         print( "\rProcessed $i records..." );
         $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
     }
 }
 
@@ -1680,6 +1675,7 @@ while ( my $line = <APT_FILE> )
 $dbh->do( "update airports set icao_code=null where length(icao_code)=0;" );
 
 print( "\rFinished processing $i records.\n" );
+die "Error reading APT_FILE: $!\n" if APT_FILE->error;
 close APT_FILE;
 
 ###########################################################################
@@ -1692,11 +1688,6 @@ print( "$TWR\n" );
 while ( my $line = <TWR_FILE> )
 {
     ++$i;
-
-    if ( ($i % 100) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
 
     my $type = substrim( $line, 0, 4 );
 
@@ -1859,11 +1850,11 @@ while ( my $line = <TWR_FILE> )
     {
         print( "\rProcessed $i records..." );
         $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
     }
 }
 
 print( "\rFinished processing $i records.\n" );
+die "Error reading TWR_FILE: $!\n" if TWR_FILE->error;
 close TWR_FILE;
 
 ###########################################################################
@@ -1876,11 +1867,6 @@ print( "$AWOS\n" );
 while ( my $line = <AWOS_FILE> )
 {
     ++$i;
-
-    if ( ($i % 100) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
 
     my $type = substrim( $line, 0, 5 );
 
@@ -1933,7 +1919,6 @@ while ( my $line = <AWOS_FILE> )
     {
         print( "\rProcessed $i records..." );
         $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
     }
 }
 
@@ -1946,6 +1931,7 @@ $dbh->do( "update awos1 set station_longitude_degrees=("
         .") where station_longitude_degrees=0;" );
 
 print( "\rFinished processing $i records.\n" );
+die "Error reading AWOS_FILE: $!\n" if AWOS_FILE->error;
 close AWOS_FILE;
 
 ###########################################################################
@@ -1959,11 +1945,6 @@ my ( $nav1_key, $nav1_row_id );
 while ( my $line = <NAV_FILE> )
 {
     ++$i;
-
-    if ( ($i % 100) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
 
     my $type = substrim( $line, 0, 4 );
 
@@ -2049,12 +2030,12 @@ while ( my $line = <NAV_FILE> )
     {
         print( "\rProcessed $i records..." );
         $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
     }
 }
 
 print( "\rFinished processing $i records.\n" );
-close NAVAID_FILE;
+die "Error reading NAV_FILE: $!\n" if NAV_FILE->error;
+close NAV_FILE;
 
 ###########################################################################
 
@@ -2066,11 +2047,6 @@ print( "$ILS\n" );
 while ( my $line = <ILS_FILE> )
 {
     ++$i;
-
-    if ( ($i % 100) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
 
     my $type = substrim( $line, 0, 4 );
 
@@ -2210,11 +2186,11 @@ while ( my $line = <ILS_FILE> )
     {
         print( "\rProcessed $i records..." );
         $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
     }
 }
 
 print( "\rFinished processing $i records.\n" );
+die "Error reading ILS_FILE: $!\n" if ILS_FILE->error;
 close ILS_FILE;
 
 ###########################################################################
@@ -2227,11 +2203,6 @@ print( "$AFF\n" );
 while ( my $line = <AFF_FILE> )
 {
     ++$i;
-
-    if ( ($i % 100) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
 
     my $type = substrim( $line, 0, 4 );
 
@@ -2318,11 +2289,11 @@ while ( my $line = <AFF_FILE> )
     {
         print( "\rProcessed $i records..." );
         $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
     }
 }
 
 print( "\rFinished processing $i records.\n" );
+die "Error reading AFF_FILE: $!\n" if AFF_FILE->error;
 close AFF_FILE;
 
 ###########################################################################
@@ -2335,11 +2306,6 @@ print( "$WXL\n" );
 while ( my $line = <WXL_FILE> )
 {
     ++$i;
-
-    if ( ($i % 100) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
 
     if ( substr( $line, 0, 1 ) eq "*" )
     {
@@ -2386,11 +2352,11 @@ while ( my $line = <WXL_FILE> )
     {
         print( "\rProcessed $i records..." );
         $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
     }
 }
 
 print( "\rFinished processing $i records.\n" );
+die "Error reading WXL_FILE: $!\n" if WXL_FILE->error;
 close WXL_FILE;
 
 ###########################################################################
@@ -2403,11 +2369,6 @@ print( "$COM\n" );
 while ( my $line = <COM_FILE> )
 {
     ++$i;
-
-    if ( ($i % 100) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
 
     #COMM_OUTLET_ID
     $sth_com->bind_param( 1, substrim( $line,   0,   4 ) );
@@ -2447,15 +2408,16 @@ while ( my $line = <COM_FILE> )
     {
         print( "\rProcessed $i records..." );
         $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
     }
 }
 
 print( "\rFinished processing $i records.\n" );
+die "Error reading COM_FILE: $!\n" if COM_FILE->error;
 close COM_FILE;
 
 ###########################################################################
 
+$dbh->commit;
 $dbh->disconnect();
 
 exit;

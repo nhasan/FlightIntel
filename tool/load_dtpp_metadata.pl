@@ -36,10 +36,10 @@ select $ofh;
 
 print "Using ${TPP_METADATA_FILE}\n";
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1, PrintError => 0 } );
 
 $dbh->do( "PRAGMA page_size=4096" );
-$dbh->do( "PRAGMA synchronous=OFF" );
+$dbh->begin_work;
 
 my $create_metadata_table = "CREATE TABLE android_metadata ( locale TEXT );";
 my $insert_metadata_record = "INSERT INTO android_metadata VALUES ( 'en_US' );";
@@ -110,6 +110,11 @@ my $twig= new XML::Twig(
                             record => \&record } );
 
 $twig->parsefile( $TPP_METADATA_FILE );
+$twig->dispose;
+undef $sth_cycle;
+undef $sth_dtpp;
+$dbh->commit;
+$dbh->disconnect;
 
 print "\rDone loading $count records\n";
 

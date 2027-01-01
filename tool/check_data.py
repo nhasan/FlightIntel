@@ -34,7 +34,7 @@ import sqlite3
 import sys
 import tempfile
 from contextlib import closing
-from datetime import datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from zoneinfo import available_timezones
 
@@ -148,8 +148,8 @@ def check_fadds(db, cycle, report):
         report.errors.append(f"fadds: airports are dated {', '.join(map(str, dates[:3])) or 'nothing'}, not {stamp}")
 
     off_map = value(db, """SELECT count(*) FROM airports
-        WHERE NOT (abs(REF_LATTITUDE_DEGREES) BETWEEN 0.01 AND 90
-               AND abs(REF_LONGITUDE_DEGREES) BETWEEN 0.01 AND 180)""")
+        WHERE abs(coalesce(REF_LATTITUDE_DEGREES, 0)) NOT BETWEEN 0.01 AND 90
+           OR abs(coalesce(REF_LONGITUDE_DEGREES, 0)) NOT BETWEEN 0.01 AND 180""")
     if off_map:
         report.errors.append(f"fadds: {off_map:,} airports have no usable position")
 
@@ -174,9 +174,12 @@ def check_fadds(db, cycle, report):
 def check_edition(name, db, start, label, report):
     """Checks a publication's own cycle record, such as 0901Z  12/24/26."""
     column = {"dtpp": "TPP_CYCLE", "dcs": "AFD_CYCLE"}[name]
-    found = rows(db, f"SELECT {column}, FROM_DATE FROM cycle")
-    if len(found) != 1 or found[0][0] != label or str(found[0][1]).split() != ["0901Z", f"{start:%m/%d/%y}"]:
-        report.errors.append(f"{name}: expected edition {label} from {start}, found {found}")
+    end = Cycle(start).plus(2 if name == "dcs" else 1).day
+    found = rows(db, f"SELECT {column}, FROM_DATE, TO_DATE FROM cycle")
+    if (len(found) != 1 or found[0][0] != label
+            or str(found[0][1]).split() != ["0901Z", f"{start:%m/%d/%y}"]
+            or str(found[0][2]).split() != ["0901Z", f"{end:%m/%d/%y}"]):
+        report.errors.append(f"{name}: expected edition {label} from {start} to {end}, found {found}")
 
 
 def check_pdfs(name, db, report):
@@ -186,20 +189,32 @@ def check_pdfs(name, db, report):
         report.errors.append(f"{name}: {bad:,} entries don't name a PDF")
 
 
-def check_dof(db, cycle, data, report):
-    bad = value(db, """SELECT count(*) FROM dof WHERE NOT (abs(LATITUDE_DEGREES) BETWEEN 0.01 AND 90
-        AND abs(LONGITUDE_DEGREES) BETWEEN 0.01 AND 180) OR HEIGHT_AGL + 0 < 0""")
+def check_dof(db, cycle, report):
+    bad = value(db, """SELECT count(*) FROM dof
+        WHERE abs(coalesce(LATITUDE_DEGREES, 0)) NOT BETWEEN 0.01 AND 90
+           OR abs(coalesce(LONGITUDE_DEGREES, 0)) NOT BETWEEN 0.01 AND 180
+           OR typeof(HEIGHT_AGL) <> 'integer' OR HEIGHT_AGL < 0
+           OR typeof(HEIGHT_MSL) <> 'integer'""")
     if bad:
         report.errors.append(f"dof: {bad:,} obstacles have an unusable position or height")
-    source = data / "DOF" / cycle.data / "DOF.DAT"
-    if not source.exists():
+    # A later download may have replaced DOF.DAT without a successful rebuild.
+    source = rows(db, "SELECT currency_date, records FROM dof_source")
+    if len(source) != 1:
+        report.errors.append(f"dof: expected one source record, found {len(source)}")
         return
-    with source.open(encoding="latin-1") as file:
-        date = re.search(r"CURRENCY DATE = (\d\d/\d\d/\d\d)", file.readline())
-    if not date:
-        report.errors.append("dof: the source file has no currency date")
+    stamp, records = source[0]
+    count = value(db, "SELECT count(*) FROM dof")
+    if not count:
+        report.errors.append("dof: no obstacles")
+    elif count != records:
+        report.errors.append(f"dof: source lists {records} obstacles, found {count:,}")
+    try:
+        current = date.fromisoformat(stamp)
+        if stamp != current.isoformat():
+            raise ValueError
+    except (TypeError, ValueError):
+        report.errors.append(f"dof: invalid currency date {stamp!r}")
         return
-    current = datetime.strptime(date[1], "%m/%d/%y").date()
     report.notes.append(f"dof: obstacles are current to {current}")
     if current < cycle.day - timedelta(14):
         report.changes.append(f"dof: obstacles are current to {current}, more than two weeks before the "
@@ -253,7 +268,7 @@ def check(data, cycle, names=NAMES):
                         check_edition(name, db, cycle.supplement, cycle.dcs, report)
                         check_pdfs(name, db, report)
                     elif name == "dof":
-                        check_dof(db, cycle, data, report)
+                        check_dof(db, cycle, report)
                     else:
                         check_library(db, data, report)
                     old = previous(folder, name, cycle)
@@ -266,6 +281,19 @@ def check(data, cycle, names=NAMES):
             except (OSError, EOFError, sqlite3.Error) as error:
                 report.errors.append(f"{name}: {error}")
     return report
+
+
+def validate(data, cycle, accept_changes):
+    """Apply the same release checks for build-only and publishing commands."""
+    report = check(data, cycle)
+    for mark, found in (("•", report.notes), ("!", report.changes), ("✘", report.errors)):
+        for line in found:
+            print(f"  {mark} {line}")
+    if report.errors:
+        sys.exit("The data has errors and can't be published.")
+    if report.changes and not accept_changes:
+        sys.exit("Review the differences marked with !. If they are right, run again with --accept-changes.")
+    print("  ✔ All checks passed" + (", differences accepted" if report.changes else ""))
 
 
 def main():
@@ -294,15 +322,7 @@ def main():
     if not args.cycle:
         parser.error("give a cycle, such as 261224")
 
-    report = check(args.data, Cycle.parse(args.cycle))
-    for mark, found in (("•", report.notes), ("!", report.changes), ("✘", report.errors)):
-        for line in found:
-            print(f"  {mark} {line}")
-    if report.errors:
-        sys.exit("The data has errors and can't be published.")
-    if report.changes and not args.accept_changes:
-        sys.exit("Review the differences marked with !. If they are right, run again with --accept-changes.")
-    print("  ✔ All checks passed" + (", differences accepted" if report.changes else ""))
+    validate(args.data, Cycle.parse(args.cycle), args.accept_changes)
 
 
 if __name__ == "__main__":

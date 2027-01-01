@@ -27,10 +27,10 @@ my $ATC_PHONES_FILE = "atc_phones.csv";
 
 open( FILE, "<$ATC_PHONES_FILE" ) or die "Could not open data file\n";
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1, PrintError => 0 } );
 
 $dbh->do( "PRAGMA page_size=4096" );
-$dbh->do( "PRAGMA synchronous=OFF" );
+$dbh->begin_work;
 
 my $create_atcphones_table = "CREATE TABLE atcphones ("
         ."_id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -74,5 +74,6 @@ while ( <FILE> )
     $sth_atcphones->execute;
 }
 
+$dbh->commit;
 $dbh->disconnect();
 

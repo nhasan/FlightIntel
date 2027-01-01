@@ -31,7 +31,7 @@
 #
 # Ubuntu package dependencies:
 #   sudo apt install curl unzip libdbi-perl libdbd-sqlite3-perl libtext-autoformat-perl \
-#       libtext-csv-perl libjson-perl
+#       libtext-csv-perl libjson-perl libxml-twig-perl libwww-perl
 #   sudo apt install pigz      # optional, faster compression
 #   sudo apt install python3
 #
@@ -164,14 +164,6 @@ run() {
     "$@"
 }
 
-# run_optional CMD [ARGS...]: runs a step whose failure only warns.
-run_optional() {
-    step "$(basename "$1")" "$*"
-    if ! "$@"; then
-        echo "WARNING: $(basename "$1") failed, continuing"
-    fi
-}
-
 # download URL DEST: downloads URL unless DEST already exists or the job is
 # being refreshed. Downloads go to a .part file first, so a failed download is
 # never mistaken for a good one.
@@ -187,6 +179,8 @@ download() {
     (( SERIAL && TTY )) && progress=(--progress-bar)
     curl --fail --location --retry 3 --retry-delay 10 "${progress[@]}" \
         --output "${dest}.part" "${url}"
+    # Invalidate before the rename, even when both downloads have the same mtime.
+    rm -f -- "${dest%/*}/.extracted-${dest##*/}"
     mv -f -- "${dest}.part" "${dest}"
 }
 
@@ -206,13 +200,15 @@ extract() {
 begin_db() {
     DB=$1
     rm -f -- "${DB}" "${DB}-journal"
-    trap 'rm -f -- "${DB}" "${DB}-journal"' EXIT
+    trap 'rm -f -- "${DB}" "${DB}-journal" "${DB}.gz.part"' EXIT
 }
 
 # end_db: compresses the finished database.
 end_db() {
     step "compressing" "Compressing ${DB}"
-    "${GZIP_CMD}" -f -- "${DB}"
+    "${GZIP_CMD}" -c -- "${DB}" > "${DB}.gz.part"
+    mv -f -- "${DB}.gz.part" "${DB}.gz"
+    rm -f -- "${DB}"
     trap - EXIT
     ls -l "${DB}.gz"
 }
@@ -252,9 +248,8 @@ job_fadds() {
     run ./load_wx_stations.pl "${src}" "${DB}"
     run ./load_atc_phones.pl "${DB}"
     run ./cached_tz_lookup.pl "${DB}" "${prev}"
-    # Online lookup for airports with no cached timezone. Best effort: an API
-    # outage should not fail the whole build.
-    run_optional ./geonames_tz_lookup.pl "${DB}"
+    # The loader tolerates lookup outages but propagates database failures.
+    run ./geonames_tz_lookup.pl "${DB}"
     step "saving fadds_prev.db" "Copying ${DB} to ${prev}"
     cp -f -- "${DB}" "${prev}"
     end_db
@@ -307,11 +302,15 @@ job_main() {
     set -e -o pipefail
     trap 'exit 130' INT TERM
     JOB=$1
-    local stamp
+    local stamp stamp_path
+    stamp_path=$(stamp_file "${JOB}")
+    # A refresh can replace the source before a loader fails or is interrupted.
+    # Keep the last complete archive, but never reuse it as a successful refresh.
+    rm -f -- "${stamp_path}"
     stamp=$(fingerprint "${JOB}")
     printf '%s: started %(%F %T)T\n' "${JOB}" -1
     "job_$1"
-    printf '%s\n' "${stamp}" > "$(stamp_file "${JOB}")"
+    printf '%s\n' "${stamp}" > "${stamp_path}"
     printf '\n%s: finished %(%F %T)T\n' "${JOB}" -1
 }
 
@@ -482,14 +481,14 @@ fi
 # ---------------------------------------------------------------------------
 
 heading "Checking cycle ${DATA_CYCLE}"
+if (( PUBLISH )); then
+    # The publisher checks a private copy and uploads that same copy.
+    exec ./publish_data.py "${DATA_CYCLE}" --data "${DATA_DIR}" "${CHECK_ARGS[@]}"
+fi
 if ! ./check_data.py "${DATA_CYCLE}" --data "${DATA_DIR}" "${CHECK_ARGS[@]}"; then
     error "Nothing was published."
     exit 1
 fi
 heading "Built and checked in $(fmt_time $((SECONDS - BUILD_START)))"
 
-if (( PUBLISH )); then
-    heading "Publishing cycle ${DATA_CYCLE}"
-    exec ./publish_data.py "${DATA_CYCLE}" --data "${DATA_DIR}"
-fi
 echo "Nothing was published. Run again with --publish when it is ready."
