@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +33,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
@@ -70,13 +73,22 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 }
 
 @Composable
-internal fun AirportSubscreenHeader(overview: AirportOverview) {
+internal fun AirportSubscreenHeader(overview: AirportOverview, badge: String? = null) {
     val warning = overview.headerWarning(liveTimeMillis())
     Column(
         Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)
-            .padding(screenContentPadding(top = 4.dp, bottom = 8.dp)),
+            .padding(screenContentPadding(top = 4.dp, bottom = if (badge == null) 8.dp else 4.dp)),
     ) {
-        AirportName(overview.airport, compact = true)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            AirportName(overview.airport, compact = true)
+            if (badge != null) {
+                val colors = MaterialTheme.colorScheme
+                TextBadge(badge, colors.primaryContainer, colors.onPrimaryContainer, verticalInset = 0.dp)
+            }
+        }
         if (warning.isNotEmpty()) {
             Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
         }

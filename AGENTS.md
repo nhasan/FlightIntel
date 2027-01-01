@@ -1122,6 +1122,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   airport heading and a single scrolling list. Shorten the title to
   **Procedures** when space is limited. Keep **Switch airport** separate
   from **Find a procedure**. Pin Find as the cycle card scrolls away.
+  Show **Military airport** once in the pinned airport heading when
+  d-TPP marks the airport with `MILITARY_USE=M`. Keep it visible during
+  Find. This designation applies to the airport. Leave individual
+  chart badges and search results independent of it.
   Use the shared side-by-side search layout above a landscape keyboard
   when space is short. Show the cycle, volume and validity dates in the
   preferred zone. Put the saved and total file counts in the label only.
