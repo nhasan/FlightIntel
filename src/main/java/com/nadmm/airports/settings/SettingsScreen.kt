@@ -48,9 +48,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,6 +79,7 @@ import com.nadmm.airports.afd.AirportIdentifier
 import com.nadmm.airports.afd.AirportName
 import com.nadmm.airports.afd.AirportPicker
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelSegmentedButtons
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.facilityCardColors
@@ -326,20 +324,15 @@ private fun <T> Choices(options: List<T>, value: T, label: (T) -> String, choose
                 }
             }
         } else {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                for ([index, option] in options.withIndex()) {
-                    SegmentedButton(
-                        selected = option == value, onClick = { choose(option) },
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                        icon = {
-                            if (option == value && space >= 44.dp) Icon(
-                                painterResource(R.drawable.ic_outline_check_24), null, Modifier.size(18.dp),
-                            )
-                        },
-                    ) { Text(label(option), style = style) }
-                }
-            }
+            FlightIntelSegmentedButtons(
+                options, value, choose, Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                icon = { selected ->
+                    if (selected && space >= 44.dp) Icon(
+                        painterResource(R.drawable.ic_outline_check_24), null, Modifier.size(18.dp),
+                    )
+                },
+            ) { Text(label(it), style = style) }
         }
     }
 }
