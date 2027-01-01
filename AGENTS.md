@@ -730,7 +730,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   for identifiers, dark gray for symbols and sectional ink for labels.
   Follow the FAA Chart User's Guide airport symbols (pages 14 and 23–24).
   For a hard runway of at least 1,500 ft, draw the north-up pattern at
-  650 ft per dp across airports. Enlarge very short patterns so the longest
+  600 ft per dp across airports. Enlarge very short patterns so the longest
   white bar reaches 4 dp and shrink oversized patterns to fit the symbol.
   Apply one scale to all lengths and physical offsets at each airport.
   Preserve stagger and intersections.
@@ -738,7 +738,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   filled circles and on outlined diagrams. Keep exactly 1.5 dp between
   adjacent white edges of parallel runways. Align each parallel group
   with its longest runway and preserve order and stagger by shifting
-  only sideways. On diagrams add a 1.75 dp colored border outside each bar.
+  only sideways. On diagrams add a 1.9 dp colored border outside each bar.
   Leave the map visible through enclosed spaces between runway outlines.
   Scale only runway length with the published dimensions.
   When coordinates are missing, use published true headings with schematic

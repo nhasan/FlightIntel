@@ -192,7 +192,9 @@ class AirportMarkerTest {
             assertFalse(short.diagram)
             assertTrue(long.diagram)
             val [left, right] = short.lines
+            assertEquals(3100f / 600, left.halfLength * 2, .0001f)
             for (runway in long.lines) {
+                assertEquals(11000f / 600, runway.halfLength * 2, .0001f)
                 assertEquals(3100f / 11000, left.halfLength / runway.halfLength, .0001f)
                 assertEquals(3099f / 11000, right.halfLength / runway.halfLength, .0001f)
             }
@@ -205,11 +207,13 @@ class AirportMarkerTest {
             AirportRunway("18/36", feet / 2, 180, "ASPH"),
         ), feet)
         val small = pattern(1800)
-        val typical = pattern(5200)
+        val typical = pattern(4800)
+        val longestInDisk = pattern(8069)
         val large = pattern(16000)
         assertEquals(4f, small.lines.first().halfLength * 2, .0001f)
         assertEquals(8f, typical.lines.first().halfLength * 2, .0001f)
-        assertEquals(17f, large.lines.first().halfLength * 2, .0001f)
+        assertEquals(8069f / 600, longestInDisk.lines.first().halfLength * 2, .0001f)
+        assertEquals(19f, large.lines.first().halfLength * 2, .0001f)
         for (result in listOf(small, typical, large)) {
             val [long, short] = result.lines
             assertEquals(.5f, short.halfLength / long.halfLength, .0001f)
@@ -235,9 +239,11 @@ class AirportMarkerTest {
         val lines = disk.lines + single.lines + parallel.lines + schematic.lines
         assertEquals(6, lines.size)
         assertEquals(1.5f, RUNWAY_WIDTH, 0f)
+        assertEquals(1.9f, RUNWAY_BORDER, 0f)
+        val edge = Offset(0f, RUNWAY_WIDTH / 2)
         for (line in lines) {
-            assertEquals(-1.75f, line.diagramClearance(line.center + Offset(0f, .75f)), .0001f)
-            assertEquals(-1.75f, line.diagramClearance(line.center - Offset(0f, .75f)), .0001f)
+            assertEquals(-RUNWAY_BORDER, line.diagramClearance(line.center + edge), .0001f)
+            assertEquals(-RUNWAY_BORDER, line.diagramClearance(line.center - edge), .0001f)
         }
         val [north, south] = parallel.lines
         assertEquals(1.5f, south.center.y - north.center.y - RUNWAY_WIDTH, .0001f)
@@ -280,8 +286,8 @@ class AirportMarkerTest {
     @Test fun beaconClearanceIncludesTheOutlineAtTheSidesAndEnds() {
         val center = Offset(2f, -3f)
         val line = RunwayStroke(runwayDirection(35), center, 7f)
-        val end = line.direction * 8.75f
-        val side = runwayDirection(125) * 2.5f
+        val end = line.direction * (line.halfLength + RUNWAY_BORDER)
+        val side = runwayDirection(125) * (RUNWAY_WIDTH / 2 + RUNWAY_BORDER)
         for (offset in listOf(end, -end, side, -side, end + side, -end - side)) {
             assertEquals(0f, line.diagramClearance(center + offset), .0001f)
         }
@@ -305,8 +311,8 @@ class AirportMarkerTest {
         assertTrue(east.direction.x > 0 && east.direction.y < 0)
         for (line in pattern.lines) {
             val half = line.direction * line.halfLength
-            assertTrue((line.center + half).getDistance() <= 9.001f)
-            assertTrue((line.center - half).getDistance() <= 9.001f)
+            assertTrue((line.center + half).getDistance() <= 9.501f)
+            assertTrue((line.center - half).getDistance() <= 9.501f)
         }
     }
 
@@ -318,7 +324,7 @@ class AirportMarkerTest {
         assertTrue(across.direction.x > .99f)
         assertTrue(up.direction.y < -.99f)
         assertTrue(up.center.x > across.center.x)
-        assertEquals(4f, across.halfLength * 2, .0001f)
+        assertEquals(2441f / 600, across.halfLength * 2, .0001f)
     }
 
     @Test fun softFieldRingsAndFuelReflectMilitaryJointAndPrivateUse() {
