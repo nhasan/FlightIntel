@@ -22,6 +22,7 @@ package com.nadmm.airports.checklists
 import com.nadmm.airports.checklists.viewer.Line
 import com.nadmm.airports.checklists.viewer.SectionReset
 import com.nadmm.airports.checklists.viewer.TabPosition
+import com.nadmm.airports.checklists.viewer.checklistTabs
 import com.nadmm.airports.checklists.viewer.initiallyOpen
 import com.nadmm.airports.checklists.viewer.lines
 import com.nadmm.airports.checklists.viewer.nextSection
@@ -44,6 +45,20 @@ class ChecklistProgressTest {
         StoredSection(11, normal, "A", listOf(StoredItem(24, first, false))),
         StoredSection(12, emergency, "A", listOf(StoredItem(25, first, true))),
     ))
+
+    @Test fun tabsKeepNormalFirstAndPreserveSectionOrderWithinEachKind() {
+        val [one, two, alert] = previous.sections
+        val tabs = checklistTabs(listOf(alert, two, one))
+        assertEquals(listOf("Normal", "Emergency"), tabs.keys.map { it.title })
+        assertEquals(listOf(two, one), tabs.getValue(normal))
+        assertEquals(listOf(alert), tabs.getValue(emergency))
+    }
+
+    @Test fun onlyKindsWithSectionsGetPages() {
+        assertTrue(checklistTabs(emptyList()).isEmpty())
+        assertEquals(listOf(normal), checklistTabs(previous.sections.take(2)).keys.toList())
+        assertEquals(listOf(emergency), checklistTabs(previous.sections.takeLast(1)).keys.toList())
+    }
 
     @Test fun repeatedLinesAndSectionNamesRetainOnlyTheirOwnProgress() {
         val saved = previous.toChecklist().withProgress(previous)
