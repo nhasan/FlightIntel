@@ -38,9 +38,10 @@ class GfaForecastTest {
         assertEquals("F18_gfa_sfc_sw.png", GfaForecast(GfaRegion.SOUTHWEST, GfaLayer.SURFACE, 18).fileName)
     }
 
-    @Test fun allProductsUseTheExistingAwcFileNamesAndRegionalOrder() {
+    @Test fun allProductsUseTheExistingAwcFileNamesAndSelectorOrder() {
         val regions = listOf("us", "nw", "nc", "ne", "w", "c", "e", "sw", "sc", "se")
         assertEquals(regions, GfaRegion.entries.map { it.code })
+        assertEquals(listOf("Clouds", "Surface"), GfaLayer.entries.map { it.label })
         val names = buildSet {
             for (region in GfaRegion.entries) {
                 for (layer in GfaLayer.entries) {

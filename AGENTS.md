@@ -137,6 +137,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   own insets, visibility, swipe rules and actions that jump between pages.
   Follow `currentPage` for selection and keep `settledPage` checks for
   gestures and active content.
+- Share `ui/FlightIntelSegmentedButtons.kt` for Nearby and Favorites,
+  Settings choices, Scratch Pad templates, E6B gradient units and GFA
+  layers. Pass the selected value and options in display order. Keep
+  selection, spacing, checkmarks and compact alternatives with each screen.
 - Share `ui/FacilityPager.kt` and `ui/map/` across Airports, Weather and Navaids.
   Pin shared controls above the pager. Use `FacilityList` in
   `ui/FacilityLists.kt` with a small top gap on List and a matching spacer
