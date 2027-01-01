@@ -97,20 +97,17 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
 
     fun state(book: Book): BookState = states[book.key] ?: BookState.NotDownloaded
 
-    private fun current(book: Book): Boolean {
-        val catalog = content as? LibraryCatalog ?: return false
-        if (database.isCurrent(DatabaseType.LIBRARY, catalog.revision)) return book.key in catalog.keys
+    private fun currentCatalog(): LibraryCatalog? {
+        val catalog = content as? LibraryCatalog ?: return null
+        if (database.isCurrent(DatabaseType.LIBRARY, catalog.revision)) return catalog
         refresh()
-        return false
+        return null
     }
 
+    private fun current(book: Book) = currentCatalog()?.keys?.contains(book.key) == true
+
     fun open(book: Book) {
-        if (!current(book)) return
-        viewer = when (val state = state(book)) {
-            is BookState.Downloaded -> BookRequest(book, state.path)
-            BookState.Queued, is BookState.Downloading -> BookRequest(book)
-            BookState.NotDownloaded, is BookState.Failed -> download(book)
-        }
+        if (current(book)) viewer = state(book).viewerRequest(book)
     }
 
     fun missingBook(path: String) = states.markMissingBook(path)
@@ -122,22 +119,30 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     fun consumeViewer(path: String): Boolean {
         val request = viewer?.takeIf { it.path == path } ?: return false
         viewer = null
-        return current(request.book) && (state(request.book) as? BookState.Downloaded)?.path == path
+        return current(request.book) && state(request.book).viewerRequest(request.book) == request
     }
 
     fun opened(book: Book) {
         lastOpened = book
     }
 
-    fun delete(book: Book) {
-        if (!current(book) || state(book) !is BookState.Downloaded) return
-        if (viewer?.book?.key == book.key) dismissViewer()
-        service(LibraryService.ACTION_DELETE_BOOK, book.category) {
-            putExtra(LibraryService.BOOK_NAME, book.name)
+    fun delete(books: List<Book>) {
+        val catalog = currentCatalog() ?: return
+        val batches = states.beginDeletion(catalog, books)
+        viewer?.book?.let { if (it.name in batches[it.category].orEmpty()) dismissViewer() }
+        for ([category, names] in batches) {
+            service(LibraryService.ACTION_DELETE_BOOK, category) {
+                putExtra(LibraryService.REVISION, catalog.revision)
+                putStringArrayListExtra(LibraryService.BOOK_NAMES, names)
+            }
         }
     }
 
-    private fun download(book: Book): BookRequest? {
+    fun download(book: Book) {
+        if (!current(book)) return
+        val state = state(book)
+        if (state != BookState.NotDownloaded && state !is BookState.Failed) return
+        dismissViewer()
         monitor.refresh()
         val blocked = when (network) {
             DownloadNetwork.OFFLINE -> BookProblem.OFFLINE
@@ -146,13 +151,12 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         }
         if (blocked != null) {
             states[book.key] = BookState.Failed(blocked)
-            return null
+            return
         }
         states[book.key] = BookState.Queued
         service(LibraryService.ACTION_GET_BOOK, book.category) {
             putExtra(LibraryService.BOOK_NAME, book.name)
         }
-        return BookRequest(book)
     }
 
     private fun service(action: String, category: String, extras: Intent.() -> Unit) {
@@ -169,6 +173,5 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         val previous = states[key] ?: BookState.NotDownloaded
         val state = previous.after(result)
         if (state == BookState.NotDownloaded) states.remove(key) else states[key] = state
-        viewer = viewer.after(result)
     }
 }

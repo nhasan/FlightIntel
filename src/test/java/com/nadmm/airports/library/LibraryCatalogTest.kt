@@ -30,6 +30,46 @@ class LibraryCatalogTest {
     private val book = Book(manuals.code, "guide.pdf", "Guide", "2026", "FAA", 241, false)
     private val second = book.copy(category = training.code)
 
+    @Test fun onDeviceHasAStablePageWithoutReplacingTheFirstPublishedCategory() {
+        val catalog = libraryContent(1, listOf(manuals, training), listOf(book, second)) as LibraryCatalog
+        val reordered = libraryContent(2, listOf(training, manuals), listOf(book, second)) as LibraryCatalog
+        assertEquals(manuals, catalog.pages[catalog.initialPage(null)])
+        assertEquals(training, reordered.pages[reordered.initialPage("removed")])
+        assertEquals(manuals, reordered.pages[reordered.initialPage(manuals.code)])
+        assertEquals(OnDevice, reordered.pages[reordered.initialPage(OnDevice.code)])
+        assertEquals(listOf(book, second), catalog.allBooks)
+        assertEquals(listOf(second, book), reordered.allBooks)
+        assertEquals(2, catalog.groups.size)
+    }
+
+    @Test fun librarySearchMatchesWordsAcrossFieldsAndPreservesCategoryAndEditionOrder() {
+        val handbook = book.copy(title = "Instrument Flying Handbook", author = "FAA-H-8083-15B")
+        val issue = second.copy(title = "Callback", author = "NASA", edition = "Issue 563 (Dec 2026)")
+        val previous = issue.copy(name = "previous.pdf", edition = "Issue 562 (Nov 2026)")
+        val catalog = libraryContent(
+            1, listOf(manuals, training), listOf(issue, previous, handbook),
+        ) as LibraryCatalog
+        assertEquals(listOf(handbook, issue, previous), catalog.find("  "))
+        assertEquals(listOf(handbook), catalog.find("8083  FLYING"))
+        assertEquals(listOf(handbook), catalog.find("manuals faa-h-8083-15b"))
+        assertEquals(listOf(issue, previous), catalog.find("nasa 2026"))
+        assertEquals(listOf(issue), catalog.find(" 563 callback "))
+        assertEquals(emptyList<Book>(), catalog.find("handbook nasa"))
+    }
+
+    @Test fun deleteAllStaysLimitedToTheConfirmedSavedCopiesAcrossCategories() {
+        val later = book.copy(name = "new.pdf")
+        val catalog = libraryContent(1, listOf(manuals, training), listOf(book, second, later)) as LibraryCatalog
+        val snapshot = listOf(book.key, second.key)
+        val saved = BookState.Downloaded("guide.pdf")
+        assertEquals(listOf(book, second), catalog.confirmedCopies(snapshot) { saved })
+        assertEquals(listOf(second), catalog.confirmedCopies(snapshot) {
+            if (it == book) BookState.NotDownloaded else saved
+        })
+        assertEquals(emptyList<Book>(), catalog.confirmedCopies(snapshot) { saved.copy(deleting = true) })
+        assertEquals(emptyList<Book>(), catalog.confirmedCopies(snapshot) { BookState.Queued })
+    }
+
     @Test fun replacingACatalogKeepsTheTabByCodeWithoutDuplicatingBooksOrEmptyTabs() {
         val original = libraryContent(1, listOf(manuals, training), listOf(book, second)) as LibraryCatalog
         val replacement = libraryContent(
@@ -52,16 +92,16 @@ class LibraryCatalogTest {
         assertEquals(LibraryIssue.UNREADABLE, libraryContent(0, listOf(manuals.copy(code = "..")), listOf(book)))
     }
 
-    @Test fun finishingAHiddenDownloadUpdatesTheBookWithoutRequestingAViewer() {
+    @Test fun onlyAnExplicitTapOnASavedBookCanRequestAViewer() {
         val result = LibraryService.Result(LibraryService.ACTION_GET_BOOK, book.category, book.name, "/library/guide.pdf")
-        val request = BookRequest(book)
-        assertSame(request, request.after(result.copy(category = training.code)))
-        assertSame(request, request.after(result.copy(action = LibraryService.ACTION_CHECK_BOOKS)))
-        assertEquals(result.pdfPath, request.after(result)?.path)
-        assertNull(request.after(result.copy(pdfPath = null, problem = BookProblem.OFFLINE)))
-        val hidden: BookRequest? = null
-        assertNull(hidden.after(result))
-        assertEquals(BookState.Downloaded("/library/guide.pdf"), BookState.Queued.after(result))
+        for (state in listOf(
+            BookState.NotDownloaded, BookState.Queued, BookState.Downloading(10, 20), BookState.Failed(BookProblem.OFFLINE),
+        )) {
+            assertNull(state.viewerRequest(book))
+        }
+        val saved = BookState.Queued.after(result)
+        assertEquals(BookState.Downloaded("/library/guide.pdf"), saved)
+        assertEquals(BookRequest(book, "/library/guide.pdf"), saved.viewerRequest(book))
     }
 
     @Test fun recheckingASavedPdfKeepsFailedDeletionActionable() {
