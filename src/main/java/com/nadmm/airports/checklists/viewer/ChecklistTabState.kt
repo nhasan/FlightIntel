@@ -28,6 +28,10 @@ import com.nadmm.airports.checklists.SectionKind
 import com.nadmm.airports.checklists.StoredItem
 import com.nadmm.airports.checklists.StoredSection
 
+/** Normal precedes Emergency even when an imported checklist starts with emergency sections. */
+internal fun checklistTabs(sections: List<StoredSection>): Map<SectionKind, List<StoredSection>> =
+    sections.groupByTo(sortedMapOf(), StoredSection::kind)
+
 internal sealed interface Line {
     val key: Long
     data class Header(val section: StoredSection) : Line {

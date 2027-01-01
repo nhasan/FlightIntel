@@ -39,9 +39,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,7 +49,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -71,13 +68,13 @@ import com.nadmm.airports.checklists.StoredSection
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun ChecklistScreen(
@@ -116,8 +113,8 @@ internal fun ChecklistReader(
     onBack: () -> Unit = {},
     onEdit: () -> Unit = {},
 ) {
-    val groups = remember(checklist) { checklist.sections.groupBy { it.kind } }
-    val kinds = SectionKind.entries.filter { it in groups }
+    val groups = remember(checklist) { checklistTabs(checklist.sections) }
+    val kinds = groups.keys.toList()
     if (kinds.isEmpty()) {
         if (model != null) ViewerBar(checklist, "No sections", onBack, onEdit, null)
         InlineFeedback("This checklist has no sections.", Modifier.padding(horizontal = 16.dp))
@@ -131,7 +128,6 @@ internal fun ChecklistReader(
     }
     var selected by rememberSaveable { mutableStateOf(kinds.first()) }
     val pager = key(kinds) { rememberPagerState(initialPage = kinds.indexOf(selected).coerceAtLeast(0)) { kinds.size } }
-    val scope = rememberCoroutineScope()
     val current = kinds[pager.currentPage]
     LaunchedEffect(pager.settledPage, kinds) { selected = kinds[pager.settledPage] }
     val visible = groups.getValue(current)
@@ -180,15 +176,7 @@ internal fun ChecklistReader(
     }
 
     if (kinds.size > 1) {
-        PrimaryTabRow(selectedTabIndex = pager.currentPage) {
-            kinds.forEachIndexed { page, kind ->
-                Tab(
-                    selected = pager.currentPage == page,
-                    onClick = { scope.launch { pager.animateScrollToPage(page) } },
-                    text = { Text(kind.title) },
-                )
-            }
-        }
+        FlightIntelPagerTabs(pager, kinds.map { it.title })
     }
     if (total > 0 && model != null) {
         LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth())

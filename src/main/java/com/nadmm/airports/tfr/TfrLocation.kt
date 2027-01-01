@@ -51,7 +51,12 @@ private fun Context.canLocate(): Boolean {
 internal fun deviceLocations(context: Context) = flow {
     if (!context.canLocate()) return@flow
     val fused = LocationServices.getFusedLocationProviderClient(context)
-    val cached = context.locationResult { fused.lastLocation }
+    // A one-time grant can expire between either access check and the provider call.
+    val cached = try {
+        context.locationResult(fused.lastLocation)
+    } catch (_: SecurityException) {
+        null
+    }
     if (cached != null) {
         emit(cached)
         if ((elapsedRealtimeNanos() - cached.elapsedRealtimeNanos).nanoseconds < 1.minutes) return@flow
@@ -63,24 +68,22 @@ internal fun deviceLocations(context: Context) = flow {
         .setMaxUpdateAgeMillis(0)
         .build()
     val token = CancellationTokenSource()
-    try {
-        context.locationResult(cached) { fused.getCurrentLocation(request, token.token) }?.let { emit(it) }
+    val current = try {
+        context.locationResult(fused.getCurrentLocation(request, token.token), cached)
+    } catch (_: SecurityException) {
+        null
     } finally {
         token.cancel()
     }
+    if (current != null) emit(current)
 }
 
 private suspend fun Context.locationResult(
-    previous: Location? = null, request: () -> Task<out Location?>,
+    request: Task<out Location?>, previous: Location? = null,
 ): Location? = withTimeoutOrNull(3.seconds) {
     suspendCancellableCoroutine<Location?> { continuation ->
-        try {
-            request().addOnCompleteListener { task ->
-                continuation.resume(if (task.isSuccessful) task.result else null)
-            }
-        } catch (_: SecurityException) {
-            // Permission was revoked between the check and the request.
-            continuation.resume(null)
+        request.addOnCompleteListener { task ->
+            continuation.resume(if (task.isSuccessful) task.result else null)
         }
     }
 }?.takeIf {

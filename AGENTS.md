@@ -131,6 +131,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `screenLayout.isTablet` requires a smallest width of at least 600 dp.
   Keep Material 3 typography in `FlightIntelTheme` with a `bodyMedium`
   size of 14 sp on phones and 17 sp on tablets in both orientations.
+- Use `ui/FlightIntelPagerTabs.kt` for fixed two-page tabs in the facility
+  pager, Obstacles, TFR lists and Details, Communications and Checklists.
+  Pass labels in page order and the existing pager state. Let the screen
+  own insets, visibility, swipe rules and actions that jump between pages.
+  Follow `currentPage` for selection and keep `settledPage` checks for
+  gestures and active content.
 - Share `ui/FacilityPager.kt` and `ui/map/` across Airports, Weather and Navaids.
   Pin shared controls above the pager. Use `FacilityList` in
   `ui/FacilityLists.kt` with a small top gap on List and a matching spacer

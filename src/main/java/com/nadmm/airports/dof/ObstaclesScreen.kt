@@ -32,9 +32,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -65,6 +63,7 @@ import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FilterChipRow
 import com.nadmm.airports.ui.FilterChoice
 import com.nadmm.airports.ui.FilterMenuChip
+import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.RefreshProgressBar
@@ -146,18 +145,7 @@ internal fun ObstaclesScreen(
                     filter(if (value == null) filters - field else filters + (field to value))
                 }
             }
-            PrimaryTabRow(
-                selectedTabIndex = pager.currentPage,
-                modifier = Modifier.windowInsetsPadding(screenSideInsets),
-            ) {
-                for ([index, name] in listOf("Map", "List").withIndex()) {
-                    Tab(
-                        selected = pager.currentPage == index,
-                        onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                        text = { Text(name) },
-                    )
-                }
-            }
+            FlightIntelPagerTabs(pager, listOf("Map", "List"), Modifier.windowInsetsPadding(screenSideInsets))
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
