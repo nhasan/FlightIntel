@@ -40,7 +40,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
-import com.nadmm.airports.ui.SearchMessage
+import com.nadmm.airports.ui.FacilitySearchEmptyState
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.wx.StationHeading
@@ -84,13 +84,13 @@ internal fun StationSearchScreen(
         val current = state
         val ids = favorites
         when {
-            current is StationSearchState.Unavailable -> SearchMessage(
+            current is StationSearchState.Unavailable -> FacilitySearchEmptyState(
                 "Weather station data is unavailable.", retry = model::retry,
             )
             current !is StationSearchState.Results || ids == null ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             current.query != term -> Unit
-            current.stations.isEmpty() -> SearchMessage("No matching weather stations.")
+            current.stations.isEmpty() -> FacilitySearchEmptyState("No matching weather stations.")
             else -> key(term) {
                 FacilityList(rememberLazyListState()) {
                     item {

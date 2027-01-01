@@ -36,8 +36,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
+import com.nadmm.airports.ui.FacilitySearchEmptyState
 import com.nadmm.airports.ui.Feedback
-import com.nadmm.airports.ui.SearchMessage
 import com.nadmm.airports.ui.rememberFeedback
 
 @Composable
@@ -68,10 +68,10 @@ internal fun AirportPicker(
         when {
             page.request != AirportSearch(term, submitted = false) -> Unit
             !test && page.message != null ->
-                SearchMessage(page.message, retry = { model.searchFor(term, submitted = false) })
+                FacilitySearchEmptyState(page.message) { model.searchFor(term, submitted = false) }
             !test && results == null ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            !test && results?.total == 0 -> SearchMessage("No airports found for “$term”.")
+            !test && results?.total == 0 -> FacilitySearchEmptyState("No airports found for “$term”.")
             else -> key(term) {
                 FacilityList(rememberLazyListState()) {
                     // Keep the existing opt-in code available only for an exact match.

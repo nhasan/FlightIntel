@@ -104,6 +104,22 @@ class AirportListOriginTest {
         }
     }
 
+    @Test fun retryDistinguishesNoMatchesFromUnavailableAirportData() = withPage(AirportSource.SEARCH) {
+        for (submitted in listOf(false, true)) {
+            val request = AirportSearch("ZZZZZ", submitted)
+            load(request) { null }
+            val failed = state.first { it.message != null }
+            assertEquals(request, failed.request)
+            assertNull(failed.results)
+
+            load(request) { emptyList() }
+            val empty = state.first { it.results != null }
+            assertEquals(request, empty.request)
+            assertNull(empty.message)
+            assertEquals(0, empty.results?.total)
+        }
+    }
+
     @Test fun newSearchDropsPreviousControlsAndASupersededReadCannotPublish() = runBlocking {
         val scope = CoroutineScope(coroutineContext + Job())
         val started = CompletableDeferred<Unit>()
@@ -237,10 +253,12 @@ class AirportListOriginTest {
         assertEquals(0, state.first { it.results != null }.results?.total)
     }
 
-    private fun withPage(check: suspend AirportPage.() -> Unit) = runBlocking {
+    private fun withPage(
+        source: AirportSource = AirportSource.NEARBY, check: suspend AirportPage.() -> Unit,
+    ) = runBlocking {
         val scope = CoroutineScope(coroutineContext + Job())
         try {
-            withTimeout(5_000) { AirportPage(scope, AirportSource.NEARBY, SavedStateHandle()).check() }
+            withTimeout(5_000) { AirportPage(scope, source, SavedStateHandle()).check() }
         } finally {
             scope.cancel()
         }

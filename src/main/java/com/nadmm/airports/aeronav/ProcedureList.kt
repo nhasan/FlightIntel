@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.ui.ExpandableHeader
+import com.nadmm.airports.ui.FlightIntelEmptyState
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.screenContentPadding
@@ -173,7 +175,9 @@ internal fun ProcedureList(
             }
         }
         if (groups.isEmpty()) {
-            item("empty") { Text("No matching procedures", Modifier.padding(vertical = 24.dp)) }
+            item("empty") {
+                FlightIntelEmptyState("No matching procedures", Modifier.fillMaxWidth().padding(vertical = ScreenPadding))
+            }
         }
         for (group in groups) {
             val expanded = finding || group.type !in folded
