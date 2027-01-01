@@ -38,9 +38,8 @@ import com.nadmm.airports.ui.map.SectionalSymbols
 
 /** North-up airport symbols in dp about the origin, shared by the map and its legend. */
 internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
-    private const val DISK_RUNWAY_WIDTH = 2f
     private const val CENTERLINE_WIDTH = .7f
-    private const val OUTLINE_WIDTH = (DIAGRAM_RUNWAY_WIDTH - CENTERLINE_WIDTH) / 2f
+    private const val OUTLINE_WIDTH = (RUNWAY_WIDTH - CENTERLINE_WIDTH) / 2f
 
     private val labelColors = AirportColors(
         towered = SectionalInk.copy(alpha = .28f).compositeOver(AirportBaseColors.towered),
@@ -57,9 +56,9 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         when (icon.shape) {
             AirportShape.DIAGRAM -> {
                 // Paint each pass across all runways so the white centers meet at intersections.
-                for (line in icon.runways) runway(line, Color.White, DIAGRAM_RUNWAY_WIDTH + 2f, 1f)
+                for (line in icon.runways) runway(line, Color.White, RUNWAY_WIDTH + 2f, 1f)
                 if (icon.contours.isEmpty()) {
-                    for (line in icon.runways) runway(line, color, DIAGRAM_RUNWAY_WIDTH)
+                    for (line in icon.runways) runway(line, color)
                 } else {
                     for (contour in icon.contours) drawPath(contour, color)
                 }
@@ -83,7 +82,7 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         }
     }
 
-    private fun DrawScope.runway(line: RunwayStroke, color: Color, width: Float, extension: Float = 0f) {
+    private fun DrawScope.runway(line: RunwayStroke, color: Color, width: Float = RUNWAY_WIDTH, extension: Float = 0f) {
         val end = line.direction * (line.halfLength + extension)
         drawLine(color, line.center - end, line.center + end, width)
     }
@@ -97,7 +96,7 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         drawCircle(color, radius, Offset.Zero)
         if (!solid) drawCircle(Color.White, radius - 1.55f, Offset.Zero)
         when (icon.shape) {
-            AirportShape.HARD -> for (line in icon.runways) runway(line, Color.White, DISK_RUNWAY_WIDTH)
+            AirportShape.HARD -> for (line in icon.runways) runway(line, Color.White)
             AirportShape.MILITARY -> drawCircle(color, 3.5f, Offset.Zero, style = Stroke(1.3f))
             AirportShape.HELIPORT -> {
                 drawLine(color, Offset(-2.1f, -3.6f), Offset(-2.1f, 3.6f), 1.45f)
