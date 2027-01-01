@@ -62,6 +62,7 @@ import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.data.formatBytes
 import com.nadmm.airports.ui.CatalogUnavailable
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.keepScreenOnIf
@@ -186,19 +187,27 @@ internal fun ChartDownloads(
     val saved = state.saved[code] ?: return
     val missing = volume.total - saved.count
     val dismiss = { selection = selection.copy(pending = null) }
+    val confirm = {
+        dismiss()
+        model.confirm(catalog.cycle, code, delete = action.delete)
+    }
     if (action.delete && saved.count > 0) {
-        Confirm(
-            "Delete $code charts?",
-            "Remove ${chartCount(saved.count)} (${formatBytes(saved.bytes)}) from this device? " +
+        FlightIntelConfirmationDialog(
+            title = "Delete $code charts?",
+            message = "Remove ${chartCount(saved.count)} (${formatBytes(saved.bytes)}) from this device? " +
                 "This includes charts saved from individual airports. Shared legends will be kept.",
-            "Delete", onConfirm = { model.confirm(catalog.cycle, code, delete = true) }, onDismiss = dismiss,
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = confirm,
+            onDismiss = dismiss,
         )
     } else if (!action.delete && missing > 0 && catalog.cycle.validity(dates.now) != ProcedureValidity.EXPIRED) {
-        Confirm(
-            "Download $code?",
-            "${chartCount(missing)} to download. The screen stays on during the download. " +
+        FlightIntelConfirmationDialog(
+            title = "Download $code?",
+            message = "${chartCount(missing)} to download. The screen stays on during the download. " +
                 "Leaving Chart Downloads stops the transfer and keeps saved charts.",
-            "Download", onConfirm = { model.confirm(catalog.cycle, code, delete = false) },
+            confirmLabel = "Download",
+            onConfirm = confirm,
             onDismiss = dismiss,
         )
     } else {

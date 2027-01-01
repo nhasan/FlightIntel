@@ -64,6 +64,7 @@ import com.nadmm.airports.data.DownloadDates
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.PdfViewer
 import com.nadmm.airports.ui.SearchLayout
@@ -204,17 +205,29 @@ internal fun InstrumentProcedures(
     if (catalog == null || !resumed) return
     val airport = catalog.airport.airport.code
     if (state.confirmMetered) {
-        Confirm(
-            "Download on mobile data?", "${chartCount(state.missing)} to download for $airport.", "Download",
-            onConfirm = { model.downloadAll(metered = true) }, onDismiss = model::dismissMetered,
+        FlightIntelConfirmationDialog(
+            title = "Download on mobile data?",
+            message = "${chartCount(state.missing)} to download for $airport.",
+            confirmLabel = "Download",
+            onConfirm = {
+                model.dismissMetered()
+                model.downloadAll(metered = true)
+            },
+            onDismiss = model::dismissMetered,
         )
     }
     if (deleteCycle == catalog.cycle.code && canDelete) {
-        Confirm(
-            "Delete downloaded charts?",
-            "Remove ${chartCount(state.downloads.removable.size)} for $airport from this device? " +
+        FlightIntelConfirmationDialog(
+            title = "Delete downloaded charts?",
+            message = "Remove ${chartCount(state.downloads.removable.size)} for $airport from this device? " +
                 "Other airports may use some of these files. Shared legends will be kept.",
-            "Delete", onConfirm = model::deleteAll, onDismiss = { deleteCycle = null },
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = {
+                deleteCycle = null
+                model.deleteAll()
+            },
+            onDismiss = { deleteCycle = null },
         )
     }
     ProcedureViewer(model, state.downloads, catalog.cycle, dates) { opened = it }
