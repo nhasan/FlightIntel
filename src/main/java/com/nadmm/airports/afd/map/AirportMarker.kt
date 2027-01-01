@@ -25,11 +25,9 @@ import com.nadmm.airports.ui.map.SectionalBlock
 import com.nadmm.airports.ui.map.SectionalMarker
 import com.nadmm.airports.ui.map.mapPoint
 
-internal class AirportMarker(val airport: AirportListDataModel) : SectionalMarker(airport.siteNumber, airport.code) {
-    val closed = airport.status == "CI" || airport.status == "CP"
-    val heliport = airport.siteNumber.endsWith('H')
-    val heading = airport.longestRunway?.trueHeading?.takeIf { airport.operational && !heliport }
-
+internal class AirportMarker(
+    val airport: AirportListDataModel, val icon: AirportSymbol = airportSymbol(airport),
+) : SectionalMarker(airport.siteNumber, airport.code, icon.symbolRadius) {
     private val label = AirportLabel(airport)
     // Near a map edge the name may be too wide even when all the other information fits.
     override val details = buildList {
@@ -46,5 +44,3 @@ internal fun airportMarkers(rows: List<AirportListDataModel>) = rows.mapNotNull 
     val point = mapPoint(airport.latitude, airport.longitude) ?: return@mapNotNull null
     MappedFacility(point, AirportMarker(airport))
 }.sortedWith(compareBy<MappedFacility<AirportMarker>> { it.marker.airport.code }.thenBy { it.marker.id })
-
-internal const val AIRPORT_RADIUS = 9f

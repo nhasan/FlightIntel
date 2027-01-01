@@ -86,6 +86,10 @@ the option for multiple sources. Preview the new files before publication.
   `*_CSV_DATA_STRUCTURE.csv` files and update the loader and tests as needed.
   Each named runway end needs exactly one row. Check coordinate hemispheres,
   airport effective dates, time zones and runway headings.
+- The airport map uses the physical ends in `APT_RWY_END`. The four
+  coordinate columns at the end of `runways` store degrees, with both
+  values null for an end without a complete position. Displaced thresholds
+  remain separate for localizer course width calculations.
 - For a missing class or boundary ARTCC, check the files under
   `Additional_Data/AIXM/AIXM_5.1/XML-Subscriber-Files/` in the subscription.
   Missing or ambiguous matches stay blank and trigger a review warning.

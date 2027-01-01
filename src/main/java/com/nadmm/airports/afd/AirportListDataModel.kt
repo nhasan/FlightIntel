@@ -55,6 +55,10 @@ internal data class AirportListDataModel(
     val weatherChannel: AirportWeatherChannel? = null,
     val ownershipType: String = "",
     val jointUseCode: String = "",
+    val mapRunways: List<AirportRunway> = emptyList(),
+    val beaconSchedule: String = "",
+    val boundaryCenter: String = "",
+    val foreignMapSymbol: Boolean = false,
 ) {
     val code = icao?.takeIf { it.isNotBlank() } ?: faa
     val location = listOf(city, state).filter(String::isNotBlank).joinToString(", ")
@@ -148,6 +152,8 @@ internal class AirportRowReader(private val cursor: Cursor) {
     private val jointUse = cursor.getColumnIndexOrThrow(Airports.CIVIL_MILITARY_JOINT_USE)
     private val tower = cursor.getColumnIndexOrThrow(Airports.TOWER_ON_SITE)
     private val lighting = cursor.getColumnIndexOrThrow(Airports.LIGHTING_SCHEDULE)
+    private val beacon = cursor.getColumnIndexOrThrow(Airports.BEACON_LIGHTING_SCHEDULE)
+    private val center = cursor.getColumnIndexOrThrow(Airports.BOUNDARY_ARTCC_ID)
     private val status = cursor.getColumnIndexOrThrow(Airports.STATUS_CODE)
     private val elevation = cursor.getColumnIndexOrThrow(Airports.ELEVATION_MSL)
     private val ctaf = cursor.getColumnIndexOrThrow(Airports.CTAF_FREQ)
@@ -169,7 +175,8 @@ internal class AirportRowReader(private val cursor: Cursor) {
             elevation = text(elevation).toFloatOrNull(),
             ctaf = text(ctaf), unicom = text(unicom), fuel = cursor.getString(fuel).orEmpty(),
             distance = position?.distance, bearing = position?.bearing,
-            latitude = lat, longitude = lon, lightingSchedule = text(lighting),
+            latitude = lat, longitude = lon, lightingSchedule = text(lighting), beaconSchedule = text(beacon),
+            boundaryCenter = text(center),
         )
     }
 }

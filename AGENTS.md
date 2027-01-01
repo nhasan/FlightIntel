@@ -728,9 +728,32 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   symbols in both themes. Blend 28% sectional ink into towered map labels
   and 14% into non-towered labels. For unknown tower status use `onSurface`
   for identifiers, dark gray for symbols and sectional ink for labels.
-  Show the longest runway's published true orientation as a white bar
-  when available, **H** for heliports and **×** for closed facilities.
-  Key by site number.
+  Follow the FAA Chart User's Guide airport symbols (pages 14 and 23–24).
+  For a hard runway of at least 1,500 ft, fit the north-up pattern to
+  the symbol. Use one scale for published lengths and the relative
+  locations of physical runway ends. Preserve stagger and intersections.
+  Use 1.5 dp white runway bars on the map and in the legend, both inside
+  filled circles and on outlined diagrams. Keep at least 1 dp between the
+  white edges of parallel runways. Move close parallels sideways to preserve
+  their stagger. On diagrams add a 1.75 dp colored border outside each bar.
+  Leave the map visible through enclosed spaces between runway outlines.
+  Scale only runway length with the published dimensions.
+  When coordinates are missing, use published true headings with schematic
+  spacing. Never infer headings from runway numbers.
+  Omit grass and turf strips when a field also has paved runways.
+  Use outlines at 8,070 ft or for at least three plotted runways.
+  Below that threshold keep two runways, including parallel pairs like
+  KHWD, in a 17 dp solid disk. Use a 15.2 dp disk for one runway or
+  leave it blank if headings are missing.
+  Keep the longest runway on the card and label independent of the pattern.
+  Use an open ring for other land fields and a double ring for military
+  or joint use. Distinguish seaplane bases, mixed land and water fields,
+  heliports, ultralight parks, private fields and closed facilities.
+  Use a gray ring for foreign fields outside US flight information regions.
+  Check the state and compare the boundary center with the FAA center directory.
+  Show fuel ticks only on eligible public-use circles with listed fuel.
+  Use the beacon's own sunset-to-sunrise schedule for the hollow star.
+  Key by site number and load all symbol data with the map rows.
   Fit Nearby to the origin and dashed radius ring and Favorites to all
   matching locations, even when a filter changes the set but keeps the
   count. Preserve a manual pan or zoom until the user recenters. Use
@@ -762,7 +785,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and Instrument Procedures. On list and map cards, replace the use
   label with the badge when present. Keep the location, facility type
   and any subtitle elevation. Let the badge wrap. Read ownership and
-  joint use with the airport rows. Keep map symbols and labels unchanged.
+  joint use with the airport rows. Keep the badges on cards and out of map labels.
 - Place field elevation at the right of the distance and initial course
   line. When there is no distance line, keep elevation in the subtitle.
   Keep the value and ft MSL together when the line wraps.
@@ -2369,6 +2392,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   frequency suffixes as supplied.
   Validate each DMS hemisphere and require exactly one record per named
   runway end. Preserve attendance field positions and remark subjects.
+  Keep both physical runway-end positions in degrees for map patterns.
+  Leave missing positions null and keep displaced thresholds separate.
   Include radar, military operations and airspace notes in tower remarks.
   Keep satellite frequency restrictions on the served airport's channel.
 - Preserve aviation abbreviations when formatting NASR CSV names. In

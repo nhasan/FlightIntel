@@ -242,7 +242,7 @@ def position(row, latitude="LAT_DECIMAL", longitude="LONG_DECIMAL"):
     return (float(row[latitude]), float(row[longitude])) if row[latitude] and row[longitude] else None
 
 
-def dms(row):
+def dms(row, prefix=""):
     """The published degrees, minutes and seconds, which are finer than the decimal columns."""
     def degrees(axis, positive, negative):
         parts = [row[f"{axis}_{part}"] for part in ("DEG", "MIN", "SEC")]
@@ -253,7 +253,7 @@ def dms(row):
             raise ValueError(f"Invalid {axis}_HEMIS {hemisphere!r}")
         value = float(parts[0]) + float(parts[1]) / 60 + float(parts[2]) / 3600
         return -value if hemisphere == negative else value
-    exact = degrees("LAT", "N", "S"), degrees("LONG", "E", "W")
+    exact = degrees(f"{prefix}LAT", "N", "S"), degrees(f"{prefix}LONG", "E", "W")
     return exact if None not in exact else position(row) or (None, None)
 
 
@@ -427,15 +427,21 @@ class Loader:
             "TORA": "TKOF_RUN_AVBL", "TODA": "TKOF_DIST_AVBL", "ASDA": "ACLT_STOP_DIST_AVBL", "LDA": "LNDG_DIST_AVBL",
             "LAHSO_DISTANCE": "LAHSO_ALD", "LAHSO_RUNWAY": "RWY_END_INTERSECT_LAHSO",
         }
+        # Map the physical ends. The localizer calculation below still uses
+        # the displaced threshold when one is published.
+        latitude, longitude = dms(row, "RWY_END_") if row is not None else (None, None)
+        if latitude is not None and not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            raise ValueError(f"Invalid runway end coordinates for {key} {row['RWY_END_ID']}")
+        coordinates = {f"{side}_LATITUDE_DEGREES": latitude, f"{side}_LONGITUDE_DEGREES": longitude}
         if row is None:
-            return {f"{side}_{column}": "" for column in columns}
+            return coordinates | {f"{side}_{column}": "" for column in columns}
         values = {column: row[name] for column, name in columns.items()}
         values["MARKING_CONDITION"] = code(CONDITIONS, row["RWY_MARKING_COND"], "marking condition")
         values["CONTROLLING_OBJECT_OFFSET"] += row["CNTRLN_DIR_CODE"]
         threshold = (position(row, "LAT_DISPLACED_THR_DECIMAL", "LONG_DISPLACED_THR_DECIMAL") or position(row))
         if threshold:
             self.thresholds[key, row["RWY_END_ID"]] = threshold
-        return {f"{side}_{column}": value for column, value in values.items()}
+        return coordinates | {f"{side}_{column}": value for column, value in values.items()}
 
     def remarks(self):
         rows = [row for row in self.source.rows("APT_RMK") if site(row) in self.sites]

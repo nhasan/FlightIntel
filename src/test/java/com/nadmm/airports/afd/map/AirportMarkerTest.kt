@@ -27,6 +27,8 @@ import com.nadmm.airports.afd.AirportOptions
 import com.nadmm.airports.afd.AirportOrder
 import com.nadmm.airports.afd.AirportResults
 import com.nadmm.airports.afd.AirportRunway
+import com.nadmm.airports.afd.RunwayEnds
+import com.nadmm.airports.afd.useForeignSymbol
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.layoutSectionalLabels
 import com.nadmm.airports.ui.map.mapActionBounds
@@ -39,11 +41,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AirportMarkerTest {
+    private val paved = AirportRunway("13/31", 2441, 142, "ASPH-G")
     private val field = AirportListDataModel(
         siteNumber = "123A", icao = "KZZZ", faa = "ZZZ", name = "Alpine", city = "Example",
         state = "CA", use = "PU", tower = "Y", status = "O", elevation = 321f,
         ctaf = "", unicom = "", fuel = "100LL", latitude = 37.45, longitude = -122.11,
-        longestRunway = AirportRunway("13/31", 2441, 142),
+        longestRunway = paved, mapRunways = listOf(paved),
     )
     private val viewport = Rect(0f, 0f, 360f, 480f)
     private val measure: (List<String>) -> Float = { lines -> lines.maxOf { it.length } * 7f }
@@ -86,16 +89,247 @@ class AirportMarkerTest {
         assertTrue(airportMarkers(fields).sameLocationsAs(airportMarkers(fields).reversed()))
     }
 
-    @Test fun onlyOperatingRunwaysGetAnAxis() {
-        assertEquals(142, AirportMarker(field).heading)
-        assertNull(AirportMarker(field.copy(longestRunway = AirportRunway("13/31", 2441))).heading)
-        val pad = AirportMarker(field.copy(siteNumber = "123H"))
-        assertTrue(pad.heliport)
-        assertNull(pad.heading)
+    @Test fun hardSurfaceThresholdsUseFeetAndOnlyPublishedHeadings() {
+        fun icon(feet: Int, surface: String, heading: Int? = 142) = AirportMarker(
+            field.copy(mapRunways = listOf(AirportRunway("13/31", feet, heading, surface))),
+        ).icon
+        assertEquals(AirportShape.OPEN, icon(1499, "ASPH").shape)
+        assertEquals(AirportShape.HARD, icon(1500, "CONC-G").shape)
+        assertEquals(AirportShape.HARD, icon(8069, "PEM").shape)
+        assertEquals(AirportShape.DIAGRAM, icon(8070, "ASPH-CONC").shape)
+        assertEquals(AirportShape.OPEN, icon(9000, "TURF").shape)
+        val missing = icon(9000, "ASPH", heading = null)
+        assertEquals(AirportShape.HARD, missing.shape)
+        assertTrue(missing.runways.isEmpty())
+    }
+
+    @Test fun crossingRunwaysUseTrueHeadingsAndExcludeWaterEvenWhenItIsLongest() {
+        val water = AirportRunway("18/36", 11000, 180, "WATER-G")
+        val cross = AirportRunway("04/22", 1700, 52, "CONC-G")
+        val icon = AirportMarker(field.copy(longestRunway = water, mapRunways = listOf(water, paved, cross))).icon
+        assertEquals(AirportShape.HARD, icon.shape)
+        assertTrue(icon.waterway)
+        assertEquals(listOf(runwayDirection(52), runwayDirection(142)), icon.runways.map { it.direction })
+        assertTrue(icon.runways.all { it.center == Offset.Zero })
+    }
+
+    @Test fun grassStripsDoNotChangeThePavedPatternOrStandInForMissingHeadings() {
+        val turf = AirportRunway("04/22", 5200, 52, "TURF-G")
+        val parallel = AirportRunway("13R/31L", 2200, 142, "GRASS")
+        val mixed = field.copy(mapRunways = listOf(turf, paved, parallel))
+        assertEquals(AirportMarker(field).icon, AirportMarker(mixed).icon)
+        val noHeading = mixed.copy(mapRunways = listOf(turf, paved.copy(surface = "CONC", trueHeading = null)))
+        assertTrue(AirportMarker(noHeading).icon.runways.isEmpty())
+        assertEquals(AirportShape.OPEN, AirportMarker(mixed.copy(mapRunways = listOf(turf))).icon.shape)
+    }
+
+    @Test fun runwaySuffixAloneDoesNotImplyWater() {
+        val icon = AirportMarker(field.copy(mapRunways = listOf(paved.copy(id = "10W/28W")))).icon
+        assertEquals(AirportShape.HARD, icon.shape)
+        assertFalse(icon.waterway)
+    }
+
+    @Test fun shorterParallelRunwaysShareADiskRegardlessOfRowOrder() {
+        val left = AirportRunway("01L/19R", 6800, 28, "CONC")
+        val right = AirportRunway("01R/19L", 5900, 28, "ASPH")
+        val icon = AirportMarker(field.copy(mapRunways = listOf(left, right))).icon
+        assertEquals(AirportShape.HARD, icon.shape)
+        assertTrue(icon.largeDisk)
+        assertTrue(icon.fuel)
+        assertEquals(2, icon.runways.map { it.center }.distinct().size)
+        assertEquals(icon.runways, AirportMarker(field.copy(mapRunways = listOf(right, left))).icon.runways)
+        assertTrue(runwayPattern(listOf(left, right, paved), 6800).diagram)
+        assertTrue(runwayPattern(listOf(left.copy(lengthFeet = 8070), right), 8070).diagram)
+    }
+
+    @Test fun haywardKeepsBothProportionalRunwaysInsideOneCircleWithOrWithoutCoordinates() {
+        val left = AirportRunway("10L/28R", 3108, 120, "ASPH-G",
+            RunwayEnds(37.66247844, -122.12726369, 37.65822867, -122.11795214))
+        val right = AirportRunway("10R/28L", 5694, 120, "ASPH-E",
+            RunwayEnds(37.66204722, -122.1297935, 37.654263, -122.11273617))
+        val runways = listOf(left, right)
+        for (pair in listOf(runways, runways.map { it.copy(ends = null) })) {
+            val icon = airportSymbol(field.copy(icao = "KHWD", faa = "HWD", mapRunways = pair))
+            assertEquals(AirportShape.HARD, icon.shape)
+            assertTrue(icon.largeDisk)
+            val [short, long] = icon.runways
+            assertEquals(3108f / 5694f, short.halfLength / long.halfLength, .0001f)
+            val delta = long.center - short.center
+            val across = delta.y * short.direction.x - delta.x * short.direction.y
+            assertTrue(across >= RUNWAY_WIDTH + 1f - .0001f)
+            for (line in icon.runways) {
+                val end = line.direction * line.halfLength
+                val side = Offset(-line.direction.y, line.direction.x) * (RUNWAY_WIDTH / 2)
+                for (tip in listOf(line.center - end, line.center + end)) {
+                    assertTrue((tip + side).getDistance() < 8.5f)
+                    assertTrue((tip - side).getDistance() < 8.5f)
+                }
+            }
+        }
+    }
+
+    @Test fun shortRunwaysRetainTheirActualLengthRatioEvenInOlderCatalogs() {
+        val long = AirportRunway("18/36", 10000, 180, "CONC")
+        val short = AirportRunway("09/27", 1600, 90, "ASPH")
+        val [east, south] = runwayPattern(listOf(long, short), 10000).lines
+        assertEquals(.16f, east.halfLength / south.halfLength, .0001f)
+    }
+
+    @Test fun diskAndDiagramRunwaysShareOneWhiteWidthWithTheBorderOutside() {
+        val long = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(42.0, -75.04, 42.0, -75.003))
+        val short = AirportRunway("09R/27L", 2000, 90, "ASPH", RunwayEnds(41.999, -75.01, 41.999, -75.0026))
+        val disk = runwayPattern(listOf(short), 2000)
+        val parallel = runwayPattern(listOf(long, short), 10000)
+        val schematic = runwayPattern(listOf(long.copy(ends = null), short.copy(ends = null)), 10000)
+        val single = runwayPattern(listOf(long), 10000)
+        assertFalse(disk.diagram)
+        assertTrue(single.diagram && parallel.diagram && schematic.diagram)
+        val lines = disk.lines + single.lines + parallel.lines + schematic.lines
+        assertEquals(6, lines.size)
+        assertEquals(1.5f, RUNWAY_WIDTH, 0f)
+        for (line in lines) {
+            assertEquals(-1.75f, line.diagramClearance(line.center + Offset(0f, .75f)), .0001f)
+            assertEquals(-1.75f, line.diagramClearance(line.center - Offset(0f, .75f)), .0001f)
+        }
+        val [north, south] = parallel.lines
+        assertEquals(1f, south.center.y - north.center.y - RUNWAY_WIDTH, .0001f)
+        assertEquals(0f, south.center.y + north.center.y, .0001f)
+        assertTrue(south.center.x > north.center.x)
+        assertEquals(.2f, south.halfLength / north.halfLength, .0001f)
+    }
+
+    @Test fun widelySeparatedParallelsKeepTheirPhysicalSpacingEvenWithReversedEnds() {
+        val north = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(0.0, 0.0, 0.0, .027))
+        val south = AirportRunway("09R/27L", 10000, 270, "ASPH", RunwayEnds(-.01, .027, -.01, 0.0))
+        val [left, right] = runwayPattern(listOf(south, north), 10000).lines
+        val separation = right.center.y - left.center.y
+        assertTrue(separation > RUNWAY_WIDTH + 1f)
+        assertEquals(3652.21f / 10000f, separation / (2 * left.halfLength), .0001f)
+    }
+
+    @Test fun nearlyParallelRunwaysKeepOneDpClearAtTheirClosestEnds() {
+        val north = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(0.0, 0.0, 0.0, .027))
+        val south = AirportRunway("09R/27L", 10000, 88, "ASPH", RunwayEnds(-.002, 0.0, -.001, .027))
+        val [left, right] = runwayPattern(listOf(north, south), 10000).lines
+        val edge = right.center.y + right.direction.y * right.halfLength - right.direction.x * RUNWAY_WIDTH / 2
+        assertEquals(1f, edge - left.center.y - RUNWAY_WIDTH / 2, .0001f)
+    }
+
+    @Test fun sixSchematicParallelsKeepOneDpBetweenWhiteBars() {
+        val runways = listOf("09L", "09C", "09R", "10L", "10C", "10R").map {
+            AirportRunway(it, 10000, 90, "CONC")
+        }
+        val lines = runwayPattern(runways, 10000).lines
+        assertEquals(6, lines.size)
+        for ([first, second] in lines.zipWithNext()) {
+            assertEquals(1f, second.center.y - first.center.y - RUNWAY_WIDTH, .0001f)
+        }
+        assertEquals(-lines.last().center.y, lines.first().center.y, .0001f)
+    }
+
+    @Test fun beaconClearanceIncludesTheOutlineAtTheSidesAndEnds() {
+        val center = Offset(2f, -3f)
+        val line = RunwayStroke(runwayDirection(35), center, 7f)
+        val end = line.direction * 8.75f
+        val side = runwayDirection(125) * 2.5f
+        for (offset in listOf(end, -end, side, -side, end + side, -end - side)) {
+            assertEquals(0f, line.diagramClearance(center + offset), .0001f)
+        }
+    }
+
+    @Test fun newarkKeepsStaggeredParallelsAndCrossingNearTheNorthEnd() {
+        val left = AirportRunway("04L/22R", 11000, 26, "ASPH",
+            RunwayEnds(40.67538141, -74.17944877, 40.70255994, -74.16217175))
+        val right = AirportRunway("04R/22L", 9999, 26, "ASPH",
+            RunwayEnds(40.67758408, -74.17424513, 40.70228891, -74.15853766))
+        val cross = AirportRunway("11/29", 6725, 95, "ASPH",
+            RunwayEnds(40.70280436, -74.18070741, 40.70119941, -74.15654350))
+        val pattern = runwayPattern(listOf(right, cross, left), 11000)
+        assertEquals(pattern, runwayPattern(listOf(left, right, cross), 11000))
+        val [west, east, crossing] = pattern.lines
+        assertEquals(6725f / 11000f, crossing.halfLength / west.halfLength, .0001f)
+        assertTrue(west.center.x < east.center.x)
+        val delta = east.center - west.center
+        assertTrue(delta.x * west.direction.x + delta.y * west.direction.y > 0f)
+        assertTrue(crossing.center.y < west.center.y - west.halfLength * .75f)
+        assertTrue(east.direction.x > 0 && east.direction.y < 0)
+        for (line in pattern.lines) {
+            val half = line.direction * line.halfLength
+            assertTrue((line.center + half).getDistance() <= 9.001f)
+            assertTrue((line.center - half).getDistance() <= 9.001f)
+        }
+    }
+
+    @Test fun physicalEndsGiveTheTrueAxisAcrossTheDateLineEvenWithoutNumericHeadings() {
+        val east = paved.copy(trueHeading = null, ends = RunwayEnds(53.0, 179.994, 53.0, -179.995))
+        val north = AirportRunway("18/36", 1800, surface = "ASPH",
+            ends = RunwayEnds(52.997, -179.999, 53.002, -179.999))
+        val [across, up] = runwayPattern(listOf(east, north), 2441).lines
+        assertTrue(across.direction.x > .99f)
+        assertTrue(up.direction.y < -.99f)
+        assertTrue(up.center.x > across.center.x)
+        assertTrue(across.halfLength > 5f)
+    }
+
+    @Test fun softFieldRingsAndFuelReflectMilitaryJointAndPrivateUse() {
+        val soft = field.copy(mapRunways = listOf(paved.copy(surface = "GRVL")))
+        val military = AirportMarker(soft.copy(use = "PR", ownershipType = "MA")).icon
+        val joint = AirportMarker(soft.copy(jointUseCode = "Y")).icon
+        val restricted = AirportMarker(soft.copy(use = "PR")).icon
+        assertEquals(AirportShape.MILITARY, military.shape)
+        assertFalse(military.fuel)
+        assertEquals(AirportShape.MILITARY, joint.shape)
+        assertTrue(joint.fuel)
+        assertEquals(AirportShape.PRIVATE, restricted.shape)
+        assertFalse(restricted.fuel)
+    }
+
+    @Test fun beaconNeedsItsOwnSunsetToSunriseSchedule() {
+        val lit = field.copy(lightingSchedule = "SS-SR", beaconSchedule = "SEE RMK")
+        assertFalse(AirportMarker(lit).icon.beacon)
+        val icon = AirportMarker(field.copy(beaconSchedule = "SS-SR")).icon
+        assertTrue(icon.beacon)
+        assertTrue(icon.fuel)
+        assertFalse(AirportMarker(field.copy(fuel = "")).icon.fuel)
+    }
+
+    @Test fun beaconKeepsClearOfAChartedDiagonalRunway() {
+        fun icon(heading: Int) = AirportMarker(
+            field.copy(beaconSchedule = "SS-SR", mapRunways = listOf(paved.copy(lengthFeet = 9700, trueHeading = heading))),
+        ).icon
+        assertTrue(icon(45).beaconCenter.x < 0)
+        assertTrue(icon(135).beaconCenter.x > 0)
+    }
+
+    @Test fun foreignRingRequiresAForeignFieldAndAnOutsideCenter() {
+        val centers = setOf("ZMA", "ZSE")
+        val foreign = field.copy(state = "", boundaryCenter = "ZVR")
+        assertFalse(foreign.copy(state = "WA").useForeignSymbol(centers))
+        assertFalse(foreign.copy(boundaryCenter = "ZMA").useForeignSymbol(centers))
+        assertFalse(foreign.copy(boundaryCenter = "").useForeignSymbol(centers))
+        assertFalse(foreign.useForeignSymbol(emptySet()))
+        val icon = AirportMarker(foreign.copy(foreignMapSymbol = foreign.useForeignSymbol(centers))).icon
+        assertEquals(AirportShape.FOREIGN, icon.shape)
+        assertFalse(icon.fuel)
+        assertTrue(icon.runways.isEmpty())
+    }
+
+    @Test fun facilityTypeAndClosureOverrideRunwayPatterns() {
+        fun icon(suffix: Char, status: String = "O") = AirportMarker(
+            field.copy(siteNumber = "123$suffix", status = status, beaconSchedule = "SS-SR"),
+        ).icon
+        assertEquals(AirportShape.HELIPORT, icon('H').shape)
+        assertEquals(AirportShape.ULTRALIGHT, icon('U').shape)
+        assertEquals(AirportShape.SEAPLANE, icon('C').shape)
+        assertTrue(icon('C').fuel)
+        assertFalse(icon('H').fuel)
+        assertTrue(icon('H').runways.isEmpty())
         for (status in listOf("CI", "CP")) {
-            val closed = AirportMarker(field.copy(status = status))
-            assertTrue(closed.closed)
-            assertNull(closed.heading)
+            val closed = icon('H', status)
+            assertEquals(AirportShape.CLOSED, closed.shape)
+            assertTrue(closed.runways.isEmpty())
+            assertFalse(closed.fuel)
+            assertFalse(closed.beacon)
         }
     }
 

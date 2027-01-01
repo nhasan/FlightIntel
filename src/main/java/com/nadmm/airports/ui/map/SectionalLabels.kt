@@ -22,7 +22,9 @@ package com.nadmm.airports.ui.map
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 
-internal abstract class SectionalMarker(override val id: String, code: String) : FacilityMarker {
+internal abstract class SectionalMarker(
+    override val id: String, code: String, val symbolRadius: Float = SYMBOL_HALO,
+) : FacilityMarker {
     override var center = Offset.Zero
     override var bounds = Rect.Zero
     val identifier = SectionalBlock(listOf(code))
@@ -51,7 +53,7 @@ internal fun layoutSectionalLabels(
     for (marker in visible) {
         marker.bounds = Rect.Zero
         marker.block = marker.identifier
-        marker.symbol = Rect(marker.center, if (marker.id == selected) SELECTED_RADIUS else SYMBOL_HALO)
+        marker.symbol = Rect(marker.center, if (marker.id == selected) SELECTED_RADIUS else marker.symbolRadius)
     }
 
     fun place(marker: SectionalMarker, block: SectionalBlock): Boolean {

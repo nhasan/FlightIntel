@@ -191,6 +191,34 @@ class LoaderTest(unittest.TestCase):
         pad = key | dict(RWY_ID="H1")
         query = self.load(APT_BASE=[self.AIRPORT], APT_RWY=[pad], APT_RWY_END=[pad | dict(RWY_END_ID="H1")])
         self.assertEqual(query("SELECT BASE_END_ID, RECIPROCAL_END_ID FROM runways"), [("H1", "")])
+        self.assertEqual(query("""SELECT BASE_END_LATITUDE_DEGREES, BASE_END_LONGITUDE_DEGREES,
+            RECIPROCAL_END_LATITUDE_DEGREES, RECIPROCAL_END_LONGITUDE_DEGREES FROM runways"""),
+            [(None, None, None, None)])
+
+    def test_runway_positions_use_physical_ends_in_designator_order(self):
+        key = dict(SITE_NO="1.", SITE_TYPE_CODE="A", RWY_ID="04L/22R")
+        ends = [key | dict(RWY_END_ID="22R", LAT_DECIMAL="40.52", LONG_DECIMAL="-73.74"),
+                key | dict(RWY_END_ID="04L", RWY_END_LAT_DEG="40", RWY_END_LAT_MIN="30",
+                           RWY_END_LAT_SEC="0", RWY_END_LAT_HEMIS="N", RWY_END_LONG_DEG="73",
+                           RWY_END_LONG_MIN="45", RWY_END_LONG_SEC="0", RWY_END_LONG_HEMIS="W",
+                           LAT_DISPLACED_THR_DECIMAL="40.51", LONG_DISPLACED_THR_DECIMAL="-73.745")]
+        query = self.load(APT_BASE=[self.AIRPORT], APT_RWY=[key], APT_RWY_END=ends)
+        self.assertEqual(query("""SELECT BASE_END_LATITUDE_DEGREES, BASE_END_LONGITUDE_DEGREES,
+            RECIPROCAL_END_LATITUDE_DEGREES, RECIPROCAL_END_LONGITUDE_DEGREES FROM runways"""),
+            [(40.5, -73.75, 40.52, -73.74)])
+
+    def test_runway_positions_require_a_valid_pair(self):
+        key = dict(SITE_NO="1.", SITE_TYPE_CODE="A", RWY_ID="06/24")
+        base = key | dict(RWY_END_ID="06", LAT_DECIMAL="40")
+        reciprocal = key | dict(RWY_END_ID="24", LAT_DECIMAL="40.5", LONG_DECIMAL="-73.75")
+        query = self.load(APT_BASE=[self.AIRPORT], APT_RWY=[key], APT_RWY_END=[base, reciprocal])
+        self.assertEqual(query("""SELECT BASE_END_LATITUDE_DEGREES, BASE_END_LONGITUDE_DEGREES,
+            RECIPROCAL_END_LATITUDE_DEGREES, RECIPROCAL_END_LONGITUDE_DEGREES FROM runways"""),
+            [(None, None, 40.5, -73.75)])
+        for lat, lon in (("-91", "50"), ("20", "181"), ("nan", "0")):
+            with self.subTest(lat=lat, lon=lon), self.assertRaisesRegex(ValueError, "coordinates"):
+                invalid = base | dict(LAT_DECIMAL=lat, LONG_DECIMAL=lon)
+                self.load(APT_BASE=[self.AIRPORT], APT_RWY=[key], APT_RWY_END=[invalid, reciprocal])
 
     def test_radio_calls_preserve_atc_office_lookup_names(self):
         query = self.load(ATC_BASE=[dict(
