@@ -80,6 +80,27 @@ class WeatherChartRepositoryTest {
         assertEquals(listOf(file), folder.root.listFiles()?.toList())
     }
 
+    @Test fun onlyARequestWithoutAMatchingImageNeedsAPlaceholder() {
+        assertTrue(request.waitingForImage)
+        val unavailable = request.copy(status = ReportStatus.OFFLINE)
+        assertFalse(unavailable.waitingForImage)
+        assertTrue(unavailable.beginLoad(request.chart).waitingForImage)
+
+        val shown = request.copy(image = "chart 1", fetched = expired, status = ReportStatus.AVAILABLE)
+        assertFalse(shown.waitingForImage)
+
+        val updating = shown.beginLoad(shown.chart)
+        assertFalse(updating.waitingForImage)
+        val saved = updating.copy(status = ReportStatus.OFFLINE)
+        assertFalse(saved.waitingForImage)
+        assertFalse(saved.beginLoad(shown.chart).waitingForImage)
+
+        val changed = updating.beginLoad(GfaForecast(hour = 6))
+        assertTrue(changed.loading)
+        assertTrue(changed.waitingForImage)
+        assertNull(changed.image)
+    }
+
     @Test fun refreshReusesTheDecodedImageUntilAValidReplacementArrives() = runBlocking {
         seed()
         val replacement = Any()

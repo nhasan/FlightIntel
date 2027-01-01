@@ -53,6 +53,7 @@ internal data class ChartState<T : Any>(
     val status: ReportStatus = ReportStatus.NOT_FETCHED,
 ) {
     val loading get() = status == ReportStatus.NOT_FETCHED
+    val waitingForImage get() = loading && image == null
 
     fun isFresh(now: Long) = image != null && fetched > 0 &&
         now - fetched in 0 until 30.minutes.inWholeMilliseconds

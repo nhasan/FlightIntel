@@ -19,35 +19,41 @@
 
 package com.nadmm.airports.wx.progcharts
 
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.ScreenColumn
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.chart.ChartViewport
 import com.nadmm.airports.wx.chart.WeatherChartScreen
 
 @Composable
 internal fun ProgChartScreen(
-    state: ProgChartState, viewport: MutableState<ChartViewport>, localTime: Boolean,
+    state: ProgChartState, viewport: MutableState<ChartViewport>, localTime: Boolean, selected: Boolean,
     select: (ProgChart) -> Unit, refresh: () -> Unit,
 ) {
     val chart = state.chart
     if (chart != null) {
-        WeatherChartScreen(chart, viewport, localTime, select = { select(it as ProgChart) }, refresh = refresh)
+        WeatherChartScreen(
+            chart, viewport, localTime, selected, select = { select(it as ProgChart) }, refresh = refresh,
+        )
     } else {
-        PullToRefreshBox(isRefreshing = false, onRefresh = refresh, modifier = Modifier.fillMaxSize()) {
-            ScreenColumn {
-                if (state.loading) {
-                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
-                } else {
-                    RetryMessage("Couldn’t fetch forecast times.", refresh)
+        val scroll = rememberScrollState()
+        val initial = rememberInitialLoad(state.loading)
+        FlightIntelPullToRefreshBox(scroll, state.loading, refresh, enabled = selected, hasContent = !initial) {
+            ScreenColumn(scrollState = scroll) {
+                when {
+                    initial -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
+                    state.loading -> Text("Loading forecast times…")
+                    else -> RetryMessage("Couldn’t fetch forecast times.", refresh)
                 }
             }
         }

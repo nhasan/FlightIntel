@@ -67,7 +67,8 @@ internal class WeatherCharts(
                     val state by model.state.collectAsStateWithLifecycle()
                     OnPageVisible(selected) { model.load() }
                     ProgChartScreen(
-                        state, model.viewport, localTime, select = { model.load(it) }, refresh = { model.load(force = true) },
+                        state, model.viewport, localTime, selected,
+                        select = { model.load(it) }, refresh = { model.load(force = true) },
                     )
                 }
                 WeatherTab.ICING -> ChartPage(owner, IcingForecast(), localTime, selected)
@@ -86,7 +87,8 @@ internal class WeatherCharts(
         val state by model.state.collectAsStateWithLifecycle()
         OnPageVisible(selected) { model.load() }
         WeatherChartScreen(
-            state, model.viewport, localTime, select = { model.load(it) }, refresh = { model.load(force = true) },
+            state, model.viewport, localTime, selected,
+            select = { model.load(it) }, refresh = { model.load(force = true) },
         )
     }
 }
