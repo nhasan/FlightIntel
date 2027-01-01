@@ -31,13 +31,31 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.nadmm.airports.utils.OsmMaps
 import kotlin.math.log2
+import kotlin.math.roundToInt
 import org.osmdroid.util.TileSystem
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
+
+/** Only lift a covered symbol. The sheet and the tile surface both include the navigation bar. */
+internal fun MapViewport.facilitySheetOffset(markerY: Long, southY: Long, offsetY: Int, sheetHeight: Int): Int {
+    val height = size.height.toInt()
+    val available = height - sheetHeight
+    val clearance = (48 * pixelsPerDp).roundToInt()
+    if (sheetHeight <= 0 || available < clearance) return 0
+    // Leave room for an identifier or wind barb below the symbol on taller maps.
+    val margin = minOf(clearance, available / 2)
+    // Subtract the shift in the measured projection, which may still be from the previous draw.
+    val y = markerY - offsetY
+    if (y !in 0L..<height.toLong()) return 0
+    // Crossing the Mercator limit would make osmdroid scroll the underlying camera.
+    val room = (southY - offsetY - height).coerceAtLeast(0L)
+    return (available - margin - y).coerceIn(-room, 0L).toInt()
+}
 
 /** The view owns its tiles and drawables. Each source retains only its camera and selected ID. */
 @SuppressLint("ViewConstructor") // Created exclusively by AndroidView with a painter and camera.
@@ -48,24 +66,27 @@ internal class FacilityMapView<M : FacilityMarker>(
     private val overlay = FacilityOverlay(this, state, painter, radius, onAnchor)
     private val camera: MapCameraController
 
+    private fun pointFor(id: String) = overlay.markers.firstOrNull { it.marker.id == id }?.point
+
     init {
         OsmMaps.limitLatitude(this)
         overlays.add(overlay)
-        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            // Fit or restore against the original map before applying the new sheet height.
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) setMapCenterOffset(0, 0)
             val size = maxOf(width, height)
             if (size > 0) minZoomLevel = log2(size.toDouble() / TileSystem.getTileSize())
         }
-        camera = MapCameraController(this, state, selectedPoint = { id ->
-            overlay.markers.firstOrNull { it.marker.id == id }?.point
-        }) {
+        camera = MapCameraController(this, state, selectedPoint = ::pointFor) {
             val points = overlay.area?.ring ?: overlay.markers.map { it.point }
             val box = mapBounds(points) ?: return@MapCameraController
             zoomToBoundingBox(box, false, viewport.fitPadding(), 11.0, null)
         }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionSelection() }
     }
 
     fun show(
-        markers: List<MappedFacility<M>>, area: MapOrigin?, selected: String?, cardBounds: Rect?,
+        markers: List<MappedFacility<M>>, area: MapOrigin?, selected: String?, cardBounds: Rect?, sheetSize: IntSize,
     ) {
         val changed = overlay.area?.origin != area
         if (changed) overlay.area = area?.let(::FacilitySearchArea)
@@ -73,8 +94,28 @@ internal class FacilityMapView<M : FacilityMarker>(
         overlay.markers = markers
         overlay.selected = selected
         overlay.cardBounds = cardBounds
+        overlay.sheetSize = sheetSize
+        if (refit && mapCenterOffsetY != 0) setMapCenterOffset(0, 0)
         camera.update(boundsChanged = refit)
+        positionSelection()
         invalidate()
+    }
+
+    private fun positionSelection() {
+        val sheet = overlay.sheetSize
+        val point = if (sheet.height > 0 && width > 0 && height > 0) overlay.selected?.let(::pointFor) else null
+        val shift = if (point == null) 0 else with(projection) {
+            val side = (width - sheet.width) / 2
+            val x = toPixels(point, null).x
+            if (x < side || x > width - side) 0 else viewport.facilitySheetOffset(
+                getLongPixelYFromLatitude(point.latitude), getLongPixelYFromLatitude(MapView.getTileSystem().minLatitude),
+                screenCenterY - height / 2, sheet.height,
+            )
+        }
+        if (mapCenterOffsetY != shift) {
+            setMapCenterOffset(0, shift)
+            invalidate()
+        }
     }
 
     override fun release() {
@@ -94,6 +135,7 @@ private class FacilityOverlay<M : FacilityMarker>(
     var markers = emptyList<MappedFacility<M>>()
     var selected: String? = null
     var cardBounds: Rect? = null
+    var sheetSize = IntSize.Zero
     private val holder = CanvasHolder()
     private val scope = CanvasDrawScope()
     private val visible = mutableListOf<M>()
@@ -118,7 +160,7 @@ private class FacilityOverlay<M : FacilityMarker>(
             projection.toPixels(it.center, pixel)
             Offset(pixel.x / pixelsPerDp, pixel.y / pixelsPerDp)
         }
-        val card = cardBounds?.let(viewport::cardOnMap)
+        val card = cardBounds?.let(viewport::cardOnMap) ?: viewport.sheetBounds(sheetSize)
         painter.layout(visible, viewport.safeDp, projection.zoomLevel, originPoint, selected, card)
         // Draw on osmdroid's current projection, including intermediate pan and zoom frames.
         val accelerated = canvas.isHardwareAccelerated
@@ -148,9 +190,8 @@ private class FacilityOverlay<M : FacilityMarker>(
 
     override fun onSingleTapConfirmed(e: MotionEvent, mapView: MapView): Boolean {
         val pixelsPerDp = map.viewport.pixelsPerDp
-        val id = pickFacility(visible, Offset(e.x / pixelsPerDp, e.y / pixelsPerDp), selected)
+        val id = state.pick(visible, Offset(e.x / pixelsPerDp, e.y / pixelsPerDp))
         visible.firstOrNull { it.id == id }?.let { onAnchor(it.center * pixelsPerDp) }
-        state.selectedId = id
         return true
     }
 }

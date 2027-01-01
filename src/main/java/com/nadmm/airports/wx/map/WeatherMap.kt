@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.unit.IntSize
 import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.map.FacilityMap
 import com.nadmm.airports.ui.map.FacilityMapState
@@ -48,7 +49,7 @@ internal fun stationPlots(rows: List<WeatherRow>, now: Long) = rows.mapNotNull {
 @Composable
 internal fun WeatherMap(
     state: FacilityMapState, origin: MapOrigin?, originId: String?, rows: List<WeatherRow>, now: Long,
-    refreshing: Boolean, active: Boolean, airport: Boolean, popup: @Composable (WeatherRow) -> Unit,
+    refreshing: Boolean, sheetSize: IntSize, airport: Boolean,
 ) {
     val stations = remember(rows, now) { stationPlots(rows, now) }
     val airportId = originId.takeIf { airport }
@@ -71,8 +72,8 @@ internal fun WeatherMap(
     val graphics = LocalGraphicsContext.current
     val painter = remember(renderer, airportId, graphics) { StationPlotPainter(renderer, airportId, graphics) }
     FacilityMap(
-        state, origin, originId, stations, active, painter,
+        state, origin, originId, stations, painter, sheetSize = sheetSize,
         fitFavorites = "Fit all favorite stations", legendLabel = "Station plot legend",
         legendTitle = "Station plots", legend = { StationPlotLegend() }, refreshing = refreshing,
-    ) { popup(it.plot.row) }
+    )
 }

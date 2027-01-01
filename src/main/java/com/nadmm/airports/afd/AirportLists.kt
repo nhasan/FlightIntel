@@ -55,6 +55,7 @@ import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityListControls
 import com.nadmm.airports.ui.FacilityLoading
 import com.nadmm.airports.ui.FacilityPager
+import com.nadmm.airports.ui.FacilitySheet
 import com.nadmm.airports.ui.FacilitySort
 import com.nadmm.airports.ui.FlightIntelEmptyState
 import com.nadmm.airports.ui.FlightIntelToggleChip
@@ -105,8 +106,16 @@ internal fun AirportLists(
         if (results != null && results.visible.none { it.siteNumber == site }) page.map.selectedId = null
     }
 
+    val selected = page.map.selectedId?.let { id -> results?.visible?.firstOrNull { it.siteNumber == id } }
     FacilityPager(
         nearby, choose, scroll, rememberFavoriteFeedback(model.actions),
+        sheet = selected?.let { airport ->
+            FacilitySheet(page.map, airport.siteNumber) {
+                AirportCard(airport, false, airport.siteNumber in ids, { open(airport) }) {
+                    model.setFavorite(airport, it)
+                }
+            }
+        },
         toolbar = { list, behavior ->
             AirportToolbar(
                 title = stringResource(if (home) R.string.airports else R.string.nearby_airports),
@@ -130,7 +139,7 @@ internal fun AirportLists(
                 }
             }
         },
-    ) { list, active ->
+    ) { list, _, sheetSize ->
         when {
             location != null -> LocationPermissionContent(location, NearbyContent.AIRPORTS, locationHost.onAction, search)
             results == null || results.total == 0 ->
@@ -140,11 +149,7 @@ internal fun AirportLists(
                 AirportList(results, scroll, ids, open, model::setFavorite)
             }
             else -> key(page) {
-                AirportMap(page.map, state.origin, originId, results.visible, active) { airport ->
-                    AirportCard(airport, false, airport.siteNumber in ids, { open(airport) }, popup = true) {
-                        model.setFavorite(airport, it)
-                    }
-                }
+                AirportMap(page.map, state.origin, originId, results.visible, sheetSize)
             }
         }
     }

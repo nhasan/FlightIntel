@@ -60,4 +60,11 @@ internal data class MapViewport(val size: Size, val safe: Rect, val density: Den
     fun popupAnchor(projected: Offset): Offset = projected - safe.topLeft
 
     fun cardOnMap(boundsDp: Rect): Rect = boundsDp.translate(safeDp.topLeft)
+
+    /** Modal sheets are centered in the full window, including the map's bottom inset. */
+    fun sheetBounds(sheet: IntSize): Rect? {
+        if (sheet == IntSize.Zero) return null
+        val left = (size.width - sheet.width) / 2
+        return Rect(Offset(left, size.height - sheet.height) / pixelsPerDp, sheet.toSize() / pixelsPerDp)
+    }
 }

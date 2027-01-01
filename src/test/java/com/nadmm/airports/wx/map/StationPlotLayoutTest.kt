@@ -254,6 +254,13 @@ class StationPlotLayoutTest {
         assertEquals("CYUL", pickFacility(markers.reversed(), center, null))
         assertEquals("CWTQ", pickFacility(markers, center, "CYUL"))
         assertEquals("CYUL", pickFacility(markers.reversed(), center, "CWTQ"))
+        val map = FacilityMapState()
+        assertEquals("CYUL", map.pick(markers, center))
+        map.dismissSheet("CYUL")
+        assertEquals("CWTQ", map.pick(markers.reversed(), center))
+        map.dismissSheet("CWTQ")
+        assertNull(map.pick(markers, Offset.Zero))
+        assertEquals("CYUL", map.pick(markers, center))
     }
 
     @Test fun onlyMappableCoordinatesArePlottedAndMissingReportsRemainSelectable() {

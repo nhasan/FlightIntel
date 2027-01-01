@@ -61,6 +61,7 @@ import com.nadmm.airports.ui.EmptyStatePage
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityLoading
 import com.nadmm.airports.ui.FacilityPager
+import com.nadmm.airports.ui.FacilitySheet
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.FlightIntelEmptyState
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
@@ -149,22 +150,26 @@ internal fun WeatherLists(
     }
 
     @Composable
-    fun StationCard(row: WeatherRow, popup: Boolean) {
+    fun StationCard(row: WeatherRow, onMap: Boolean) {
         val id = row.station.id
         WeatherStationCard(
-            row, wide && !popup, now, favorite = id in ids,
+            row, wide && !onMap, now, favorite = id in ids,
             open = {
                 if (interactive) {
-                    if (airport != null && !popup) returning = id
+                    if (airport != null && !onMap) returning = id
                     open(id)
                 }
             },
-            dial = feedback::dial, popup = popup, originId = originId, highlighted = !popup && id == highlighted,
+            dial = feedback::dial, originId = originId, highlighted = !onMap && id == highlighted,
         ) { model.actions.setFavorite(id, it) }
     }
 
+    val selected = page.map.selectedId?.let { id -> results?.rows?.firstOrNull { it.station.id == id } }
     FacilityPager(
         nearby, choose, scroll, feedback, startOnMap = airport?.initial?.map ?: (fixedOrigin?.isStation == true),
+        sheet = selected?.let { row ->
+            FacilitySheet(page.map, row.station.id) { StationCard(row, onMap = true) }
+        },
         toolbar = { list, behavior ->
             val count = state.results?.rows?.size.takeIf { location == null }
             // Only a populated WeatherList supports pull-to-refresh.
@@ -193,21 +198,19 @@ internal fun WeatherLists(
         status = {
             if (results != null && (state.cacheOnly || results.failed)) WeatherWarning(state, results, refresh)
         },
-    ) { list, active ->
+    ) { list, active, sheetSize ->
         when {
             location != null -> LocationPermissionContent(location, NearbyContent.WEATHER, locationHost.onAction, search)
             !list && (results != null || airport != null && state.results != null) -> key(page) {
                 WeatherMap(
                     page.map, state.origin, originId, results?.rows.orEmpty(), now, state.refreshing && active,
-                    active && interactive, airport = airport != null,
-                ) {
-                    StationCard(it, popup = true)
-                }
+                    sheetSize, airport = airport != null,
+                )
             }
             results == null -> Box(Modifier.fillMaxSize()) {
                 WeatherEmptyState(state, page, active, search, switchAirport(list))
             }
-            else -> WeatherList(results, scroll, active, state.refreshing, refresh) { StationCard(it, popup = false) }
+            else -> WeatherList(results, scroll, active, state.refreshing, refresh) { StationCard(it, onMap = false) }
         }
     }
 }

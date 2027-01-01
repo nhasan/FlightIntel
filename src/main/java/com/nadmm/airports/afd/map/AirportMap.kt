@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.afd.AirportListDataModel
 import com.nadmm.airports.ui.map.FacilityMap
@@ -47,7 +48,7 @@ import com.nadmm.airports.ui.screenInsets
 @Composable
 internal fun AirportMap(
     state: FacilityMapState, origin: MapOrigin?, originId: String?, rows: List<AirportListDataModel>,
-    active: Boolean, popup: @Composable (AirportListDataModel) -> Unit,
+    sheetSize: IntSize,
 ) {
     val markers = remember(rows) { airportMarkers(rows) }
     if (markers.isEmpty()) {
@@ -57,10 +58,10 @@ internal fun AirportMap(
         return
     }
     FacilityMap(
-        state, origin, originId, markers, active, rememberSectionalPainter(AirportSymbolRenderer),
+        state, origin, originId, markers, rememberSectionalPainter(AirportSymbolRenderer),
         fitFavorites = "Fit all favorite airports", legendLabel = "Airport symbols",
-        legend = { AirportLegend() },
-    ) { popup(it.airport) }
+        legend = { AirportLegend() }, sheetSize = sheetSize,
+    )
 }
 
 @Composable
@@ -103,6 +104,6 @@ private fun AirportLegend() {
         Key("RP", "Right-traffic runway ends")
         Key("Pvt", "Private use")
     }
-    Text("Tap a label for the published length. Tap overlapping symbols again to cycle through airports.")
+    Text("Tap a label for the published length. For overlapping symbols, close the card and tap again to see the next airport.")
     Text("Verify with current charts and the Chart Supplement.")
 }
