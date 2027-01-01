@@ -4,6 +4,7 @@ use Cwd qw(getcwd);
 use DBI;
 use File::Temp qw(tempdir);
 use FindBin;
+use IO::Compress::Gzip qw(gzip);
 use IPC::Open3;
 use Test::More;
 
@@ -98,8 +99,9 @@ open my $stub, ">", "$dir/LWP/Simple.pm" or die $!;
 print $stub <<'STUB';
 package LWP::Simple;
 use Exporter 'import';
-our @EXPORT = qw(get);
+our @EXPORT = qw(get getstore);
 sub get { return $ENV{TEST_GEONAMES_BODY} }
+sub getstore { return -f $_[1] ? 200 : 404 }
 1;
 STUB
 close $stub or die $!;
@@ -115,5 +117,33 @@ $ENV{TEST_GEONAMES_BODY} = "Service unavailable";
 ( $status, $log ) = run_loader( "geonames_tz_lookup", $current );
 is( $status, 0, "Online lookup outage remains optional" ) or diag $log;
 like( $log, qr/GeoNames unavailable/, "Report the service outage" );
+
+# Import weather station names through the compressed feed into the table FlightIntel reads.
+my $stations = <<'XML';
+<response><data>
+  <Station><station_id>KADW</station_id><site> Andrews  AFB </site>
+    <country>US</country><site_type><METAR/><TAF/></site_type></Station>
+  <Station><station_id>KEOD</station_id><site>Fort Campbell Arpt(AAF)</site>
+    <country>US</country><site_type><METAR/></site_type></Station>
+  <Station><station_id>KJFK</station_id><site>New York/JF Kennedy Intl</site>
+    <country>US</country><site_type><TAF/></site_type></Station>
+  <Station><station_id>KORD</station_id><site>Chicago/O'Hare Intl</site>
+    <country>US</country><site_type><METAR/></site_type></Station>
+  <Station><station_id>CWTI</station_id><site>Triple IL LH</site>
+    <country>CA</country><site_type><METAR/></site_type></Station>
+</data></response>
+XML
+gzip \$stations => "$dir/wx_stations.xml.gz" or die $IO::Compress::Gzip::GzipError;
+( $status, $log ) = run_loader( "load_wx_stations", $dir, "$dir/weather.db" );
+is( $status, 0, "Load weather stations from the offline feed" ) or die $log;
+$db = DBI->connect( "dbi:SQLite:dbname=$dir/weather.db", "", "", { RaiseError => 1 } );
+is_deeply( $db->selectall_arrayref( "SELECT STATION_ID, STATION_NAME, STATION_SITE_TYPES FROM wxs ORDER BY STATION_ID" ), [
+    [ "CWTI", "Triple IL LH", "METAR" ],
+    [ "KADW", "Andrews AFB", "METAR TAF" ],
+    [ "KEOD", "Fort Campbell Arpt(AAF)", "METAR" ],
+    [ "KJFK", "New York/JF Kennedy Intl", "TAF" ],
+    [ "KORD", "Chicago/O'Hare Intl", "METAR" ],
+], "Keep weather station abbreviations and mixed case while normalizing whitespace" );
+$db->disconnect;
 
 done_testing();
