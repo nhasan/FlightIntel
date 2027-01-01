@@ -108,7 +108,11 @@ private fun AirportLegend() {
     Symbol("Soft, short or unknown runway", open)
     Symbol("Military or joint use with soft or short runways", AirportSymbol(AirportShape.MILITARY))
     Symbol("Fuel listed. Check availability even when ticks are absent.", paved.copy(fuel = true))
-    Symbol("Beacon from sunset to sunrise", paved.copy(beacon = true), "Y")
+    Symbol(
+        "Beacon from sunset to sunrise. The star replaces the top fuel tick.",
+        paved.copy(beacon = true, fuel = true),
+        "Y",
+    )
     Symbol("Seaplane base", AirportSymbol(AirportShape.SEAPLANE))
     Symbol("Seaplane base with fuel listed", AirportSymbol(AirportShape.SEAPLANE, fuel = true))
     Symbol("Land and water runways", open.copy(waterway = true))

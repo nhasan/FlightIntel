@@ -754,6 +754,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Check the state and compare the boundary center with the FAA center directory.
   Show fuel ticks only on eligible public-use circles with listed fuel.
   Use the beacon's own sunset-to-sunrise schedule for the hollow star.
+  Center it at 12 o'clock on circles, replacing only the top fuel tick
+  when fuel is listed. On outlined runway diagrams put the star in the
+  upper corner with more clearance.
   Key by site number and load all symbol data with the map rows.
   Fit Nearby to the origin and dashed radius ring and Favorites to all
   matching locations, even when a filter changes the set but keeps the

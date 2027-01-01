@@ -78,17 +78,12 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
     }
 
     private fun DrawScope.circle(color: Color, icon: AirportSymbol) {
-        val solid = icon.shape == AirportShape.HARD
-        val radius = when {
-            icon.largeDisk -> 8.5f
-            solid -> 7.6f
-            else -> 6.8f
-        }
-        if (icon.fuel) ticks(radius, Color.White, 4.5f, 1.2f)
+        val radius = icon.circleRadius
+        if (icon.fuel) ticks(icon, Color.White, 4.5f, 1.2f)
         drawCircle(Color.White, radius + 1.2f, Offset.Zero)
-        if (icon.fuel) ticks(radius, color, 2.25f, 0f)
+        if (icon.fuel) ticks(icon, color, 2.25f, 0f)
         drawCircle(color, radius, Offset.Zero)
-        if (!solid) drawCircle(Color.White, radius - 1.55f, Offset.Zero)
+        if (icon.shape != AirportShape.HARD) drawCircle(Color.White, radius - 1.55f, Offset.Zero)
         when (icon.shape) {
             AirportShape.MILITARY -> drawCircle(color, 3.5f, Offset.Zero, style = Stroke(1.3f))
             AirportShape.HELIPORT -> {
@@ -110,10 +105,11 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         }
     }
 
-    private fun DrawScope.ticks(radius: Float, color: Color, width: Float, extra: Float) {
-        val end = radius + 2.6f + extra
+    private fun DrawScope.ticks(icon: AirportSymbol, color: Color, width: Float, extra: Float) {
+        val end = icon.circleRadius + 2.6f + extra
         drawLine(color, Offset(-end, 0f), Offset(end, 0f), width)
-        drawLine(color, Offset(0f, -end), Offset(0f, end), width)
+        val start = if (icon.topFuelTick) Offset(0f, -end) else Offset.Zero
+        drawLine(color, start, Offset(0f, end), width)
     }
 
     private fun DrawScope.anchor(color: Color) {

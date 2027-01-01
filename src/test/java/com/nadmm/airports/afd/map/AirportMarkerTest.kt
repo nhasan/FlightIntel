@@ -289,11 +289,30 @@ class AirportMarkerTest {
 
     @Test fun beaconNeedsItsOwnSunsetToSunriseSchedule() {
         val lit = field.copy(lightingSchedule = "SS-SR", beaconSchedule = "SEE RMK")
-        assertFalse(AirportMarker(lit).icon.beacon)
+        val unlit = AirportMarker(lit).icon
+        assertFalse(unlit.beacon)
+        assertTrue(unlit.topFuelTick)
         val icon = AirportMarker(field.copy(beaconSchedule = "SS-SR")).icon
         assertTrue(icon.beacon)
         assertTrue(icon.fuel)
+        assertFalse(icon.topFuelTick)
         assertFalse(AirportMarker(field.copy(fuel = "")).icon.fuel)
+    }
+
+    @Test fun circularSymbolsCenterTheBeaconAboveTheRunwaysAndKeepItsHaloInsideTheMarker() {
+        val pair = listOf(paved, paved.copy(id = "13R/31L"))
+        for (runways in listOf(emptyList(), listOf(paved), pair)) {
+            for (fuel in listOf("", "100LL")) {
+                val airport = field.copy(mapRunways = runways, fuel = fuel, beaconSchedule = "SS-SR")
+                val marker = AirportMarker(airport)
+                val icon = marker.icon
+                assertEquals(fuel.isNotEmpty(), icon.fuel)
+                assertFalse(icon.topFuelTick)
+                assertEquals(0f, icon.beaconCenter.x, 0f)
+                assertTrue(icon.beaconCenter.y < -icon.circleRadius)
+                assertTrue(-icon.beaconCenter.y + 3.6f + .75f <= marker.symbolRadius)
+            }
+        }
     }
 
     @Test fun beaconKeepsClearOfAChartedDiagonalRunway() {
