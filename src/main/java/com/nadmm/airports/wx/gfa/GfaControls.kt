@@ -40,8 +40,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.FlightIntelChoiceChip
 import com.nadmm.airports.ui.FlightIntelSegmentedButtons
-import com.nadmm.airports.wx.WeatherChoiceChip
 import com.nadmm.airports.wx.chart.ChartPicker
 import com.nadmm.airports.wx.chart.ChartPickerButton
 import com.nadmm.airports.wx.chart.ExitFullScreenButton
@@ -114,10 +114,11 @@ private fun ForecastHours(
         for (row in GfaForecast.hours.chunked(if (split) 3 else 6)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (hour in row) {
-                    WeatherChoiceChip(
-                        "${hour}h", hour == forecast.hour, { select(forecast.copy(hour = hour)) },
+                    FlightIntelChoiceChip(
+                        "${hour}h", hour == forecast.hour,
                         modifier = Modifier.weight(1f).semantics { contentDescription = "$hour hour forecast" },
-                    )
+                        horizontalPadding = 2.dp,
+                    ) { select(forecast.copy(hour = hour)) }
                 }
             }
         }

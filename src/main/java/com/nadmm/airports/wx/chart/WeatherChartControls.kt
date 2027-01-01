@@ -44,8 +44,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FlightIntelChoiceChip
 import com.nadmm.airports.ui.TooltipIconButton
-import com.nadmm.airports.wx.WeatherChoiceChip
 
 @Composable
 internal fun ChartPeriods(
@@ -85,9 +85,9 @@ internal fun PeriodChip(label: String, selected: Boolean, modifier: Modifier = M
     LaunchedEffect(selected, label) {
         if (selected) requester.bringIntoView()
     }
-    WeatherChoiceChip(
-        label, selected, onClick, modifier.bringIntoViewRequester(requester),
-        horizontalPadding = 12.dp,
+    FlightIntelChoiceChip(
+        label, selected, modifier.bringIntoViewRequester(requester),
+        horizontalPadding = 12.dp, onClick = onClick,
     )
 }
 

@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -33,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.FilterChipRow
 import com.nadmm.airports.ui.FilterChoice
 import com.nadmm.airports.ui.FilterMenuChip
+import com.nadmm.airports.ui.FlightIntelChoiceChip
+import com.nadmm.airports.ui.FlightIntelChoiceChipRow
 import com.nadmm.airports.ui.FlightIntelToggleChip
 import com.nadmm.airports.ui.NoticeChangeChips
 import java.time.Instant
@@ -111,15 +111,17 @@ internal fun NotamFilterBar(
 ) {
     val filters = results.filters
     val statusChips = @Composable {
-        for (status in NotamFilter.entries) {
-            val selected = filters.status == status
-            FilterChip(
-                selected = selected,
-                onClick = {
-                    if (selected && status == NotamFilter.ALL) resetAll() else select(filters.copy(status = status))
-                },
-                label = { Text("${status.label} ${results.statusCounts.getValue(status)}") },
-            )
+        FlightIntelChoiceChipRow {
+            for (status in NotamFilter.entries) {
+                val selected = filters.status == status
+                val reset = selected && status == NotamFilter.ALL
+                FlightIntelChoiceChip(
+                    "${status.label} ${results.statusCounts.getValue(status)}", selected,
+                    reselectLabel = if (reset) "Reset search, filters, preview and groups" else null,
+                ) {
+                    if (reset) resetAll() else select(filters.copy(status = status))
+                }
+            }
         }
     }
     val changes = @Composable {

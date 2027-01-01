@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,13 +66,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FlightIntelChoiceChip
+import com.nadmm.airports.ui.FlightIntelChoiceChipRow
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
-import com.nadmm.airports.wx.WeatherChoiceChip
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.weatherCardColors
 import java.time.ZoneId
@@ -145,12 +145,12 @@ private fun ForecastTable(id: String, details: WindsAloftDetails, wide: Boolean,
     val selected = details.selectedIndex(offset)
     val comparing = details.levels.firstOrNull { it.altitude == highlighted && it.hasValues }
     if (!wide) {
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlightIntelChoiceChipRow(Modifier.fillMaxWidth(), spacing = 6.dp) {
             details.periods.forEachIndexed { index, period ->
-                WeatherChoiceChip(
-                    period.label, selected == index, { offset = period.offset },
-                    modifier = Modifier.weight(1f), enabled = period.available,
-                )
+                FlightIntelChoiceChip(
+                    period.label, selected == index, Modifier.weight(1f),
+                    enabled = period.available, horizontalPadding = 2.dp,
+                ) { offset = period.offset }
             }
         }
     }
