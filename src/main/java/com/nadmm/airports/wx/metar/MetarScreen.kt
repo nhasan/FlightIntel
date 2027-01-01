@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,7 +36,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
@@ -53,6 +51,7 @@ import com.nadmm.airports.wx.RawReport
 import com.nadmm.airports.wx.ReportCard
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.StationDetailState
+import com.nadmm.airports.wx.WeatherLoading
 import com.nadmm.airports.wx.contentColor
 import com.nadmm.airports.wx.staleColor
 import com.nadmm.airports.wx.utils.isStaleObservation
@@ -73,10 +72,8 @@ internal fun MetarScreen(
         ScreenColumn(scrollState = scroll) {
             header()
             if (metar == null) {
-                if (report == null) {
-                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
-                } else if (state.refreshing) {
-                    Text("Loading METAR…")
+                if (report == null || state.refreshing) {
+                    WeatherLoading("Loading METAR…", initial = report == null)
                 } else {
                     val message = report.status.failure ?: "No METAR available for $id."
                     RetryMessage(message, refresh)

@@ -19,19 +19,14 @@
 
 package com.nadmm.airports.wx.progcharts
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.wx.RetryMessage
+import com.nadmm.airports.wx.WeatherLoading
 import com.nadmm.airports.wx.chart.ChartViewport
 import com.nadmm.airports.wx.chart.WeatherChartScreen
 
@@ -50,11 +45,8 @@ internal fun ProgChartScreen(
         val initial = rememberInitialLoad(state.loading)
         FlightIntelPullToRefreshBox(scroll, state.loading, refresh, enabled = selected, hasContent = !initial) {
             ScreenColumn(scrollState = scroll) {
-                when {
-                    initial -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
-                    state.loading -> Text("Loading forecast times…")
-                    else -> RetryMessage("Couldn’t fetch forecast times.", refresh)
-                }
+                if (state.loading) WeatherLoading("Loading forecast times…", initial)
+                else RetryMessage("Couldn’t fetch forecast times.", refresh)
             }
         }
     }

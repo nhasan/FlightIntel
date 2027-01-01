@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import com.nadmm.airports.wx.Measurement
 import com.nadmm.airports.wx.RawReportContent
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.WeatherBadge
+import com.nadmm.airports.wx.WeatherLoading
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.observationAge
 import com.nadmm.airports.wx.utils.reportTime
@@ -71,28 +71,24 @@ internal fun PirepScreen(
     val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
     val wide = screenLayout.isWide
     val reports = state.reports
-    val failure = state.status.failure.takeUnless { state.refreshing }
+    val warning = state.warning
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val scroll = key(reports != null) { rememberLazyListState() }
-    val initial = reports == null && state.status.failure == null
-    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = !initial) {
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = !state.initialLoad) {
         LazyColumn(
             Modifier.fillMaxSize(), state = scroll,
             contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         ) {
             if (reports == null) {
                 item {
-                    if (failure != null) RetryMessage("$failure No pilot reports loaded for $id.", refresh)
-                    else if (!initial) Text("Loading pilot reports…")
-                    else Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator()
-                    }
+                    if (warning != null) RetryMessage("$warning No pilot reports loaded for $id.", refresh)
+                    else WeatherLoading("Loading pilot reports…", initial = state.initialLoad)
                 }
                 return@LazyColumn
             }
             val fetched = reportTime.format(Instant.ofEpochMilli(reports.fetchTime).atZone(zone))
-            if (failure != null) item("warning") {
-                RetryMessage("$failure Showing saved results from $fetched.", refresh)
+            if (warning != null) item("warning") {
+                RetryMessage("$warning Showing saved results from $fetched.", refresh)
             }
             item("summary") {
                 FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -113,7 +109,7 @@ internal fun PirepScreen(
             items(state.items, key = { it.key }) { report ->
                 PirepCard(report, now, zone, wide, copy, share)
             }
-            if (failure == null) item("fetched") {
+            if (warning == null) item("fetched") {
                 Text(
                     "Fetched $fetched", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.bodySmall, color = muted,

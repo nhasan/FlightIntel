@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.pirep
 
+import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.utils.WindBarb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +45,23 @@ class PirepDetailsTest {
     }
 
     private fun PirepEntry.details() = PirepDetails(this, null, 0f)
+
+    @Test fun retryHidesTheWarningWithoutRestartingTheInitialLoad() {
+        assertTrue(PirepState(refreshing = true).initialLoad)
+        val failed = PirepState(status = ReportStatus.OFFLINE)
+        assertFalse(failed.initialLoad)
+        assertEquals(ReportStatus.OFFLINE.failure, failed.warning)
+
+        val retry = failed.copy(refreshing = true)
+        assertFalse(retry.initialLoad)
+        assertNull(retry.warning)
+    }
+
+    @Test fun anEmptyReportListIsStillAResultDuringRefresh() {
+        val empty = PirepState(reports = Pirep(1234L, "KSFO", emptyList()), status = ReportStatus.AVAILABLE)
+        assertFalse(empty.initialLoad)
+        assertFalse(empty.copy(status = ReportStatus.NOT_FETCHED, refreshing = true).initialLoad)
+    }
 
     @Test fun bulletinHeaderDoesNotBecomeTheFacilityAndTheOriginalTextIsPreserved() {
         val raw = "000 UBNM91 KWBC 220455 NM 220455\nABQ UUA /OV KABQ/TM 0444/FL001/TP B738/RM +/- 15 KTS 100 FT AGL"
