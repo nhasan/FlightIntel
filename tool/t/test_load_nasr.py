@@ -143,7 +143,7 @@ class LoaderTest(unittest.TestCase):
         Loader(FakeSource(**files), db).load()
         return lambda sql: db.execute(sql).fetchall()
 
-    def test_skips_private_airports_and_their_rows(self):
+    def test_skips_privately_owned_private_use_airports_and_their_rows(self):
         private = self.AIRPORT | dict(SITE_NO="2.", ARPT_ID="BBB", FACILITY_USE_CODE="PR", OWNERSHIP_TYPE_CODE="PR")
         military = private | dict(SITE_NO="3.", ARPT_ID="CCC", OWNERSHIP_TYPE_CODE="MA")
         remarks = [dict(SITE_NO=number, SITE_TYPE_CODE="A", LEGACY_ELEMENT_NUMBER="A110-1", REMARK=number)
@@ -152,6 +152,17 @@ class LoaderTest(unittest.TestCase):
         self.assertEqual(query("SELECT FAA_CODE, ICAO_CODE, TOWER_ON_SITE FROM airports"),
                          [("AAA", None, "Y"), ("CCC", None, "Y")])
         self.assertEqual(query("SELECT REMARK_TEXT FROM remarks"), [("1.",), ("3.",)])
+
+    def test_publicly_owned_private_use_airports_keep_their_use_and_runways(self):
+        moffett = self.AIRPORT | dict(SITE_NO="01927.", ARPT_ID="NUQ", ICAO_ID="KNUQ", FACILITY_USE_CODE="PR")
+        heliport = moffett | dict(SITE_NO="2.", SITE_TYPE_CODE="H", ARPT_ID="BBB", ICAO_ID="")
+        runway = dict(SITE_NO="01927.", SITE_TYPE_CODE="A", RWY_ID="14L/32R")
+        query = self.load(APT_BASE=[moffett, heliport], APT_RWY=[runway | dict(RWY_LEN="9197")],
+                          APT_RWY_END=[runway | dict(RWY_END_ID=end) for end in ("14L", "32R")])
+        self.assertEqual(query("SELECT FAA_CODE, ICAO_CODE, OWNERSHIP_TYPE, FACILITY_USE FROM airports"),
+                         [("NUQ", "KNUQ", "PU", "PR")])
+        self.assertEqual(query("SELECT SITE_NUMBER, RUNWAY_ID, RUNWAY_LENGTH FROM runways"),
+                         [("01927.*A", "14L/32R", 9197)])
 
     def test_airport_names_keep_military_designations(self):
         airport = self.AIRPORT | dict(ARPT_NAME="YOAKUM-DEFRENN AHP", CITY="FORT HOOD (KILLEEN)")

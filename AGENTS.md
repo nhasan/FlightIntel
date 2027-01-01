@@ -2387,6 +2387,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Keep the text database in `comparison/` outside the publishable archives.
   Remove the text loader, its layout check and the comparison once a CSV
   cycle has been published.
+- Include publicly owned, private-use airports (`SITE_TYPE_CODE=A`,
+  `OWNERSHIP_TYPE_CODE=PU`, `FACILITY_USE_CODE=PR`) in the NASR CSV
+  loader. Preserve the FAA use code for the **Public** filter.
 - Keep NASR CSV authoritative for which records to load. Use
   `tool/nasr_aixm.py` to stream the matching AIXM files from the same
   subscription. Fill missing navaid classes only on a unique match by ID,
