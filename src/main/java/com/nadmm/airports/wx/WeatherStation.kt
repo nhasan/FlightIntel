@@ -19,18 +19,12 @@
 
 package com.nadmm.airports.wx
 
-import android.database.Cursor
-import android.database.sqlite.SQLiteDatabase
-import android.location.Location
-import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.Awos1
-import com.nadmm.airports.data.DatabaseManager.LocationColumns
-import com.nadmm.airports.data.DatabaseManager.Wxs
-import com.nadmm.airports.utils.DataUtils
+import com.nadmm.airports.afd.AirportListOrigin
+import com.nadmm.airports.afd.AirportOrigin
+import com.nadmm.airports.afd.AirportPosition
 import com.nadmm.airports.utils.FormatUtils
-import com.nadmm.airports.utils.GeoUtils
 
-/** Position is relative to the device or selected airport. Wind uses the station's declination. */
+/** Position is relative to the device, airport or searched station. Wind uses the station's declination. */
 internal data class WeatherStation(
     val id: String,
     val name: String,
@@ -42,74 +36,38 @@ internal data class WeatherStation(
     val declination: Float,
     val distance: Float? = null,
     val bearing: Float? = null,
+    val commissionedSensor: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val isSearchOrigin: Boolean = false,
 ) {
     val subtitle = listOf(location, sensor).filter(String::isNotBlank).joinToString("\u00a0· ")
-    val position = if (distance != null && bearing != null) {
-        FormatUtils.formatDistanceAndCourse(distance, bearing)
-    } else null
+    val position = when {
+        distance == 0f -> "On-site"
+        distance != null && bearing != null -> FormatUtils.formatDistanceAndCourse(distance, bearing)
+        else -> null
+    }
+
+    // The station sensor and the airport reference point can have slightly different coordinates.
+    fun positionFrom(originId: String?): String? =
+        if (isAt(originId)) "On-site" else position
+
+    private fun isAt(code: String?) = code != null && (id == code || id == "K$code")
+
+    /** The station picker can select a station well outside the nearby list. */
+    fun fromAirport(airport: AirportListOrigin.Fixed): String? {
+        if (isAt(airport.code)) return "On-site"
+        if (latitude == null || latitude !in -90.0..90.0 || longitude == null || longitude !in -180.0..180.0) return null
+        val offset = AirportOrigin(airport.location()).measure(latitude, longitude)
+        return airportPosition(airport.code, offset)
+    }
+
     val elevation: String?
         get() = elevationFeet?.let { FormatUtils.formatFeetMsl(it.toFloat()).replace(' ', '\u00a0') }
 }
 
-internal fun SQLiteDatabase.favoriteWeatherStations(
-    ids: Set<String>, origin: Location?,
-): List<WeatherStation> = ids.chunked(900).flatMap { batch ->
-    val selection = "x.${Wxs.STATION_ID} IN (${batch.joinToString { "?" }})"
-    // A sensor can have both a retired and an active record under the same station ID.
-    WxCursorHelper.query(this, selection, batch.toTypedArray(), null, null, "w.${Awos1.COMMISSIONING_STATUS} DESC", null)
-        .weatherStations(origin)
-}
+internal fun airportPosition(code: String, offset: AirportPosition): String =
+    if (offset.distance == 0f) "On-site"
+    else "From $code · ${FormatUtils.formatDistanceAndCourse(offset.distance, offset.bearing)}"
 
-/** NearbyWxCursor already includes the distance and course. Favorites can be anywhere. */
-internal fun Cursor.weatherStations(origin: Location? = null): List<WeatherStation> = use { c ->
-    val id = getColumnIndexOrThrow(Wxs.STATION_ID)
-    val name = getColumnIndexOrThrow(Wxs.STATION_NAME)
-    val type = getColumnIndexOrThrow(Awos1.WX_SENSOR_TYPE)
-    val city = getColumnIndexOrThrow(Airports.ASSOC_CITY)
-    val state = getColumnIndexOrThrow(Airports.ASSOC_STATE)
-    val frequency = getColumnIndexOrThrow(Awos1.STATION_FREQUENCY)
-    val alternate = getColumnIndexOrThrow(Awos1.SECOND_STATION_FREQUENCY)
-    val phone = getColumnIndexOrThrow(Awos1.STATION_PHONE_NUMBER)
-    val elevation = getColumnIndexOrThrow(Wxs.STATION_ELEVATOIN_METER)
-    val latitude = getColumnIndexOrThrow(Wxs.STATION_LATITUDE_DEGREES)
-    val longitude = getColumnIndexOrThrow(Wxs.STATION_LONGITUDE_DEGREES)
-    val distance = getColumnIndex(LocationColumns.DISTANCE)
-    val bearing = getColumnIndex(LocationColumns.BEARING)
-    val variation = origin?.let(GeoUtils::getMagneticDeclination)
-    val measured = FloatArray(2)
-    fun text(column: Int) = c.getString(column).orEmpty().trim()
-    val seen = mutableSetOf<String>()
-
-    buildList(c.count) {
-        while (c.moveToNext()) {
-            val stationId = text(id)
-            if (stationId.isEmpty() || !seen.add(stationId)) continue
-            val coordinates = if (c.isNull(latitude) || c.isNull(longitude)) null else Location("").also {
-                it.latitude = c.getDouble(latitude)
-                it.longitude = c.getDouble(longitude)
-            }
-            val nm: Float?
-            val course: Float?
-            if (origin != null && coordinates != null && variation != null) {
-                Location.distanceBetween(
-                    origin.latitude, origin.longitude, coordinates.latitude, coordinates.longitude, measured,
-                )
-                nm = measured[0] / GeoUtils.METERS_PER_NAUTICAL_MILE
-                course = (measured[1] + variation + 360f) % 360f
-            } else {
-                nm = if (distance >= 0) c.getFloat(distance) else null
-                course = if (bearing >= 0) c.getFloat(bearing) else null
-            }
-            val freq = text(frequency).ifBlank { text(alternate) }
-            add(WeatherStation(
-                id = stationId, name = text(name),
-                location = listOf(text(city), text(state)).filter(String::isNotBlank).joinToString(", "),
-                sensor = text(type).ifBlank { "ASOS/AWOS" },
-                elevationFeet = text(elevation).toIntOrNull()?.let(DataUtils::metersToFeet),
-                frequency = freq.toFloatOrNull()?.let(FormatUtils::formatFreq) ?: freq,
-                phone = text(phone), declination = coordinates?.let(GeoUtils::getMagneticDeclination) ?: 0f,
-                distance = nm, bearing = course,
-            ))
-        }
-    }
-}
+internal data class StationDetails(val station: WeatherStation, val remarks: List<String>)

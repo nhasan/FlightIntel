@@ -21,12 +21,23 @@ package com.nadmm.airports.library
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryListTest {
     private fun book(title: String, edition: String) =
         Book("periodicals", "$title-$edition.pdf", title, edition, "FAA", 1000, isNew = false)
+
+    @Test
+    fun blankOrRepeatedMetadataDoesNotLeaveSeparatorsAndIssueActionsNameThePublication() {
+        val manual = book("Guidance", " Sep 2015 ").copy(author = "  ")
+        assertEquals("Sep 2015", manual.detail(grouped = false))
+        val issue = book("Callback", "Issue 563").copy(author = " NASA ")
+        assertEquals("NASA", issue.detail(grouped = true))
+        assertEquals("Callback · Issue 563", issue.label)
+        assertEquals("Guidance", manual.copy(edition = "Guidance").label)
+    }
 
     @Test
     fun issuesOfOnePeriodicalAreGroupedUnderItsTitle() {
@@ -41,6 +52,19 @@ class LibraryListTest {
         assertFalse(groups[0].single)
         assertTrue(groups[1].single)
         assertTrue(LibraryList.groups(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun pendingDeletionFollowsTheBookKeyAcrossReorderingAndRegrouping() {
+        val selected = book("Callback", "Issue 561")
+        val other = book("Callback", "Issue 562")
+        for (order in listOf(listOf(selected, other), listOf(other, selected))) {
+            val groups = LibraryList.groups(order)
+            assertEquals(selected to "Callback, Issue 561", LibraryList.deletionTarget(groups, selected.key))
+        }
+        val single = LibraryList.groups(listOf(selected))
+        assertEquals(selected to "Callback", LibraryList.deletionTarget(single, selected.key))
+        assertNull(LibraryList.deletionTarget(single, other.key))
     }
 
     @Test

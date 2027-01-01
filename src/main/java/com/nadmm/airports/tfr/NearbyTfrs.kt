@@ -19,6 +19,7 @@
 package com.nadmm.airports.tfr
 
 import android.location.Location
+import com.nadmm.airports.afd.AirportListOrigin
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import com.nadmm.airports.utils.GeoUtils
@@ -32,6 +33,17 @@ internal const val TFR_RADIUS_NM = 50
 internal const val EARTH_RADIUS_NM = 6_371_008.8 / METERS_PER_NAUTICAL_MILE
 
 internal enum class TfrOrigin { AIRPORT, DEVICE }
+
+/** Only validated catalog coordinates can be used as the center of an airport search. */
+internal class TfrAirport(origin: AirportListOrigin.Fixed) {
+    val code = origin.code
+    val location = Location("airport").apply {
+        latitude = origin.latitude
+        longitude = origin.longitude
+        altitude = origin.altitudeMeters
+    }
+    val search by lazy { TfrSearch(location) }
+}
 
 internal data class NearbyTfr(
     val tfr: Tfr,

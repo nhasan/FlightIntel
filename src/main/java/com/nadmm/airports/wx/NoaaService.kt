@@ -18,64 +18,7 @@
  */
 package com.nadmm.airports.wx
 
-import com.nadmm.airports.utils.CoroutineIntentService
-import com.nadmm.airports.utils.NetworkUtils.doHttpsGet
-import java.io.File
-import java.util.zip.GZIPInputStream
-
-abstract class NoaaService(name: String, protected val maxAgeMillis: Long) : CoroutineIntentService(name) {
-
-    // METAR has a dedicated cache that keeps expired observations for offline display.
-    protected val wxCache by lazy { WxCache(this, serviceName, maxAgeMillis) }
-
-    protected fun fetchFromNoaa(path: String, query: String?, file: File, compressed: Boolean=false): Boolean {
-        return fetch(AWC_HOST, path, query, file, compressed)
-    }
-
-    protected fun fetch(host: String, path: String, query: String?, file: File, compressed: Boolean=false): Boolean {
-        return doHttpsGet(
-            this, host, path, query, file, null, null,
-            if (compressed) GZIPInputStream::class.java else null
-        )
-    }
-
-    data class Result(
-        val action: String,
-        val type: String,
-        val result: Any? = null,
-        val imageCode: String? = null,
-        val imageType: String? = null,
-        val textCode: String? = null,
-        val textType: String? = null
-    )
-
-    companion object {
-        internal const val AWC_HOST: String = "aviationweather.gov"
-
-        const val STATION_ID: String = "STATION_ID"
-        const val STATION_IDS: String = "STATION_IDS"
-        const val CACHE_ONLY: String = "CACHE_ONLY"
-        const val FORCE_REFRESH: String = "FORCE_REFRESH"
-        const val RADIUS_SM: String = "RADIUS_SM"
-        const val LOCATION: String = "LOCATION"
-        const val IMAGE_TYPE: String = "IMAGE_TYPE"
-        const val IMAGE_CODE: String = "IMAGE_CODE"
-        const val TEXT_TYPE: String = "TEXT_TYPE"
-        const val TEXT_CODE: String = "TEXT_CODE"
-
-        const val TYPE: String = "TYPE"
-        const val TYPE_TEXT: String = "TYPE_TEXT"
-        const val TYPE_GRAPHIC: String = "TYPE_GRAPHIC"
-        const val ACTION: String = "ACTION"
-        const val ACTION_GET_METAR: String = "flightintel.intent.wx.action.GET_METAR"
-        const val ACTION_CACHE_METAR: String = "flightintel.intent.wx.action.CACHE_METAR"
-        const val ACTION_GET_TAF: String = "flightintel.intent.wx.action.GET_TAF"
-        const val ACTION_GET_PIREP: String = "flightintel.intent.wx.action.GET_PIREP"
-        const val ACTION_GET_AIRSIGMET: String = "flightintel.intent.wx.action.GET_AIRSIGMET"
-        const val ACTION_GET_PROGCHART: String = "flightintel.intent.wx.action.GET_PROGCHART"
-        const val ACTION_GET_ICING: String = "flightintel.intent.action.wx.GET_ICING"
-        const val ACTION_GET_WINDS_ALOFT: String = "flightintel.intent.action.wx.GET_WINDS_ALOFT"
-        const val ACTION_GET_FA: String = "flightintel.intent.action.wx.GET_FA"
-        const val ACTION_GET_GFA: String = "flightintel.intent.action.wx.GET_GFA"
-    }
+/** Shared endpoint for weather reports and charts. */
+internal object NoaaService {
+    const val AWC_HOST = "aviationweather.gov"
 }

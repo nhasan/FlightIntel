@@ -18,8 +18,11 @@
  */
 package com.nadmm.airports.tfr
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.nadmm.airports.tfr.TfrList.Altitude
 import com.nadmm.airports.tfr.TfrList.AltitudeType
+import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
 import kotlin.math.PI
 import kotlin.math.abs
@@ -29,13 +32,182 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+/** The leader and the space reserved for it both end at the nearest label edge. */
+internal fun Rect.leaderEnd(anchor: Offset): Offset =
+    Offset(anchor.x.coerceIn(left, right), anchor.y.coerceIn(top, bottom))
+
 /** Decides where to label the areas of a TFR on a map, and what to write. */
 object TfrMapLabels {
     /**
      * A label position. [shapes] are the areas it describes: more than one when
      * areas share an outline and differ only in altitude.
      */
-    class Label(val latitude: Double, val longitude: Double, val shapes: List<TfrShape>)
+    class Label(val latitude: Double, val longitude: Double, val shapes: List<TfrShape>) {
+        /** Stack shared outlines highest first. Even identical limits can have different area times. */
+        internal fun sections(
+            statuses: Map<TfrShape, TfrStatus>,
+            focused: TfrArea? = null,
+            times: (TfrShape) -> List<String>,
+        ): List<Section> {
+            val mixed = shapes.map { statuses.getValue(it) }.distinct().size > 1
+            return shapes.sortedWith(compareByDescending<TfrShape> {
+                it.maxAltitude?.feet ?: it.minAltitude?.feet ?: 0
+            }.thenBy { it.activeTime ?: 0L })
+                .groupBy { Triple(it.area, formatAltitudeRange(it), statuses.getValue(it)) }
+                .map { [key, group] ->
+                    val [area, altitude, status] = key
+                    val limits = if (mixed || status == TfrStatus.EXPIRED) {
+                        listOfNotNull(status.label, altitude).joinToString(" · ")
+                    } else altitude
+                    Section(area?.label, listOfNotNull(limits) + group.flatMap(times).distinct(),
+                        focused != null && area === focused)
+                }
+        }
+    }
+
+    internal data class Section(val name: String?, val lines: List<String>, val selected: Boolean = false)
+
+    /** Reserve the route to the closest edge of the label, including the line's halo. */
+    internal fun leaderBounds(anchor: Offset, label: Rect, gap: Float): Rect {
+        val [x, y] = label.leaderEnd(anchor)
+        return Rect(min(x, anchor.x), min(y, anchor.y), max(x, anchor.x), max(y, anchor.y)).inflate(gap)
+    }
+
+    /**
+     * A short map can put several anchors inside the first label. Keep the whole
+     * cluster clear by placing two columns outside it, in the anchors' vertical
+     * order. Return null when the usual placement is preferable or space runs out.
+     */
+    internal fun sideLabels(
+        desired: List<Rect>, title: Rect?, available: Rect, gap: Float, buttons: Rect? = null,
+    ): List<Rect>? {
+        if (desired.size < 2 || desired.any { it.center !in available }) return null
+        val crowded = desired.indices.any { i ->
+            (0 until i).any { j -> desired[i].overlaps(desired[j]) }
+        }
+        if (!crowded) return null
+
+        val order = desired.indices.sortedBy { desired[it].center.x }
+        val split = (order.size + 1) / 2
+        val result = desired.toMutableList()
+        fun column(indices: List<Int>, preferred: Float, left: Boolean): Boolean {
+            val rows = indices.sortedBy { desired[it].center.y }
+            val width = rows.maxOf { desired[it].width }
+            val height = rows.fold(-gap) { sum, i -> sum + desired[i].height + gap }
+            // If a stack cannot fit below the title or above the controls, move it
+            // inward just enough to sit beside them. Keep the other column's anchors clear.
+            val edge = when {
+                left && title != null && preferred > title.left && title.bottom + height > available.bottom ->
+                    max(preferred, title.right + width)
+                !left && buttons != null && preferred < buttons.right && buttons.top - gap - height < available.top ->
+                    min(preferred, buttons.left - width)
+                else -> preferred
+            }
+            if (left && edge > desired[order[split]].center.x) return false
+            if (!left && edge < desired[order[split - 1]].center.x) return false
+            if (!left && edge < result[order.first()].right + gap) return false
+            val start = if (left) edge - width else edge
+            if (start < available.left || start + width > available.right) return false
+            val top = if (title != null && start < title.right && start + width > title.left) {
+                max(available.top, title.bottom)
+            } else available.top
+            val bottom = if (buttons != null && start < buttons.right && start + width > buttons.left) {
+                min(available.bottom, buttons.top - gap)
+            } else available.bottom
+            val lastTop = bottom - height
+            if (lastTop < top) return false
+            val center = (desired[rows.first()].center.y + desired[rows.last()].center.y) / 2
+            var y = (center - height / 2).coerceIn(top, lastTop)
+            for (i in rows) {
+                val label = desired[i]
+                val x = if (left) edge - label.width else edge
+                val box = Rect(x, y, x + label.width, y + label.height)
+                if (buttons != null && buttons.overlaps(leaderBounds(label.center, box, gap))) return false
+                result[i] = box
+                y = box.bottom + gap
+            }
+            return true
+        }
+        if (!column(order.take(split), desired[order.first()].center.x - gap, true)) return null
+        if (!column(order.drop(split), desired[order.last()].center.x + gap, false)) return null
+        return result
+    }
+
+    /** Keep the space for a long schedule before filling a short map with smaller labels. */
+    internal fun layout(
+        desired: List<Rect>, viewport: Rect, available: Rect, title: Rect?, buttons: Rect,
+        gap: Float, columnGap: Float,
+    ): List<Rect> {
+        if (viewport.width > viewport.height) {
+            sideLabels(desired, title, available, columnGap, buttons)?.let { return it }
+        }
+        val occupied = mutableListOf(buttons)
+        title?.let(occupied::add)
+        val result = desired.toMutableList()
+        val order = if (desired.any { it.height > available.height / 2 }) {
+            desired.indices.sortedByDescending { desired[it].height }
+        } else desired.indices
+        for (index in order) {
+            val anchor = desired[index].center
+            if (anchor !in viewport) continue
+            val box = placeLabel(desired[index], occupied, available, gap, viewport)
+            result[index] = box
+            occupied.add(box.inflate(gap))
+            if (anchor !in box) occupied.add(leaderBounds(anchor, box, gap))
+        }
+        return result
+    }
+
+    /** In screen pixels, try the gaps between earlier labels before moving past a whole stack. */
+    internal fun placeLabel(
+        desired: Rect, occupied: List<Rect>, available: Rect, gap: Float, viewport: Rect = available,
+    ): Rect {
+        val anchor = desired.center
+        // A visible point can be inside the margin reserved for the scale or attribution.
+        if (anchor !in viewport) return desired
+        val home = if (available.width >= desired.width && available.height >= desired.height) {
+            val x = desired.left.coerceIn(available.left, available.right - desired.width)
+            val y = desired.top.coerceIn(available.top, available.bottom - desired.height)
+            Rect(x, y, x + desired.width, y + desired.height)
+        } else desired
+        if (occupied.none { it.overlaps(home) }) return home
+        var best = home
+        var bestRank = Int.MAX_VALUE
+        var bestDistance = Float.POSITIVE_INFINITY
+
+        fun consider(x: Float, y: Float) {
+            val box = Rect(x, y, x + desired.width, y + desired.height)
+            if (occupied.any { it.overlaps(box) }) return
+            val route = leaderBounds(anchor, box, gap)
+            val rank = when {
+                x < available.left || y < available.top || box.right > available.right || box.bottom > available.bottom -> 2
+                occupied.any { it.overlaps(route) } -> 1
+                else -> 0
+            }
+            val distance = (box.center - anchor).getDistanceSquared()
+            if (rank < bestRank || rank == bestRank && distance < bestDistance) {
+                best = box
+                bestRank = rank
+                bestDistance = distance
+            }
+        }
+
+        // A label can sit beside one neighbor and just above or below another.
+        fun considerColumn(x: Float) {
+            consider(x, home.top)
+            for (box in occupied) {
+                if (x >= box.right || x + desired.width <= box.left) continue
+                consider(x, box.top - gap - desired.height)
+                consider(x, box.bottom + gap)
+            }
+        }
+        considerColumn(home.left)
+        for (box in occupied) {
+            considerColumn(box.left - gap - desired.width)
+            considerColumn(box.right + gap)
+        }
+        return best
+    }
 
     private const val GRID_SIZE = 24
     private const val REFINE_STEPS = 3
@@ -45,7 +217,8 @@ object TfrMapLabels {
         // Small enough areas to treat lat/lon as planar, once longitude is
         // scaled to the same length as latitude
         val scale = cos(shapes.flatMap { it.latitudes.asList() }.average() * PI / 180)
-        val polygons = shapes.map { Polygon(it, scale) }.filter { it.area > 0 }
+        val origin = shapes.first().longitudes.first()
+        val polygons = shapes.map { Polygon(it, scale, origin) }.filter { it.area > 0 }
 
         // Areas with the same outline share a label
         val groups = ArrayList<MutableList<Polygon>>()
@@ -59,8 +232,9 @@ object TfrMapLabels {
             // Smaller areas inside this one cover part of it, as with
             // concentric circles, so label the part that is left
             val holes = groups.map { it[0] }.filter { it !== outline && outline.encloses(it) }
-            val (x, y) = labelPoint(outline, holes)
-            Label(y, x / scale, group.map { it.shape })
+            val [x, y] = labelPoint(outline, holes)
+            val longitude = x / scale
+            Label(y, (longitude + 180).mod(360.0) - 180, group.map { it.shape })
         }
     }
 
@@ -76,7 +250,7 @@ object TfrMapLabels {
         if (outer === inner) return false
         val scale = cos((outer.latitudes.average() + inner.latitudes.average()) / 2 * PI / 180)
         val o = Polygon(outer, scale)
-        val i = Polygon(inner, scale)
+        val i = Polygon(inner, scale, outer.longitudes.first())
         return o.encloses(i)
     }
 
@@ -160,8 +334,17 @@ object TfrMapLabels {
     }
 
     /** An area in planar coordinates: x is scaled longitude, y is latitude. */
-    private class Polygon(val shape: TfrShape, scale: Double) {
-        val x = DoubleArray(shape.longitudes.size) { shape.longitudes[it] * scale }
+    private class Polygon(val shape: TfrShape, scale: Double, origin: Double = shape.longitudes.first()) {
+        // Keep nested outlines in one longitude interval, including across the date line.
+        val x = DoubleArray(shape.longitudes.size) {
+            val longitude = shape.longitudes[it]
+            val delta = longitude - origin
+            when {
+                delta > 180 -> longitude - 360
+                delta < -180 -> longitude + 360
+                else -> longitude
+            } * scale
+        }
         val y = shape.latitudes
         val area: Double
         val centroidX: Double

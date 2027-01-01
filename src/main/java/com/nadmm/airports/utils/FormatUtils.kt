@@ -18,8 +18,8 @@
  */
 package com.nadmm.airports.utils
 
-import com.nadmm.airports.utils.WxUtils.celsiusToFahrenheit
-import com.nadmm.airports.utils.WxUtils.hgToMillibar
+import com.nadmm.airports.wx.utils.WxUtils.celsiusToFahrenheit
+import com.nadmm.airports.wx.utils.WxUtils.hgToMillibar
 import java.text.DecimalFormat
 import java.util.*
 
@@ -81,7 +81,7 @@ object FormatUtils {
             String.format("%s to %s ft AGL", sNumberFormat.format(base.toLong()),
                 sNumberFormat.format(top.toLong()))
         } else if (base < Int.MAX_VALUE) {
-            String.format("%s ft AGL and above", sNumberFormat.format(top.toLong()))
+            String.format("%s ft AGL and above", sNumberFormat.format(base.toLong()))
         } else if (top < Int.MAX_VALUE) {
             String.format("%s ft AGL and below", sNumberFormat.format(top.toLong()))
         } else {
@@ -146,11 +146,4 @@ object FormatUtils {
     fun formatDegrees(degrees: Int): String {
         return String.format(Locale.US, "%03d\u00B0", degrees)
     }
-
-    fun formatRunway(width: Int, length: Int): String {
-        return String.format(Locale.US, "%s x %s",
-            formatFeet(length.toFloat()), formatFeet(width.toFloat())
-        )
-    }
-
 }

@@ -1,0 +1,288 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.afd
+
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
+import android.location.Location
+import com.nadmm.airports.aeronav.Publication
+import com.nadmm.airports.aeronav.classBFacilityList
+import com.nadmm.airports.aeronav.classBGraphics
+import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.data.DatabaseManager.Attendance
+import com.nadmm.airports.data.DatabaseManager.LocationColumns
+import com.nadmm.airports.data.DatabaseManager.Remarks
+import com.nadmm.airports.data.DatabaseManager.Runways
+import com.nadmm.airports.data.DatabaseManager.Tower1
+import com.nadmm.airports.data.DatabaseManager.Tower3
+import com.nadmm.airports.data.DatabaseManager.Tower5
+import com.nadmm.airports.data.DatabaseManager.Tower6
+import com.nadmm.airports.data.DatabaseManager.Tower7
+import com.nadmm.airports.data.DatabaseManager.Tower8
+import com.nadmm.airports.utils.DataUtils
+import com.nadmm.airports.utils.GeoUtils
+import com.nadmm.airports.utils.TimeUtils
+import com.nadmm.airports.wx.WeatherStation
+import com.nadmm.airports.wx.utils.NearbyWxCursor
+import com.nadmm.airports.wx.utils.weatherStations
+import java.time.DateTimeException
+import java.time.ZoneId
+import java.util.TimeZone
+
+/** Keep the airport-relative catalog rows for List and Map. Only the preview requests reports here.
+ * A null list means no usable airport position. An empty list is a valid radius search. */
+internal class AirportWeather(val stations: List<WeatherStation>?) {
+    val preview = stations.orEmpty().take(3)
+    val previewIds = preview.mapTo(mutableSetOf(), WeatherStation::id)
+}
+
+internal class AirportField(
+    val overview: AirportOverview,
+    val location: Location?,
+    val declination: Float,
+)
+
+internal class AirportDetailsData(
+    val field: AirportField,
+    val zone: ZoneId?,
+    val weather: AirportWeather,
+    val remarks: List<String>,
+    val additionalRemarks: List<String>,
+    val radius: Int,
+    val homeCode: String,
+    val home: AirportHome,
+    val sectional: String,
+    val graphics: List<Publication>,
+    val fssOutlets: List<FssOutlet>?,
+    val operations: List<AirportFact>,
+    val attendance: AirportAttendance,
+    val services: AirportServices,
+    val ownership: AirportOwnership,
+) {
+    val overview get() = field.overview
+    val declination get() = field.declination
+}
+
+/** Also used when Android restores a runway before its parent screen has loaded. */
+internal fun SQLiteDatabase.airportField(row: Cursor): AirportField {
+    val field = AirportRowReader(row).read()
+    val site = field.siteNumber
+    val faa = field.faa
+    val location = field.fixedOrigin()?.location()
+    val declination = location?.let(GeoUtils::getMagneticDeclination) ?: 0f
+    val airport = field.copy(
+        channels = airportChannels(faa),
+        state = field.state.ifBlank { row.text(Airports.ASSOC_COUNTY) },
+    )
+    val [pads, runways] = landingAreas(site, declination).partition { it.helipad }
+    val overview = row.airportSummary(airport, runways, pads)
+    return AirportField(overview, location, declination)
+}
+
+/** Read all reference information before the airport cursor leaves the IO dispatcher. */
+internal fun SQLiteDatabase.airportDetails(row: Cursor, radius: Int, home: String): AirportDetailsData {
+    val field = airportField(row)
+    (val overview, val location, val declination) = field
+    val airport = overview.airport
+    (val siteNumber, val faa) = airport
+    val remarks = airportRemarkGroups(airportRemarks(siteNumber), towerRemarks(siteNumber, faa))
+    val zone = row.airportZone()
+    return AirportDetailsData(
+        field, zone,
+        weather = AirportWeather(location?.let {
+            NearbyWxCursor(this, it, radius).weatherStations(includeAlternate = true)
+        }),
+        remarks = remarks.operational,
+        additionalRemarks = remarks.additional,
+        radius = radius,
+        homeCode = home,
+        home = homeAirport(home, airport, declination),
+        sectional = row.text(Airports.SECTIONAL_CHART),
+        graphics = location?.let { nearbyClassB(it) }.orEmpty(),
+        fssOutlets = nearbyFssOutlets(field, radius),
+        operations = airport.operationFacts(
+            zone?.let { TimeUtils.getTimeZoneAsString(TimeZone.getTimeZone(it)) },
+            airspace(faa), towerRadar(faa), declination.takeIf { location != null }, row::text,
+        ),
+        attendance = airportAttendance(siteNumber, remarks.attendance),
+        services = airport.services(row.airportCenters(), row::text),
+        ownership = airportOwnership(remarks.ownership, row::text),
+    )
+}
+
+internal fun Cursor.airportCenters() = AirportCenters { field ->
+    getColumnIndex(field).takeIf { it >= 0 }?.let { getString(it).orEmpty().trim() }
+}
+
+private fun SQLiteDatabase.airspace(faa: String) = query(
+    Tower8.TABLE_NAME, arrayOf(Tower8.AIRSPACE_TYPES, Tower8.AIRSPACE_HOURS),
+    "${Tower8.FACILITY_ID} = ?", arrayOf(faa), null, null, null,
+).use { cursor ->
+    if (!cursor.moveToFirst()) return@use null
+    val classes = DataUtils.decodeAirspace(cursor.getString(0).orEmpty())
+    val hours = cursor.getString(1).orEmpty().trim()
+    when {
+        classes.isNotEmpty() -> AirportFact("Airspace", classes, hours)
+        hours.isNotEmpty() -> AirportFact("Airspace", hours)
+        else -> null
+    }
+}
+
+private fun SQLiteDatabase.towerRadar(faa: String) = query(
+    Tower5.TABLE_NAME, Array(4) { "TOWER_RADAR_TYPE_${it + 1}" },
+    "${Tower5.FACILITY_ID} = ?", arrayOf(faa), null, null, null,
+).use { cursor ->
+    if (!cursor.moveToFirst()) ""
+    else (0..3).mapNotNull { cursor.getString(it) }.filter(String::isNotBlank).distinct().joinToString()
+}
+
+private fun SQLiteDatabase.nearbyClassB(location: Location): List<Publication> {
+    val selection = " AND ${Airports.FAA_CODE} IN ($classBFacilityList)"
+    return NearbyAirportsCursor(this, location, 50, selection).use { cursor ->
+        val distance = cursor.getColumnIndexOrThrow(LocationColumns.DISTANCE)
+        classBGraphics(buildList {
+            while (cursor.moveToNext()) {
+                if (cursor.getFloat(distance) <= 50f) add(cursor.text(Airports.FAA_CODE))
+            }
+        })
+    }
+}
+
+private fun SQLiteDatabase.homeAirport(code: String, airport: AirportListDataModel, declination: Float): AirportHome {
+    if (code.isEmpty()) return AirportHome.Unset
+    return query(
+        Airports.TABLE_NAME,
+        arrayOf(Airports.SITE_NUMBER, Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES),
+        "${Airports.FAA_CODE} = ? OR ${Airports.ICAO_CODE} = ?", arrayOf(code, code), null, null, null,
+    ).use { cursor ->
+        if (!cursor.moveToFirst()) return@use AirportHome.Missing(code)
+        if (cursor.getString(0) == airport.siteNumber) return@use AirportHome.Here
+        val homeLat = cursor.getString(1)?.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+        val homeLon = cursor.getString(2)?.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+        if (homeLat == null || homeLon == null || airport.latitude == null || airport.longitude == null) {
+            return@use AirportHome.NoPosition(code)
+        }
+        val origin = Location("").apply {
+            latitude = homeLat
+            longitude = homeLon
+        }
+        val result = FloatArray(3)
+        Location.distanceBetween(homeLat, homeLon, airport.latitude, airport.longitude, result)
+        homeRoute(code, result[0], result[1], result[2], GeoUtils.getMagneticDeclination(origin), declination)
+    }
+}
+
+internal fun Cursor.airportZone(): ZoneId? = try {
+    ZoneId.of(text(Airports.TIMEZONE_ID))
+} catch (_: DateTimeException) {
+    null
+}
+
+private fun Cursor.text(name: String) = getString(getColumnIndexOrThrow(name)).orEmpty().trim()
+private fun Cursor.number(name: String) = getInt(getColumnIndexOrThrow(name))
+
+private fun SQLiteDatabase.airportChannels(faa: String): AirportChannels {
+    val frequencies = TowerFrequencies(includeAssignments = true)
+    query(
+        Tower3.TABLE_NAME, arrayOf(Tower3.MASTER_AIRPORT_FREQ_USE, Tower3.MASTER_AIRPORT_FREQ),
+        "${Tower3.FACILITY_ID} = ?", arrayOf(faa), null, null, null,
+    ).use { cursor ->
+        while (cursor.moveToNext()) frequencies.add(cursor.getString(0).orEmpty(), cursor.getString(1).orEmpty())
+    }
+    return frequencies.channels()
+}
+
+private fun SQLiteDatabase.landingAreas(site: String, declination: Float) = query(
+    Runways.TABLE_NAME, arrayOf(
+        Runways.RUNWAY_ID, Runways.RUNWAY_LENGTH, Runways.RUNWAY_WIDTH, Runways.SURFACE_TYPE,
+        Runways.BASE_END_ID, Runways.RECIPROCAL_END_ID, Runways.BASE_END_HEADING, Runways.RECIPROCAL_END_HEADING,
+        Runways.BASE_END_RIGHT_TRAFFIC, Runways.RECIPROCAL_END_RIGHT_TRAFFIC,
+    ), "${Runways.SITE_NUMBER} = ? AND ${Runways.RUNWAY_LENGTH} > 0", arrayOf(site), null, null,
+    "${Runways.RUNWAY_LENGTH} DESC, ${Runways.RUNWAY_ID}",
+).use { cursor ->
+    buildList {
+        while (cursor.moveToNext()) {
+            val id = cursor.text(Runways.RUNWAY_ID)
+            if (id.isBlank()) continue
+            val base = cursor.text(Runways.BASE_END_ID)
+            val reciprocal = cursor.text(Runways.RECIPROCAL_END_ID)
+            val traffic = buildList {
+                if (cursor.text(Runways.BASE_END_RIGHT_TRAFFIC) == "Y" && base.isNotBlank()) add(base)
+                if (cursor.text(Runways.RECIPROCAL_END_RIGHT_TRAFFIC) == "Y" && reciprocal.isNotBlank()) add(reciprocal)
+            }
+            add(LandingArea(
+                id, cursor.number(Runways.RUNWAY_LENGTH), cursor.number(Runways.RUNWAY_WIDTH),
+                DataUtils.decodeSurfaceType(cursor.text(Runways.SURFACE_TYPE), " · "),
+                base, reciprocal, traffic,
+                runwayHeading(
+                    id, cursor.number(Runways.BASE_END_HEADING), cursor.number(Runways.RECIPROCAL_END_HEADING),
+                    declination,
+                ),
+            ))
+        }
+    }
+}
+
+private fun Cursor.nonBlankLines() = buildList {
+    while (moveToNext()) {
+        getString(0)?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+    }
+}
+
+private fun SQLiteDatabase.airportAttendance(site: String, remarks: List<String>): AirportAttendance {
+    val schedules = try {
+        query(
+            Attendance.TABLE_NAME, arrayOf(Attendance.ATTENDANCE_SCHEDULE),
+            "${Attendance.SITE_NUMBER} = ?", arrayOf(site), null, null, Attendance.SEQUENCE_NUMBER,
+        ).use(Cursor::nonBlankLines)
+    } catch (_: SQLiteException) {
+        // Keep the airport and its attendance remarks readable if the schedule table is unavailable.
+        null
+    }
+    return AirportAttendance(schedules, remarks)
+}
+
+private fun SQLiteDatabase.airportRemarks(site: String) = query(
+    Remarks.TABLE_NAME, arrayOf(Remarks.REMARK_NAME, Remarks.REMARK_TEXT),
+    "${Remarks.SITE_NUMBER} = ?", arrayOf(site), null, null, "_id",
+).use { cursor ->
+    buildList {
+        while (cursor.moveToNext()) add(cursor.text(Remarks.REMARK_NAME) to cursor.text(Remarks.REMARK_TEXT))
+    }
+}
+
+private fun SQLiteDatabase.towerRemarks(site: String, faa: String) = buildList {
+    // Keep non-towered remarks when no satellite frequencies are listed.
+    val nonTowered = query(
+        Tower1.TABLE_NAME, arrayOf(Tower1.FACILITY_TYPE), "${Tower1.SITE_NUMBER} = ?",
+        arrayOf(site), null, null, null,
+    ).use { it.moveToFirst() && it.getString(0) == "NON-ATCT" }
+    if (nonTowered && query(
+            Tower7.TABLE_NAME, arrayOf(Tower7.SATELLITE_AIRPORT_SITE_NUMBER),
+            "${Tower7.SATELLITE_AIRPORT_SITE_NUMBER} = ?", arrayOf(site), null, null, null,
+        ).use { !it.moveToFirst() }
+    ) {
+        addAll(query(
+            Tower6.TABLE_NAME, arrayOf(Tower6.REMARK_TEXT),
+            "${Tower6.FACILITY_ID} = ?", arrayOf(faa), null, null, Tower6.ELEMENT_NUMBER,
+        ).use(Cursor::nonBlankLines))
+    }
+}

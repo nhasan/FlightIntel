@@ -19,6 +19,39 @@
 
 package com.nadmm.airports.wx
 
+import com.nadmm.airports.wx.metar.StationReport
+import kotlinx.serialization.Serializable
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+
+internal enum class ReportStatus(val failure: String? = null) {
+    AVAILABLE, NOT_FETCHED, UNAVAILABLE,
+    OFFLINE("No internet connection."), TIMEOUT("Weather request timed out."), FAILED("Refresh failed.");
+
+    companion object {
+        fun failure(error: Exception) = when (error) {
+            is NoRouteToHostException -> OFFLINE
+            is SocketTimeoutException -> TIMEOUT
+            else -> FAILED
+        }
+    }
+}
+
+/** The count is for the selected source, including stations with no report or outside the map view. */
+internal fun weatherSubtitle(count: Int?, originId: String?, fixedRadius: Int?): String {
+    val stations = count?.let { if (it == 1) "1 station" else "$it stations" }
+    if (fixedRadius == null) return stations.orEmpty()
+    val code = originId?.takeIf { it.isNotBlank() }
+    return listOfNotNull(stations, code, "$fixedRadius NM").joinToString(" · ")
+}
+
+/** The airport is already in the title. Never show zero while the catalog is loading. */
+internal fun nearbyWeatherSubtitle(count: Int?, radius: Int) = when (count) {
+    null -> "Within $radius NM"
+    1 -> "1 station within $radius NM"
+    else -> "$count stations within $radius NM"
+}
+
 /** Sort reported categories from most restrictive to least, then stations without a category. */
 internal enum class FlightCategory(val label: String) {
     LIFR("LIFR"), IFR("IFR"), MVFR("MVFR"), VFR("VFR"), UNKNOWN("Unknown");
@@ -28,13 +61,15 @@ internal enum class FlightCategory(val label: String) {
     }
 }
 
+@Serializable
 internal enum class WeatherOrder(val label: String) {
     DISTANCE("Nearest first"), NAME("Station name"), CATEGORY("Flight category"), LATEST("Latest observation");
 
     fun arrange(rows: List<WeatherRow>): List<WeatherRow> {
         val name = compareBy<WeatherRow, String>(String.CASE_INSENSITIVE_ORDER) { it.station.name }
             .thenBy { it.station.id }
-        val nearest = compareBy<WeatherRow> { it.station.distance ?: Float.MAX_VALUE }.then(name)
+        val nearest = compareBy<WeatherRow> { it.station.distance ?: Float.MAX_VALUE }
+            .thenByDescending { it.station.isSearchOrigin }.then(name)
         val comparator = when (this) {
             DISTANCE -> nearest
             NAME -> name
@@ -58,6 +93,7 @@ internal class WeatherResults(
     val hasDistance = stations.any { it.distance != null }
     val order = if (!hasDistance && selected == WeatherOrder.DISTANCE) WeatherOrder.NAME else selected
     val rows = order.arrange(stations.map { WeatherRow(it, reports[it.id]) })
-    val failed = rows.any { it.report?.status == ReportStatus.FAILED }
+    val failure = rows.firstNotNullOfOrNull { it.report?.status?.failure }
+    val failed get() = failure != null
     val hasSaved = rows.any { it.report?.saved == true }
 }

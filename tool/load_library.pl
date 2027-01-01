@@ -29,10 +29,10 @@ my $dbfile = shift @ARGV;
 my $infile = "library_data.csv";
 my $rows = csv( in => $infile, headers => "auto" );
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1, PrintError => 0 } );
 
 $dbh->do( "PRAGMA page_size=4096" );
-$dbh->do( "PRAGMA synchronous=OFF" );
+$dbh->begin_work;
 
 my $create_metadata_table = "CREATE TABLE android_metadata ( locale TEXT );";
 my $insert_metadata_record = "INSERT INTO android_metadata VALUES ( 'en_US' );";
@@ -81,17 +81,17 @@ $dbh->do( "DROP TABLE IF EXISTS bookcategories" );
 $dbh->do( $create_categories_table );
 my $sth_categories = $dbh->prepare( $insert_categories_record );
 
-insert_category( "handbooks", "HANDBOOKS" );
-insert_category( "manuals", "MANUALS" );
-insert_category( "periodicals", "PERIODICALS" );
-insert_category( "safety", "SAFETY" );
-insert_category( "regs", "REGULATIONS" );
-insert_category( "risk", "RISK MANAGEMENT" );
-insert_category( "circular", "ADVISORY CIRCULARS" );
-insert_category( "testguide", "TRAINING" );
-insert_category( "pts", "PTS" );
-insert_category( "misc", "MISCELLANEOUS" );
-insert_category( "canada", "CANADA" );
+$sth_categories->execute( "handbooks", "HANDBOOKS" );
+$sth_categories->execute( "manuals", "MANUALS" );
+$sth_categories->execute( "periodicals", "PERIODICALS" );
+$sth_categories->execute( "safety", "SAFETY" );
+$sth_categories->execute( "regs", "REGULATIONS" );
+$sth_categories->execute( "risk", "RISK MANAGEMENT" );
+$sth_categories->execute( "circular", "ADVISORY CIRCULARS" );
+$sth_categories->execute( "testguide", "TRAINING" );
+$sth_categories->execute( "pts", "PTS" );
+$sth_categories->execute( "misc", "MISCELLANEOUS" );
+$sth_categories->execute( "canada", "CANADA" );
 
 $dbh->do( "DROP TABLE IF EXISTS library" );
 $dbh->do( $create_library_table );
@@ -99,49 +99,11 @@ $dbh->do( "CREATE INDEX idx_library_book on library ( CATEGORY_CODE, BOOK_NAME )
 my $sth_library = $dbh->prepare( $insert_library_record );
 
 foreach my $row ( @$rows ) {
-    insert_book( $row->{ category }, $row->{ filename }, $row->{ description },
-        $row->{ edition }, $row->{ author } );
-}
-
-sub insert_category( $$ )
-{
-    #CATEGORY
-    my $category = shift;
-    $sth_categories->bind_param( 1, $category );
-    my $name = shift;
-    $sth_categories->bind_param( 2, $name );
-
-    $sth_categories->execute();
-}
-
-sub insert_book( $$$$$ )
-{
-    #CATEGORY_CODE
-    my $category = shift;
-    $sth_library->bind_param( 1, $category );
-    #BOOK_NAME
-    my $name = shift;
-    $sth_library->bind_param( 2, $name );
-    #BOOK_DESC
-    my $desc = shift;
-    $sth_library->bind_param( 3, $desc );
-    #EDITION
-    my $edition = shift;
-    $sth_library->bind_param( 4, $edition );
-    #AUTHOR
-    my $author = shift;
-    $sth_library->bind_param( 5, $author );
-    #DOWNLOAD_SIZE
-    my $path = $base."/".$category."/".$name.".gz";
+    my $path = "$base/$row->{category}/$row->{filename}.gz";
     my $size = -s $path;
-    if ( $size == 0 )
-    {
-        print "File not found: ".$path."\n" ;
-    }
-    $sth_library->bind_param( 6, $size );
-    #FLAG
-    my $flag = shift;
-    $sth_library->bind_param( 7, $flag );
-
-    $sth_library->execute();
+    die "Missing or empty document: $path\n" unless $size;
+    $sth_library->execute( @$row{qw(category filename description edition author)}, $size, undef );
 }
+
+$dbh->commit;
+$dbh->disconnect;

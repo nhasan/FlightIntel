@@ -21,6 +21,9 @@ package com.nadmm.airports.dof
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.nadmm.airports.ui.FilterChoice
+import java.util.Locale
+import kotlinx.serialization.Serializable
 
 internal enum class ObstacleField(val title: String, val prefKey: String) {
     HEIGHT("Height", "dof_filter_height"),
@@ -28,28 +31,30 @@ internal enum class ObstacleField(val title: String, val prefKey: String) {
     TYPE("Type", "dof_filter_type");
 
     fun label(value: String): String = when (this) {
-        HEIGHT -> "$value ft+"
+        HEIGHT -> "$value ft+ AGL"
         LIGHTING -> if (value == "lighted") "Lighted" else "Unlit"
         TYPE -> value
     }
 }
-
-internal data class ObstacleChoice(val value: String?, val label: String, val count: Int)
 
 /** Saved filter keys match the previous chip bar. */
 internal fun SharedPreferences.obstacleFilters() = ObstacleField.entries.mapNotNull { field ->
     getString(field.prefKey, null)?.let { field to it }
 }.toMap()
 
-internal fun SharedPreferences.chooseObstacleFilter(field: ObstacleField, value: String?) {
-    edit { putString(field.prefKey, value) }
+internal fun SharedPreferences.saveObstacleFilters(filters: Map<ObstacleField, String>) {
+    edit {
+        for (field in ObstacleField.entries) putString(field.prefKey, filters[field])
+    }
 }
 
 /** Build the map rows and menu counts together off the UI thread. Each menu excludes only its own filter. */
 internal class ObstacleResults(rows: List<ObstacleRow>, val selected: Map<ObstacleField, String>) {
     val inView = rows.size
     val visible: List<ObstacleRow>
-    val choices: Map<ObstacleField, List<ObstacleChoice>>
+    val choices: Map<ObstacleField, List<FilterChoice<String>>>
+    val countLabel: String
+    val filteredEmpty get() = inView > 0 && visible.isEmpty()
 
     init {
         val matches = ArrayList<ObstacleRow>()
@@ -82,17 +87,18 @@ internal class ObstacleResults(rows: List<ObstacleRow>, val selected: Map<Obstac
             }
         }
         visible = matches
-        fun all(count: Int) = ObstacleChoice(null, "All", count)
+        countLabel = if (matches.size < inView) "%,d of %,d in view".format(Locale.US, matches.size, inView)
+            else "%,d in view".format(Locale.US, inView)
         choices = mapOf(
-            ObstacleField.HEIGHT to listOf(all(allHeights)) + heights.map { [height, count] ->
-                ObstacleChoice(height.toString(), "$height ft+", count)
+            ObstacleField.HEIGHT to listOf(FilterChoice.all(allHeights)) + heights.map { [height, count] ->
+                FilterChoice(height.toString(), ObstacleField.HEIGHT.label(height.toString()), count)
             },
             ObstacleField.LIGHTING to listOf(
-                all(lighted + unlit), ObstacleChoice("lighted", "Lighted", lighted),
-                ObstacleChoice("unlit", "Unlit", unlit),
+                FilterChoice.all(lighted + unlit), FilterChoice("lighted", "Lighted", lighted),
+                FilterChoice("unlit", "Unlit", unlit),
             ),
-            ObstacleField.TYPE to listOf(all(types.values.sum())) + types.map { [name, count] ->
-                ObstacleChoice(name, name, count)
+            ObstacleField.TYPE to listOf(FilterChoice.all(types.values.sum())) + types.map { [name, count] ->
+                FilterChoice(name, name, count)
             },
         )
     }
@@ -108,8 +114,9 @@ internal class ObstacleHighlights(
 }
 
 /** Only the List tab changes order. The overlay always needs descending AGL, even for distance ties. */
+@Serializable
 internal enum class ObstacleOrder(val title: String) {
-    TALLEST("Tallest first"), NEAREST("Nearest first"), HIGHEST("Highest elevation");
+    TALLEST("Tallest first (AGL)"), NEAREST("Nearest first"), HIGHEST("Highest elevation (MSL)");
 
     fun arrange(rows: List<ObstacleRow>, distance: (ObstacleRow) -> Float): List<ObstacleRow> = when (this) {
         TALLEST -> rows

@@ -36,6 +36,41 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicLongArray
+
+/**
+ * The launcher and Downloads must agree on which files are usable. Never let SQLite's default
+ * corruption handler delete a catalog file. Only newly downloaded files need the full quick check.
+ */
+internal fun openCatalogFile(file: File, type: DatabaseType, checkIntegrity: Boolean = false): SQLiteDatabase? {
+    if (!file.isFile || file.length() == 0L) return null
+    val db = try {
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) { }
+    } catch (_: SQLiteException) {
+        return null
+    }
+    try {
+        val queries = when (type) {
+            DatabaseType.AIRPORTS -> listOf("SITE_NUMBER, FAA_CODE FROM airports", "STATION_ID FROM wxs")
+            DatabaseType.PROCEDURES -> listOf("TPP_CYCLE FROM cycle", "FAA_CODE, PDF_NAME FROM dtpp")
+            DatabaseType.SUPPLEMENT -> listOf("AFD_CYCLE FROM cycle", "FAA_CODE, PDF_NAME FROM dafd")
+            DatabaseType.OBSTACLES -> listOf("OAS_CODE FROM dof")
+            DatabaseType.LIBRARY -> listOf("BOOK_NAME FROM library", "CATEGORY_CODE FROM bookcategories")
+        }
+        val valid = !checkIntegrity || db.rawQuery("PRAGMA quick_check(1)", null).use {
+            it.moveToFirst() && it.getString(0) == "ok"
+        }
+        if (valid && queries.all { query -> db.rawQuery("SELECT $query LIMIT 1", null).use { it.moveToFirst() } }) {
+            return db
+        }
+    } catch (e: SQLiteException) {
+        Log.w("DatabaseManager", "Cannot read " + file.name, e)
+    }
+    db.close()
+    return null
+}
 
 /**
  * Opens the installed FAA databases by type, and keeps the catalog of
@@ -49,7 +84,14 @@ class DatabaseManager private constructor(private val context: Context) {
 
     private val catalogDbHelper = CatalogDbOpenHelper(context)
     private val userDataDbHelper = UserDataDbOpenHelper(context)
-    private val databases = HashMap<String, SQLiteDatabase>()
+    private val databases = mutableMapOf<DatabaseType, SQLiteDatabase>()
+    @Volatile private var nextCycle = Long.MAX_VALUE
+    /** Process-local identities for cached queries. A repair can reuse the same file name. */
+    private val revisions = AtomicLongArray(DatabaseType.entries.size)
+    internal val airportRevision get() = revision(DatabaseType.AIRPORTS)
+    private fun revision(type: DatabaseType) = revisions.get(type.ordinal)
+    internal fun isCurrent(type: DatabaseType, expected: Long) =
+        revision(type) == expected && System.currentTimeMillis() < nextCycle
 
     object LocationColumns {
         const val LOCATION = "LOCATION"
@@ -122,20 +164,6 @@ class DatabaseManager private constructor(private val context: Context) {
         const val BEACON_COLOR = "BEACON_COLOR"
         const val LANDING_FEE = "LANDING_FEE"
         const val MEDICAL_USE = "MEDICAL_USE"
-        const val SINGLE_ENGINE_COUNT = "SINGLE_ENGINE_COUNT"
-        const val MULTI_ENGINE_COUNT = "MULTI_ENGINE_COUNT"
-        const val JET_ENGINE_COUNT = "JET_ENGINE_COUNT"
-        const val HELI_COUNT = "HELI_COUNT"
-        const val GLIDERS_COUNT = "GLIDERS_COUNT"
-        const val MILITARY_COUNT = "MILITARY_COUNT"
-        const val ULTRA_LIGHT_COUNT = "ULTRA_LIGHT_COUNT"
-        const val ANNUAL_COMMERCIAL_OPS = "ANNUAL_COMMERCIAL_OPS"
-        const val ANNUAL_COMMUTER_OPS = "ANNUAL_COMMUTER_OPS"
-        const val ANNUAL_AIRTAXI_OPS = "ANNUAL_AIRTAXI_OPS"
-        const val ANNUAL_GA_LOCAL_OPS = "ANNUAL_GA_LOCAL_OPS"
-        const val ANNUAL_GA_ININERANT_OPS = "ANNUAL_GA_ININERANT_OPS"
-        const val ANNUAL_MILITARY_OPS = "ANNUAL_MILITARY_OPS"
-        const val OPS_REFERENCE_DATE = "OPS_REFERENCE_DATE"
         const val CONTRACT_FUEL_AVAILABLE = "CONTRACT_FUEL_AVAILABLE"
         const val STORAGE_FACILITY = "STORAGE_FACILITY"
         const val OTHER_SERVICES = "OTHER_SERVICES"
@@ -159,7 +187,7 @@ class DatabaseManager private constructor(private val context: Context) {
         const val BASE_END_RIGHT_TRAFFIC = "BASE_END_RIGHT_TRAFFIC"
         const val BASE_END_MARKING_TYPE = "BASE_END_MARKING_TYPE"
         const val BASE_END_MARKING_CONDITION = "BASE_END_MARKING_CONDITION"
-        const val BASE_END_LATTITUDE_DEGREES = "BASE_END_LATTITUDE_DEGREES"
+        const val BASE_END_LATITUDE_DEGREES = "BASE_END_LATITUDE_DEGREES"
         const val BASE_END_LONGITUDE_DEGREES = "BASE_END_LONGITUDE_DEGREES"
         const val BASE_END_RUNWAY_ELEVATION = "BASE_END_RUNWAY_ELEVATION"
         const val BASE_END_THRESHOLD_CROSSING_HEIGHT = "BASE_END_THRESHOLD_CROSSING_HEIGHT"
@@ -184,8 +212,8 @@ class DatabaseManager private constructor(private val context: Context) {
         const val RECIPROCAL_END_RIGHT_TRAFFIC = "RECIPROCAL_END_RIGHT_TRAFFIC"
         const val RECIPROCAL_END_MARKING_TYPE = "RECIPROCAL_END_MARKING_TYPE"
         const val RECIPROCAL_END_MARKING_CONDITION = "RECIPROCAL_END_MARKING_CONDITION"
-        const val RECIPROCAL_END_LATTITUDE_DEGREES = "RECIPROCAL_END_LATTITUDE_DEGREES"
-        const val RECIPROCAL_END_LOGITUDE_DEGREES = "RECIPROCAL_END_LONGITUDE_DEGREES"
+        const val RECIPROCAL_END_LATITUDE_DEGREES = "RECIPROCAL_END_LATITUDE_DEGREES"
+        const val RECIPROCAL_END_LONGITUDE_DEGREES = "RECIPROCAL_END_LONGITUDE_DEGREES"
         const val RECIPROCAL_END_RUNWAY_ELEVATION = "RECIPROCAL_END_RUNWAY_ELEVATION"
         const val RECIPROCAL_END_THRESHOLD_CROSSING_HEIGHT = "RECIPROCAL_END_THRESHOLD_CROSSING_HEIGHT"
         const val RECIPROCAL_END_GLIDE_ANGLE = "RECIPROCAL_END_GLIDE_ANGLE"
@@ -306,6 +334,7 @@ class DatabaseManager private constructor(private val context: Context) {
 
     object Tower7 {
         const val TABLE_NAME = "tower7"
+        const val FACILITY_ID = "FACILITY_ID"
         const val SATELLITE_AIRPORT_FREQ_USE = "SATELLITE_AIRPORT_FREQ_USE"
         const val SATELLITE_AIRPORT_SITE_NUMBER = "SATELLITE_AIRPORT_SITE_NUMBER"
         const val MASTER_AIRPORT_SITE_NUMBER = "MASTER_AIRPORT_SITE_NUMBER"
@@ -367,14 +396,17 @@ class DatabaseManager private constructor(private val context: Context) {
         const val VOICE_FEATURE = "VOICE_FEATURE"
         const val POWER_OUTPUT = "POWER_OUTPUT"
         const val AUTOMATIC_VOICE_IDENT = "AUTOMATIC_VOICE_IDENT"
+        const val RADIO_VOICE_CALL = "RADIO_VOICE_CALL"
         const val TACAN_CHANNEL = "TACAN_CHANNEL"
         const val NAVAID_FREQUENCY = "NAVAID_FREQUENCY"
         const val FANMARKER_TYPE = "FANMARKER_TYPE"
         const val PROTECTED_FREQUENCY_ALTITUDE = "PROTECTED_FREQUENCY_ALTITUDE"
+        const val DME_SERVICE_VOLUME = "DME_SERVICE_VOLUME"
     }
 
     object Nav2 {
         const val TABLE_NAME = "nav2"
+        const val NAV1_ROW_ID = "NAV1_ROW_ID"
         const val NAVAID_ID = "NAVAID_ID"
         const val NAVAID_TYPE = "NAVAID_TYPE"
         const val REMARK_TEXT = "REMARK_TEXT"
@@ -471,6 +503,16 @@ class DatabaseManager private constructor(private val context: Context) {
         const val FREQ_ALTITUDE = "FREQ_ALTITUDE"
         const val FREQ_USAGE_NAME = "FREQ_USAGE_NAME"
         const val IFR_FACILITY_ID = "IFR_FACILITY_ID"
+    }
+
+    object Aff4 {
+        const val TABLE_NAME = "aff4"
+        const val ARTCC_ID = "ARTCC_ID"
+        const val SITE_LOCATION = "SITE_LOCATION"
+        const val FACILITY_TYPE = "FACILITY_TYPE"
+        const val REMARK_FREQUENCY = "REMARK_FREQUENCY"
+        const val REMARKS_ELEMENT_NO = "REMARKS_ELEMENT_NO"
+        const val REMARK_TEXT = "REMARK_TEXT"
     }
 
     object Com {
@@ -614,24 +656,20 @@ class DatabaseManager private constructor(private val context: Context) {
     val userDataDb: SQLiteDatabase
         get() = userDataDbHelper.writableDatabase
 
-    /** The newest entry of each type that has taken effect, or null if the catalog can't be read. */
-    val currentFromCatalog: Cursor?
-        get() = try {
-            val query = "SELECT *" +
-                " FROM ${Catalog.TABLE_NAME} c1" +
-                " WHERE ${Catalog.END_DATE}=(SELECT max(${Catalog.END_DATE})" +
-                " FROM ${Catalog.TABLE_NAME} c2 WHERE" +
-                " c2.${Catalog.TYPE}=c1.${Catalog.TYPE}" +
-                " AND strftime('%s', c2.${Catalog.START_DATE}) <= strftime('%s', 'now') )"
-            Log.d(TAG, query)
-            catalogDb.rawQuery(query, null)
-        } catch (e: Exception) {
-            Log.d(e.javaClass.simpleName, e.message ?: "")
-            null
+    /** All installed editions, including expired ones and those downloaded in advance. */
+    internal fun installedFiles(): List<DatabaseFile> = buildList {
+        catalogDb.query(Catalog.TABLE_NAME, null, null, null, null, null, null).use { cursor ->
+            fun field(column: String) = cursor.getString(cursor.getColumnIndexOrThrow(column))
+            while (cursor.moveToNext()) {
+                val type = DatabaseType.from(field(Catalog.TYPE)) ?: continue
+                val file = catalogFile(
+                    type, field(Catalog.VERSION), field(Catalog.DB_NAME), field(Catalog.DESCRIPTION),
+                    field(Catalog.START_DATE), field(Catalog.END_DATE), field(Catalog.INSTALL_DATE),
+                )
+                if (file != null) add(file) else Log.w(TAG, "Skipping invalid ${type.code} catalog entry")
+            }
         }
-
-    val allFromCatalog: Cursor
-        get() = catalogDb.rawQuery("SELECT * FROM ${Catalog.TABLE_NAME}", null)
+    }
 
     val aptFavorites: ArrayList<String>
         get() = getFavorites(FAVORITE_APT)
@@ -714,62 +752,116 @@ class DatabaseManager private constructor(private val context: Context) {
         return removed
     }
 
-    /** Returns false if storage is unavailable, distinct from an empty catalog. */
+    /** Null indicates temporary storage loss, distinct from missing databases. */
     @Synchronized
-    fun openDatabases(): Boolean {
-        val directory = databaseDirectory ?: return false
-        if (databases.isNotEmpty()) return true
-        currentFromCatalog?.use { c ->
-            while (c.moveToNext()) {
-                val type = c.getString(c.getColumnIndexOrThrow(Catalog.TYPE))
-                val dbFile = File(directory, c.getString(c.getColumnIndexOrThrow(Catalog.DB_NAME)))
-                Log.i(TAG, "Opening db type=$type, path=${dbFile.path}")
-                try {
-                    databases[type] = SQLiteDatabase.openDatabase(dbFile.path, null,
-                        SQLiteDatabase.OPEN_READONLY)
-                } catch (_: SQLiteException) {
-                    Log.i(TAG, "Unable to open db type=$type")
-                }
-            }
+    internal fun readyForLaunch(): Boolean? {
+        val folder = databaseDirectory ?: return null
+        val files = openDatabases(folder) ?: return false
+        try {
+            deleteExpired(folder, files)
+        } catch (e: Exception) {
+            // A failed cleanup can be retried in Downloads. Keep the working databases available.
+            Log.w(TAG, "Could not remove expired databases", e)
         }
-        return true
+        return readyForHome(databases.keys)
     }
 
-    /**
-     * The open database of this type, opening them all first if none are;
-     * null if it is not installed. Synchronized with opening and closing, as
-     * screens ask from their own threads: unsynchronized, one could find the
-     * map part filled while another thread opened the rest, and miss a type
-     * that is installed.
-     */
+    /** Return the catalog used to select the active databases. Leave unchanged handles open for other screens. */
     @Synchronized
-    fun getDatabase(type: String): SQLiteDatabase? {
-        if (databases.isEmpty()) {
-            // Open databases if not open already
-            openDatabases()
+    internal fun openDatabases(directory: File): List<DatabaseFile>? {
+        val files = try {
+            installedFiles()
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot read the database catalog", e)
+            return null
+        }
+        val now = Instant.now()
+        nextCycle = files.filter { it.cycle.start > now }.minOfOrNull { it.cycle.start.toEpochMilli() } ?: Long.MAX_VALUE
+        val editions = effectiveEditions(files, now)
+        for (type in DatabaseType.entries) {
+            val old = databases[type]
+            val active = editions[type]?.firstNotNullOfOrNull { entry ->
+                val file = directory.resolve(entry.name)
+                if (old != null && old.isOpen && old.path == file.path && file.isFile) old
+                else openCatalogFile(file, type)
+            }
+            if (active === old) continue
+            closeDatabase(type)
+            if (active != null) {
+                databases[type] = active
+                if (old == null) revisions.incrementAndGet(type.ordinal)
+            }
+        }
+        return files
+    }
+
+    /** Only an active, locally readable edition can retire a previous cycle. */
+    @Synchronized
+    internal fun deleteExpired(directory: File, files: List<DatabaseFile>) {
+        val now = Instant.now()
+        val expiredTypes = files.filter { it.cycle.end <= now }.map { it.type }.toSet()
+        if (expiredTypes.isEmpty()) return
+        val current = files.filter { entry ->
+            if (entry.type !in expiredTypes || now !in entry.cycle) return@filter false
+            val file = directory.resolve(entry.name)
+            if (databases[entry.type]?.path != file.path) return@filter false
+            // A cached SQLite handle may outlive the file it opened. Check the actual replacement.
+            val replacement = openCatalogFile(file, entry.type) ?: return@filter false
+            replacement.close()
+            true
+        }
+        deleteCatalogFiles(directory, expiredReplacements(files, current, now))
+    }
+
+    @Synchronized
+    internal fun deleteCatalogFiles(directory: File, files: List<DatabaseFile>) {
+        var failed = false
+        for (file in files) {
+            val target = directory.resolve(file.name)
+            if (!directory.isDirectory || target.exists() && !target.delete()) {
+                failed = true
+                continue
+            }
+            catalogDb.delete(Catalog.TABLE_NAME, "DB_NAME=?", arrayOf(file.name))
+        }
+        if (failed) throw IOException("Cannot remove database files")
+    }
+
+    /** Switch a preloaded cycle on the first query at or after its effective instant. */
+    @Synchronized
+    fun getDatabase(type: String): SQLiteDatabase? =
+        DatabaseType.from(type)?.let { activeDatabase(it, retryMissing = false) }
+
+    /** Read the handle and revision together. Retry a missing index even if other databases are open. */
+    @Synchronized
+    internal fun catalogDatabase(type: DatabaseType): Pair<SQLiteDatabase, Long>? {
+        val db = activeDatabase(type, retryMissing = true) ?: return null
+        return db to revision(type)
+    }
+
+    private fun activeDatabase(type: DatabaseType, retryMissing: Boolean): SQLiteDatabase? {
+        if (databases.isEmpty() || System.currentTimeMillis() >= nextCycle || retryMissing && type !in databases) {
+            openDatabases(databaseDirectory ?: return null) ?: return null
         }
         return databases[type]
     }
 
+    /** An open handle can still refer to the removed file after a repair with the same name. */
     @Synchronized
-    fun closeDatabases() {
-        for ((type, db) in databases) {
-            Log.i(TAG, "Closing db for type=$type")
-            db.close()
-        }
-        databases.clear()
+    internal fun fileReplaced(type: DatabaseType, file: File) {
+        if (databases[type]?.path == file.path) closeDatabase(type)
+        nextCycle = 0
     }
 
-    fun insertCatalogEntry(values: ContentValues): Int {
-        val db = catalogDbHelper.writableDatabase
-        val id = db.insert(Catalog.TABLE_NAME, null, values)
-        if (id >= 0) {
-            Log.i(TAG, "Inserted catalog entry: _id=$id")
-        } else {
-            Log.i(TAG, "Failed to insert into catalog entry")
-        }
-        db.close()
-        return id.toInt()
+    private fun closeDatabase(type: DatabaseType) {
+        val old = databases.remove(type) ?: return
+        old.close()
+        revisions.incrementAndGet(type.ordinal)
+    }
+
+    @Synchronized
+    internal fun closeDatabases() {
+        DatabaseType.entries.forEach(::closeDatabase)
     }
 
     private class CatalogDbOpenHelper(context: Context) :

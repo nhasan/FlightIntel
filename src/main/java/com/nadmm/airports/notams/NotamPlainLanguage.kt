@@ -35,7 +35,11 @@ object NotamPlainLanguage {
     private val word = "(?<![A-Z0-9/])[A-Z]+(?:/[A-Z]+)?(?![A-Z0-9/])".toPattern()
     // An obstruction study's number: its year, the FAA region and a number,
     // then its kind, 2024-AGL-12377-NRA; and the end of a range, 14468-OE-PERM
-    private val identifier = Regex("\\b\\d{4}-[A-Z]{3}-\\d+(?:-[A-Z0-9]+)*|\\b\\d+-(?:OE|NRA)\\b(?:-[A-Z]+)*")
+    private val identifier = Regex(
+        """\b\d{4}-[A-Z]{3}-\d+(?:-[A-Z0-9]+)*|\b\d+-(?:OE|NRA)\b(?:-[A-Z]+)*""" +
+            // CD and CK can also be taxiway identifiers. Expand TWY itself.
+            """|(?<=\b(?:TWY|TAXIWAY)S?)[\s-]+(?:CD|CK)\b""",
+    )
 
     private val contractions = mapOf(
         "ABN" to "AERODROME BEACON",
@@ -54,12 +58,15 @@ object NotamPlainLanguage {
         "ARPT" to "AIRPORT",
         "ARR" to "ARRIVAL",
         "ASPH" to "ASPHALT",
+        "AUTH" to "AUTHORIZED",
         "AVBL" to "AVAILABLE",
         "BCN" to "BEACON",
         "BCST" to "BROADCAST",
         "BLW" to "BELOW",
         "BRKG" to "BRAKING",
         "BTN" to "BETWEEN",
+        "CD" to "CLEARANCE DELIVERY",
+        "CK" to "CHECK",
         "CL" to "CENTERLINE",
         "CLSD" to "CLOSED",
         "COM" to "COMMUNICATIONS",
@@ -70,6 +77,7 @@ object NotamPlainLanguage {
         "CTC" to "CONTACT",
         "CTL" to "CONTROL",
         "DCMSND" to "DECOMMISSIONED",
+        "DCT" to "DIRECT",
         "DEP" to "DEPARTURE",
         "DER" to "DEPARTURE END OF RUNWAY",
         "DLY" to "DAILY",
@@ -77,6 +85,7 @@ object NotamPlainLanguage {
         "EB" to "EASTBOUND",
         "EFF" to "EFFECTIVE",
         "ELEV" to "ELEVATION",
+        "EMERG" to "EMERGENCY",
         "EQUIP" to "EQUIPMENT",
         "EST" to "ESTIMATED",
         "EXC" to "EXCEPT",
@@ -116,10 +125,12 @@ object NotamPlainLanguage {
         "NB" to "NORTHBOUND",
         "NE" to "NORTHEAST",
         "NM" to "NAUTICAL MILES",
+        "NTL" to "NATIONAL",
         "NW" to "NORTHWEST",
         "OBS" to "OBSERVED",
         "OBSC" to "OBSCURED",
         "OBST" to "OBSTACLE",
+        "OPR" to "OPERATORS",
         "OPS" to "OPERATIONS",
         "OTS" to "OUT OF SERVICE",
         "OUBD" to "OUTBOUND",
@@ -135,6 +146,7 @@ object NotamPlainLanguage {
         "RCLL" to "RUNWAY CENTERLINE LIGHTS",
         "REIL" to "RUNWAY END IDENTIFIER LIGHTS",
         "RMNDR" to "REMAINDER",
+        "RQMNTS" to "REQUIREMENTS",
         "RTS" to "RETURN TO SERVICE",
         "RWY" to "RUNWAY",
         "SAT" to "SATURDAY",
@@ -152,6 +164,7 @@ object NotamPlainLanguage {
         "TAX" to "TAXIING",
         "TDZ" to "TOUCHDOWN ZONE",
         "TDZL" to "TOUCHDOWN ZONE LIGHTS",
+        "TEL" to "TELEPHONE",
         "TFC" to "TRAFFIC",
         "THR" to "THRESHOLD",
         "THRU" to "THROUGH",
@@ -179,10 +192,11 @@ object NotamPlainLanguage {
 
     /** Contractions that read differently together than apart */
     private val PHRASES = mapOf(
+        Regex("""(?<![A-Z0-9/])CDN\s+FAC(?![A-Z0-9/])""") to "COORDINATION FACILITY",
         Regex("(?<![A-Z0-9/])NOT MNT(?![A-Z0-9/])") to "UNMONITORED",
     )
 
-    fun decode(text: String, preserve: Regex? = null): String {
+    fun decode(text: String, preserve: Regex? = null, additional: Map<String, String> = emptyMap()): String {
         // Phrases first: NOT MNT is unmonitored (FAA Order JO 7930.2, as COND NOT MNT), MNT alone monitor
         val phrased = PHRASES.entries.fold(text) { s, [phrase, meaning] -> phrase.replace(s, meaning) }
         val identifiers = identifier.findAll(phrased).map { it.range }.toMutableList()
@@ -192,7 +206,8 @@ object NotamPlainLanguage {
         return buildString(phrased.length) {
             var offset = 0
             while (words.find()) {
-                val meaning = contractions[words.group()] ?: continue
+                val token = words.group()
+                val meaning = additional[token] ?: contractions[token] ?: continue
                 val start = words.start()
                 if (identifiers.any { start in it }) continue
                 append(phrased, offset, start)

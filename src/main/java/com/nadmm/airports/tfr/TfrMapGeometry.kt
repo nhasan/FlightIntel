@@ -18,10 +18,11 @@
  */
 package com.nadmm.airports.tfr
 
+import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.ui.map.wrappedX
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.round
 
 /** Different altitude blocks can share exactly the same outline. */
 internal val TfrShape.outlineKey get() = latitudes.asList() to longitudes.asList()
@@ -41,6 +42,8 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
         private set
 
     val schedules = row.tfr.schedules(shape)
+    val centerX get() = (left + right) / 2
+    val centerY get() = (top + bottom) / 2
 
     fun isVisibleAt(now: Long) = schedules.timingAt(now).status != TfrStatus.EXPIRED
 
@@ -48,8 +51,8 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
 
     fun onDot(px: Float, py: Float, radius: Float): Boolean {
         if (!useDot(radius)) return false
-        val dx = px - (left + right) / 2
-        val dy = py - (top + bottom) / 2
+        val dx = px - centerX
+        val dy = py - centerY
         return dx * dx + dy * dy <= radius * radius
     }
 
@@ -60,7 +63,7 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
         top = y.first()
         bottom = top
         for (i in 1 until x.size) {
-            x[i] -= round((x[i] - x[0]) / worldWidth) * worldWidth
+            x[i] = wrappedX(x[i], x[0], worldWidth)
             left = min(left, x[i])
             right = max(right, x[i])
             top = min(top, y[i])
@@ -92,11 +95,68 @@ internal class TfrFootprint(val row: TfrRow, val shape: TfrShape) {
     }
 }
 
+internal class TfrOutline(val area: TfrFootprint, val status: TfrStatus, val focused: Boolean)
+
+/** Detail maps keep expired blocks and never replace a small outline with a dot. */
+internal class TfrDetailOutline(val blocks: List<TfrFootprint>, val surface: Boolean) {
+    val footprint get() = blocks.first()
+
+    fun style(statuses: Map<TfrShape, TfrStatus>, focused: TfrArea?) = TfrDetailStyle(
+        status = blocks.minOf { statuses.getValue(it.shape) },
+        surface = surface,
+        selected = focused != null && blocks.any { it.shape.area === focused },
+    )
+}
+
+internal data class TfrDetailStyle(
+    val status: TfrStatus, val surface: Boolean = false, val selected: Boolean = false,
+) {
+    val fillAlpha get() = (if (selected) 0x70 else 0x40) / 255f
+}
+
+/** Paint each boundary once and the enclosed surface boundary last. Keep all links for taps. */
+internal fun List<TfrFootprint>.detailOutlines(): List<TfrDetailOutline> {
+    val surface = filter { it.shape.minAltitude?.feet == 0 }
+        .minByOrNull { TfrMapLabels.area(it.shape) }
+        ?.takeIf { inner -> any { TfrMapLabels.encloses(it.shape, inner.shape) } }
+    return groupBy { it.shape.outlineKey }.values.map { group ->
+        TfrDetailOutline(group, surface in group)
+    }.sortedBy { it.surface }
+}
+
+/** Draw a shared boundary once, with the current sheet page taking priority over status.
+ * Keep the full list of footprints for taps across notices and altitude blocks. */
+internal fun List<TfrFootprint>.overviewOutlines(selection: TfrHit?, now: Long): List<TfrOutline> =
+    mapNotNull { area ->
+        val status = area.schedules.timingAt(now).status
+        if (status == TfrStatus.EXPIRED) null
+        else TfrOutline(area, status, selection?.shapes?.contains(area.shape) == true)
+    }.sortedWith(compareByDescending<TfrOutline> { it.focused }.thenBy { it.status })
+        .distinctBy { it.area.shape.outlineKey }
+        .asReversed()
+
 /** An overlap can include several areas of one notice. Only the areas under
- * the tap contribute to the popup's status and countdown. */
+ * the tap contribute to the sheet's status and countdown. */
 internal class TfrHit(val row: TfrRow, val shapes: List<TfrShape>) {
     val schedules = row.tfr.schedules(shapes)
+    // Even a tap on every outline can omit a schedule without geometry.
+    val isPartial = shapes.size < row.tfr.shapes.size || schedules.size < row.tfr.schedules().size
+
     fun timingAt(now: Long) = schedules.timingAt(now)
+}
+
+/** Detail maps also show expired outlines. A direct hit takes priority over an adjacent outline. */
+internal fun List<TfrFootprint>.areasAt(x: Float, y: Float, tolerance: Float): List<TfrArea> {
+    var nearest = tolerance * tolerance
+    val matches = linkedSetOf<TfrArea>()
+    for (footprint in this) {
+        val distance = footprint.distanceSquared(x, y, tolerance)
+        if (distance > nearest) continue
+        if (distance < nearest) matches.clear()
+        nearest = distance
+        footprint.shape.area?.let(matches::add)
+    }
+    return matches.toList()
 }
 
 /** Collect all overlapping notices, once per notice regardless of altitude blocks.
@@ -122,21 +182,4 @@ internal fun List<TfrFootprint>.matchesAt(
         .groupBy { it.row.tfr.notamId?.ifBlank { null } ?: it.row.tfr }
         .values.map { group -> TfrHit(group.first().row, group.map { it.shape }) }
         .sortedWith(compareBy<TfrHit> { it.timingAt(now).status }.thenBy { it.timingAt(now).start })
-}
-
-/** Omit the largest empty arc so Alaska and Guam fit on the Pacific side of the US. */
-internal fun longitudeBounds(longitudes: List<Double>): Pair<Double, Double> {
-    val sorted = longitudes.sorted()
-    var west = sorted.first()
-    var east = sorted.last()
-    var gap = 360.0 - (east - west)
-    for (i in 1 until sorted.size) {
-        val size = sorted[i] - sorted[i - 1]
-        if (size > gap) {
-            gap = size
-            west = sorted[i]
-            east = sorted[i - 1]
-        }
-    }
-    return west to east
 }

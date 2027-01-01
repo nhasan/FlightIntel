@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2012-2022 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,14 +19,27 @@
 package com.nadmm.airports
 
 import android.app.Application
+import android.content.pm.PackageManager
+import com.nadmm.airports.about.AppVersion
+import com.nadmm.airports.checklists.ChecklistRepository
 
 class Application : Application() {
+    internal val checklists by lazy { ChecklistRepository(this) }
+
     override fun onCreate() {
         super.onCreate()
+        // Android can restore a screen in a new process without running the launcher.
+        installedVersion = try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            AppVersion(info.versionName, info.longVersionCode)
+        } catch (_: PackageManager.NameNotFoundException) {
+            AppVersion(null, 0)
+        }
     }
 
     companion object {
-        @JvmField
-        var version = "xx.yy"
+        internal var installedVersion = AppVersion(null, 0)
+            private set
+        val version get() = installedVersion.name ?: "xx.yy"
     }
 }

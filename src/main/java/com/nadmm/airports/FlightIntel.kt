@@ -18,93 +18,102 @@
  */
 package com.nadmm.airports
 
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
-import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.res.stringResource
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.withResumed
 import com.google.firebase.messaging.FirebaseMessaging
-import com.nadmm.airports.afd.AfdMainActivity
-import com.nadmm.airports.data.DatabaseManager.Catalog
-import com.nadmm.airports.data.DownloadActivity
-import com.nadmm.airports.utils.ExternalStorageActivity
+import com.nadmm.airports.about.DisclaimerScreen
+import com.nadmm.airports.data.DownloadScreen
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
+import com.nadmm.airports.ui.FlightIntelTheme
+import com.nadmm.airports.ui.navigation.AppNavDisplay
+import com.nadmm.airports.ui.navigation.MainDestination
+import com.nadmm.airports.ui.navigation.appEntry
 import com.nadmm.airports.utils.SystemUtils
-import com.nadmm.airports.utils.TimeUtils
-import com.nadmm.airports.utils.UiUtils
-import com.nadmm.airports.wx.WxMainActivity
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal fun appMessageTopics(homeAirport: String): List<String> = buildList {
     add("all")
     if (homeAirport == "TEST") add("test")
 }
 
-/**
- * The launcher: checks the installed data off the main thread, then opens
- * the disclaimer, the download screen, or the chosen home screen.
- */
 class FlightIntel : ActivityBase() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-
-        try {
-            Application.version = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
-        } catch (_: PackageManager.NameNotFoundException) {
-        }
-
-        lifecycleScope.launch {
-            val installed = withContext(Dispatchers.IO) { countInstalledDatabases() }
-            startMainActivity(installed)
-        }
-    }
-
-    /**
-     * How many current databases are installed and can be opened, stopping
-     * at the first that cannot. Null means storage is unavailable.
-     */
-    private fun countInstalledDatabases(): Int? {
-        if (!dbManager.openDatabases()) return null
-        var installed = 0
-        dbManager.currentFromCatalog?.use { c ->
-            if (!c.moveToFirst()) return@use
-            do {
-                val end = TimeUtils.parse3339(c.getString(c.getColumnIndexOrThrow(Catalog.END_DATE)))
-                    ?: break
-                // Try to make sure we can open the database
-                val type = c.getString(c.getColumnIndexOrThrow(Catalog.TYPE))
-                if (dbManager.getDatabase(type) == null) break
-                installed++
-            } while (c.moveToNext())
-        }
-        return installed
-    }
-
-    private fun startMainActivity(installed: Int?) {
-        PreferenceManager.setDefaultValues(this, R.xml.preferences, false)
-
-        val messaging = FirebaseMessaging.getInstance()
-        for (topic in appMessageTopics(prefHomeAirport)) messaging.subscribeToTopic(topic)
-
-        val intent = when {
-            !prefDisclaimerAgreed -> Intent(this, DisclaimerActivity::class.java)
-            installed == null || !SystemUtils.isExternalStorageAvailable ->
-                Intent(this, ExternalStorageActivity::class.java)
-            installed < REQUIRED_DATABASES -> {
-                UiUtils.showToast(this, "Please download the required database")
-                Intent(this, DownloadActivity::class.java)
+        var ready = false
+        splash.setKeepOnScreenCondition { !ready }
+        setContent {
+            FlightIntelTheme {
+                if (appNavigation.checking) LaunchedEffect(appNavigation) {
+                    val installed = appNavigation.checkDatabases(dbManager::readyForLaunch)
+                    lifecycle.withResumed {
+                        if (!isFinishing && !isChangingConfigurations) {
+                            appNavigation.takeDestination(
+                                prefDisclaimerAgreed,
+                                installed.takeIf { SystemUtils.isExternalStorageAvailable },
+                                prefHomeScreen,
+                            )
+                        }
+                    }
+                }
+                appNavigation.current?.let { current ->
+                    AppNavDisplay(listOf(current), rememberViewModelStoreProvider(), ::finish) { page ->
+                        appEntry(page) { Destination(page) }
+                    }
+                    SideEffect { ready = true }
+                }
             }
-            prefHomeScreen == getString(R.string.afd) -> Intent(this, AfdMainActivity::class.java)
-            else -> Intent(this, WxMainActivity::class.java)
         }
-        startActivity(intent)
-        finish()
+        if (savedInstanceState == null) {
+            val messaging = FirebaseMessaging.getInstance()
+            for (topic in appMessageTopics(prefHomeAirport)) messaging.subscribeToTopic(topic)
+        }
     }
 
-    companion object {
-        // The databases the app needs before it can show anything
-        private const val REQUIRED_DATABASES = 4
+    @Composable
+    private fun Destination(page: AppRoute) {
+        val entry = LocalLifecycleOwner.current.lifecycle
+        fun active() = !isFinishing && appNavigation.current == page && !appNavigation.checking &&
+            entry.currentState == Lifecycle.State.RESUMED
+        fun exit() {
+            if (active()) finish()
+        }
+        fun retry() {
+            if (active()) appNavigation.retry(page)
+        }
+        when (page) {
+            AppRoute.DISCLAIMER -> {
+                BackHandler(onBack = ::exit)
+                DisclaimerScreen { agreed ->
+                    if (!active()) return@DisclaimerScreen
+                    if (!agreed) return@DisclaimerScreen finish()
+                    prefDisclaimerAgreed = true
+                    appNavigation.retry(page)
+                }
+            }
+            AppRoute.STORAGE -> FlightIntelConfirmationDialog(
+                title = stringResource(R.string.database_storage_unavailable),
+                message = stringResource(R.string.database_storage_retry),
+                confirmLabel = stringResource(R.string.try_again),
+                dismissLabel = stringResource(android.R.string.cancel),
+                onConfirm = ::retry,
+                onDismiss = ::exit,
+            )
+            AppRoute.SETUP -> DownloadScreen(
+                model = viewModel(), setup = true, localTime = prefShowLocalTime,
+                back = ::exit, onContinue = ::retry,
+            )
+            else -> MainDestination(page)
+        }
     }
 }

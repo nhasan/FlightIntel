@@ -3,7 +3,7 @@
 #/*
 # * FlightIntel for Pilots
 # *
-# * Copyright 2012-2022 Nadeem Hasan <nhasan@nadmm.com>
+# * Copyright 2012-2026 Nadeem Hasan <nhasan@nadmm.com>
 # *
 # * This program is free software: you can redistribute it and/or modify
 # * it under the terms of the GNU General Public License as published by
@@ -20,21 +20,23 @@
 # */
 
 use strict;
+use warnings;
 use DBI;
-use LWP::Simple;
 use XML::Twig;
 
-our $cycle = shift @ARGV;
+my $cycle = shift @ARGV;
 my $BASE_DIR = shift @ARGV;
 my $dbfile = shift @ARGV;
 
-my $AFD_METADATA_FILE = glob "${BASE_DIR}/afd_*.xml";
+my $AFD_METADATA_FILE = "${BASE_DIR}/afd_${cycle}.xml";
 my $count = 0;
+my $state;
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1 } );
 
 $dbh->do( "PRAGMA page_size=4096" );
 $dbh->do( "PRAGMA synchronous=OFF" );
+$dbh->begin_work;
 
 my $create_metadata_table = "CREATE TABLE android_metadata ( locale TEXT );";
 my $insert_metadata_record = "INSERT INTO android_metadata VALUES ( 'en_US' );";
@@ -89,31 +91,34 @@ my $twig= new XML::Twig(
                         twig_handlers => {
                             airport => \&airport } );
 
-$twig->parsefile( $AFD_METADATA_FILE );
+eval {
+    $twig->parsefile( $AFD_METADATA_FILE );
+    die "Chart Supplement contains no airport pages\n" unless $count;
+};
+my $error = $@;
+$twig->dispose;
+# The handlers retain both statements. Release them while SQLite is still connected.
+undef $sth_cycle;
+undef $sth_dafd;
+if ( $error ) {
+    $dbh->rollback;
+} else {
+    $dbh->commit;
+}
+$dbh->disconnect;
+die $error if $error;
 
 print "\rDone loading $count records\n";
 
 exit;
 
-my $from_date;
-my $to_date;
-my $faa_code;
-my $state;
-
 sub airports
 {
     my( $twig, $dafd )= @_;
-    my $from_date = $dafd->{'att'}->{'from_edate'};
-    my $to_date = $dafd->{'att'}->{'to_edate'};
-
-    #AFD_CYCLE
-    $sth_cycle->bind_param( 1, $main::cycle );
-    #FROM_DATE
-    $sth_cycle->bind_param( 2, $from_date );
-    #TO_DATE
-    $sth_cycle->bind_param( 3, $to_date );
-
-    $sth_cycle->execute;
+    my $from_date = $dafd->att( "from_edate" );
+    my $to_date = $dafd->att( "to_edate" );
+    die "Missing Chart Supplement dates\n" unless $from_date && $to_date;
+    $sth_cycle->execute( $cycle, $from_date, $to_date );
 
     return 1;
 }
@@ -121,30 +126,26 @@ sub airports
 sub location
 {
     my( $twig, $location )= @_;
-    $state = $location->{'att'}->{'state'};
+    $state = $location->att( "state" );
 }
 
 sub airport
 {
     my( $twig, $airport )= @_;
-    my $faa_code = $airport->first_child_text( "aptid" );
-    if ( length( $faa_code ) > 0 )
-    {
-        my $pages = $airport->first_child( "pages" );
-        my $pdf_name = $pages->first_child_text( "pdf" );
-
-        print "\rLoading # $count...";
-        #STATE
-        $sth_dafd->bind_param( 1, $state );
-        #FAA_CODE
-        $sth_dafd->bind_param( 2, $faa_code );
-        #PDF_NAME
-        $sth_dafd->bind_param( 3, $pdf_name );
-
-        $sth_dafd->execute;
-        $twig->purge;
-        ++$count;
+    my $faa_code = $airport->first_child_text( "aptid" ) // "";
+    $faa_code =~ s/^\s+|\s+$//g;
+    # Keep each airport's main page first for older clients. A second regional
+    # listing and a PDF shared with another airport are independent records.
+    if ( length $faa_code ) {
+        my %seen;
+        for my $pdf ( $airport->get_xpath( "pages/pdf" ) ) {
+            my $name = $pdf->trimmed_text;
+            next if !length( $name ) || $seen{$name}++;
+            $sth_dafd->execute( $state, $faa_code, $name );
+            ++$count;
+        }
     }
+    $twig->purge;
 
     return 1;
 }

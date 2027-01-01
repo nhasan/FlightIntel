@@ -25,6 +25,8 @@ import kotlin.math.hypot
 /** A line drawn on the scratch pad: its points, x and y in turn, and its width, all in dp */
 class Stroke(val points: FloatArray, val width: Float) {
     val size get() = points.size / 2
+    internal val right = (0 until size).maxOf { points[it * 2] } + width / 2
+    internal val bottom = (0 until size).maxOf { points[it * 2 + 1] } + width / 2
 
     /** Whether it passes within [radius] of ([x], [y]), counting its width */
     fun touches(x: Float, y: Float, radius: Float): Boolean {
@@ -69,11 +71,15 @@ class ScratchPadStrokes {
         class Cleared(val strokes: List<Stroke>, val background: Boolean) : Change
     }
 
-    private val history = ArrayList<Change>()
+    private val history = ArrayDeque<Change>()
+    private val undone = ArrayDeque<Change>()
+    var revision = 0L
+        private set
     // What the erase under way has taken away so far
     private var erasing: MutableList<Pair<Int, Stroke>>? = null
 
     val canUndo get() = history.isNotEmpty()
+    val canRedo get() = undone.isNotEmpty()
     val isEmpty get() = _strokes.isEmpty() && !background
 
     /** The pad as it was saved: [strokes], and whether there's an image from before strokes */
@@ -82,14 +88,25 @@ class ScratchPadStrokes {
         _strokes += strokes
         this.background = background
         history.clear()
+        undone.clear()
+        erasing = null
+        revision = 0
+    }
+
+    private fun record(change: Change) {
+        history.addLast(change)
+        undone.clear()
+        revision++
     }
 
     fun add(stroke: Stroke) {
+        cancelErase()
         _strokes += stroke
-        history += Change.Drawn(stroke)
+        record(Change.Drawn(stroke))
     }
 
     fun startErase() {
+        cancelErase()
         erasing = ArrayList()
     }
 
@@ -110,59 +127,115 @@ class ScratchPadStrokes {
     }
 
     /** Ends the erase: all it took away is undone at once */
-    fun endErase() {
-        val taken = erasing ?: return
+    fun endErase(): Boolean {
+        val taken = erasing ?: return false
         erasing = null
-        if (taken.isNotEmpty()) history += Change.Erased(taken.toList())
+        if (taken.isEmpty()) return false
+        record(Change.Erased(taken))
+        return true
+    }
+
+    /** A second finger turns the gesture into a pan, even if the first one touched ink. */
+    fun cancelErase() {
+        erasing?.let { _strokes.restore(it) }
+        erasing = null
+    }
+
+    private fun MutableList<Stroke>.restore(removed: List<Pair<Int, Stroke>>) {
+        for ([index, stroke] in removed.asReversed()) add(index, stroke)
     }
 
     /** Takes everything away, the image from before strokes too; undoable */
     fun clear() {
+        cancelErase()
         if (isEmpty) return
-        history += Change.Cleared(_strokes.toList(), background)
+        record(Change.Cleared(_strokes.toList(), background))
         _strokes.clear()
         background = false
     }
 
     /** Undoes the last change; whether there was one */
     fun undo(): Boolean {
+        cancelErase()
         val change = history.removeLastOrNull() ?: return false
         when (change) {
-            is Change.Drawn -> _strokes.remove(change.stroke)
-            // Back where each was, the last taken first
-            is Change.Erased -> change.removed.asReversed().forEach { (i, s) -> _strokes.add(i.coerceAtMost(_strokes.size), s) }
+            is Change.Drawn -> _strokes.removeAt(_strokes.lastIndex)
+            is Change.Erased -> _strokes.restore(change.removed)
             is Change.Cleared -> {
                 _strokes += change.strokes
                 background = change.background
             }
         }
+        undone.addLast(change)
+        revision++
         return true
     }
 
-    /** The strokes as text, a line each: its width, then its points */
-    fun save(): String = buildString {
+    fun redo(): Boolean {
+        cancelErase()
+        val change = undone.removeLastOrNull() ?: return false
+        when (change) {
+            is Change.Drawn -> _strokes.add(change.stroke)
+            // Replay the removals in the original order. Each index is relative to the previous removal.
+            is Change.Erased -> for ([index, _] in change.removed) _strokes.removeAt(index)
+            is Change.Cleared -> {
+                _strokes.clear()
+                background = false
+            }
+        }
+        history.addLast(change)
+        revision++
+        return true
+    }
+
+    /** Completed strokes never change. A shallow copy keeps saves and shares independent of the next gesture. */
+    internal fun snapshot(): StrokeSnapshot {
+        val pending = erasing
+        val committed = if (pending.isNullOrEmpty()) _strokes.toList() else _strokes.toMutableList().apply { restore(pending) }
+        return StrokeSnapshot(committed, background)
+    }
+
+    fun save(): String = snapshot().encode()
+
+    companion object {
+        /** Decode old files a line at a time. An autosaving caller must reject any malformed record. */
+        internal inline fun parse(text: String, onInvalid: () -> Unit = {}): List<Stroke> {
+            val lines = text.lineSequence().iterator()
+            if (!lines.hasNext() || lines.next() != VERSION) {
+                onInvalid()
+                return emptyList()
+            }
+            return buildList {
+                for (line in lines) {
+                    if (line.isBlank()) continue
+                    val stroke = parseStroke(line)
+                    if (stroke == null) onInvalid() else add(stroke)
+                }
+            }
+        }
+
+        private fun parseStroke(line: String): Stroke? {
+            val values = line.split(' ').filter { it.isNotEmpty() }.map { it.toFloatOrNull() ?: return null }
+            if (values.size < 3 || values.size % 2 == 0 || values.first() <= 0 || values.any { !it.isFinite() }) {
+                return null
+            }
+            return Stroke(values.drop(1).toFloatArray(), values.first())
+        }
+    }
+}
+
+private const val VERSION = "strokes 1"
+
+internal data class StrokeSnapshot(val strokes: List<Stroke>, val background: Boolean) {
+    /** Keep the original one-decimal format for installed pads and older builds. */
+    fun encode(): String = buildString {
         appendLine(VERSION)
-        for (stroke in _strokes) {
+        for (stroke in strokes) {
             append(format(stroke.width))
             stroke.points.forEach { append(' ').append(format(it)) }
             appendLine()
         }
     }
 
-    companion object {
-        private const val VERSION = "strokes 1"
-
-        private fun format(value: Float) = String.format(Locale.US, "%.1f", value)
-
-        /** Strokes saved by [save]; none from text it can't read */
-        fun parse(text: String): List<Stroke> {
-            val lines = text.lines()
-            if (lines.firstOrNull() != VERSION) return emptyList()
-            return lines.drop(1).mapNotNull { line ->
-                val values = line.trim().split(' ').filter { it.isNotEmpty() }.map { it.toFloatOrNull() ?: return@mapNotNull null }
-                if (values.size < 3 || values.size % 2 == 0) return@mapNotNull null
-                Stroke(values.drop(1).toFloatArray(), values[0])
-            }
-        }
-    }
+    private fun format(value: Float) = String.format(Locale.US, "%.1f", value)
 }

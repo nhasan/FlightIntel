@@ -18,13 +18,11 @@
  */
 package com.nadmm.airports.tfr
 
-import android.location.Location
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.utils.FormatUtils.formatFeetAgl
 import com.nadmm.airports.utils.FormatUtils.formatFeetMsl
-import java.io.Serializable
 
-class TfrList : Serializable {
+class TfrList {
     var fetchTime: Long = Long.MAX_VALUE
     var entries: ArrayList<Tfr> = ArrayList()
 
@@ -37,11 +35,11 @@ class TfrList : Serializable {
     }
 
     /** A vertical limit of a TFR area. */
-    class Altitude(val feet: Int, val type: AltitudeType) : Serializable
+    class Altitude(val feet: Int, val type: AltitudeType)
 
     /** Repeating windows use the UTC clock portions of the timestamps,
      * which may span the entire effective period. */
-    interface TimedArea : Serializable {
+    interface TimedArea {
         val activeTime: Long?
         val expireTime: Long?
         val dailyStart: Long?
@@ -72,7 +70,10 @@ class TfrList : Serializable {
         override val dailyEnd: Long? = null,
         override val invalidTimes: Boolean = false,
         override val windows: List<TfrWindow> = emptyList(),
-    ) : TimedArea
+        internal val area: TfrArea? = null,
+    ) : TimedArea {
+        internal val areaLabel get() = area?.label
+    }
 
     /** A position given as [bearing] degrees from a navaid, at [distance] NM. */
     class TfrFix(
@@ -81,7 +82,7 @@ class TfrList : Serializable {
         val ident: String,
         val bearing: Int,
         val distance: Double
-    ) : Serializable
+    )
 
     enum class TfrVertexType { POINT, CIRCLE, ARC_CW, ARC_CCW }
 
@@ -96,10 +97,10 @@ class TfrList : Serializable {
         val longitude: Double,
         val radius: Double? = null,
         val fix: TfrFix? = null
-    ) : Serializable
+    )
 
     /** A shape an area is built from, [excluded] when cut out of the others. */
-    class TfrAreaPart(val excluded: Boolean, val vertices: ArrayList<TfrVertex>) : Serializable
+    class TfrAreaPart(val excluded: Boolean, val vertices: ArrayList<TfrVertex>)
 
     /** One TFR area as the NOTAM defines it, with its limits and times. */
     class TfrArea(
@@ -113,9 +114,17 @@ class TfrList : Serializable {
         val parts: ArrayList<TfrAreaPart>,
         override val invalidTimes: Boolean = false,
         override val windows: List<TfrWindow> = emptyList(),
-    ) : TimedArea
+        internal val noticeIndex: Int? = null,
+    ) : TimedArea {
+        // The formatted FAA notice letters multiple areas in order. Keep the raw name for history.
+        internal val label: String get() = when {
+            noticeIndex == null -> name ?: "Area 1"
+            noticeIndex < 26 -> "Area ${'A' + noticeIndex}"
+            else -> "Area ${noticeIndex + 1}"
+        }
+    }
 
-    class Tfr : Serializable, Comparable<Tfr> {
+    class Tfr : Comparable<Tfr> {
         var notamId: String? = null
         var name: String? = null
         var city: String? = null
@@ -137,7 +146,6 @@ class TfrList : Serializable {
         var minAltitudeType: AltitudeType = AltitudeType.Unknown
         var maxAltitudeFeet: Int = Int.MAX_VALUE
         var maxAltitudeType: AltitudeType = AltitudeType.Unknown
-        var location: Location? = null
         var shapes: ArrayList<TfrShape> = ArrayList()
         var createTime: Long = Long.MAX_VALUE
         var modifyTime: Long = Long.MAX_VALUE
@@ -147,14 +155,27 @@ class TfrList : Serializable {
 
         internal var decodedText: String? = null
             private set
+        internal var additionalInstructions: List<String> = emptyList()
+            private set
 
-        // Details receive the decoded notice through the intent, but never need the search index.
-        @Transient private var searchIndex: String? = null
+        private var searchIndex: String? = null
         internal val searchText: String get() = searchIndex ?: buildSearchText()
+
+        // Parsed notices are immutable after loading. Reuse the comparison made by visit history.
+        internal val publishedVersion by lazy { fingerprint() }
+
+        // Area links can change without a change to published times, limits or boundaries.
+        // Invalidate old map and card selections without changing the visit comparison.
+        internal val selectionVersion by lazy {
+            val links = shapes.map { it.area?.let(areas::indexOf) }
+            "$publishedVersion:${areas.map { it.noticeIndex }}:$links"
+        }
 
         /** Called once after the parser has populated all published fields. */
         internal fun prepareText() {
-            decodedText = text.noticeText()?.decodeNotice(notamId)
+            val body = text.noticeText()?.noticeBody(notamId)
+            decodedText = body?.decodeNotice()
+            additionalInstructions = findAdditionalInstructions(body)
             searchIndex = buildSearchText()
         }
 

@@ -112,7 +112,7 @@ enum class NotamSubject(val title: String, vararg val keywords: String) {
          */
         fun ofQCode(qCode: String?): NotamSubject? {
             val code = QCode.of(qCode) ?: return null
-            val (group, item) = code[1] to code[2]
+            val [group, item] = code[1] to code[2]
             return when (group) {
                 // Movement and landing area
                 'M' -> when (item) {
@@ -160,8 +160,8 @@ internal object QCode {
     fun condition(qCode: String?): String? = of(qCode)?.substring(3)?.takeIf { it != "XX" }
 }
 
-/** Whether a NOTAM is in effect, or yet to start */
-enum class NotamTiming { IN_EFFECT, UPCOMING }
+/** The published period, before applying any schedule within it. */
+enum class NotamTiming { IN_EFFECT, UPCOMING, ENDED }
 
 /**
  * What's become of what a NOTAM is about, as a badge. Those [serious], what
@@ -224,6 +224,8 @@ internal fun Set<NotamChange>.matchesChange(change: NotamChange?): Boolean =
 data class NotamItem(
     /** Tells NOTAMs apart, from one visit to the next */
     val key: String,
+    val version: String,
+    val identified: Boolean,
     /** As pilots know it, such as 12/031 or FDC 6/6816 */
     val number: String,
     /** The ICAO NOTAM it's also issued as, such as A5286/26 */
@@ -262,19 +264,29 @@ data class NotamItem(
      */
     val unverified: Boolean = false,
 ) {
+    // Prepared with the facility feed off the UI thread. Never decode again while typing or scrolling.
+    val decodedText = NotamPlainLanguage.decode(text)
+    internal val searchText = listOfNotNull(number, icaoNumber, otherLocation, subject.title, text, icaoText, decodedText)
+        .joinToString("\n") { it.notamSearchText() }
+    internal val mapKey get() = key.takeIf { identified && shapes.isNotEmpty() }
+
     companion object {
         private val UNVERIFIED = Regex("^\\(U\\)\\s*")
 
         /** [notam], one of those at [location] */
         fun from(notam: Notam, location: String): NotamItem {
             val text = notam.text?.trim().orEmpty()
-            val fdc = notam.classification == "FDC"
+            val classification = notam.classification.orEmpty().trim()
+            val number = notam.notamID.orEmpty().trim()
+            val fdc = classification == "FDC"
             // Its keyword follows the (U) of unverified information
             val unverified = UNVERIFIED.containsMatchIn(text)
             val keywordText = text.replace(UNVERIFIED, "")
             return NotamItem(
-                key = "${notam.classification}:${notam.notamID}",
-                number = if (fdc) "FDC ${notam.notamID}" else notam.notamID.orEmpty(),
+                key = "$classification:$number",
+                version = notam.fingerprint(),
+                identified = classification.isNotEmpty() && number.isNotEmpty(),
+                number = if (fdc && number.isNotEmpty()) "FDC $number" else number,
                 icaoNumber = notam.xovernotamID?.trim()?.ifEmpty { null },
                 otherLocation = notam.location?.takeIf { it != location },
                 subject = NotamSubject.ofQCode(notam.selectionCode)
@@ -307,6 +319,10 @@ data class NotamItem(
     }
 }
 
+private val searchWhitespace = Regex("\\s+")
+
+internal fun String.notamSearchText() = trim().replace(searchWhitespace, " ").uppercase()
+
 /** How the screen lays NOTAMs out, and words their times. */
 object NotamDisplay {
     private val utcFormat = DateTimeFormatter.ofPattern("d MMM HH:mm'Z'", Locale.US).withZone(ZoneOffset.UTC)
@@ -317,25 +333,36 @@ object NotamDisplay {
      * open, may hold some that have.
      */
     fun current(items: List<NotamItem>, now: Instant): List<NotamItem> =
-        items.filter { it.end == null || it.end.isAfter(now) }
+        items.filter { timing(it, now) != NotamTiming.ENDED }
 
-    fun timing(item: NotamItem, now: Instant): NotamTiming =
-        if (item.start != null && item.start.isAfter(now)) NotamTiming.UPCOMING else NotamTiming.IN_EFFECT
+    fun timing(item: NotamItem, now: Instant): NotamTiming = when {
+        item.end != null && !item.end.isAfter(now) -> NotamTiming.ENDED
+        item.start != null && item.start.isAfter(now) -> NotamTiming.UPCOMING
+        else -> NotamTiming.IN_EFFECT
+    }
 
     /**
      * [items] by subject, in the subjects' order, and in each, those in
      * effect first, what they close or put out of service first and then
      * the newest; then those to come, the soonest first.
      */
-    fun arrange(items: List<NotamItem>, now: Instant): Map<NotamSubject, List<NotamItem>> {
-        val order = compareBy<NotamItem> { !activeNow(it, now) }
-            // What closes or puts out of service now: not a closure outside its scheduled hours
-            .thenBy { if (activeNow(it, now) && it.restriction?.serious == true) 0 else 1 }
+    fun arrange(items: List<NotamItem>, now: Instant): Map<NotamSubject, List<NotamItem>> =
+        ordered(items, now).groupBy({ it.item.subject }, { it.item })
+
+    /** Evaluate schedules before sorting. A comparison or query edit doesn't need another calendar lookup. */
+    internal class Timed(val item: NotamItem, now: Instant) {
+        val active = activeNow(item, now)
+        val next = if (active) null else nextApplies(item, now)
+    }
+
+    internal fun ordered(items: List<NotamItem>, now: Instant): List<Timed> {
+        val order = compareBy<Timed> { it.item.subject }
+            .thenBy { !it.active }
+            .thenBy { if (it.active && it.item.restriction?.serious == true) 0 else 1 }
             .thenComparator { a, b ->
-                if (!activeNow(a, now)) compareValues(nextApplies(a, now), nextApplies(b, now))
-                else compareValues(b.start, a.start)
+                if (!a.active) compareValues(a.next, b.next) else compareValues(b.item.start, a.item.start)
             }
-        return items.sortedWith(order).groupBy { it.subject }.toSortedMap()
+        return items.map { Timed(it, now) }.sortedWith(order)
     }
 
     /**
@@ -396,16 +423,10 @@ object NotamDisplay {
                 .thenBy { nextApplies(it, now) ?: now }
         )
 
-
     fun upcoming(item: NotamItem, now: Instant) =
         !activeNow(item, now) && nextApplies(item, now) != null
 
-    fun matches(item: NotamItem, query: String): Boolean {
-        val term = query.trim()
-        return term.isEmpty() || listOfNotNull(item.number, item.icaoNumber, item.otherLocation,
-            item.subject.title, item.text, item.icaoText).any { it.contains(term, ignoreCase = true) } ||
-            NotamPlainLanguage.decode(item.text).contains(term, ignoreCase = true)
-    }
+    fun matches(item: NotamItem, query: String) = query.notamSearchText() in item.searchText
 
     /** When [item] next applies, if it doesn't now: its start, or its schedule's next window */
     private fun nextApplies(item: NotamItem, now: Instant): Instant? = when {
@@ -418,11 +439,17 @@ object NotamDisplay {
      * Until 16 Dec 16:00Z, Permanent, or From 15 Dec 14:00Z, in UTC or [zone]
      */
     fun keyStatus(item: NotamItem, zone: ZoneId?, now: Instant): String {
-        // A report's age matters more than when its NOTAM ends
-        item.fieldCondition?.observed?.let { return "Observed ${age(it, now)}" }
         if (!activeNow(item, now)) return nextApplies(item, now)?.let { "From ${time(it, zone, now)}" } ?: "In effect"
-        item.activity?.windowAt(now)?.let { return "Active for ${duration(Duration.between(now, it.end))}" }
-        return item.end?.let { "Until ${time(it, zone, now)}" } ?: "Permanent"
+        // Once in effect, a report's age matters more than when its NOTAM ends.
+        item.fieldCondition?.observed?.let { return "Observed ${age(it, now)}" }
+        item.activity?.windowAt(now)?.let { window ->
+            return remainingTime(Duration.between(now, window.end))?.let { "Active for $it" }
+                ?: "Active until ${time(window.end, zone, now)}"
+        }
+        val end = item.end ?: return "Permanent"
+        expirationLabel(item, now)?.let { return it }
+        val label = if (item.estimatedEnd) "Est. end" else "Until"
+        return "$label ${time(end, zone, now)}"
     }
 
     /**
@@ -440,12 +467,16 @@ object NotamDisplay {
      * schedule that's understood, Active for 2 h, or Next in 3 h
      */
     fun status(item: NotamItem, now: Instant): String = when {
-        timing(item, now) == NotamTiming.UPCOMING -> "Starts in ${duration(Duration.between(now, item.start))}"
+        // An open map can outlive the notice that opened it.
+        timing(item, now) == NotamTiming.ENDED -> if (item.estimatedEnd) "Est. end passed" else "Expired"
+        item.schedule != null && item.activity == null -> "Check schedule"
+        timing(item, now) == NotamTiming.UPCOMING ->
+            remainingTime(Duration.between(now, item.start))?.let { "Starts in $it" } ?: "Upcoming"
         item.activity != null -> item.activity.windowAt(now).let { w ->
             when {
                 w == null -> "Not active again"
-                w.contains(now) -> "Active for ${remainingTime(Duration.between(now, w.end))}"
-                else -> "Next in ${duration(Duration.between(now, w.start))}"
+                w.contains(now) -> remainingTime(Duration.between(now, w.end))?.let { "Active for $it" } ?: "Active"
+                else -> remainingTime(Duration.between(now, w.start))?.let { "Next in $it" } ?: "Upcoming"
             }
         }
         item.end == null -> "Permanent"
@@ -456,7 +487,7 @@ object NotamDisplay {
     fun expirationLabel(item: NotamItem, now: Instant): String? =
         expirationLabel(item.end, now, item.estimatedEnd)
 
-    /** 40 min under an hour, 5 h under a day, then 1 d, 3 d; rounded down, at least 1 min */
+    /** Compact elapsed age. Use remainingTime for future events. */
     fun duration(d: Duration): String = when {
         d < Duration.ofHours(1) -> "${maxOf(1, d.toMinutes())} min"
         d < Duration.ofDays(1) -> "${d.toHours()} h"
@@ -490,6 +521,9 @@ object NotamDisplay {
         return format.format(time)
     }
 
+    fun previewLabel(at: Instant, zone: ZoneId?, live: Instant): String =
+        "Preview · ${time(at, zone, live)}"
+
     /** The NOTAM as text to copy or share, its times in UTC or [zone] */
     fun asText(item: NotamItem, location: String, zone: ZoneId?, now: Instant): String = buildString {
         append(item.otherLocation ?: location).append(' ').append(item.number)
@@ -504,18 +538,9 @@ object NotamDisplay {
         return if (age < Duration.ofMinutes(1)) "just now" else "${duration(age)} ago"
     }
 
-    /**
-     * The title bar's second line: what [name]s the location and how fresh
-     * the NOTAMs are, as much as is known. How many there are, the All chip
-     * shows.
-     */
+    /** Keep the source and its age together when the toolbar shortens the facility name. */
     fun subtitle(name: String?, fetchedAt: Instant?, now: Instant): String =
-        (listOfNotNull(name?.takeIf { it.isNotBlank() }) + subtitleDetails(fetchedAt, now))
-            .joinToString(SEPARATOR)
-
-    /** The parts of [subtitle] after the name, which always show */
-    fun subtitleDetails(fetchedAt: Instant?, now: Instant): List<String> =
-        listOfNotNull(fetchedAt?.let { age(it, now) })
+        listOfNotNull(name?.takeIf { it.isNotBlank() }, fetchedAt?.let { age(it, now) }).joinToString(SEPARATOR)
 
     const val SEPARATOR = " · "
 

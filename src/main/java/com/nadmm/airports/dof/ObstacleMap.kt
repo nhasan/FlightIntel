@@ -19,228 +19,193 @@
 
 package com.nadmm.airports.dof
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.view.MotionEvent
-import android.view.ViewConfiguration
-import android.widget.FrameLayout
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
 import androidx.core.view.isInvisible
-import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.compose.rememberLifecycleOwner
-import com.nadmm.airports.R
-import com.nadmm.airports.utils.OsmMaps
-import kotlinx.coroutines.delay
+import com.nadmm.airports.ui.map.MapContainer
+import com.nadmm.airports.ui.map.MapControls
+import com.nadmm.airports.ui.map.MapViewport
+import com.nadmm.airports.ui.map.mapBounds
+import com.nadmm.airports.utils.GeoUtils
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.TileSystem
 import org.osmdroid.views.MapView
+import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
-import kotlin.math.hypot
-import kotlin.time.Duration.Companion.seconds
+import org.osmdroid.views.overlay.Polygon
 
-/** Retain the view and selection across rotation without retaining an Android View. */
-internal class ObstacleMapState {
-    var center: GeoPoint? = null
-    var zoom = 0.0
-    var following = true
-    var selected by mutableStateOf<ObstacleRow?>(null)
-    var hintDismissed by mutableStateOf(false)
-    var recenterRequest by mutableIntStateOf(0)
-        private set
-
-    fun select(row: ObstacleRow?) {
-        if (row != null) hintDismissed = true
-        selected = row
-    }
-
-    fun recenter() {
-        selected = null
-        following = true
-        recenterRequest++
-    }
+private fun startBox(position: GeoPoint): BoundingBox {
+    val meters = 5 * GeoUtils.METERS_PER_NAUTICAL_MILE.toDouble()
+    return checkNotNull(mapBounds(Polygon.pointsAsCircle(position, meters)))
 }
 
 @Composable
 internal fun ObstacleMap(
     nearby: NearbyObstacles?,
     status: String?,
+    clearFilters: (() -> Unit)?,
     position: Location?,
-    placeName: String?,
+    airport: ObstacleSource.Airport?,
     state: ObstacleMapState,
-    active: Boolean,
+    refreshing: Boolean,
+    sheetHeight: Int,
     onViewport: (BoundingBox) -> Unit,
 ) {
-    val owner = rememberLifecycleOwner()
-    val selected = state.selected
-    var anchor by remember { mutableStateOf(Offset.Zero) }
-    var offlineHeight by remember { mutableIntStateOf(0) }
-    val hint = !state.hintDismissed && active && status == null
-    LaunchedEffect(hint) {
-        if (hint) {
-            delay(5.seconds)
-            state.hintDismissed = true
-        }
+    val reference = airport?.code ?: "my location"
+    val density = LocalDensity.current
+    val graphics = LocalGraphicsContext.current
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val symbols = remember(density.density, graphics) { ObstacleSymbolRenderer(density.density, graphics) }
+    val labels = remember(measurer, graphics, density, airport?.label) {
+        ObstacleLabelRenderer(measurer, graphics, density.density, airport?.label)
     }
-    BackHandler(enabled = active && selected != null) { state.selected = null }
-    val background = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = OsmMaps.POPUP_BACKGROUND_ALPHA)
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                OsmMaps.configure(context)
-                ObstacleMapView(context, owner, state, placeName, onViewport,
-                    onAnchor = { anchor = it }, onOfflineHeight = { offlineHeight = it })
-            },
-            update = { it.show(nearby, position, selected, state.recenterRequest) },
-        )
-        Box(Modifier.fillMaxSize().padding(top = with(LocalDensity.current) { offlineHeight.toDp() })) {
-            when {
-                status != null -> Surface(
-                    modifier = Modifier.align(if (nearby == null) Alignment.Center else Alignment.TopCenter)
-                        .padding(12.dp),
+    MapControls(
+        recenter = state::recenter,
+        recenterLabel = "Recenter on $reference",
+        useLocation = airport == null,
+        legendLabel = "Obstacle map legend",
+        legend = { ObstacleLegend(reference, symbols, it) },
+        showControls = position != null,
+        refreshing = refreshing && nearby != null,
+        mapKey = labels,
+        factory = { context, viewport -> ObstacleMapView(context, viewport, state, symbols, labels, onViewport) },
+        update = { it.show(nearby, position, state.selected, state.recenterRequest, sheetHeight) },
+    ) { viewport ->
+        if (status != null) {
+            if (position == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ObstacleStatus(status, null) }
+            } else {
+                val buttons = viewport.controls.bounds
+                val right = if (buttons.top < 96f) (buttons.width + 24).dp else 12.dp
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .absolutePadding(left = 12.dp, right = right, top = 8.dp),
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
-                    Text(status, Modifier.padding(16.dp))
-                }
-                selected != null && nearby != null -> {
-                    val details = remember(nearby, selected) { nearby.describe(selected) }
-                    Surface(
-                        modifier = Modifier.clearOfSymbol(anchor).widthIn(max = 480.dp).fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = background,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        BoxWithConstraints {
-                            val compact = maxHeight < 170.dp
-                            Box(Modifier.verticalScroll(rememberScrollState())) {
-                                ObstacleDetails(details, selected in nearby.highlights.near, compact = compact) {
-                                    state.selected = null
-                                }
-                            }
-                        }
-                    }
-                }
-                hint -> Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    color = background,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    Text(stringResource(R.string.dof_map_hint), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium)
+                    ObstacleStatus(status, clearFilters, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
             }
         }
     }
 }
 
-/** Prefer the bottom above the scale. On a short map use the opposite side of the symbol. */
-private fun Modifier.clearOfSymbol(anchor: Offset) = layout { measurable, constraints ->
-    val width = constraints.maxWidth
-    val height = constraints.maxHeight
-    val wide = width > height && width >= 580.dp.roundToPx()
-    val gap = (if (wide) 8.dp else 12.dp).roundToPx()
-    val bottom = height - (if (wide) 24.dp else 40.dp).roundToPx()
-    // Leave room for the selected symbol even if it is centered.
-    val availableWidth = if (wide) width / 2 - 16.dp.roundToPx() else width
-    val panel = measurable.measure(constraints.copy(
-        minHeight = 0, minWidth = 0,
-        maxWidth = (availableWidth - 2 * gap).coerceAtLeast(0),
-        maxHeight = (bottom - gap).coerceAtLeast(0),
-    ))
-    layout(width, height) {
-        val y = bottom - panel.height
-        if (wide) {
-            panel.place(if (anchor.x < width / 2) width - gap - panel.width else gap, y)
-        } else {
-            val cover = anchor.y + 40.dp.toPx() >= y
-            panel.place((width - panel.width) / 2, if (cover) gap else y)
-        }
-    }
+/** Shift only the projection while the sheet is open, keeping the query and saved camera unchanged. */
+internal fun obstacleSheetOffset(position: Int, available: Int, margin: Int): Int {
+    if (available < 4 * margin) return 0
+    return position.coerceIn(3 * margin, available - margin) - position
 }
 
+/** osmdroid floors projected coordinates. Restoring a pixel's edge can drift one pixel per visit. */
+internal fun TileSystem.obstacleCameraCenter(x: Long, y: Long, world: Double) = GeoPoint(
+    getLatitudeFromY01((y + 0.5) / world, true),
+    getLongitudeFromX01((x + 0.5) / world, true),
+)
+
+private fun Projection.cameraCenter(): GeoPoint {
+    val pixel = toMercatorPixels(screenCenterX, screenCenterY, null)
+    return MapView.getTileSystem().obstacleCameraCenter(pixel.x, pixel.y, worldMapSize)
+}
+
+@SuppressLint("ViewConstructor")
 private class ObstacleMapView(
-    context: Context,
-    owner: LifecycleOwner,
-    private val state: ObstacleMapState,
-    placeName: String?,
+    context: Context, initialViewport: MapViewport, private val state: ObstacleMapState,
+    symbols: ObstacleSymbolRenderer, labels: ObstacleLabelRenderer,
     private val onViewport: (BoundingBox) -> Unit,
-    private val onAnchor: (Offset) -> Unit,
-    onOfflineHeight: (Int) -> Unit,
-) : FrameLayout(context) {
-    private val map = MapView(context)
-    private val overlay = ObstacleOverlay(context, state::select)
+) : MapContainer(context, initialViewport) {
+    private val overlay = ObstacleOverlay(this, symbols, labels) { state.selected = it }
     private var positioned = false
     private var request = state.recenterRequest
     private var lastPosition: Location? = null
-    private val padding = (16 * resources.displayMetrics.density).toInt()
+    private var selection: ObstacleRow? = null
+    private var sheet = 0
+    private val padding = (16 * viewport.pixelsPerDp).toInt()
     private val settled = Runnable {
-        if (positioned && map.width > 0 && map.height > 0) {
-            state.center = GeoPoint(map.mapCenter)
-            state.zoom = map.zoomLevelDouble
-            updateAnchor()
-            onViewport(map.boundingBox)
+        if (positioned && width > 0 && height > 0) {
+            saveCamera()
+            onViewport(unshiftedProjection().boundingBox.clone())
+            positionSelection()
+        }
+    }
+
+    private fun saveCamera() {
+        if (!positioned || !isLaidOut) return
+        state.center = projection.cameraCenter()
+        state.zoom = zoomLevelDouble
+    }
+
+    private fun unshiftedProjection() = projection.let {
+        if (mapCenterOffsetX == 0 && mapCenterOffsetY == 0) it
+        else Projection(
+            it.zoomLevel, it.width, it.height, it.cameraCenter(), mapOrientation,
+            isHorizontalMapRepetitionEnabled, isVerticalMapRepetitionEnabled, 0, 0,
+        )
+    }
+
+    private fun positionSelection() {
+        val item = selection
+        var dx = 0
+        var dy = 0
+        if (item != null && sheet > 0 && isLaidOut) {
+            val pixel = unshiftedProjection().toPixels(GeoPoint(item.latitude, item.longitude), null)
+            dx = obstacleSheetOffset(pixel.x, width, padding)
+            dy = obstacleSheetOffset(pixel.y, height - sheet, padding)
+        }
+        if (mapCenterOffsetX != dx || mapCenterOffsetY != dy) {
+            setMapCenterOffset(dx, dy)
+            invalidate()
         }
     }
 
     init {
-        addView(map)
-        OsmMaps.setUp(map)
-        map.minZoomLevel = 9.0
-        overlay.centerLabel = placeName
-        map.overlays.add(overlay)
-        map.overlays.add(DragWatcher(ViewConfiguration.get(context).scaledTouchSlop) { state.following = false })
-        OsmMaps.addScaleAndAttribution(map)
-        OsmMaps.showWhenOffline(map, owner)
-        map.addMapListener(object : MapListener {
+        minZoomLevel = 9.0
+        overlays.add(overlay)
+        overlays.add(DragWatcher(state))
+        addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = changed()
-            override fun onZoom(event: ZoomEvent?) = changed()
-        })
-        map.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
-            onOfflineHeight(top)
-            changed()
-        }
-        owner.lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onResume(owner: LifecycleOwner) = map.onResume()
-            override fun onPause(owner: LifecycleOwner) = map.onPause()
-            override fun onDestroy(owner: LifecycleOwner) {
-                positioned = false
-                removeCallbacks(settled)
-                map.onDetach()
+            override fun onZoom(event: ZoomEvent?): Boolean {
+                // Switch airport can open before the debounced viewport update.
+                if (positioned && isLaidOut) state.zoom = zoomLevelDouble
+                return changed()
             }
         })
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> changed() }
+    }
+
+    override val zoomCenter get() = overlay.origin?.takeIf { state.following } ?: super.zoomCenter
+
+    override fun onPause(owner: LifecycleOwner) {
+        saveCamera()
+        super.onPause(owner)
+    }
+
+    override fun release() {
+        positioned = false
+        removeCallbacks(settled)
+        super.release()
+        overlay.release()
     }
 
     private fun changed(): Boolean {
@@ -251,67 +216,73 @@ private class ObstacleMapView(
         return true
     }
 
-    private fun updateAnchor() {
-        val row = state.selected ?: return
-        if (map.width > 0 && map.height > 0) {
-            val point = map.projection.toPixels(GeoPoint(row.latitude, row.longitude), null)
-            onAnchor(Offset(point.x.toFloat(), point.y.toFloat()))
-        }
-    }
-
-    fun show(nearby: NearbyObstacles?, position: Location?, selected: ObstacleRow?, recenter: Int) {
-        map.isInvisible = nearby == null
-        if (nearby == null) return
-        val here = position ?: nearby.location
-        val point = GeoPoint(here.latitude, here.longitude)
-        overlay.center = point
-        overlay.setObstacles(nearby.obstacles, nearby.highlights, selected)
+    fun show(nearby: NearbyObstacles?, position: Location?, selected: ObstacleRow?, recenter: Int, sheetHeight: Int) {
+        isInvisible = position == null
+        // Measure the real map before the first lookup, including when List is the restored tab.
+        if (position == null) return
+        val point = GeoPoint(position.latitude, position.longitude)
+        overlay.origin = point
+        if (nearby != null) overlay.setObstacles(nearby.obstacles, nearby.highlights, selected)
+        else overlay.setObstacles(emptyList(), ObstacleHighlights(), null)
         when {
             !positioned -> {
                 positioned = true
                 val center = state.center
-                map.doOnLayout {
-                    if (center != null) {
-                        map.controller.setZoom(state.zoom)
-                        map.controller.setCenter(center)
-                        // A narrower viewport after rotation can put the selection off screen.
-                        state.selected?.let { row ->
-                            val target = GeoPoint(row.latitude, row.longitude)
-                            if (!map.boundingBox.contains(target)) map.controller.setCenter(target)
-                        }
+                doOnLayout {
+                    if (state.zoom in minZoomLevel..maxZoomLevel) {
+                        controller.setZoom(state.zoom)
+                        controller.setCenter(center ?: point)
                     } else {
-                        map.zoomToBoundingBox(NearbyObstaclesFragment.startBox(here), false, padding)
+                        zoomToBoundingBox(startBox(point), false, padding)
                     }
                     changed()
                 }
             }
             request != recenter -> {
                 request = recenter
-                map.zoomToBoundingBox(NearbyObstaclesFragment.startBox(here), true, padding)
+                zoomToBoundingBox(startBox(point), true, padding)
             }
-            state.following && position != null &&
+            state.following &&
                 (position.latitude != lastPosition?.latitude || position.longitude != lastPosition?.longitude) ->
-                map.controller.animateTo(point)
+                controller.animateTo(point)
         }
+        selection = selected
+        sheet = sheetHeight
+        positionSelection()
         lastPosition = position
-        updateAnchor()
-        map.invalidate()
+        invalidate()
     }
 }
 
-/** One finger dragging stops following. A tap or a pinch leaves it alone. */
-private class DragWatcher(private val slop: Int, private val onDrag: () -> Unit) : Overlay() {
-    private var downX = 0f
-    private var downY = 0f
+/** Android can take over an edge swipe for Back after the map has already scrolled. */
+private class DragWatcher(private val state: ObstacleMapState) : Overlay() {
+    private var singleFinger = false
+    private var start: GeoPoint? = null
+    private var wasFollowing = false
 
     override fun onTouchEvent(event: MotionEvent, mapView: MapView): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = event.x
-                downY = event.y
+            MotionEvent.ACTION_DOWN -> singleFinger = true
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.actionMasked == MotionEvent.ACTION_CANCEL) start?.let {
+                    state.following = wasFollowing
+                    mapView.controller.setCenter(it)
+                }
+                singleFinger = false
+                start = null
             }
-            MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1 &&
-                hypot(event.x - downX, event.y - downY) > slop) onDrag()
+        }
+        return false
+    }
+
+    // osmdroid calls this before applying the drag, after its own touch threshold.
+    override fun onScroll(
+        first: MotionEvent?, current: MotionEvent, dx: Float, dy: Float, mapView: MapView,
+    ): Boolean {
+        if (singleFinger && start == null) {
+            start = mapView.projection.cameraCenter()
+            wasFollowing = state.following
+            state.following = false
         }
         return false
     }

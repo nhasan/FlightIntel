@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,11 +18,7 @@
  */
 package com.nadmm.airports.utils
 
-import java.io.BufferedReader
 import java.io.File
-import java.io.FileInputStream
-import java.io.InputStreamReader
-import java.io.Reader
 
 object FileUtils {
     fun removeDir(dir: File) {
@@ -37,22 +33,5 @@ object FileUtils {
             }
         }
         dir.delete()
-    }
-
-    fun readFile(path: String?): String {
-        val sb = StringBuilder()
-        var `is`: FileInputStream? = null
-        try {
-            `is` = FileInputStream(path)
-            val reader: Reader = BufferedReader(InputStreamReader(`is`))
-            val buffer = CharArray(8192)
-            var read: Int
-            while ((reader.read(buffer).also { read = it }) > 0) {
-                sb.append(buffer, 0, read)
-            }
-        } finally {
-            `is`?.close()
-        }
-        return sb.toString()
     }
 }

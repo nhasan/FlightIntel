@@ -1,0 +1,156 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2011-2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.afd
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nadmm.airports.ActivityBase
+import com.nadmm.airports.R
+import com.nadmm.airports.aeronav.PublicationViewModel
+import com.nadmm.airports.aeronav.PublicationViewer
+import com.nadmm.airports.data.DatabaseType
+import com.nadmm.airports.ui.FavoriteFeedback
+import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.dial
+import com.nadmm.airports.ui.openMap
+import com.nadmm.airports.ui.rememberFavoriteFeedback
+import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.TimeUtils
+import com.nadmm.airports.wx.WeatherRoute
+
+@Composable
+internal fun ActivityBase.AirportDetailsPage(
+    model: AirportDetailsViewModel, localTime: Boolean,
+    navigate: () -> Unit, search: () -> Unit, open: (AirportRoute) -> Unit,
+) {
+    val publications: PublicationViewModel = viewModel()
+    val result = airportResult(model.details)
+    val data = result.data
+    val list = rememberLazyListState()
+    var datisExpanded by rememberSaveable { mutableStateOf(false) }
+    val hidden by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+
+    fun load() {
+        val options = AirportDetailsOptions(prefHomeAirport, prefNearbyRadius)
+        model.details.load(options, model.catalog.revision) { model.catalog.details(options) }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { load() }
+    LifecycleStartEffect(publications) {
+        onStopOrDispose { if (!isChangingConfigurations) publications.dismiss() }
+    }
+    AirportPageLayout(
+        "Airport Details", navigate, search, if (hidden) data?.overview?.toolbarSubtitle else null,
+    ) {
+        if (data == null) {
+            AirportStatus(
+                result.loading, "Airport details unavailable.", if (model.catalog.site.isBlank()) null else ::load,
+            )
+            return@AirportPageLayout
+        }
+        // Only a completed return refreshes the feeds. A predictive Back preview can be cancelled.
+        key(data) {
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                if (model.current !== data) {
+                    // Opening the catalog can itself activate a preloaded edition.
+                    load()
+                } else if (data.homeCode == prefHomeAirport && data.radius == prefNearbyRadius) {
+                    publications.resume(data.overview.airport.faa, data.graphics)
+                    model.start(data, prefShowLocalTime, savedWeatherOnly(), datisExpanded)
+                }
+            }
+        }
+        val favoriteIds by model.favoriteIds.collectAsStateWithLifecycle(emptySet())
+        val tfrs by model.tfrs.collectAsStateWithLifecycle()
+        val notams by model.notams.collectAsStateWithLifecycle()
+        val weather by model.weather.collectAsStateWithLifecycle()
+        val datis by model.datis.collectAsStateWithLifecycle()
+        val refreshing by model.refreshing.collectAsStateWithLifecycle()
+        val warning = tfrs?.cachedAt?.let {
+            getString(R.string.tfr_cached_warning, TimeUtils.formatDateTimeYear(this, it))
+        }
+        val feedback = rememberFavoriteFeedback(model.airportActions)
+        FavoriteFeedback(model.stationActions, feedback)
+        PublicationViewer(publications, localTime)
+        AirportDetailsScreen(
+            data, data.overview.airport.siteNumber in favoriteIds, tfrs, warning, notams, weather, refreshing,
+            datis, localTime, remember(data, feedback, open) {
+                actions(model, data, feedback, open) {
+                    datisExpanded = !datisExpanded
+                    model.setDatisExpanded(datisExpanded)
+                }
+            },
+            feedback, publications, downloads = {
+                open(AirportRoute.Downloads(DatabaseType.SUPPLEMENT, data.overview.airport.code))
+            },
+            list = list,
+        )
+    }
+}
+
+private fun ActivityBase.savedWeatherOnly() = !NetworkUtils.canDownloadData(this)
+
+private fun ActivityBase.actions(
+    model: AirportDetailsViewModel, data: AirportDetailsData, feedback: Feedback, open: (AirportRoute) -> Unit,
+    toggleDatis: () -> Unit,
+): AirportOverviewActions {
+    val airport = data.overview.airport
+    val site = airport.siteNumber
+    return AirportOverviewActions(
+        favorite = { model.airportActions.setFavorite(site, it, airport.code) },
+        map = feedback::openMap,
+        notams = { open(AirportRoute.Notams()) },
+        keyNotam = { open(AirportRoute.Notams(initialKey = it)) },
+        tfrs = { open(AirportRoute.NearbyTfrs()) },
+        retry = { model.refresh(savedWeatherOnly(), it) },
+        refresh = { model.refresh(savedWeatherOnly()) },
+        stationActions = model.stationActions,
+        station = { id -> open(AirportRoute.WeatherStation(WeatherRoute.Station(id))) },
+        nearbyWeather = { open(AirportRoute.NearbyWeather()) },
+        dial = feedback::dial,
+        open = { destination ->
+            when (destination) {
+                is AirportDestination.Navaid -> open(AirportRoute.Navaid(destination))
+                AirportDetailPage.NAVAIDS -> open(AirportRoute.NearbyNavaids)
+                AirportDetailPage.FREQUENCIES, AirportDetailPage.CONTACTS ->
+                    open(AirportRoute.Communications(destination == AirportDetailPage.CONTACTS))
+                AirportDetailPage.PROCEDURES -> open(AirportRoute.Procedures)
+                AirportDetailPage.DOWNLOADS -> open(AirportRoute.Downloads(DatabaseType.PROCEDURES, airport.code))
+                AirportDetailPage.CHARTS -> open(AirportRoute.Charts())
+                AirportDetailPage.AIRPORTS -> open(AirportRoute.Nearby(airport.fixedOrigin()))
+                AirportDetailPage.OBSTACLES -> open(AirportRoute.Obstacles())
+                AirportDetailPage.SETTINGS -> open(AirportRoute.Settings)
+            }
+        },
+        toggleDatis = toggleDatis,
+        runway = { open(AirportRoute.Runway(it)) },
+    )
+}

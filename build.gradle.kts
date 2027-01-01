@@ -19,18 +19,10 @@ allprojects {
 
 dependencies {
     implementation (fileTree(mapOf("include" to "*.jar", "dir" to "libs")))
-    implementation (libs.androidx.preference.ktx)
-    implementation (libs.androidx.activity.ktx)
-    implementation (libs.androidx.fragment.ktx)
-    implementation (libs.androidx.viewpager2)
-    implementation (libs.material)
-    implementation (libs.androidx.swiperefreshlayout)
-    implementation (libs.androidx.coordinatorlayout)
-    implementation (libs.androidx.drawerlayout)
     implementation (libs.play.services.location)
     implementation (libs.firebase.messaging)
     implementation (libs.androidx.core.ktx)
-    implementation (libs.androidx.work.runtime.ktx)
+    implementation (libs.androidx.core.splashscreen)
     implementation (libs.kotlinx.coroutines.core)
     implementation (libs.kotlinx.coroutines.android)
     implementation (libs.kotlinx.serialization.json)
@@ -43,8 +35,17 @@ dependencies {
     implementation (libs.androidx.lifecycle.runtime.compose)
     implementation (libs.androidx.lifecycle.process)
     implementation (libs.androidx.lifecycle.viewmodel.compose)
+    implementation (libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation (libs.androidx.navigation3.runtime)
+    implementation (libs.androidx.navigation3.ui)
     debugImplementation (libs.androidx.compose.ui.tooling)
     testImplementation (libs.junit)
+
+    constraints {
+        implementation(libs.androidx.fragment) {
+            because("Play services requests Fragment 1.1.0, which predates the Activity Result API used by Checklists")
+        }
+    }
 }
 
 // Missing where the release key isn't kept, such as on CI: release builds
@@ -101,7 +102,6 @@ android {
     }
 
     buildFeatures {
-        viewBinding = true
         compose = true
         resValues = true
     }

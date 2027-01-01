@@ -60,6 +60,18 @@ class FlightPreviewTest {
         assertEquals(Instant.parse("2027-03-14T12:30:00Z"), six.instant)
     }
 
+    @Test fun reselectingAPresetUsesTheNewMinuteAndCustomKeepsItsOwnSelection() {
+        val first = FlightPreview.after(2, now)
+        val later = FlightPreview.after(2, now.plusSeconds(75))
+        assertEquals(first.instant.plusSeconds(60), later.instant)
+        assertEquals(2, later.presetHours)
+
+        val sameTime = LocalDateTime.ofInstant(later.instant, ZoneOffset.UTC)
+        val custom = requireNotNull(FlightPreview.custom(sameTime, ZoneOffset.UTC, now))
+        assertEquals(later.instant, custom.instant)
+        assertNull(custom.presetHours)
+    }
+
     @Test fun customTimeUsesTheSelectedLocalDayAndZone() {
         val selected = LocalDateTime.parse("2026-12-31T22:30")
         val local = requireNotNull(FlightPreview.custom(selected, eastern, now))

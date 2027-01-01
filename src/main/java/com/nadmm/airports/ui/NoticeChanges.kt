@@ -19,13 +19,8 @@
 
 package com.nadmm.airports.ui
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.notams.NotamChange
 
@@ -37,10 +32,7 @@ internal fun NoticeChangeBadge(change: NotamChange?, compact: Boolean = false) {
         NotamChange.MODIFIED -> colors.onTertiaryContainer to colors.tertiaryContainer
         null -> return
     }
-    Surface(color = background, contentColor = foreground, shape = MaterialTheme.shapes.small) {
-        Text(change.label, Modifier.padding(horizontal = if (compact) 5.dp else 8.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelMedium)
-    }
+    TextBadge(change.label, background, foreground, horizontalInset = if (compact) 1.dp else 4.dp)
 }
 
 @Composable
@@ -51,10 +43,8 @@ internal fun NoticeChangeChips(
 ) {
     for (change in NotamChange.entries) {
         val checked = change in selected
-        FilterChip(
-            selected = checked,
-            onClick = { onSelect(if (checked) selected - change else selected + change) },
-            label = { Text("${change.label} ${counts[change] ?: 0}") },
-        )
+        FlightIntelToggleChip("${change.label} ${counts[change] ?: 0}", checked) {
+            onSelect(if (checked) selected - change else selected + change)
+        }
     }
 }

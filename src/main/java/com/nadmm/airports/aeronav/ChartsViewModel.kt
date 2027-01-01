@@ -20,293 +20,227 @@
 package com.nadmm.airports.aeronav
 
 import android.app.Application
-import android.content.Intent
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.data.DatabaseManager.Dtpp
-import com.nadmm.airports.data.DatabaseManager.DtppCycle
-import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.ui.DownloadNetworkMonitor
-import com.nadmm.airports.utils.CoroutineIntentService
-import com.nadmm.airports.utils.ServiceStarter
-import com.nadmm.airports.utils.forEach
+import com.nadmm.airports.utils.SystemUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.ParseException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import java.io.File
+import java.time.Instant
 
-/** A volume of the Terminal Procedures Publication, such as EC-1, and its charts */
-data class TppVolume(val code: String, val total: Int) {
-    /** The part of the country it covers, such as East Central */
-    val region: String? get() = REGIONS[code.substringBefore('-')]
-
-    companion object {
-        private val REGIONS = mapOf(
-            "AK" to "Alaska",
-            "EC" to "East Central",
-            "NC" to "North Central",
-            "NE" to "Northeast",
-            "NW" to "Northwest",
-            "PC" to "Pacific",
-            "SC" to "South Central",
-            "SE" to "Southeast",
-            "SW" to "Southwest",
-        )
-    }
+internal data class ChartsState(
+    val catalog: ChartCatalog? = null,
+    val unavailable: Boolean = false,
+    val loading: Boolean = false,
+    val saved: Map<String, VolumeUsage> = emptyMap(),
+    val unreadable: Set<String> = emptySet(),
+    val retry: Set<String> = emptySet(),
+    val progress: VolumeProgress? = null,
+    val deleting: String? = null,
+) {
+    val busy get() = loading || progress != null || deleting != null
 }
 
-/** What's being done to a volume's charts */
-sealed interface VolumeWork {
-    val volume: String
-    /** Downloading: [done] of [total] charts gone through */
-    data class Downloading(override val volume: String, val done: Int, val total: Int) : VolumeWork
-    data class Deleting(override val volume: String) : VolumeWork
-}
-
-/** What the screen says that it can't work out itself */
-sealed interface ChartsEvent {
-    data class Message(val text: String) : ChartsEvent
-}
-
-/**
- * The AeroNav cycle's volumes and how many of each one's charts are
- * downloaded. One volume is downloaded or deleted at a time: [DtppService]
- * is given all its charts at once and reports each, and stops when asked or
- * when this screen is left. The charts downloaded are kept, so a volume
- * picks up where it stopped.
- */
-class ChartsViewModel(application: Application) : AndroidViewModel(application) {
+/** A single batch belongs to this screen. Rotation and airport lookup keep the same queue. */
+internal class ChartsViewModel(application: Application, private val saved: SavedStateHandle) : AndroidViewModel(application) {
+    private val database = DatabaseManager.instance(application)
+    private val notices = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val messages = notices.asSharedFlow()
     private val app get() = getApplication<Application>()
-
-    var cycle by mutableStateOf<String?>(null)
-        private set
-    /** When the cycle starts, and ends, each null if unknown; a cycle is 28 days */
-    var starts by mutableStateOf<Date?>(null)
-        private set
-    var expires by mutableStateOf<Date?>(null)
-        private set
-    val volumes = mutableStateListOf<TppVolume>()
-    /** How many of each volume's charts are downloaded, by its code, once counted */
-    val downloaded = mutableStateMapOf<String, Int>()
-    var work by mutableStateOf<VolumeWork?>(null)
-        private set
-    var loaded by mutableStateOf(false)
-        private set
-
-    private val monitor = DownloadNetworkMonitor(application)
+    private val monitor = DownloadNetworkMonitor(app)
     val network get() = monitor.network
-
-    val expired get() = expires?.let { it.time < System.currentTimeMillis() } == true
-
-    private val _events = MutableSharedFlow<ChartsEvent>(extraBufferCapacity = 8)
-    val events = _events.asSharedFlow()
-
-    // Charts that couldn't be downloaded, one after another; enough and it stops
-    private var failuresInARow = 0
-    // Ends a download the service has stopped reporting on, as if Android stopped it
-    private var watchdog: Job? = null
-
-    init {
-        viewModelScope.launch {
-            CoroutineIntentService.Events.events.filterIsInstance<DtppService.Result>().collect(::onResult)
-        }
-        viewModelScope.launch {
-            load()
-            volumes.forEach { count(it.code) }
-        }
-    }
-
-    override fun onCleared() {
-        // Leaving the screen stops a download; what's downloaded is kept
-        (work as? VolumeWork.Downloading)?.let { DtppService.stop(it.volume) }
-        monitor.close()
-    }
-
-    fun refreshNetwork() = monitor.refresh()
-
-    /** Why a volume can't be downloaded now, or null if it can */
-    fun whyNotDownload(): String? {
-        refreshNetwork()
-        return when {
-            expired -> "This cycle has expired. Install the new one from Downloads."
-            network == DownloadNetwork.OFFLINE -> "No internet connection"
-            network == DownloadNetwork.METERED -> "Charts download on Wi-Fi unless Use mobile data freely is on"
-            work != null -> "Wait for ${work?.volume} to finish"
-            else -> null
-        }
-    }
-
-    /** Downloads [volume]'s charts that aren't downloaded yet */
-    fun download(volume: TppVolume) {
-        whyNotDownload()?.let { _events.tryEmit(ChartsEvent.Message(it)); return }
-        val cycle = cycle ?: return
-        viewModelScope.launch {
-            val names = withContext(Dispatchers.IO) { chartNames(volume.code) }
-            if (names.isEmpty() || work != null) return@launch
-            failuresInARow = 0
-            work = VolumeWork.Downloading(volume.code, 0, names.size)
-            DtppService.clearStop(volume.code)
-            service(AeroNavService.ACTION_GET_CHARTS, cycle, volume.code) {
-                putStringArrayListExtra(AeroNavService.PDF_NAMES, names)
-                putExtra(AeroNavService.DOWNLOAD_IF_MISSING, true)
+    private val mutable = MutableStateFlow(ChartsState())
+    val state = mutable.asStateFlow()
+    private var current: ChartsState
+        get() = mutable.value
+        set(value) {
+            val cycle = value.catalog?.cycle?.code
+            if (cycle != null && (cycle != current.catalog?.cycle?.code || value.retry != current.retry)) {
+                saved["cycle"] = cycle
+                saved["retry"] = ArrayList(value.retry)
             }
-            keepWatch()
+            mutable.value = value
+        }
+
+    private var refresh: Job? = null
+    private var home = ""
+    private var homeLookup: Job? = null
+    private var airportRevision = -1L
+    private var proceduresRevision = -1L
+    private var refreshAfterWork = false
+
+    override fun onCleared() = monitor.close()
+
+    private fun root() = try {
+        SystemUtils.getExternalDir(app, "dtpp")
+    } catch (_: SecurityException) {
+        null
+    }
+
+    fun resume(homeAirport: String) {
+        monitor.refresh()
+        val changed = homeAirport != home || airportRevision != database.airportRevision
+        home = homeAirport
+        if (current.loading) return
+        when {
+            current.catalog == null || !database.isCurrent(DatabaseType.PROCEDURES, proceduresRevision) -> refresh()
+            changed -> updateHome()
         }
     }
 
-    /** Stops the download before its next chart */
-    fun stop() {
-        val downloading = work as? VolumeWork.Downloading ?: return
-        DtppService.stop(downloading.volume)
-        finish(downloading.volume)
+    private fun updateHome() {
+        val requested = home
+        homeLookup?.cancel()
+        homeLookup = viewModelScope.launch {
+            val faa = withContext(Dispatchers.IO) { database.homeFaa(requested) }
+            airportRevision = database.airportRevision
+            current = current.copy(catalog = current.catalog?.withHome(faa))
+        }
     }
 
-    /** Deletes [volume]'s downloaded charts */
-    fun delete(volume: TppVolume) {
-        if (work != null) {
-            _events.tryEmit(ChartsEvent.Message("Wait for ${work?.volume} to finish"))
+    /** Verify volumes independently, home first, without waiting for every saved PDF to be read. */
+    fun refresh() {
+        if (current.progress != null || current.deleting != null) {
+            refreshAfterWork = true
             return
         }
-        val cycle = cycle ?: return
-        viewModelScope.launch {
-            val names = withContext(Dispatchers.IO) { chartNames(volume.code) }
-            work = VolumeWork.Deleting(volume.code)
-            service(AeroNavService.ACTION_DELETE_CHARTS, cycle, volume.code) {
-                putStringArrayListExtra(AeroNavService.PDF_NAMES, names)
-            }
-            // Counted once they're deleted, as the service does one thing at a time
-            count(volume.code)
-        }
-    }
-
-    private fun onResult(result: DtppService.Result) {
-        if (result.cycle != cycle) return
-        when (result.action) {
-            AeroNavService.ACTION_COUNT_CHARTS -> {
-                downloaded[result.volume] = result.count
-                if ((work as? VolumeWork.Deleting)?.volume == result.volume) work = null
-            }
-            AeroNavService.ACTION_GET_CHARTS -> {
-                val downloading = work as? VolumeWork.Downloading ?: return
-                if (downloading.volume != result.volume) return
-                val done = downloading.done + 1
-                work = downloading.copy(done = done)
-                failuresInARow = if (result.pdfPath.isEmpty()) failuresInARow + 1 else 0
-                when {
-                    failuresInARow >= MAX_FAILURES_IN_A_ROW -> {
-                        DtppService.stop(downloading.volume)
-                        finish(downloading.volume)
-                        _events.tryEmit(ChartsEvent.Message(
-                            "Stopped: ${downloading.volume}'s charts couldn't be downloaded. Try again later."))
+        homeLookup?.cancel()
+        refresh?.cancel()
+        val requestedHome = home
+        refresh = viewModelScope.launch {
+            current = current.copy(unavailable = false, loading = true)
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    database.chartCatalog(requestedHome)?.also { [catalog, revision] ->
+                        if (database.isCurrent(DatabaseType.PROCEDURES, revision)) retireOldProcedures(root(), catalog.cycle)
                     }
-                    done >= downloading.total -> finish(downloading.volume)
-                    else -> keepWatch()
+                } catch (_: SQLiteException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                } catch (_: IllegalStateException) {
+                    // Database replacement can close a cursor while the catalog is being read.
+                    null
                 }
             }
-        }
-    }
-
-    private fun finish(volume: String) {
-        watchdog?.cancel()
-        work = null
-        count(volume)
-    }
-
-    private fun keepWatch() {
-        watchdog?.cancel()
-        watchdog = viewModelScope.launch {
-            delay(STALL_MILLIS)
-            (work as? VolumeWork.Downloading)?.let {
-                DtppService.stop(it.volume)
-                finish(it.volume)
-                _events.tryEmit(ChartsEvent.Message("${it.volume}'s download stopped. Tap it to carry on."))
+            if (result == null) {
+                current = ChartsState(unavailable = true)
+                return@launch
+            }
+            val [catalog, revision] = result
+            if (!database.isCurrent(DatabaseType.PROCEDURES, revision)) {
+                refresh()
+                return@launch
+            }
+            proceduresRevision = revision
+            airportRevision = database.airportRevision
+            val retry = catalog.retryVolumes(saved["cycle"], saved.get<ArrayList<String>>("retry").orEmpty())
+            current = ChartsState(catalog, retry = retry)
+            if (requestedHome != home) updateHome()
+            for (volume in catalog.volumes) {
+                val files = inspect(catalog.cycle, volume)
+                record(volume.code, files)
             }
         }
     }
 
-    private fun count(volume: String) {
-        val cycle = cycle ?: return
-        service(AeroNavService.ACTION_COUNT_CHARTS, cycle, volume) {}
+    private suspend fun inspect(cycle: ProcedureCycle, volume: ChartVolume) = withContext(Dispatchers.IO) {
+        savedVolumeFiles(root(), cycle.code, volume)
     }
 
-    private fun service(action: String, cycle: String, volume: String, extras: Intent.() -> Unit) {
-        val intent = Intent(app, DtppService::class.java)
-            .setAction(action)
-            .putExtra(AeroNavService.CYCLE_NAME, cycle)
-            .putExtra(AeroNavService.TPP_VOLUME, volume)
-            .apply(extras)
-        ServiceStarter.start(app, intent)
+    private fun record(code: String, files: Map<String, Long>?) {
+        current = if (files == null) current.copy(saved = current.saved - code, unreadable = current.unreadable + code)
+        else current.copy(saved = current.saved + (code to VolumeUsage(files)), unreadable = current.unreadable - code)
     }
 
-    private fun db() = DatabaseManager.instance(app).getDatabase(DatabaseManager.DB_DTPP)
-
-    /** A volume's charts still published, each once */
-    private fun chartNames(volume: String): ArrayList<String> {
-        val names = ArrayList<String>()
-        db()?.query(true, Dtpp.TABLE_NAME, arrayOf(Dtpp.PDF_NAME),
-            "${Dtpp.TPP_VOLUME} = ? AND ${Dtpp.USER_ACTION} != 'D'", arrayOf(volume),
-            null, null, Dtpp.PDF_NAME, null)?.use { c -> c.forEach { names += c.getString(0) } }
-        return names
+    fun stop() {
+        val progress = current.progress ?: return
+        current = current.copy(progress = progress.copy(stopping = true))
     }
 
-    private suspend fun load() {
-        // Read off the main thread, shown on it
-        val [info, list] = withContext(Dispatchers.IO) {
-            val db = db() ?: return@withContext Pair<CycleInfo?, List<TppVolume>>(null, emptyList())
-            val info = db.query(DtppCycle.TABLE_NAME,
-                arrayOf(DtppCycle.TPP_CYCLE, DtppCycle.FROM_DATE, DtppCycle.TO_DATE),
-                null, null, null, null, null).use { c ->
-                if (c.moveToFirst()) CycleInfo(c.getString(0), parseDate(c.getString(1)), parseDate(c.getString(2)))
-                else null
-            }
-            val list = ArrayList<TppVolume>()
-            db.query(Dtpp.TABLE_NAME, arrayOf(Dtpp.TPP_VOLUME, "count(DISTINCT ${Dtpp.PDF_NAME})"),
-                "${Dtpp.USER_ACTION} != 'D'", null, Dtpp.TPP_VOLUME, null, Dtpp.TPP_VOLUME).use { c ->
-                c.forEach { list += TppVolume(c.getString(0), c.getInt(1)) }
-            }
-            info to list
+    fun confirm(cycle: ProcedureCycle, code: String, delete: Boolean) {
+        val catalog = current.catalog ?: return
+        if (current.busy || cycle != catalog.cycle || code !in current.saved) return
+        if (!database.isCurrent(DatabaseType.PROCEDURES, proceduresRevision)) {
+            refresh()
+            return
         }
-        info?.let {
-            cycle = it.code
-            starts = it.starts
-            expires = it.ends
+        val volume = catalog.volume(code) ?: return
+        monitor.refresh()
+        current = if (delete) current.copy(deleting = code)
+        else current.copy(progress = VolumeProgress(code, 0))
+        viewModelScope.launch {
+            // Files are shared with the airport screen. Recheck the selection just before operating on it.
+            val files = inspect(cycle, volume)
+            when {
+                files == null -> record(code, null)
+                delete -> delete(cycle, volume, files)
+                else -> transfer(cycle, volume, files)
+            }
+            current = current.copy(progress = null, deleting = null)
+            if (refreshAfterWork) {
+                refreshAfterWork = false
+                refresh()
+            }
         }
-        volumes.addAll(list)
-        loaded = true
     }
 
-    private class CycleInfo(val code: String, val starts: Date?, val ends: Date?)
+    private suspend fun transfer(cycle: ProcedureCycle, volume: ChartVolume, files: Map<String, Long>) {
+        val code = volume.code
+        val reason = volume.downloadMissing(
+            files,
+            interruption = {
+                if (current.progress?.stopping == true) VolumeInterruption.STOPPED
+                else cycle.interruption(network, Instant.now())
+            },
+            download = { name ->
+                withContext(Dispatchers.IO) {
+                    withProcedureFiles(root(), cycle.code, code) {
+                        download(name)?.let { File(it).length() } ?: 0L
+                    }
+                }
+            },
+            report = { progress, saved ->
+                current = current.copy(
+                    saved = current.saved + (code to saved),
+                    progress = progress.copy(stopping = current.progress?.stopping == true),
+                )
+            },
+        )
+        if (reason == VolumeInterruption.STORAGE) record(code, null)
+        current = current.copy(
+            retry = if (reason == null || reason == VolumeInterruption.STOPPED) current.retry - code
+                else current.retry + code,
+        )
+        reason?.message?.let(notices::tryEmit)
+    }
 
-    companion object {
-        /** Charts in a row that can't be downloaded before the volume's download stops */
-        private const val MAX_FAILURES_IN_A_ROW = 3
-        /** How long without a chart before a download counts as stopped */
-        private const val STALL_MILLIS = 60_000L
-
-        /** A cycle's start or end, as the data gives it: 0901Z 12/24/26 */
-        fun parseDate(text: String?): Date? = try {
-            text?.let {
-                SimpleDateFormat("HHmm'Z' MM/dd/yy", Locale.US)
-                    .apply { timeZone = TimeZone.getTimeZone("UTC") }
-                    .parse(it.trim().replace(Regex("\\s+"), " "))
-            }
-        } catch (_: ParseException) {
-            null
+    private suspend fun delete(cycle: ProcedureCycle, volume: ChartVolume, files: Map<String, Long>) {
+        val code = volume.code
+        val failed = withContext(Dispatchers.IO) {
+            withProcedureFiles(root(), cycle.code, code) { files.keys.count { !delete(it) } }
         }
+        val remaining = inspect(cycle, volume)
+        record(code, remaining)
+        current = current.copy(retry = current.retry - code)
+        notices.tryEmit(when {
+            failed == null || remaining == null -> VolumeInterruption.STORAGE.message.orEmpty()
+            failed > 0 || remaining.isNotEmpty() -> "Some charts couldn’t be deleted."
+            else -> "Downloaded charts removed from $code."
+        })
     }
 }
+
+internal fun ChartCatalog.retryVolumes(savedCycle: String?, volumes: List<String>): Set<String> =
+    if (cycle.code == savedCycle) volumes.filterTo(mutableSetOf()) { volume(it) != null } else emptySet()

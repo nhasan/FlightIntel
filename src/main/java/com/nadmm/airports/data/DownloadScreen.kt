@@ -1,0 +1,293 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.data
+
+import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
+import com.nadmm.airports.R
+import com.nadmm.airports.ui.ActionMenu
+import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
+import com.nadmm.airports.ui.MenuAction
+import com.nadmm.airports.ui.ScreenPadding
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
+import com.nadmm.airports.ui.keepScreenOnIf
+import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberInitialLoad
+import com.nadmm.airports.ui.screenLayout
+import java.time.Instant
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DownloadScreen(
+    model: DownloadViewModel, setup: Boolean, localTime: Boolean, back: () -> Unit, onContinue: () -> Unit = {},
+    target: DatabaseType? = null, airport: String? = null, recovery: (() -> Unit)? = null,
+) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycle == Lifecycle.State.RESUMED
+    val now = liveTimeMillis()
+    val dates = remember(now, localTime) { DownloadDates(Instant.ofEpochMilli(now), localTime) }
+    val inventory = remember(state.installed, state.manifest, now) { state.inventory(dates.now) }
+    val view = DownloadDisplay(state, inventory, model.network == DownloadNetwork.OFFLINE, setup, target)
+    var wasOffline by remember { mutableStateOf(view.offline) }
+    LaunchedEffect(view.offline, resumed) {
+        if (!resumed) return@LaunchedEffect
+        if (wasOffline && !view.offline) model.reconnected()
+        if (view.offline) model.dismissMetered()
+        wasOffline = view.offline
+    }
+    val behavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var delete by rememberSaveable { mutableStateOf(false) }
+    var leave by rememberSaveable { mutableStateOf(false) }
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val initial = rememberInitialLoad(state.installed == null && state.problem == null)
+    var previousTransfer by rememberSaveable { mutableStateOf(view.transferring) }
+    LaunchedEffect(view.transferring) {
+        if (!view.transferring) leave = false
+        if (view.transferring && !previousTransfer) scroll.scrollTo(0)
+        previousTransfer = view.transferring
+    }
+    var expansions by rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
+    val toggle: (String, Boolean) -> Unit = { id, open -> expansions = expansions + (id to open) }
+    val exit = view.exit(requiresData = recovery != null)
+    val navigate: () -> Unit = {
+        if (resumed) when (exit) {
+            DownloadExit.BACK -> back()
+            DownloadExit.RECOVERY -> recovery?.invoke()
+            DownloadExit.CONFIRM_STOP -> leave = true
+            DownloadExit.WAIT -> leaving = true
+        }
+    }
+    // Reopen partial installs before the caller inspects its catalog. Never reveal stale rows after deletion.
+    val empty = exit == DownloadExit.RECOVERY && state.canRead && !state.busy && inventory.needsSetup &&
+        state.problem == null
+    LaunchedEffect(resumed, exit, leaving, empty) {
+        if (empty || leaving && (exit == DownloadExit.BACK || exit == DownloadExit.RECOVERY)) navigate()
+    }
+
+    BackHandler(enabled = resumed && (exit != DownloadExit.BACK || leaving), onBack = navigate)
+    Scaffold(
+        topBar = { DownloadsBar(view, behavior, navigate) { delete = true } },
+        contentWindowInsets = WindowInsets.safeDrawing,
+        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection)
+            .keepScreenOnIf(resumed && view.transferring),
+    ) { padding ->
+        FlightIntelPullToRefreshBox(
+            scroll, isRefreshing = view.checking, onRefresh = model::refresh,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            enabled = !state.busy, hasContent = !initial,
+        ) {
+            if (state.installed == null && view.checking) {
+                if (initial) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                else Text(view.subtitle, Modifier.align(Alignment.Center))
+            } else BoxWithConstraints(Modifier.align(Alignment.TopCenter).widthIn(max = 1200.dp).fillMaxSize()) {
+                val layout = screenLayout
+                val wide = layout.fitsTwoColumns(maxWidth, minWidth = if (layout.isTablet) 760.dp else 600.dp)
+                val sideBySide = wide && !view.focusedOnly && view.available.isNotEmpty() && view.installed.isNotEmpty()
+                val splitFiles = wide && layout.isTablet && !sideBySide
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(scroll)
+                        .padding(horizontal = ScreenPadding, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(ScreenPadding),
+                ) {
+                    DownloadNotice(view, model::refresh, { model.download(view.retry) }) { delete = true }
+                    if (state.canRead) {
+                        if (view.focus != null && (view.checking || !state.busy)) {
+                            RequestedDatabase(view.focus, airport, view, dates, model::download)
+                        }
+                        if (view.showSummary) {
+                            DownloadSummary(view, dates, wide, { model.download(view.files) }, model::stop, onContinue)
+                        }
+                        if (sideBySide) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ScreenPadding)) {
+                                Column(Modifier.weight(1f)) { AvailableFiles(view, dates, model::download) }
+                                Column(Modifier.weight(1f)) { InstalledFiles(view, dates, expansions, toggle) }
+                            }
+                        } else {
+                            AvailableFiles(view, dates, model::download, splitFiles)
+                            InstalledFiles(view, dates, expansions, toggle, splitFiles)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.confirmMetered.isNotEmpty()) {
+        val size = formatBytes(state.confirmMetered.sumOf { it.size })
+        val subject = state.confirmMetered.singleOrNull()?.type?.title ?: databaseCount(state.confirmMetered.size)
+        FlightIntelConfirmationDialog(
+            title = "Use metered data?",
+            message = "Downloading $subject will use about $size on this connection.",
+            confirmLabel = "Download",
+            onConfirm = model::approveMetered,
+            onDismiss = model::dismissMetered,
+        )
+    }
+    if (delete) {
+        FlightIntelConfirmationDialog(
+            title = "Delete all data?",
+            message = "Remove all downloaded databases from this device? You’ll need to download them again. " +
+                "Favorites, checklists, settings and saved PDFs will be kept.",
+            confirmLabel = "Delete all",
+            destructive = true,
+            onConfirm = {
+                delete = false
+                model.deleteAll()
+            },
+            onDismiss = { delete = false },
+        )
+    }
+    if (leave) {
+        FlightIntelConfirmationDialog(
+            title = "Stop downloading?",
+            message = "Completed databases will be kept. You can download the remaining files later.",
+            confirmLabel = "Stop and leave",
+            onConfirm = {
+                leave = false
+                leaving = true
+                model.stop()
+            },
+            onDismiss = { leave = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DownloadsBar(
+    view: DownloadDisplay, behavior: TopAppBarScrollBehavior, back: () -> Unit, delete: () -> Unit,
+) {
+    var more by rememberSaveable { mutableStateOf(false) }
+    TopAppBar(
+        title = { Text(stringResource(R.string.downloads), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        subtitle = { Text(view.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        navigationIcon = {
+            ToolbarNavigationIcon(onClick = back)
+        },
+        actions = {
+            if (view.installed.isNotEmpty() && view.state.canRead) {
+                Box {
+                    TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options", enabled = !view.state.busy) {
+                        more = true
+                    }
+                    ActionMenu(more, { more = false }) {
+                        listOf(
+                            MenuAction(
+                                "Delete all data", R.drawable.ic_outline_delete_24,
+                                destructive = true, onClick = delete,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+        scrollBehavior = behavior,
+    )
+}
+
+@Composable
+private fun DownloadNotice(view: DownloadDisplay, retry: () -> Unit, retryTransfer: () -> Unit, delete: () -> Unit) {
+    val problem = view.state.problem
+    val message = when {
+        !view.state.canRead -> problem?.message ?: return
+        view.offline -> if (view.installed.isEmpty()) "You’re offline. Connect to download data."
+            else "You’re offline. Installed data is still available."
+        problem == DownloadProblem.CHECK && view.state.manifest == null -> "Couldn’t check for updates."
+        problem != null -> listOfNotNull(view.state.failedFile?.title, problem.message).joinToString("\n")
+        else -> return
+    }
+    val neutral = view.offline || problem == DownloadProblem.STOPPED || problem == DownloadProblem.METERED
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (neutral) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.errorContainer,
+        ),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(message, Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
+            if (view.retrySeparately && !view.offline && view.state.canRead) {
+                TextButton(onClick = retryTransfer) { Text(if (problem == DownloadProblem.STOPPED) "Resume" else "Retry") }
+            } else if (view.offline || !view.state.canRead || problem == DownloadProblem.CHECK ||
+                problem == DownloadProblem.DELETE || problem == DownloadProblem.CLEANUP ||
+                problem == DownloadProblem.SPACE && view.state.failedFile == null
+            ) {
+                val action = if (problem == DownloadProblem.DELETE && !view.offline) delete else retry
+                TextButton(onClick = action, enabled = !view.state.busy) { Text("Retry") }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun formatBytes(bytes: Long): String =
+    if (bytes < 1_000_000) Formatter.formatShortFileSize(LocalContext.current, bytes)
+    else String.format(LocalLocale.current.platformLocale, "%.1f MB", bytes / 1_000_000.0)

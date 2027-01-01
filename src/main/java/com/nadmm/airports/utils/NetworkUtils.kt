@@ -18,16 +18,14 @@
  */
 package com.nadmm.airports.utils
 
-import android.app.AlertDialog
 import android.content.Context
-import android.content.DialogInterface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.ResultReceiver
-import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.Application
-import com.nadmm.airports.utils.UiUtils.showToast
+import com.nadmm.airports.settings.FlightSettings
+import com.nadmm.airports.settings.flightPreferences
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -57,12 +55,8 @@ object NetworkUtils {
         val cm = context.getSystemService(
             Context.CONNECTIVITY_SERVICE
         ) as ConnectivityManager
-        val hasInternet = cm.getNetworkCapabilities(cm.activeNetwork)
+        return cm.getNetworkCapabilities(cm.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        if (!hasInternet) {
-            showToast(context, "Please check your internet connection")
-        }
-        return hasInternet
     }
 
     private fun isConnectedToMeteredNetwork(context: Context): Boolean {
@@ -73,33 +67,8 @@ object NetworkUtils {
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
     }
 
-    @JvmStatic
-    fun checkNetworkAndDownload(context: Context, runnable: Runnable) {
-        if (!isNetworkAvailable(context)) {
-            showToast(context, "Please check your internet connection")
-        }
-        if (isConnectedToMeteredNetwork(context)) {
-            val builder = AlertDialog.Builder(context)
-            builder.setMessage(
-                """
-    You are connected to a metered network such as mobile data or tethered to mobile data.
-    Continue download?
-    """.trimIndent()
-            )
-                .setPositiveButton("Yes") { _: DialogInterface?, _: Int -> runnable.run() }
-                .setNegativeButton("No") { _: DialogInterface?, _: Int -> }
-            val alert = builder.create()
-            alert.show()
-        } else {
-            runnable.run()
-        }
-    }
-
-    fun canDownloadData(activity: ActivityBase): Boolean {
-        val alwaysAutoFetch = activity.prefAutoDownloadOnMeteredNetwork
-        return (alwaysAutoFetch
-                || !isConnectedToMeteredNetwork(activity))
-    }
+    fun canDownloadData(context: Context): Boolean =
+        FlightSettings(context.flightPreferences).mobileData || !isConnectedToMeteredNetwork(context)
 
     @JvmStatic
     @Throws(Exception::class)
@@ -145,6 +114,8 @@ object NetworkUtils {
         var out: OutputStream? = null
         try {
             val conn = url.openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
             if (!url.host.contains("faa.gov")) {
                 // Do not override for FAA websites
                 conn.setRequestProperty(
@@ -248,6 +219,8 @@ object NetworkUtils {
         var out: OutputStream? = null
         try {
             val conn = url.openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
             if (!url.host.contains("faa.gov")) {
                 // Do not override for FAA websites
                 conn.setRequestProperty(

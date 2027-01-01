@@ -33,7 +33,7 @@ internal data class DofListDataModel(
                 row.aglHeight,
                 decodeMarking(row.markingCode),
                 decodeLighting(row.lightingCode),
-                "%.1f NM %s · %03.0f° M".format(
+                "%.1f\u00a0NM %s · %03.0f°\u00a0M".format(
                     distance, GeoUtils.getCardinalDirection(bearing), bearing),
                 lighting(row.lightingCode),
                 decodeAccuracy(row.verification, row.horizontalAccuracy, row.verticalAccuracy)

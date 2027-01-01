@@ -27,9 +27,10 @@ my $dbfile1 = shift @ARGV;
 # Previous database
 my $dbfile2 = shift @ARGV;
 
-my $dbh1 = DBI->connect( "dbi:SQLite:dbname=$dbfile1", "", "" );
-my $dbh2 = DBI->connect( "dbi:SQLite:dbname=$dbfile2", "", "" );
+my $dbh1 = DBI->connect( "dbi:SQLite:dbname=$dbfile1", "", "", { RaiseError => 1, PrintError => 0 } );
+my $dbh2 = DBI->connect( "dbi:SQLite:dbname=$dbfile2", "", "", { RaiseError => 1, PrintError => 0 } );
 
+$dbh1->begin_work;
 my $sth_upd = $dbh1->prepare( "update airports set TIMEZONE_ID=? where SITE_NUMBER=?" );
 
 my $count = 0;
@@ -37,7 +38,7 @@ my $site_number;
 my $tz;
 
 my $sth = $dbh2->prepare( "select SITE_NUMBER, TIMEZONE_ID from airports" );
-$sth->execute or die "Can't execute statement: $DBI::errstr\n";
+$sth->execute;
 
 while ( ( $site_number, $tz ) = $sth->fetchrow_array )
 {
@@ -49,6 +50,7 @@ while ( ( $site_number, $tz ) = $sth->fetchrow_array )
 }
 print "\rDone applying cached timezone for $count airports\n";
 
+$dbh1->commit;
 $dbh1->disconnect();
 $dbh2->disconnect();
 

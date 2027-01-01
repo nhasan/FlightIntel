@@ -1,0 +1,265 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.scratchpad
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.R
+import com.nadmm.airports.ui.ActionMenuGroups
+import com.nadmm.airports.ui.ActionTooltip
+import com.nadmm.airports.ui.FlightIntelSegmentedButtons
+import com.nadmm.airports.ui.MenuAction
+import com.nadmm.airports.ui.SingleChoiceMenuItems
+import com.nadmm.airports.ui.ToolbarNavigationIcon
+import com.nadmm.airports.ui.TooltipIconButton
+
+internal enum class PadMenu { TEMPLATES, ACTIONS, ACTIONS_WITH_SHARE }
+
+@Composable
+internal fun ScratchPadToolbar(
+    state: ScratchPadState, sharing: Boolean,
+    openDrawer: () -> Unit, select: (ScratchPadTemplate) -> Unit, choose: (PadTool) -> Unit,
+    undo: () -> Unit, redo: () -> Unit, share: () -> Unit, menu: (PadMenu) -> Unit,
+) {
+    val title = stringResource(R.string.scratch_pad)
+    val typography = MaterialTheme.typography
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val templates = ScratchPadTemplate.entries
+    val shareEnabled = state.pad != null && !sharing
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
+            )).padding(horizontal = 4.dp),
+        ) {
+            // Measure the longest option so switching templates never moves the drawing controls.
+            val compactTitle = with(density) {
+                maxOf(
+                    measure.measure(title, typography.labelMedium).size.width,
+                    templates.maxOf { measure.measure(it.title, typography.titleMedium).size.width },
+                ).toDp() + 32.dp
+            }
+            val fullTitle = with(density) { measure.measure(title, typography.titleLarge).size.width.toDp() } + 16.dp
+            val slot = 48.dp
+            val tools = slot * 4
+            val available = maxWidth - tools - slot * 3 - 4.dp
+            val segmentStyle = listOf(typography.labelLarge, typography.labelMedium, typography.labelSmall).firstOrNull { style ->
+                val longest = templates.maxOf { measure.measure(it.title, style).size.width }
+                with(density) { longest.toDp() } + 10.dp <= available / templates.size
+            }
+            val segmentWidth = minOf(available, 312.dp * density.fontScale.coerceAtLeast(1f))
+            val showTitle = available >= segmentWidth + fullTitle
+            val stacked = maxWidth < compactTitle + tools + slot * 2
+            val directShare = segmentStyle != null ||
+                maxWidth >= compactTitle + slot * 3 + (if (stacked) 0.dp else tools)
+            Column {
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ToolbarNavigationIcon(drawer = true, onClick = openDrawer)
+                    if (segmentStyle != null) {
+                        if (showTitle) {
+                            Text(title, Modifier.padding(start = 8.dp), style = typography.titleLarge)
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            PadSegments(state.template, select, segmentStyle, Modifier.width(segmentWidth))
+                        }
+                    } else {
+                        TemplateButton(state.template, Modifier.weight(1f)) { menu(PadMenu.TEMPLATES) }
+                    }
+                    if (!stacked) Tools(state, choose, undo, redo)
+                    if (directShare) {
+                        TooltipIconButton(
+                            R.drawable.ic_outline_share_24, stringResource(R.string.scratchpad_share),
+                            enabled = shareEnabled, onClick = share,
+                        )
+                    }
+                    TooltipIconButton(R.drawable.ic_outline_more_vert_24, "More options") {
+                        menu(if (directShare) PadMenu.ACTIONS else PadMenu.ACTIONS_WITH_SHARE)
+                    }
+                }
+                if (stacked) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+                        Tools(state, choose, undo, redo, spread = true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplateButton(current: ScratchPadTemplate, modifier: Modifier, open: () -> Unit) {
+    val choose = stringResource(R.string.scratchpad_template)
+    Surface(
+        onClick = open,
+        modifier = modifier.heightIn(min = 48.dp).semantics {
+            role = Role.Button
+            onClick(label = choose, action = null)
+        },
+        color = Color.Transparent,
+    ) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(
+                    stringResource(R.string.scratch_pad), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(current.title, style = MaterialTheme.typography.titleMedium)
+            }
+            Icon(painterResource(R.drawable.ic_outline_arrow_drop_down_24), null)
+        }
+    }
+}
+
+@Composable
+private fun PadSegments(
+    current: ScratchPadTemplate, select: (ScratchPadTemplate) -> Unit, style: TextStyle, modifier: Modifier,
+) {
+    FlightIntelSegmentedButtons(
+        ScratchPadTemplate.entries, current, select, modifier,
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+        icon = {},
+    ) { Text(it.title, style = style) }
+}
+
+@Composable
+private fun RowScope.Tools(
+    state: ScratchPadState, choose: (PadTool) -> Unit, undo: () -> Unit, redo: () -> Unit, spread: Boolean = false,
+) {
+    val strokes = state.pad?.strokes
+    val scheme = MaterialTheme.colorScheme
+    val colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+        containerColor = Color.Transparent,
+        contentColor = scheme.onSurfaceVariant,
+        checkedContainerColor = scheme.secondaryContainer,
+        checkedContentColor = scheme.onSecondaryContainer,
+    )
+    @Composable
+    fun Tool(tool: PadTool, icon: Int, label: String) {
+        ActionTooltip(label) {
+            FilledTonalIconToggleButton(
+                checked = state.tool == tool, onCheckedChange = { choose(tool) },
+                enabled = strokes != null, colors = colors,
+            ) { Icon(painterResource(icon), label) }
+        }
+    }
+    Row(Modifier.selectableGroup()) {
+        Tool(PadTool.DRAW, R.drawable.ic_outline_draw_24, stringResource(R.string.scratchpad_draw))
+        Tool(PadTool.ERASE, R.drawable.ic_outline_erase_24, stringResource(R.string.scratchpad_erase))
+    }
+    if (spread) Spacer(Modifier.weight(1f))
+    TooltipIconButton(
+        R.drawable.ic_outline_undo_24, stringResource(R.string.scratchpad_undo),
+        enabled = strokes?.canUndo == true, onClick = undo,
+    )
+    TooltipIconButton(
+        R.drawable.ic_outline_redo_24, stringResource(R.string.scratchpad_redo),
+        enabled = strokes?.canRedo == true, onClick = redo,
+    )
+}
+
+/** Keep Back and outside touches in the same window. An edge swipe can dismiss a separate
+ * popup while Android is still dispatching predictive Back events to it. */
+@Composable
+internal fun ScratchPadMenu(
+    menu: PadMenu, state: ScratchPadState, sharing: Boolean,
+    select: (ScratchPadTemplate) -> Unit, share: () -> Unit, clear: () -> Unit, dismiss: () -> Unit,
+) {
+    val templates = menu == PadMenu.TEMPLATES
+    val title = if (templates) stringResource(R.string.scratchpad_template) else "More options"
+    Box(
+        Modifier.fillMaxSize().clickable(
+            interactionSource = null, indication = null, onClickLabel = "Close menu", onClick = dismiss,
+        ).padding(start = if (templates) 52.dp else 4.dp, end = 4.dp),
+        contentAlignment = if (templates) Alignment.TopStart else Alignment.TopEnd,
+    ) {
+        Box(Modifier.width(IntrinsicSize.Max).semantics { paneTitle = title }) {
+            if (templates) {
+                DropdownMenuGroup(
+                    shapes = MenuDefaults.groupShapes(), modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
+                    SingleChoiceMenuItems(
+                        options = ScratchPadTemplate.entries,
+                        isSelected = { it == state.template },
+                        label = { it.title },
+                        onSelect = select,
+                    )
+                }
+            } else {
+                val actions = buildList {
+                    if (menu == PadMenu.ACTIONS_WITH_SHARE) {
+                        add(MenuAction(
+                            stringResource(R.string.scratchpad_share), R.drawable.ic_outline_share_24,
+                            enabled = state.pad != null && !sharing, onClick = share,
+                        ))
+                    }
+                    add(MenuAction(
+                        stringResource(R.string.scratchpad_clear), R.drawable.ic_outline_delete_24,
+                        enabled = state.pad?.strokes?.isEmpty == false, destructive = true, onClick = clear,
+                    ))
+                }
+                ActionMenuGroups(actions, dismiss)
+            }
+        }
+    }
+}

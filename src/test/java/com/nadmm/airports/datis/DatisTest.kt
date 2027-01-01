@@ -51,7 +51,22 @@ class DatisTest {
         assertEquals(DatisType.Combined, report.type)
         assertEquals("KILO", report.phonetic)
         assertEquals(Instant.parse("2026-12-19T18:53:00Z"), report.issued)
+        assertEquals("SFO ATIS INFORMATION KILO 18:53 UTC.\n  RUNWAY 28L.", report.decodedText)
         assertEquals("SFO ATIS INFO K 1853Z.\n  RWY 28L.", report.text)
+    }
+
+    @Test fun theBodyUsesTheSameAlphabetAsTheHeaderAndKeepsTheRawBroadcast() {
+        for (letter in 'A'..'Z') {
+            val raw = "INFO $letter 1853Z.\nBA ADZYS IN EFCT.\nADZ YOU HAVE INFORMATION $letter."
+            val report = Datis(DatisType.Combined, letter.toString(), null, raw)
+            assertTrue(report.phonetic.isNotBlank())
+            assertEquals(
+                "INFORMATION ${report.phonetic} 18:53 UTC.\nBRAKING ACTION ADVISORIES IN EFFECT.\n" +
+                    "ADVISE YOU HAVE INFORMATION ${report.phonetic}.",
+                report.decodedText,
+            )
+            assertEquals(raw, report.text)
+        }
     }
 
     @Test fun arrivalPrecedesDepartureEvenWithMissingMetadata() {
@@ -110,5 +125,37 @@ class DatisTest {
         assertTrue(failed.failed)
         assertFalse(failed.loading)
         assertNull(failed.feed)
+    }
+
+    @Test fun completingARequestPreservesTheCurrentExpansionAndFetchTime() {
+        val initial = DatisState()
+        assertFalse(initial.expanded)
+        assertFalse(initial.loading)
+        val loaded = initial.copy(expanded = true, loading = true).completed(load { it.writeText(combined); true })
+        assertTrue(loaded.expanded)
+        assertFalse(loaded.loading)
+        val failed = loaded.copy(loading = true).completed(null)
+        assertTrue(failed.expanded)
+        assertTrue(failed.failed)
+        assertSame(loaded.feed, failed.feed)
+        val refreshing = failed.copy(loading = true)
+        val result = checkNotNull(load(force = true) { it.writeText(separate); true })
+        val closed = refreshing.copy(expanded = false).completed(result)
+        assertFalse(closed.expanded)
+        assertFalse(closed.failed)
+        assertFalse(closed.loading)
+        assertSame(result, closed.feed)
+    }
+
+    @Test fun reopeningFreshReportsPreservesSavedWarningUntilRetryOrExpiry() {
+        val fetched = 1_000_000L
+        val saved = DatisState().completed(DatisFeed(emptyList(), fetched)).completed(null)
+        val expiry = fetched + 5.minutes.inWholeMilliseconds
+        assertTrue(DatisState().needsLoad(force = false, now = fetched))
+        assertTrue(saved.failed)
+        assertFalse(saved.needsLoad(force = false, now = expiry - 1))
+        assertTrue(saved.needsLoad(force = true, now = fetched))
+        assertTrue(saved.needsLoad(force = false, now = expiry))
+        assertTrue(saved.needsLoad(force = false, now = fetched - 1))
     }
 }

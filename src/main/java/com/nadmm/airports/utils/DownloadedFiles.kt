@@ -27,14 +27,16 @@ import java.io.File
  * or interrupted transfer never looks downloaded. Null when [directory] is
  * unavailable, so a relative path never reaches FileProvider.
  */
-fun downloadedPath(directory: File?, name: String, download: ((File) -> Boolean)? = null): String? {
+fun downloadedPath(
+    directory: File?, name: String, valid: (File) -> Boolean = { true }, download: ((File) -> Boolean)? = null,
+): String? {
     if (directory == null || !directory.isDirectory) return null
     val file = directory.resolve(name)
-    if (!file.isFile || file.length() == 0L) {
+    if (!file.isFile || file.length() == 0L || !valid(file)) {
         if (download == null) return null
         val temp = directory.resolve("$name.part")
         try {
-            if (!download(temp) || temp.length() == 0L || !temp.renameTo(file)) return null
+            if (!download(temp) || temp.length() == 0L || !valid(temp) || !temp.renameTo(file)) return null
         } finally {
             temp.delete()
         }

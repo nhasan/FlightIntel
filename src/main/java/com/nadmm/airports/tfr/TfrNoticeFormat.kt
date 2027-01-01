@@ -36,18 +36,48 @@ private val tfrIdentifiers = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-internal fun String.decodeNotice(notamId: String?): String? {
+internal fun String.noticeBody(notamId: String?): String? {
     val notice = joinTfrParts(notamId)
     // A remaining footer means the transmission could not be joined. Keep its first part label too.
     val heading = fdcHeading.find(notice)?.takeIf { it.groupValues[1] == notamId && "END PART" !in notice }
     val body = if (heading == null) notice else notice.drop(heading.value.length)
-    return body.takeIf { it.isNotBlank() }?.let { NotamPlainLanguage.decode(it, tfrIdentifiers) }
+    return body.takeIf { it.isNotBlank() }
 }
+
+internal fun String.decodeNotice() = NotamPlainLanguage.decode(this, tfrIdentifiers)
 
 // A single space already has the desired form. Skip it when normalizing long notices.
 private val whitespace = Regex("""\s{2,}|[^\S ]""")
 
 internal fun String.normalizedSearchText(): String = trim().replace(whitespace, " ").lowercase()
+
+// An FAA instruction can be just one sentence of the notice. Compare before expanding
+// contractions, after joining parts, and keep any separate wording in published order.
+internal fun Tfr.findAdditionalInstructions(body: String?): List<String> {
+    val lines = instructions.mapNotNull { it.noticeText() }
+    if (lines.isEmpty() || body == null) return lines
+    val notice = body.normalizedSearchText()
+    return lines.filterNot { instruction ->
+        val line = instruction.normalizedSearchText()
+        // Some instructions repeat the entire transmission with FDC instead of !FDC.
+        if (line.startsWith("fdc ") || line.startsWith("!fdc ")) {
+            val original = text.noticeText()?.normalizedSearchText()
+            if (line == original || line == original?.replace("!fdc ", "fdc ")) return@filterNot true
+        }
+        notice.containsInstruction(line)
+    }
+}
+
+private fun String.containsInstruction(line: String): Boolean {
+    var start = indexOf(line)
+    while (start >= 0) {
+        if (getOrNull(start - 1)?.isLetterOrDigit() != true &&
+            getOrNull(start + line.length)?.isLetterOrDigit() != true
+        ) return true
+        start = indexOf(line, start + 1)
+    }
+    return false
+}
 
 /** Keep fields separate so phrases can span lines in a notice without joining unrelated text.
  * The standard general restriction is shared by most notices and would swamp specific matches. */
@@ -59,7 +89,7 @@ internal fun Tfr.buildSearchText(): String = buildList {
     for (instruction in instructions) {
         val line = instruction.noticeText() ?: continue
         if (original == null || line !in original) add(line)
-        val expanded = NotamPlainLanguage.decode(line, tfrIdentifiers)
+        val expanded = line.decodeNotice()
         if (expanded != line && (decoded == null || expanded !in decoded)) add(expanded)
     }
 }.joinToString("\n") { it.normalizedSearchText() }
@@ -70,7 +100,7 @@ private val partFooter = Regex("""\s+(\d{10}-(?:\d{10}|PERM))\s+END\s+PART\s+(\d
 private val repeatedSubject = Regex(
     """(?:SECURITY[. ]+|AIRSPACE NOTICE\.{3})?(?:SPECIAL )?SECURITY INSTRUCTIONS(?: \(SSI\))?""" +
         """(?: FOR(?: UNMANNED)?|, [A-Z -]+(?:\.|,(?: [A-Z]{2}\. THIS NOTAM)?))? """ +
-        """|[A-Z]{2}\.\.AIRSPACE [A-Z0-9 ,'-]+\.\.TEMPORARY FLIGHT """,
+        """|[A-Z]{2}\.\.AIRSPACE [A-Z0-9 ,'-]+\.\.TEMPORARY(?: FLIGHT)? """,
 )
 
 /** Transmission boundaries can fall mid-sentence. Only join a complete, consistent set. */
@@ -97,7 +127,10 @@ internal fun String.joinTfrParts(notamId: String?): String {
 
     // The FAA repeats a fragment of the subject after each part number. Keep the first
     // copy and only remove a recognized heading shared verbatim through a word boundary.
-    val subject = bodies.reduce { a, b -> a.commonPrefixWith(b) }.takeIf(repeatedSubject::matches).orEmpty()
+    val subject = bodies.reduce { a, b -> a.commonPrefixWith(b) }.takeIf {
+        // Recognize wrapped headings, but remove only the exact shared prefix.
+        repeatedSubject.matches(it.replace(whitespace, " "))
+    }.orEmpty()
     return buildString {
         append("!FDC $notamId $center ")
         append(bodies.first())

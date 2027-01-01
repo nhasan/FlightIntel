@@ -21,6 +21,7 @@ package com.nadmm.airports.library
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +29,39 @@ import org.junit.rules.TemporaryFolder
 
 class LibraryFilesTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun savedSizeIsMeasuredBeforeTheResultLeavesTheService() {
+        val book = folder.newFile("handbook.pdf").apply { writeBytes(ByteArray(2048)) }
+        val check = LibraryService.Result(LibraryService.ACTION_CHECK_BOOKS, "manuals", book.name, book.absolutePath)
+        val saved = check.withPdfSize()
+        book.writeBytes(ByteArray(4096))
+        assertEquals(2048L, saved.bytes)
+        assertEquals(4096L, check.withPdfSize().bytes)
+        assertEquals(0L, check.copy(pdfPath = null).withPdfSize().bytes)
+    }
+
+    @Test
+    fun deletionOnlyTouchesNamedFilesInTheCurrentCategory() {
+        val manuals = folder.newFolder("manuals")
+        val book = manuals.resolve("saved.pdf").apply { writeText("saved") }
+        val later = manuals.resolve("later.pdf").apply { writeText("later") }
+        val other = folder.newFolder("training").resolve(book.name).apply { writeText("other") }
+        val subfolder = folder.newFolder("manuals", "folder")
+        val stale = deleteBook(folder.root, manuals.name, book.name, current = false)
+        assertEquals(BookProblem.DELETE, stale.problem)
+        assertEquals("saved", book.readText())
+        val invalid = deleteBook(folder.root, manuals.name, "../training/${book.name}", current = true)
+        assertEquals(BookProblem.DELETE, invalid.problem)
+        deleteBook(folder.root, manuals.name, subfolder.name, current = true)
+        assertTrue(subfolder.isDirectory)
+        val deleted = deleteBook(folder.root, manuals.name, book.name, current = true)
+        assertEquals("manuals/saved.pdf", deleted.key)
+        assertNull(deleted.problem)
+        assertFalse(book.exists())
+        assertEquals("later", later.readText())
+        assertEquals("other", other.readText())
+    }
 
     @Test
     fun deletedAndMissingBooksAreReportedGone() {

@@ -23,18 +23,7 @@ use strict;
 use DBI;
 use LWP::Simple;
 use XML::Twig;
-use Text::Autoformat;
 use IO::Uncompress::Gunzip ();
-
-my $reTrim = qr/^\s+|\s+$/;
-
-sub capitalize($)
-{
-    my ( $string ) = @_;
-    $string = autoformat( $string, { case => 'highlight' } );
-    $string =~ s/$reTrim//g;
-    return $string;
-}
 
 my $BASE_DIR = shift @ARGV;
 my $dbfile = shift @ARGV;
@@ -53,10 +42,10 @@ if ( $ret != 200 )
 print "done\n";
 $| = 1;
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1, PrintError => 0 } );
 
 $dbh->do( "PRAGMA page_size=4096" );
-$dbh->do( "PRAGMA synchronous=OFF" );
+$dbh->begin_work;
 
 my $create_wxs_table = "CREATE TABLE wxs ("
         ."_id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -98,6 +87,10 @@ my $twig= new XML::Twig( twig_handlers =>
                       Station => \&station } );
 $twig->parse( $z );
 $z->close();
+$twig->dispose;
+undef $sth_wxs;
+$dbh->commit;
+$dbh->disconnect;
 
 print "\rDone loading $count wx stations\n";
 
@@ -151,7 +144,8 @@ sub station
     if ( length( $site_types ) > 0 ) {
         my $station_id = $station->child_text( 0, "station_id" );
         my $wmo_id = $station->child_text( 0, "wmo_id" );
-        my $site = capitalize( $station->child_text( 0, "site" ) );
+        # The feed already supplies display names, including AFB, JNGB and O'Hare.
+        my $site = $station->first_child_trimmed_text( "site" );
         my $state = $station->child_text( 0, "state" );
         my $country = $station->child_text( 0, "country" );
         my $elevation_m = $station->child_text( 0, "elevation_m" );

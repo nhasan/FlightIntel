@@ -50,17 +50,24 @@ internal class NotamVisit(
         entry.substringBefore('\t') to entry.substringAfter('\t', "")
     }
 
+    /** The comparison for a restored visit is independent of the next visit saved to preferences. */
+    fun baselineEntries(): ArrayList<String>? = baseline?.mapTo(arrayListOf()) { [id, hash] -> "$id\t$hash" }
+
+    /** Update the next visit without changing the comparison for this one. */
+    fun record(current: Map<String, String>) {
+        val previous = baseline
+        if (previous == null) {
+            baseline = current
+        } else if (previous.containsValue("")) {
+            // Fill missing fingerprints on upgrade without absorbing new IDs into this visit.
+            baseline = previous.mapValues { [key, hash] -> hash.ifEmpty { current[key].orEmpty() } }
+        }
+        save(current.mapTo(mutableSetOf()) { [key, hash] -> "$key\t$hash" })
+    }
+
     fun compare(current: Map<String, String>, successful: Boolean): Map<String, NotamChange> {
         val previous = baseline
-        if (successful) {
-            if (previous == null) {
-                baseline = current
-            } else if (previous.containsValue("")) {
-                // Fill missing fingerprints on upgrade without absorbing new IDs into this visit.
-                baseline = previous.mapValues { [key, hash] -> hash.ifEmpty { current[key].orEmpty() } }
-            }
-            save(current.mapTo(mutableSetOf()) { [key, hash] -> "$key\t$hash" })
-        }
+        if (successful) record(current)
         if (previous == null) return emptyMap()
         return buildMap {
             for ([key, hash] in current) {
@@ -79,9 +86,11 @@ internal class NotamSeenStore(context: Context, file: String = "notams_seen") {
     private val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
     private val retention = 30.days.inWholeMilliseconds
 
-    fun visit(location: String): NotamVisit {
-        val recent = prefs.getLong(TIME + location, 0) >= System.currentTimeMillis() - retention
-        val saved = if (recent) prefs.getStringSet(IDS + location, null) else null
+    fun visit(location: String, previousKey: String? = null, restored: Set<String>? = null): NotamVisit {
+        val cutoff = System.currentTimeMillis() - retention
+        fun history(key: String) =
+            if (prefs.getLong(TIME + key, 0) >= cutoff) prefs.getStringSet(IDS + key, null) else null
+        val saved = restored ?: history(location) ?: previousKey?.let(::history)
         return NotamVisit(saved) { entries -> save(location, entries) }
     }
 

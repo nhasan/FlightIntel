@@ -1,0 +1,171 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.afd.map
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import com.nadmm.airports.afd.AirportBaseColors
+import com.nadmm.airports.afd.AirportColors
+import com.nadmm.airports.ui.map.SectionalInk
+import com.nadmm.airports.ui.map.SectionalSymbols
+
+/** North-up airport symbols in dp about the origin, shared by the map and its legend. */
+internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
+    val labelColors = AirportColors(
+        towered = SectionalInk.copy(alpha = .28f).compositeOver(AirportBaseColors.towered),
+        nonTowered = SectionalInk.copy(alpha = .14f).compositeOver(AirportBaseColors.nonTowered),
+    )
+
+    override fun labelColor(marker: AirportMarker) = labelColors.forTower(marker.airport.tower, SectionalInk)
+
+    override fun draw(scope: DrawScope, marker: AirportMarker) = draw(scope, marker.airport.tower, marker.icon)
+
+    fun draw(scope: DrawScope, tower: String, icon: AirportSymbol) = with(scope) {
+        val color = if (icon.shape == AirportShape.FOREIGN) Color.DarkGray
+            else AirportBaseColors.forTower(tower, Color.DarkGray)
+        when (icon.shape) {
+            AirportShape.DIAGRAM -> {
+                // Finish the halos and borders before drawing any white bars at intersections.
+                for (line in icon.runways) runway(line, Color.White, RUNWAY_BORDER + 1f)
+                for (line in icon.runways) runway(line, color, RUNWAY_BORDER)
+            }
+            AirportShape.SEAPLANE -> {
+                if (icon.fuel) circle(color, icon)
+                scale(if (icon.fuel) .78f else 1.3f, Offset.Zero) { anchor(color) }
+            }
+            else -> circle(color, icon)
+        }
+        // The white runway has the same dimensions on a disk and inside an outline.
+        for (line in icon.runways) runway(line, Color.White)
+        if (icon.waterway) translate(8f, 6f) {
+            rotate(-35f, Offset.Zero) { scale(.63f, Offset.Zero) { anchor(color) } }
+        }
+        if (icon.beacon && icon.shape == AirportShape.DIAGRAM) beacon(color, icon)
+    }
+
+    private fun DrawScope.beacon(color: Color, icon: AirportSymbol) {
+        translate(icon.beaconCenter.x, icon.beaconCenter.y) {
+            scale(BEACON_SCALE, Offset.Zero) {
+                drawPath(star, Color.White, style = Stroke(1.5f, join = StrokeJoin.Round))
+                drawPath(star, color)
+                scale(.43f, Offset.Zero) { drawPath(star, Color.White) }
+            }
+        }
+    }
+
+    private fun DrawScope.runway(line: RunwayStroke, color: Color, border: Float = 0f) {
+        val end = line.direction * (line.halfLength + border)
+        drawLine(color, line.center - end, line.center + end, RUNWAY_WIDTH + 2 * border)
+    }
+
+    private fun DrawScope.circle(color: Color, icon: AirportSymbol) {
+        val radius = icon.circleRadius
+        if (icon.fuel) ticks(icon, Color.White, 4.5f, 1.2f)
+        drawCircle(Color.White, radius + 1.2f, Offset.Zero)
+        // Paint the rim over the star's halo so only the two tips meet the circle.
+        if (icon.beacon) beacon(color, icon)
+        if (icon.fuel) ticks(icon, color, 2.25f, 0f)
+        drawCircle(color, radius, Offset.Zero)
+        if (icon.shape != AirportShape.HARD) drawCircle(Color.White, radius - 1.55f, Offset.Zero)
+        when (icon.shape) {
+            AirportShape.MILITARY -> drawCircle(color, 3.5f, Offset.Zero, style = Stroke(1.3f))
+            AirportShape.HELIPORT -> {
+                drawLine(color, Offset(-2.1f, -3.6f), Offset(-2.1f, 3.6f), 1.45f)
+                drawLine(color, Offset(2.1f, -3.6f), Offset(2.1f, 3.6f), 1.45f)
+                drawLine(color, Offset(-2.1f, 0f), Offset(2.1f, 0f), 1.45f)
+            }
+            AirportShape.ULTRALIGHT -> {
+                drawLine(color, Offset(-1.5f, -3.6f), Offset(-1.5f, 3.6f), 1.45f)
+                drawLine(color, Offset(-1.5f, -2.9f), Offset(2.3f, -2.9f), 1.45f)
+                drawLine(color, Offset(-1.5f, 0f), Offset(1.6f, 0f), 1.45f)
+            }
+            AirportShape.PRIVATE -> drawPath(restricted, color, style = Stroke(1.4f))
+            AirportShape.CLOSED -> {
+                drawLine(color, Offset(-5.6f, -5.6f), Offset(5.6f, 5.6f), 1.45f)
+                drawLine(color, Offset(-5.6f, 5.6f), Offset(5.6f, -5.6f), 1.45f)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun DrawScope.ticks(icon: AirportSymbol, color: Color, width: Float, extra: Float) {
+        val end = icon.circleRadius + 2.6f + extra
+        drawLine(color, Offset(-end, 0f), Offset(end, 0f), width)
+        val start = if (icon.topFuelTick) Offset(0f, -end) else Offset.Zero
+        drawLine(color, start, Offset(0f, end), width)
+    }
+
+    private fun DrawScope.anchor(color: Color) {
+        drawPath(anchor, Color.White, style = Stroke(3.6f, join = StrokeJoin.Round))
+        drawCircle(Color.White, 2.7f, Offset(0f, -4f))
+        drawPath(anchor, color, style = Stroke(1.8f))
+        drawCircle(color, 1.5f, Offset(0f, -4f), style = Stroke(1.65f))
+    }
+
+    private val anchor by lazy {
+        Path().apply {
+            moveTo(0f, -2.6f)
+            lineTo(0f, 5f)
+            moveTo(-2.5f, -1f)
+            lineTo(2.5f, -1f)
+            moveTo(-4.8f, 1f)
+            lineTo(-4.8f, 3f)
+            lineTo(0f, 5f)
+            lineTo(4.8f, 3f)
+            lineTo(4.8f, 1f)
+        }
+    }
+
+    private val star by lazy {
+        Path().apply {
+            moveTo(0f, -3.6f)
+            lineTo(.85f, -1.1f)
+            lineTo(3.55f, -1.1f)
+            lineTo(1.4f, .55f)
+            lineTo(beaconLowerTip.x, beaconLowerTip.y)
+            lineTo(0f, 1.55f)
+            lineTo(-beaconLowerTip.x, beaconLowerTip.y)
+            lineTo(-1.4f, .55f)
+            lineTo(-3.55f, -1.1f)
+            lineTo(-.85f, -1.1f)
+            close()
+        }
+    }
+
+    private val restricted by lazy {
+        Path().apply {
+            moveTo(-1.8f, 3.6f)
+            lineTo(-1.8f, -2.9f)
+            lineTo(.4f, -2.9f)
+            cubicTo(3f, -2.9f, 3f, .35f, .4f, .35f)
+            lineTo(-1.8f, .35f)
+            moveTo(.3f, .35f)
+            lineTo(2.4f, 3.6f)
+        }
+    }
+}

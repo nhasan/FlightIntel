@@ -42,7 +42,7 @@ class TfrParserTest {
         fun fingerprint(json: String) = parse(json).entries.single().fingerprint()
         val initial = fingerprint(fields)
         assertEquals(initial, fingerprint(fields.replace("\"MON\",\"FRI\"", "\"FRI\",\"MON\"")))
-        for ((from, to) in listOf(
+        for ([from, to] in listOf(
             "MON" to "TUE", "BASE" to "SUBTR", "13:00:00" to "14:00:00",
             "15:00:00" to "16:00:00", "-77.1" to "-77.2", "radiusNm\":1" to "radiusNm\":2",
         )) {
@@ -65,6 +65,20 @@ class TfrParserTest {
         assertEquals(utc("2026-12-22T11:00:00Z"), tfr.timingAt(now).start)
     }
 
+    @Test fun movingLinksBetweenAreasResetsTheSelectionWithoutChangingVisitHistory() {
+        fun linked(first: Int) = parse("""
+            "shapes":[{$points},{$points}],"areas":[{$circle},{$circle}],
+            "schedules":[{"areaIndex":0,"shapeIndices":[$first],"windows":[{$times}]},
+                {"areaIndex":1,"shapeIndices":[${1 - first}],"windows":[{$times}]}]
+        """).entries.single()
+        val initial = linked(0)
+        val updated = linked(1)
+        assertEquals(initial.publishedVersion, updated.publishedVersion)
+        assertNotEquals(initial.selectionVersion, updated.selectionVersion)
+        val pick = TfrPick(listOf(TfrHit(TfrRow(initial), initial.shapes))).save()
+        assertNull(pick.resolve(listOf(TfrRow(updated)), utc("2026-12-22T11:00:00Z")))
+    }
+
     @Test fun structuredDaysOverrideTextAndUseOriginalGeometryIndexes() {
         val tfr = parse("""
             "shapes":[{"points":[]},{$times,$points},{$times,$points}],
@@ -75,6 +89,9 @@ class TfrParserTest {
         """).entries.single()
         val expected = tfr.schedules(tfr.areas.single())
         assertEquals(2, tfr.shapes.size)
+        assertEquals(listOf("Area B", "Area B"), tfr.shapes.map { it.areaLabel })
+        assertEquals(tfr.shapes, tfr.shapesFor(tfr.areas.single()))
+        assertEquals(tfr.areas, tfr.shapes.linkedAreas())
         assertTrue(tfr.shapes.all { tfr.schedules(it) == expected })
         assertEquals(expected, tfr.schedules())
         assertEquals(TfrStatus.UPCOMING, tfr.statusAt(utc("2026-12-20T12:00:00Z")))
@@ -89,6 +106,76 @@ class TfrParserTest {
             """).entries.single()
             assertEquals(TfrStatus.CHECK, tfr.statusAt(utc("2026-12-20T12:00:00Z")))
         }
+    }
+
+    @Test fun mayportUsesFormattedNoticeLabelsWithoutChangingPublishedNamesOrLimits() {
+        val notice = parse("""
+            "shapes":[{$points},{$points},{$points},{$points}],
+            "areas":[{"name":"Area A",$circle},{"name":"Area B",$circle},
+                {"name":"Area D","maxAltitude":{"feet":8500,"reference":"MSL"},$circle},
+                {"name":"Area E","maxAltitude":{"feet":3000,"reference":"MSL"},$circle}]
+        """).entries.single()
+        assertEquals(listOf("Area A", "Area B", "Area C", "Area D"), notice.areas.map { it.label })
+        assertEquals(notice.areas.map { it.label }, notice.shapes.map { it.areaLabel })
+        assertEquals(listOf("Area A", "Area B", "Area D", "Area E"), notice.areas.map { it.name })
+        assertEquals(8500, notice.areas[2].maxAltitude?.feet)
+        assertEquals(3000, notice.areas[3].maxAltitude?.feet)
+    }
+
+    @Test fun mapLabelsFollowScheduleLinksEvenWhenOrderDiffersOrAnAreaIsMissing() {
+        val notice = parse("""
+            "areas":[{$circle},{},{$circle}],
+            "shapes":[{$points},{$points},{$points}],
+            "schedules":[{"areaIndex":2,"shapeIndices":[0]},
+                {"areaIndex":1,"shapeIndices":[1]},{"areaIndex":0,"shapeIndices":[2]}]
+        """).entries.single()
+        assertEquals(listOf("Area C", null, "Area A"), notice.shapes.map { it.areaLabel })
+        assertEquals(listOf(notice.shapes[2]), notice.shapesFor(notice.areas.first()))
+        assertEquals(listOf(notice.shapes[0]), notice.shapesFor(notice.areas.last()))
+        assertNull(notice.shapes[1].area)
+    }
+
+    @Test fun mapOmitsAmbiguousLabelsButKeepsTheOutlines() {
+        val notice = parse("""
+            "areas":[{$circle},{$circle}],"shapes":[{$points}]
+        """).entries.single()
+        assertNull(notice.shapes.single().areaLabel)
+        assertTrue(TfrDetailContent(notice).mappedAreas.isEmpty())
+    }
+
+    @Test fun areaLabelsUseOriginalPositionsEvenWithMissingNamesAndInvalidGeometry() {
+        val notice = parse("""
+            "areas":[{$circle},{},{"name":"C5",$circle}],
+            "schedules":[{"areaIndex":2,"windows":[{"active":"2026-12-22T13:00:00Z"}]}]
+        """).entries.single()
+        assertEquals(listOf("Area A", "Area C"), notice.areas.map { it.label })
+        assertEquals(utc("2026-12-22T13:00:00Z"), notice.areas.last().windows.single().activeTime)
+    }
+
+    @Test fun singleAreaKeepsItsNameOrNumericFallback() {
+        val named = parse(""""areas":[{"name":"Hazard Area1",$circle}]""").entries.single()
+        assertEquals("Hazard Area1", named.areas.single().label)
+        val unnamed = parse(""""areas":[{$circle}]""").entries.single()
+        assertEquals("Area 1", unnamed.areas.single().label)
+    }
+
+    @Test fun affectedAreasCountDownTheirOwnWindowsEvenWhenSchedulesAreShared() {
+        val first = """"active":"2026-12-23T16:00:00Z","expires":"2026-12-23T19:00:00Z""""
+        val later = """"active":"2026-12-23T18:00:00Z","expires":"2026-12-23T20:00:00Z""""
+        val now = utc("2026-12-23T17:00:00Z")
+        val shared = parse(""""areas":[{$first,$circle},{$first,$circle}]""").entries.single()
+        assertEquals(1, shared.schedules().size)
+        for (area in shared.areas) {
+            val schedules = shared.schedules(area)
+            val before = utc("2026-12-23T15:00:00Z")
+            assertEquals("Starts in 1 h", schedules.timingAt(before).countdown(before))
+            assertEquals("Ends in 2 h", schedules.timingAt(now).countdown(now))
+        }
+
+        val mixed = parse(""""areas":[{$first,$circle},{$later,$circle}]""").entries.single()
+        assertEquals("Ends in 3 h", mixed.countdown(now))
+        assertEquals(listOf("Ends in 2 h", "Starts in 1 h"),
+            mixed.areas.map { mixed.schedules(it).timingAt(now).countdown(now) })
     }
 
     @Test fun aLaterOvernightWindowSurvivesTheFirstExpirationEverywhere() {

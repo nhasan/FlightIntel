@@ -1,6 +1,13 @@
 package com.nadmm.airports.tfr
 
+import com.nadmm.airports.tfr.TfrList.Altitude
+import com.nadmm.airports.tfr.TfrList.AltitudeType
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.tfr.TfrList.TfrArea
+import com.nadmm.airports.tfr.TfrList.TfrAreaPart
+import com.nadmm.airports.tfr.TfrList.TfrFix
+import com.nadmm.airports.tfr.TfrList.TfrVertex
+import com.nadmm.airports.tfr.TfrList.TfrVertexType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +19,105 @@ class TfrNoticeFormatTest {
     private fun part(n: Int, body: String, count: Int = 2) =
         "!FDC $id ZDC PART $n OF $count $body $times END PART $n OF $count"
 
+    private fun circle(lat: Double = 47.405, lon: Double = -93.10889, fix: TfrFix? = null) = TfrArea(
+        null, Altitude(0, AltitudeType.MSL), Altitude(4500, AltitudeType.AGL), null, null, null, null,
+        arrayListOf(TfrAreaPart(false, arrayListOf(TfrVertex(TfrVertexType.CIRCLE, lat, lon, 2.0, fix)))),
+    )
+
+    @Test fun wrappedCircleBeforeAnInstructionKeepsLaterCoordinatesAndContact() {
+        val tfr = Tfr().apply {
+            areas += circle()
+            text = "ZMP MN..AIRSPACE KEEWATIN, MN..TEMPORARY FLIGHT RESTRICTIONS. " +
+                "PURSUANT TO 14 CFR SECTION 91.137(A)(1) MINE BLASTING WI AN AREA DEFINED AS " +
+                "2NM RADIUS OF 472418N0930632W (HIB289017.6) SFC-4500FT AGL.\n" +
+                "ONLY RELIEF\nACFT OPS. SEE 472419N0930632W. FAA CDN\nFAC."
+            instructions += "ONLY RELIEF ACFT OPS"
+            prepareText()
+        }
+        assertEquals(
+            "MINE BLASTING\n\nONLY RELIEF\nAIRCRAFT OPERATIONS. SEE 472419N0930632W. FAA COORDINATION FACILITY.",
+            TfrDetailText(tfr).decoded,
+        )
+    }
+
+    @Test fun areaRemovalRequiresAnInstructionImmediatelyAfterTheCoordinates() {
+        val area = "WITHIN AN AREA DEFINED AS 2NM RADIUS OF 472418N0930632W SURFACE-4500FT. "
+        val notice = "KEEP WARNING. ${area}${area}CONTACT ATC."
+        val tfr = Tfr().apply { instructions += "CONTACT ATC" }
+        assertEquals(notice, notice.operatingRestrictions(tfr))
+        tfr.areas += circle()
+        assertEquals(notice, notice.operatingRestrictions(tfr))
+        tfr.areas += circle()
+        assertEquals("KEEP WARNING.\n\nCONTACT ATC.", notice.operatingRestrictions(tfr))
+        val extra = notice.replace("CONTACT ATC.", "REMAIN CLEAR. CONTACT ATC.")
+        assertEquals(extra, extra.operatingRestrictions(tfr))
+        val attached = notice.replace("4500FT.", "4500FT REMAIN CLEAR.")
+        assertEquals(attached, attached.operatingRestrictions(tfr))
+    }
+
+    @Test fun circleWithoutSeparateInstructionsKeepsTheRuleAfterTheAltitude() {
+        val tfr = Tfr().apply { areas += circle() }
+        val area = "WITHIN AN AREA DEFINED AS 2NM RADIUS OF 472418N930632W (HIB289017.6) " +
+            "SURFACE-4500FT ABOVE GROUND LEVEL"
+        val rule = "ONLY RELIEF AIRCRAFT MAY ENTER. CONTACT ATC."
+        for (separator in listOf(" ", ".\n")) {
+            assertEquals(rule, "$area$separator$rule".operatingRestrictions(tfr))
+        }
+        for (other in listOf(area.replace("4500", "4600"), area.replace("2NM", "3NM"),
+            area.replace("930632W", "930633W"))) {
+            assertEquals("$other $rule", "$other $rule".operatingRestrictions(tfr))
+        }
+    }
+
+    @Test fun namedFixReplacesOnlyItsMatchingPositionInASpeedRestriction() {
+        val tfr = Tfr().apply { areas += circle(38.85944, -77.03639, TfrFix("Washington", "VOR/DME", "DCA", 112, 0.0)) }
+        val text = "WITHIN 30NM OF 385134N0770211W OR THE WASHINGTON DCA VOR/DME MAINTAIN 180 KNOTS OR LESS."
+        assertEquals(text.replace("385134N0770211W OR ", ""), text.operatingRestrictions(tfr))
+        val other = text.replace("DCA", "ABC")
+        assertEquals(other, other.operatingRestrictions(tfr))
+    }
+
+    @Test fun radialAndDistanceMustMatchBeforeOmittingASlashSeparatedCoordinate() {
+        val tfr = Tfr().apply {
+            areas += circle(32.88917, -96.80972, TfrFix("Cowboy", "VOR/DME", "CVE", 85, 4.8))
+        }
+        val text = "WITHIN A 1 NMR OF 325321N/0964835W OR THE CVE085004.8 UP TO 1500 FEET."
+        assertEquals("WITHIN A 1 NMR OF THE CVE085004.8 UP TO 1500 FEET.", text.operatingRestrictions(tfr))
+        val other = text.replace("004.8", "005.8")
+        assertEquals(other, other.operatingRestrictions(tfr))
+    }
+
+    @Test fun aPeriodAfterPointOfOriginDoesNotSeparateTheAltitudeFromTheBoundary() {
+        val tfr = Tfr().apply {
+            val points = arrayListOf(
+                TfrVertex(TfrVertexType.POINT, 13.64167, 145.13528),
+                TfrVertex(TfrVertexType.POINT, 13.47667, 144.74722),
+                TfrVertex(TfrVertexType.POINT, 13.51194, 144.63722),
+            )
+            areas += TfrArea(null, null, null, null, null, null, null, arrayListOf(TfrAreaPart(false, points)))
+            instructions += "EXCEPT AS SPECIFIED BELOW"
+        }
+        val rule = "EXCEPT AS SPECIFIED BELOW. CONTACT ATC."
+        val text = "WITHIN AN AREA DEFINED AS 133830N1450807E TO 132836N1444450E TO 133043N1443814E " +
+            "TO THE POINT OF ORIGIN.\n2600FT MEAN SEA LEVEL-FL200 EFFECTIVE IMMEDIATELY UNTIL FURTHER NOTICE. $rule"
+        assertEquals(rule, text.operatingRestrictions(tfr))
+    }
+
+    @Test fun wrappedMultipartSubjectDoesNotInterruptOrDuplicateInstructions() {
+        for (suffix in listOf("", " FLIGHT")) {
+            val heading = "TX..AIRSPACE BROWNSVILLE,\n TX..TEMPORARY$suffix\n"
+            val tfr = Tfr().apply {
+                notamId = id
+                text = part(1, heading + "FLIGHT LIMITS. ALL ACFT MUST") + "\n" + part(2, heading + "REMAIN CLEAR.")
+                instructions += "ALL ACFT MUST REMAIN CLEAR."
+                prepareText()
+            }
+            (val decoded, val restrictions) = TfrDetailText(tfr)
+            assertTrue(restrictions.isEmpty())
+            assertTrue(requireNotNull(decoded).contains("ALL AIRCRAFT MUST REMAIN CLEAR."))
+        }
+    }
+
     @Test fun joinsMidSentenceBeforeDecodingAndKeepsTheOriginal() {
         val title = "SECURITY INSTRUCTIONS, TEST AREA."
         val first = part(1, "$title ALL ACFT MUST")
@@ -19,14 +125,30 @@ class TfrNoticeFormatTest {
         val tfr = Tfr().apply {
             notamId = id
             text = "$first\\n$second"
+            instructions += "ALL ACFT MUST REMAIN CLEAR."
             prepareText()
         }
-        (val original, val decoded) = TfrDetailText(tfr)
+        (val original, val decoded, val restrictions) = TfrDetailText(tfr)
+        assertTrue(restrictions.isEmpty())
         assertEquals("$first\n$second", original)
         assertEquals(
             "ZDC $title ALL AIRCRAFT MUST REMAIN CLEAR. SEE !FDC 4/0123. 2406241600-PERMANENT",
             decoded,
         )
+    }
+
+    @Test fun instructionRepeatingTheEntireTransmissionDoesNotDuplicateTheNotice() {
+        val first = part(1, "ALL ACFT MUST")
+        val second = part(2, "REMAIN CLEAR.")
+        val tfr = Tfr().apply {
+            notamId = id
+            text = "$first\n$second"
+            instructions += "$first $second".replace("!FDC", "FDC")
+            prepareText()
+        }
+        (val restrictions, val decoded) = TfrDetailText(tfr)
+        assertTrue(restrictions.isEmpty())
+        assertEquals("ZDC ALL AIRCRAFT MUST REMAIN CLEAR. 2406241600-PERMANENT", decoded)
     }
 
     @Test fun aTenPartNoticeKeepsAllWordsAndOneCopyOfTheTimeRange() {

@@ -36,6 +36,7 @@ internal data class Datis(
     val text: String,
 ) {
     val phonetic = DataUtils.getPhoneticAlphabet(code).uppercase()
+    val decodedText = DatisPlainLanguage.decode(text)
 }
 
 internal object DatisParser {

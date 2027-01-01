@@ -2,7 +2,9 @@ package com.nadmm.airports.tfr
 
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrShape
+import com.nadmm.airports.utils.longitudeBounds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,7 +33,7 @@ class TfrMapGeometryTest {
         assertEquals(rows.matchingText("6/415"), rows.matchingText("6/41"))
         val previous = state.fitRequest
         state.camera = TfrCamera(GeoPoint(45.0, -108.0), 6.0)
-        state.pick = TfrPick(rows.map { TfrHit(it, listOf(box(it).shape)) }, 0.5f, 0.5f)
+        state.pick = TfrPick(rows.map { TfrHit(it, listOf(box(it).shape)) })
         state.reset()
         assertNull(state.pick)
         assertNull(state.camera)
@@ -39,6 +41,37 @@ class TfrMapGeometryTest {
         val fitted = state.fitRequest
         state.reset()
         assertEquals(fitted, state.fitRequest)
+    }
+
+    @Test fun recenterClearsSelectionAndRefitsEvenWithoutAnEarlierPan() {
+        val state = TfrMapState()
+        val row = notice("1")
+        state.pick = TfrPick(listOf(TfrHit(row, listOf(box(row).shape))))
+        val previous = state.fitRequest
+        state.reset(forceFit = true)
+        assertNull(state.camera)
+        assertNull(state.pick)
+        assertNotEquals(previous, state.fitRequest)
+    }
+
+    @Test fun pagingAndDismissingASheetKeepTheMapCameraAndOnlyHighlightTheCurrentNotice() {
+        val state = TfrMapState()
+        val camera = TfrCamera(GeoPoint(40.0, -74.0), 8.0)
+        state.camera = camera
+        val later = notice("2", start = 200)
+        val active = notice("1", end = 150)
+        val pick = TfrPick(listOf(box(later), box(active)).matchesAt(50f, 50f, 10f, 100))
+        state.pick = pick
+        assertEquals(active, state.pick?.current?.row)
+        pick.page = 1
+        assertEquals(later, state.pick?.current?.row)
+        assertTrue(pick.validAt(listOf(later, active), 149))
+        assertFalse(pick.validAt(listOf(later), 149))
+        assertFalse(pick.validAt(listOf(later, active), 150))
+        assertFalse(pick.validAt(emptyList(), 500))
+        state.pick = null
+        assertEquals(camera, state.camera)
+        assertEquals(0, state.fitRequest)
     }
 
     @Test fun collectOverlapsOncePerNoticeWithActiveBeforeUpcoming() {
@@ -50,7 +83,7 @@ class TfrMapGeometryTest {
         assertEquals(listOf(active, first, last), areas.matchesAt(0f, 50f, 10f, 100).map { it.row })
     }
 
-    @Test fun popupOnlyUsesSchedulesOfAreasUnderTheTap() {
+    @Test fun sheetOnlyUsesSchedulesOfAreasUnderTheTap() {
         val row = notice("1")
         val active = box(row, 10f, 40f, end = 150)
         val future = TfrFootprint(row, TfrShape(DoubleArray(4), DoubleArray(4), activeTime = 200)).apply {

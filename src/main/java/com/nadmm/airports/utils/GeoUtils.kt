@@ -143,7 +143,7 @@ object GeoUtils {
             Priority.PRIORITY_BALANCED_POWER_ACCURACY
         return LocationRequest.Builder(priority, interval)
             .setMinUpdateIntervalMillis(interval / 2)
-            .setMaxUpdateDelayMillis(interval * 2)
+            .setWaitForAccurateLocation(false)
             .build()
     }
 
@@ -199,4 +199,21 @@ object GeoUtils {
             provider2 == null
         } else provider1 == provider2
     }
+}
+
+/** Omit the largest empty arc so Alaska and Guam fit on the Pacific side of the US. */
+internal fun longitudeBounds(longitudes: List<Double>): Pair<Double, Double> {
+    val sorted = longitudes.sorted()
+    var west = sorted.first()
+    var east = sorted.last()
+    var gap = 360.0 - (east - west)
+    for (i in 1 until sorted.size) {
+        val size = sorted[i] - sorted[i - 1]
+        if (size > gap) {
+            gap = size
+            west = sorted[i]
+            east = sorted[i - 1]
+        }
+    }
+    return west to east
 }

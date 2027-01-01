@@ -36,10 +36,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
@@ -55,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,7 +62,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -122,16 +119,20 @@ internal fun FlightTimeChips(
 ) {
     var picker by rememberSaveable { mutableStateOf(false) }
     layout {
-        FilterChip(preview == null, { select(null) }, { Text("Now") })
-        for (hours in listOf(2, 6)) {
-            FilterChip(preview?.presetHours == hours, { select(FlightPreview.after(hours)) }, {
-                Text("+${hours}h")
-            })
+        FlightIntelChoiceChipRow {
+            FlightIntelChoiceChip("Now", preview == null) { select(null) }
+            for (hours in listOf(2, 6)) {
+                FlightIntelChoiceChip(
+                    "+${hours}h", preview?.presetHours == hours,
+                    reselectLabel = "Preview $hours hours from now",
+                ) { select(FlightPreview.after(hours)) }
+            }
+            val custom = preview?.takeIf { it.presetHours == null }
+            FlightIntelChoiceChip(
+                custom?.instant?.let(customLabel) ?: "Custom", custom != null,
+                reselectLabel = "Edit preview date and time",
+            ) { picker = true }
         }
-        val custom = preview?.takeIf { it.presetHours == null }
-        FilterChip(custom != null, { picker = true }, {
-            Text(custom?.instant?.let(customLabel) ?: "Custom")
-        })
     }
     if (picker) FlightPicker(preview?.instant ?: Instant.now(), zone ?: ZoneId.of("UTC"), { picker = false }) {
         picker = false
@@ -173,6 +174,10 @@ private fun FlightPicker(at: Instant, zone: ZoneId, dismiss: () -> Unit, select:
     val chosen = if (time.isInputValid) day?.atTime(time.hour, time.minute) else null
     val valid = chosen != null && FlightPreview.custom(chosen, zone, now) != null
     val wide = LocalWindowInfo.current.containerDpSize.width >= 640.dp
+    // Material keeps incomplete dates in the field itself. Move that field with its saved edits.
+    val calendar = remember(date) {
+        movableContentOf<Modifier> { modifier -> FlightCalendar(date, modifier) }
+    }
 
     BasicAlertDialog(
         onDismissRequest = dismiss,
@@ -198,7 +203,7 @@ private fun FlightPicker(at: Instant, zone: ZoneId, dismiss: () -> Unit, select:
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (wide && (!short || typedDate)) {
-                        FlightCalendar(date, if (short) Modifier.weight(1f) else Modifier.width(360.dp))
+                        calendar(if (short) Modifier.weight(1f) else Modifier.width(360.dp))
                     }
                     Column(
                         if (short && typedDate) Modifier.width(224.dp) else Modifier.weight(1f),
@@ -206,7 +211,7 @@ private fun FlightPicker(at: Instant, zone: ZoneId, dismiss: () -> Unit, select:
                     ) {
                         if (!short) {
                             PreviewHeading(date, summary)
-                            if (!wide) FlightCalendar(date, Modifier.weight(1f, fill = false))
+                            if (!wide) calendar(Modifier.weight(1f, fill = false))
                             // Match the Material calendar grid's horizontal padding.
                             HorizontalDivider(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
                         }
@@ -267,8 +272,8 @@ private fun PreviewHeading(date: DatePickerState, summary: String) {
             Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
         if (date.displayMode == DisplayMode.Picker) {
-            IconButton(onClick = { date.displayMode = DisplayMode.Input }) {
-                Icon(painterResource(R.drawable.ic_outline_edit_24), "Enter date")
+            TooltipIconButton(R.drawable.ic_outline_edit_24, "Enter date") {
+                date.displayMode = DisplayMode.Input
             }
         } else {
             TextButton(onClick = { date.displayMode = DisplayMode.Picker }) { Text("Calendar") }

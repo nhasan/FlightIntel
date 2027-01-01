@@ -21,123 +21,141 @@ package com.nadmm.airports.library
 
 import android.app.Application
 import android.content.Intent
-import android.provider.BaseColumns
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
-import com.nadmm.airports.ui.DownloadNetworkMonitor
+import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.ui.DownloadNetwork
-import com.nadmm.airports.data.DatabaseManager.BookCategories
-import com.nadmm.airports.data.DatabaseManager.Library
+import com.nadmm.airports.ui.DownloadNetworkMonitor
 import com.nadmm.airports.utils.CoroutineIntentService
 import com.nadmm.airports.utils.ServiceStarter
-import com.nadmm.airports.utils.forEach
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What the screen does for the library that it can't do itself */
-sealed interface LibraryEvent {
-    data class Open(val path: String) : LibraryEvent
-    /** A message, with a way to Settings when [toSettings] */
-    data class Message(val text: String, val toSettings: Boolean = false) : LibraryEvent
-}
-
-/**
- * The library's categories and books, where each book is, and whether books
- * can be downloaded. [LibraryService] downloads, checks and deletes them one
- * request at a time, so downloads asked for while another runs wait their
- * turn; the one asked for last opens when it's done.
- */
-class LibraryViewModel(application: Application) : AndroidViewModel(application) {
+internal class LibraryViewModel(application: Application) : AndroidViewModel(application) {
     private val app get() = getApplication<Application>()
-
-    val categories = mutableStateListOf<Category>()
-    /** Each category's books, by its code */
-    val books = mutableStateMapOf<String, List<Book>>()
-    /** Each book's state, by [Book.key]; a book not here isn't downloaded */
-    val states = mutableStateMapOf<String, BookState>()
+    private val database = DatabaseManager.instance(application)
+    private val states = mutableStateMapOf<String, BookState>()
     private val monitor = DownloadNetworkMonitor(application)
     val network get() = monitor.network
-    /** Whether the library has been read, so an empty one shows as such */
-    var loaded by mutableStateOf(false)
+    private var loading: Job? = null
+    var content by mutableStateOf<LibraryContent?>(null)
         private set
-
-    private val _events = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 8)
-    val events = _events.asSharedFlow()
-
-    // The book to open once it's downloaded: the one asked for last
-    private var openWhenDone: String? = null
+    var viewer by mutableStateOf<BookRequest?>(null)
+        private set
+    private var lastOpened: Book? = null
 
     init {
-        // Listen before asking, so no answer is missed
+        // Keep listening while Settings, Downloads or About covers the Library entry.
         viewModelScope.launch {
             CoroutineIntentService.Events.events.filterIsInstance<LibraryService.Result>().collect(::onResult)
         }
-        viewModelScope.launch {
-            load()
-            categories.forEach { checkBooks(it.code) }
+    }
+
+    override fun onCleared() = monitor.close()
+
+    fun resume() {
+        monitor.refresh()
+        val catalog = content as? LibraryCatalog
+        val book = lastOpened
+        lastOpened = null
+        if (catalog == null || !database.isCurrent(DatabaseType.LIBRARY, catalog.revision)) {
+            refresh()
+        } else if (book != null) {
+            // Only the file just handed to an external viewer needs another check.
+            service(LibraryService.ACTION_CHECK_BOOKS, book.category) { putExtra(LibraryService.BOOK_NAME, book.name) }
         }
     }
 
-    override fun onCleared() {
-        monitor.close()
+    fun refresh() {
+        if (loading?.isActive == true) return
+        viewer = null
+        if (content is LibraryIssue) content = null
+        loading = viewModelScope.launch {
+            var result: LibraryContent
+            do {
+                result = withContext(Dispatchers.IO) { database.libraryContent() }
+            } while (result is LibraryCatalog && !database.isCurrent(DatabaseType.LIBRARY, result.revision))
+            content = result
+            if (result !is LibraryCatalog) return@launch
+            states.keys.retainAll(result.keys)
+            for ([category, books] in result.books) {
+                service(LibraryService.ACTION_CHECK_BOOKS, category) {
+                    putExtra(LibraryService.REVISION, result.revision)
+                    putStringArrayListExtra(LibraryService.BOOK_NAMES, books.mapTo(ArrayList()) { it.name })
+                }
+            }
+        }
     }
 
     fun state(book: Book): BookState = states[book.key] ?: BookState.NotDownloaded
 
-    /** Opens [book], downloading it first if it isn't downloaded */
+    private fun currentCatalog(): LibraryCatalog? {
+        val catalog = content as? LibraryCatalog ?: return null
+        if (database.isCurrent(DatabaseType.LIBRARY, catalog.revision)) return catalog
+        refresh()
+        return null
+    }
+
+    private fun current(book: Book) = currentCatalog()?.keys?.contains(book.key) == true
+
     fun open(book: Book) {
-        when (val state = state(book)) {
-            is BookState.Downloaded -> _events.tryEmit(LibraryEvent.Open(state.path))
-            // Already on its way: open it when it's here
-            BookState.Queued, is BookState.Downloading -> openWhenDone = book.key
-            BookState.NotDownloaded -> download(book)
+        if (current(book)) viewer = state(book).viewerRequest(book)
+    }
+
+    fun missingBook(path: String) = states.markMissingBook(path)
+
+    fun dismissViewer() {
+        viewer = null
+    }
+
+    fun consumeViewer(path: String): Boolean {
+        val request = viewer?.takeIf { it.path == path } ?: return false
+        viewer = null
+        return current(request.book) && state(request.book).viewerRequest(request.book) == request
+    }
+
+    fun opened(book: Book) {
+        lastOpened = book
+    }
+
+    fun delete(books: List<Book>) {
+        val catalog = currentCatalog() ?: return
+        val batches = states.beginDeletion(catalog, books)
+        viewer?.book?.let { if (it.name in batches[it.category].orEmpty()) dismissViewer() }
+        for ([category, names] in batches) {
+            service(LibraryService.ACTION_DELETE_BOOK, category) {
+                putExtra(LibraryService.REVISION, catalog.revision)
+                putStringArrayListExtra(LibraryService.BOOK_NAMES, names)
+            }
         }
     }
 
-    fun delete(book: Book) {
-        service(LibraryService.ACTION_DELETE_BOOK, book.category) {
-            putExtra(LibraryService.BOOK_NAME, book.name)
+    fun download(book: Book) {
+        if (!current(book)) return
+        val state = state(book)
+        if (state != BookState.NotDownloaded && state !is BookState.Failed) return
+        dismissViewer()
+        monitor.refresh()
+        val blocked = when (network) {
+            DownloadNetwork.OFFLINE -> BookProblem.OFFLINE
+            DownloadNetwork.METERED -> BookProblem.METERED
+            DownloadNetwork.OK -> null
         }
-    }
-
-    /** Reads the network and the mobile data setting again, as when coming back from Settings */
-    fun refreshNetwork() = monitor.refresh()
-
-    private fun download(book: Book) {
-        refreshNetwork()
-        when (network) {
-            DownloadNetwork.OFFLINE -> {
-                _events.tryEmit(LibraryEvent.Message("No internet connection: ${book.title} can't be downloaded now"))
-                return
-            }
-            DownloadNetwork.METERED -> {
-                _events.tryEmit(LibraryEvent.Message("Books download on Wi-Fi unless Use mobile data freely is on",
-                    toSettings = true))
-                return
-            }
-            DownloadNetwork.OK -> {}
+        if (blocked != null) {
+            states[book.key] = BookState.Failed(blocked)
+            return
         }
         states[book.key] = BookState.Queued
-        openWhenDone = book.key
         service(LibraryService.ACTION_GET_BOOK, book.category) {
             putExtra(LibraryService.BOOK_NAME, book.name)
-        }
-    }
-
-    private fun checkBooks(category: String) {
-        val names = books[category]?.map { it.name } ?: return
-        service(LibraryService.ACTION_CHECK_BOOKS, category) {
-            putStringArrayListExtra(LibraryService.BOOK_NAMES, ArrayList(names))
         }
     }
 
@@ -150,63 +168,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun onResult(result: LibraryService.Result) {
-        if (result.action == LibraryService.ACTION_DOWNLOAD_PROGRESS) {
-            // Progress names the file alone
-            val book = findByName(result.contentName) ?: return
-            states[book.key] = BookState.Downloading(result.contentProgress.toLong(), result.contentLength.toLong())
-            return
-        }
-        val category = result.category ?: return
-        val book = books[category]?.firstOrNull { it.name == result.bookName } ?: return
-        val path = result.pdfPath
-        val waiting = state(book).let { it == BookState.Queued || it is BookState.Downloading }
-        when {
-            path != null -> {
-                states[book.key] = BookState.Downloaded(path)
-                if (result.action == LibraryService.ACTION_GET_BOOK && openWhenDone == book.key) {
-                    openWhenDone = null
-                    _events.tryEmit(LibraryEvent.Open(path))
-                }
-            }
-            result.action == LibraryService.ACTION_GET_BOOK -> {
-                states.remove(book.key)
-                if (openWhenDone == book.key) openWhenDone = null
-                _events.tryEmit(LibraryEvent.Message("Couldn't download ${book.title}"))
-            }
-            // A check while it downloads doesn't undo that
-            !waiting -> states.remove(book.key)
-        }
-    }
-
-    private fun findByName(name: String?) = name?.let { n ->
-        books.values.asSequence().flatten().firstOrNull { it.name == n }
-    }
-
-    private suspend fun load() {
-        val [cats, all] = withContext(Dispatchers.IO) {
-            val db = DatabaseManager.instance(app).getDatabase(DatabaseManager.DB_LIBRARY)
-                ?: return@withContext emptyList<Category>() to emptyMap<String, List<Book>>()
-            val cats = ArrayList<Category>()
-            db.query(BookCategories.TABLE_NAME, arrayOf(BookCategories.CATEGORY_CODE, BookCategories.CATEGORY_NAME),
-                null, null, null, null, BaseColumns._ID).use { c ->
-                c.forEach { cats += Category(c.getString(0), LibraryList.categoryTitle(c.getString(1))) }
-            }
-            val all = HashMap<String, ArrayList<Book>>()
-            db.query(Library.TABLE_NAME,
-                arrayOf(Library.CATEGORY_CODE, Library.BOOK_NAME, Library.BOOK_DESC, Library.EDITION,
-                    Library.AUTHOR, Library.DOWNLOAD_SIZE, Library.FLAG),
-                null, null, null, null, BaseColumns._ID).use { c ->
-                c.forEach {
-                    val book = Book(c.getString(0), c.getString(1), c.getString(2), c.getString(3),
-                        c.getString(4), c.getLong(5), isNew = c.getString(6) == "N")
-                    all.getOrPut(book.category) { ArrayList() } += book
-                }
-            }
-            // Only the categories that have books
-            cats.filter { all[it.code]?.isNotEmpty() == true } to all
-        }
-        books.putAll(all)
-        categories.addAll(cats)
-        loaded = true
+        val key = result.key
+        if (key !in states && (content as? LibraryCatalog)?.keys?.contains(key) != true) return
+        val previous = states[key] ?: BookState.NotDownloaded
+        val state = previous.after(result)
+        if (state == BookState.NotDownloaded) states.remove(key) else states[key] = state
     }
 }

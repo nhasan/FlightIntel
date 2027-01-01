@@ -19,6 +19,10 @@
 
 package com.nadmm.airports.wx
 
+import com.nadmm.airports.afd.AirportListOrigin
+import com.nadmm.airports.afd.AirportPosition
+import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.StationReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,12 +50,72 @@ class WeatherResultsTest {
     private fun sortedBy(order: WeatherOrder) =
         WeatherResults(stations, reports, order).rows.map { it.station }
 
+    @Test fun stationLoadingEndsOnAnErrorOrEmptyResultAndStaysOffDuringReportRefresh() {
+        val loading = WeatherPageState()
+        assertTrue(loading.waitingForStations)
+        val failure = loading.copy(message = "Station data unavailable", retry = true)
+        assertFalse(failure.waitingForStations)
+        assertTrue(failure.copy(message = null).waitingForStations)
+        val empty = WeatherResults(emptyList(), emptyMap(), WeatherOrder.NAME)
+        assertFalse(loading.copy(results = empty).waitingForStations)
+        val loaded = WeatherResults(stations, reports, WeatherOrder.NAME)
+        assertFalse(loading.copy(results = loaded, refreshing = true).waitingForStations)
+    }
+
+    @Test fun toolbarCountDistinguishesLoadingFromAnEmptySourceAndIncludesMissingReports() {
+        assertEquals("", weatherSubtitle(null, null, null))
+        assertEquals("0 stations", weatherSubtitle(0, null, null))
+        assertEquals("1 station", weatherSubtitle(1, null, null))
+        val results = WeatherResults(stations, reports, WeatherOrder.NAME)
+        assertEquals("4 stations", weatherSubtitle(results.rows.size, null, null))
+    }
+
+    @Test fun stationAtSearchOriginHasNoCourseToItself() {
+        assertEquals("On-site", first.copy(distance = 0f, bearing = 12f).position)
+        assertEquals("On-site", first.copy(distance = 0f, bearing = null).position)
+        assertEquals("1 station · KTTN · 30 NM", weatherSubtitle(1, "KTTN", 30))
+    }
+
+    @Test fun airportToolbarKeepsTheRadiusAndWaitsForARealCount() {
+        assertEquals("Within 30 NM", nearbyWeatherSubtitle(null, 30))
+        assertEquals("0 stations within 30 NM", nearbyWeatherSubtitle(0, 30))
+        assertEquals("1 station within 50 NM", nearbyWeatherSubtitle(1, 50))
+        assertEquals("8 stations within 50 NM", nearbyWeatherSubtitle(8, 50))
+    }
+
+    @Test fun stationHeaderDistinguishesAnOnSiteStationFromOneWithoutCoordinates() {
+        val airport = AirportListOrigin.Fixed("123A", "KAAA", 40.0, -74.0, 150.0)
+        assertEquals("On-site", first.fromAirport(airport))
+        assertEquals("On-site", first.fromAirport(airport.copy(code = "AAA")))
+        assertEquals("On-site", airportPosition("39N", AirportPosition(0f, 103f)))
+        assertEquals("From 39N · 8.2 NM ESE · 103° M",
+            airportPosition("39N", AirportPosition(8.2f, 103f)).replace('\u00a0', ' '))
+        assertNull(second.fromAirport(airport))
+        assertNull(second.copy(latitude = 40.0, longitude = Double.NaN).fromAirport(airport))
+        assertNull(second.copy(latitude = 150.0, longitude = 0.0).fromAirport(airport))
+    }
+
+    @Test fun stationSearchSubtitleKeepsTheOriginAndRadiusWhileStationsLoad() {
+        assertEquals("N87 · 50 NM", weatherSubtitle(null, "N87", 50))
+        assertEquals("25 stations · N87 · 50 NM", weatherSubtitle(25, "N87", 50))
+        assertEquals("1 station · 30 NM", weatherSubtitle(1, "", 30))
+    }
+
     @Test fun sortByDistanceOrNameUsesStableTieBreaks() {
         assertEquals(listOf(third, first, second, fourth), sortedBy(WeatherOrder.DISTANCE))
         assertEquals(listOf(second, third, fourth, first), sortedBy(WeatherOrder.NAME))
         val same = stations.reversed().map { it.copy(distance = 12f, name = "Same") }
         val results = WeatherResults(same, reports, WeatherOrder.DISTANCE)
         assertEquals(stations.map { it.id }, results.rows.map { it.station.id })
+    }
+
+    @Test fun searchedStationBreaksDistanceTiesWithoutChangingOtherSorts() {
+        val site = first.copy(id = "CYUL", distance = 0f, isSearchOrigin = true)
+        val other = second.copy(id = "CWTQ", distance = 0f)
+        val nearby = listOf(other, site)
+        fun sorted(order: WeatherOrder) = WeatherResults(nearby, emptyMap(), order).rows.map { it.station }
+        assertEquals(listOf(site, other), sorted(WeatherOrder.DISTANCE))
+        assertEquals(listOf(other, site), sorted(WeatherOrder.NAME))
     }
 
     @Test fun latestObservationKeepsMissingTimesLast() {

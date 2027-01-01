@@ -21,9 +21,6 @@ package com.nadmm.airports.utils
 import kotlin.math.roundToInt
 
 object DataUtils {
-    private const val DOT = "\u2022"
-    private const val DASH = "\u2013"
-    private val sMorseCodes = HashMap<String, String>()
     private val sAtcIdToName: MutableMap<String, String> = HashMap()
     private val sAtcNameToId: MutableMap<String, String> = HashMap()
     private val sDatisApts: MutableSet<String> = HashSet()
@@ -57,35 +54,6 @@ object DataUtils {
         return builder.toString()
     }
 
-    @JvmStatic
-    fun getMorseCode(text: String): String {
-        val morseCode = StringBuilder()
-        var i = 0
-        while (i < text.length) {
-            if (morseCode.isNotEmpty()) {
-                morseCode.append("  ")
-            }
-            morseCode.append(sMorseCodes[text.substring(i, i + 1)])
-            ++i
-        }
-        return morseCode.toString()
-    }
-
-    fun calculateMagneticHeading(trueHeading: Int, variation: Int): Int {
-        var magneticHeading = (trueHeading + variation + 360) % 360
-        if (magneticHeading == 0) {
-            magneticHeading = 360
-        }
-        return magneticHeading
-    }
-
-    @JvmStatic
-    fun calculateRadial(dir: Float, variance: Int): Int {
-        var heading = (dir + 360).roundToInt() % 360
-        heading = calculateMagneticHeading(heading, variance)
-        return (heading + 180) % 360
-    }
-
     fun decodeLandingFacilityType(siteNumber: String): String {
         return when (siteNumber[siteNumber.length - 1]) {
             'A' -> "Airport"
@@ -99,25 +67,22 @@ object DataUtils {
         }
     }
 
-    @JvmStatic
-    fun decodeOwnershipType(ownership: String): String {
-        return when (ownership) {
-            "PU" -> "Public owned"
-            "PR" -> "Private owned"
-            "MA" -> "Airforce owned"
-            "MN" -> "Navy owned"
-            "MR" -> "Army owned"
-            else -> "Unknown ownership"
-        }
+    fun decodeOwnershipType(ownership: String) = when (ownership) {
+        "PU" -> "Publicly owned"
+        "PR" -> "Privately owned"
+        "MA" -> "Air Force owned"
+        "MN" -> "Navy owned"
+        "MR" -> "Army owned"
+        "CG" -> "Coast Guard owned"
+        "" -> ""
+        else -> "Unknown ownership"
     }
 
-    @JvmStatic
-    fun decodeFacilityUse(use: String): String {
-        return when (use) {
-            "PU" -> "Public use"
-            "PR" -> "Private Use"
-            else -> "Unknown"
-        }
+    fun decodeFacilityUse(use: String) = when (use) {
+        "PU" -> "Public use"
+        "PR" -> "Private use"
+        "" -> ""
+        else -> "Unknown use"
     }
 
     fun decodeFuelTypes(fuelTypes: String): String {
@@ -202,39 +167,31 @@ object DataUtils {
         return services
     }
 
-    fun decodeSurfaceType(surfaceType: String): String {
-        val decodedSurfaceType = StringBuilder()
-        var start = 0
-        while (start < surfaceType.length) {
-            var end = surfaceType.indexOf("-", start)
-            if (end == -1) {
-                end = surfaceType.length
-            }
-            val type = surfaceType.substring(start, end).trim()
-            if (decodedSurfaceType.isNotEmpty()) {
-                decodedSurfaceType.append(", ")
-            }
+    fun decodeSurfaceType(surfaceType: String, separator: String = ", "): String =
+        surfaceType.split('-', '/').map(String::trim).filter(String::isNotEmpty).joinToString(separator) { type ->
             when (type) {
-                "CONC" -> decodedSurfaceType.append("Concrete")
-                "ASPH" -> decodedSurfaceType.append("Asphalt")
-                "SNOW" -> decodedSurfaceType.append("Snow")
-                "ICE" -> decodedSurfaceType.append("Ice")
-                "MATS" -> decodedSurfaceType.append("Landing mats")
-                "TREATED" -> decodedSurfaceType.append("Treated")
-                "GRAVEL" -> decodedSurfaceType.append("Gravel")
-                "TURF" -> decodedSurfaceType.append("Grass")
-                "DIRT" -> decodedSurfaceType.append("Soil")
-                "WATER" -> decodedSurfaceType.append("Water")
-                "E" -> decodedSurfaceType.append("Excellent")
-                "G" -> decodedSurfaceType.append("Good")
-                "F" -> decodedSurfaceType.append("Fair")
-                "P" -> decodedSurfaceType.append("Poor")
-                "L" -> decodedSurfaceType.append("Failed")
+                "CONC" -> "Concrete"
+                "ASPH" -> "Asphalt"
+                "SNOW" -> "Snow"
+                "ICE" -> "Ice"
+                "MATS" -> "Landing mats"
+                "TRTD", "TREATED" -> "Treated"
+                "GRVL", "GRAVEL" -> "Gravel"
+                "TURF", "GRASS" -> "Grass"
+                "DIRT" -> "Soil"
+                "WATER" -> "Water"
+                "SAND" -> "Sand"
+                "DECK" -> "Deck"
+                "METAL" -> "Metal"
+                "WOOD" -> "Wood"
+                "E" -> "Excellent"
+                "G" -> "Good"
+                "F" -> "Fair"
+                "P" -> "Poor"
+                "L" -> "Failed"
+                else -> type
             }
-            start = end + 1
         }
-        return decodedSurfaceType.toString()
-    }
 
     fun decodeSurfaceTreatment(treatment: String): String {
         return when (treatment) {
@@ -243,7 +200,8 @@ object DataUtils {
             "AFSC" -> "Aggregate friction seal coat"
             "RFSC" -> "Rubberized friction seal coat"
             "WC" -> "Wire comb"
-            else -> "None"
+            "NONE" -> "None"
+            else -> treatment
         }
     }
 
@@ -277,7 +235,8 @@ object DataUtils {
             "PERI" -> "Perimeter"
             "STRB" -> "Strobe"
             "FLD" -> "Flood"
-            else -> "None"
+            "NONE" -> "None"
+            else -> edgeLights
         }
     }
 
@@ -290,7 +249,8 @@ object DataUtils {
             "NSTD" -> "Non-standard"
             "BUOY" -> "Buoys"
             "STOL" -> "STOL"
-            else -> "None"
+            "NONE" -> "None"
+            else -> marking
         }
     }
 
@@ -299,103 +259,72 @@ object DataUtils {
             "G" -> "Good"
             "F" -> "Fair"
             "P" -> "Poor"
-            else -> ""
+            else -> condition
         }
     }
 
-    fun decodeGlideSlope(glideSlope: String): String {
-        return when (glideSlope) {
-            "S2L" -> "2-box SAVASI on left side"
-            "S2R" -> "2-box SAVASI on right side"
-            "V2L" -> "2-box VASI on left side"
-            "V2R" -> "2-box VASI on right side"
-            "V4L" -> "4-box VASI on left side"
-            "V4R" -> "4-box VASI on right side"
-            "V6L" -> "6-box VASI on left side"
-            "V6R" -> "6-box VASI on right side"
-            "V12" -> "12-box VASI on both sides"
-            "V16" -> "16-box VASI on both sides"
-            "P2L" -> "2-light PAPI on left side"
-            "P2R" -> "2-light PAPI on right side"
-            "P4L" -> "4-light PAPI on left side"
-            "P4R" -> "4-light PAPI on right side"
-            "NSTD" -> "Non-standars VASI"
-            "PVT" -> "Private use only"
-            "VAS" -> "Non-specific VASI"
-            "NONE" -> "None"
-            "N" -> "None"
-            "TRIL" -> "Tri-color VASI on left side"
-            "TRIR" -> "Tri-color VASI on right side"
-            "PSIL" -> "Pulsating VASI on left side"
-            "PSIR" -> "Pulsating VASI on right side"
-            "PNIL" -> "Panel system on left side"
-            "PNIR" -> "Panel system on right side"
-            else -> glideSlope
-        }
+    fun decodeGlideSlope(glideSlope: String) = when (glideSlope) {
+        "S2L", "S2R" -> "SAVASI-${glideSlope.drop(1)}"
+        "V2L", "V2R", "V4L", "V4R", "V6L", "V6R" -> "VASI-${glideSlope.drop(1)}"
+        "V12", "V16" -> "VASI-${glideSlope.drop(1)} both sides"
+        "P2L", "P2R", "P4L", "P4R" -> "PAPI-${glideSlope.drop(1)}"
+        "NSTD" -> "Non-standard VASI"
+        "PVT" -> "Private use only"
+        "VAS" -> "VASI"
+        "NONE", "N" -> "None"
+        "TRIL" -> "Tri-color VASI left"
+        "TRIR" -> "Tri-color VASI right"
+        "PSIL" -> "Pulsating VASI left"
+        "PSIR" -> "Pulsating VASI right"
+        "PNIL" -> "Panel system left"
+        "PNIR" -> "Panel system right"
+        else -> glideSlope
     }
 
-    fun decodeControllingObjectLighted(lighted: String): String {
-        return when (lighted) {
-            "M" -> "MARKED"
-            "L" -> "LIGHTED"
-            "ML" -> "MARKED & LIGHTED"
-            else -> lighted
-        }
+    fun decodeControllingObject(code: String) = when (code) {
+        "PLINE" -> "Power line"
+        "BLDG" -> "Building"
+        "RR" -> "Railroad"
+        "GND" -> "Ground"
+        "ANT" -> "Antenna"
+        "BRDG" -> "Bridge"
+        "ACFT" -> "Aircraft"
+        "MTN" -> "Mountain"
+        "RDO ANT TWR" -> "Radio antenna tower"
+        "TREE", "TREES", "ROAD", "BRUSH", "FENCE", "POLE", "HILL", "CROPS", "BERM", "TOWER", "OTHER",
+        "BOAT", "SIGN", "HANGAR", "TANK", "STACK", "TERRAIN", "RIDGE", "BRIDGE" ->
+            code.lowercase().replaceFirstChar(Char::titlecase)
+        else -> code
     }
 
-    fun decodeControllingObjectOffset(offset: String): Int {
-        var end = 0
-        while (end < offset.length && offset[end] >= '0' && offset[end] <= '9') {
-            ++end
-        }
-        return try {
-            offset.substring(0, end).toInt()
-        } catch (_: NumberFormatException) {
-            0
-        }
+    fun decodeControllingObjectLighted(lighted: String) = when (lighted) {
+        "M" -> "Marked"
+        "L" -> "Lighted"
+        "ML", "LM" -> "Marked and lighted"
+        else -> lighted
     }
 
-    fun decodeControllingObjectOffsetDirection(offset: String): String {
-        var end = 0
-        while (end < offset.length && offset[end] >= '0' && offset[end] <= '9') {
-            ++end
+    fun decodeControllingObjectOffset(offset: String): String {
+        val digits = offset.takeWhile(Char::isDigit)
+        val distance = digits.toIntOrNull()?.let { FormatUtils.formatFeet(it.toFloat()) }
+        val side = when (offset.drop(digits.length)) {
+            "R" -> "right"
+            "L" -> "left"
+            "B", "L/R" -> "both sides"
+            "" -> return distance ?: offset
+            else -> return offset
         }
-        return when (offset.substring(end)) {
-            "R" -> "RIGHT"
-            "L" -> "LEFT"
-            "B", "L/R" -> "BOTH SIDES"
-            else -> "VICINITY"
-        }
+        return if (distance == null) side.replaceFirstChar(Char::titlecase) else "$distance $side"
     }
 
-    fun decodeRVRLocations(rvr: String): String {
-        var decodedRvr = ""
-        var index = 0
-        while (index < rvr.length) {
-            if (decodedRvr.isNotEmpty()) {
-                decodedRvr += ", "
-            }
-            if (rvr[index] == 'T') {
-                decodedRvr += "TOUCHDOWN"
-            } else if (rvr[index] == 'M') {
-                decodedRvr += "MIDPOINT"
-            } else if (rvr[index] == 'R') {
-                decodedRvr += "ROLLOUT"
-            }
-            ++index
+    fun decodeRVRLocations(rvr: String) = rvr.map {
+        when (it) {
+            'T' -> "Touchdown"
+            'M' -> "Midpoint"
+            'R' -> "Rollout"
+            else -> it.toString()
         }
-        return decodedRvr
-    }
-
-    @JvmStatic
-    fun decodeNavProtectedAltitude(alt: String): String {
-        return when (alt) {
-            "T" -> "Terminal (25NM)"
-            "L" -> "Low altitude (40NM)"
-            "H" -> "High altitude (130NM)"
-            else -> alt
-        }
-    }
+    }.joinToString(", ")
 
     fun decodeArtcc(artcc: String): String {
         return when (artcc) {
@@ -446,31 +375,9 @@ object DataUtils {
 
     }
 
-    fun decodeAirspace(airspace: String): String {
-        var value = ""
-        if (airspace[0] == 'Y') {
-            value += "Class B"
-        }
-        if (airspace[1] == 'Y') {
-            if (value.isNotEmpty()) {
-                value += ", "
-            }
-            value += "Class C"
-        }
-        if (airspace[2] == 'Y') {
-            if (value.isNotEmpty()) {
-                value += ", "
-            }
-            value += "Class D"
-        }
-        if (airspace[3] == 'Y') {
-            if (value.isNotEmpty()) {
-                value += ", "
-            }
-            value += "Class E"
-        }
-        return value
-    }
+    fun decodeAirspace(airspace: String): String =
+        "BCDE".filterIndexed { index, _ -> airspace.getOrNull(index) == 'Y' }
+            .map { "Class $it" }.joinToString()
 
     /** A group of terminal procedures' title, by its d-TPP chart code, such as Terminal Arrivals for STR */
     @JvmStatic
@@ -488,48 +395,24 @@ object DataUtils {
         else -> "Other"
     }
 
-    @JvmStatic
-    fun isDirectionalNavaid(type: String): Boolean {
-        return type == "VOR" || type == "VOR/DME" || type == "DME"
-                || type == "VORTAC" || type == "VOT" || type == "TACAN"
-    }
-
-    @JvmStatic
-    fun getTacanChannelFrequency(channel: String): Double {
-        var freq = 0.0
-        if (channel.isNotEmpty()) {
-            val type = channel.substring(channel.length - 1)
-            val num = Integer.valueOf(channel.substring(0, channel.length - 1))
-            var offset = num.toDouble() / 10
-            if (type == "Y") {
-                offset += 0.05
-            }
-            if (num in 17..59) {
-                freq = 106.3 + offset
-            } else if (num in 70..126) {
-                freq = 105.3 + offset
-            }
-        }
-        return freq
-    }
-
-    fun getApproachLightSystemDescription(als: String): String {
-        return when (als) {
-            "ALSAF" -> "3,000 ft high intst apch lighting system with cntrln sequenced flashers"
-            "ALSF1" -> "std 2,400 ft high intst apch lighting system with sequenced flashers, CAT I"
-            "ALSF2" -> "std 2,400 ft high intst apch lighting system with sequenced flashers, CAT II"
-            "MALS" -> "1,400 ft med intst apch lighting system"
-            "MALSF" -> "1,400 ft med intst apch lighting system with sequenced flashers"
-            "MALSR" -> "1,400 ft med intst apch lighting system with rwy alignment indicator lights"
-            "SSALS" -> "Simplified short apch lighting system"
-            "SSALF" -> "Simplified short apch lighting system with sequenced flashers"
-            "SSALR" -> "Simplified short apch lighting system with rwy alignment indicator lights"
-            "NEON" -> "Neon ladder apch lighting system"
-            "ODALS" -> "Omni-directional apch lighting system"
-            "LDIN" -> "Lead-in apch lighting system"
-            "MIL OVRN" -> "Military overrun apch lighting system"
-            else -> ""
-        }
+    fun getApproachLightSystemDescription(als: String) = when (als) {
+        "ALSAF" -> "High-intensity approach lights with centerline flashers"
+        "ALSF1" -> "High-intensity approach lights with sequenced flashers, CAT I"
+        "ALSF2" -> "High-intensity approach lights with sequenced flashers, CAT II"
+        "MALS" -> "Medium-intensity approach lights"
+        "MALSF" -> "Medium-intensity approach lights with sequenced flashers"
+        "MALSR" -> "Medium-intensity approach lights with runway alignment lights"
+        "SALS" -> "Short approach lights"
+        "SALSF" -> "Short approach lights with sequenced flashers"
+        "SSALS" -> "Simplified short approach lights"
+        "SSALF" -> "Simplified short approach lights with sequenced flashers"
+        "SSALR" -> "Simplified short approach lights with runway alignment lights"
+        "NEON" -> "Neon ladder approach lights"
+        "ODALS" -> "Omnidirectional approach lights"
+        "LDIN", "RLLS" -> "Runway lead-in lights"
+        "MIL OVRN" -> "Military overrun approach lights"
+        "NSTD" -> "Non-standard approach lights"
+        else -> ""
     }
 
     fun getAtcFacilityId(name: String): Array<String>? {
@@ -567,77 +450,6 @@ object DataUtils {
 
     fun getPhoneticAlphabet(letter: String): String {
         return sPhoneticAlphabets.getOrDefault(letter, "")
-    }
-
-    init {
-        sMorseCodes["A"] = DOT + DASH
-        sMorseCodes["B"] =
-            DASH + DOT + DOT + DOT
-        sMorseCodes["C"] =
-            DASH + DOT + DASH + DOT
-        sMorseCodes["D"] =
-            DASH + DOT + DOT
-        sMorseCodes["E"] = DOT
-        sMorseCodes["F"] =
-            DOT + DOT + DASH + DOT
-        sMorseCodes["G"] =
-            DASH + DASH + DOT
-        sMorseCodes["H"] =
-            DOT + DOT + DOT + DOT
-        sMorseCodes["I"] =
-            DOT + DOT
-        sMorseCodes["J"] =
-            DOT + DASH + DASH + DASH
-        sMorseCodes["K"] =
-            DASH + DOT + DASH
-        sMorseCodes["L"] =
-            DOT + DASH + DOT + DOT
-        sMorseCodes["M"] = DASH + DASH
-        sMorseCodes["N"] =
-            DASH + DOT
-        sMorseCodes["O"] =
-            DASH + DASH + DASH
-        sMorseCodes["P"] =
-            DOT + DASH + DASH + DOT
-        sMorseCodes["Q"] =
-            DASH + DASH + DOT + DASH
-        sMorseCodes["R"] =
-            DOT + DASH + DOT
-        sMorseCodes["S"] =
-            DOT + DOT + DOT
-        sMorseCodes["T"] = DASH
-        sMorseCodes["U"] =
-            DOT + DOT + DASH
-        sMorseCodes["V"] =
-            DOT + DOT + DOT + DASH
-        sMorseCodes["W"] =
-            DOT + DASH + DASH
-        sMorseCodes["X"] =
-            DASH + DOT + DOT + DASH
-        sMorseCodes["Y"] =
-            DASH + DOT + DASH + DASH
-        sMorseCodes["Z"] =
-            DASH + DASH + DOT + DOT
-        sMorseCodes["1"] =
-            DOT + DASH + DASH + DASH + DASH
-        sMorseCodes["2"] =
-            DOT + DOT + DASH + DASH + DASH
-        sMorseCodes["3"] =
-            DOT + DOT + DOT + DASH + DASH
-        sMorseCodes["4"] =
-            DOT + DOT + DOT + DOT + DASH
-        sMorseCodes["5"] =
-            DOT + DOT + DOT + DOT + DOT
-        sMorseCodes["6"] =
-            DASH + DOT + DOT + DOT + DOT
-        sMorseCodes["7"] =
-            DASH + DASH + DOT + DOT + DOT
-        sMorseCodes["8"] =
-            DASH + DASH + DASH + DOT + DOT
-        sMorseCodes["9"] =
-            DASH + DASH + DASH + DASH + DOT
-        sMorseCodes["0"] =
-            DASH + DASH + DASH + DASH + DASH
     }
 
     init {

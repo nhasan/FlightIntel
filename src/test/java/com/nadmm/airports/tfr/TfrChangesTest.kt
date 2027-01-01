@@ -36,6 +36,45 @@ class TfrChangesTest {
     private fun feed(vararg notices: Tfr, failed: Boolean = false) =
         TfrFeed(TfrList().apply { entries.addAll(notices) }, refreshFailed = failed)
 
+    @Test fun restoringAVisitKeepsTheOriginalComparisonButANewVisitStartsFresh() {
+        assertFalse(feed(notice("1")).resultsFor(visit(), null, null, 100).hasChanges)
+        val browsing = visit()
+        val next = feed(notice("1").apply { reason = "Fire" }, notice("2"))
+        val changes = next.resultsFor(browsing, null, null, 100).rowsAt(100).map { it.change }
+        assertEquals(listOf(MODIFIED, NEW), changes)
+        val restored = NotamVisit(browsing.baselineEntries()?.toSet()) {}
+        assertEquals(changes, next.resultsFor(restored, null, null, 120).rowsAt(120).map { it.change })
+        assertFalse(next.resultsFor(visit(), null, null, 120).hasChanges)
+    }
+
+    @Test fun detailRestorationAndRetryKeepTheOriginalVisitHistoryAndBadges() {
+        val first = feed(notice("1"))
+        assertFalse(first.resultsFor(visit("KTTN"), origin, null, 100).hasChanges)
+        val baseline = saved.toMap()
+        val changed = feed(notice("1").apply { text = "UPDATED" }, notice("2"))
+        val details = changed.resultsFor(visit("KTTN"), origin, null, 100, recordVisit = false)
+        assertEquals(listOf(MODIFIED, NEW), details.rowsAt(200).map { it.change })
+        assertTrue(details.rowsAt(500).isEmpty())
+        assertEquals(baseline, saved)
+        assertEquals("UPDATED", details.notice("1")?.text)
+        val refreshed = changed.resultsFor(visit("KTTN"), origin, null, 100)
+        assertEquals(listOf(MODIFIED, NEW), refreshed.rowsAt(100).map { it.change })
+        assertNotEquals(baseline, saved)
+        assertFalse(changed.resultsFor(visit("KTTN"), origin, null, 100).hasChanges)
+    }
+
+    @Test fun returningFromASwitchedPreviewRecordsOnlyTheThenLiveAirportNotices() {
+        val feed = feed(notice("end", end = 120), notice("here"), notice("far", longitude = 2.0))
+        val visit = visit("PHKO")
+        val results = feed.resultsFor(visit, origin, null, 100, recordVisit = false)
+        assertTrue(results.rowsAt(600).isEmpty())
+        assertTrue(saved.isEmpty())
+        val recorded = TfrLiveVisit(feed, visit, origin).record(120)
+        assertEquals(listOf("here"), recorded?.map { it.substringBefore('\t') })
+        assertEquals(mapOf(tfrHistoryKey("PHKO") to recorded?.toSet()), saved)
+        assertEquals(listOf("here"), results.rowsAt(120).map { it.tfr.notamId })
+    }
+
     @Test fun compareAgainstPreviousVisitThroughRefreshPreviewAndMapSelection() {
         val original = feed(notice("1"), notice("2"))
         assertFalse(original.resultsFor(visit(), null, null, 100).hasChanges)

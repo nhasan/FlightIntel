@@ -20,26 +20,12 @@ package com.nadmm.airports.utils
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Environment
 import androidx.core.content.FileProvider
-import androidx.core.net.toUri
-import com.nadmm.airports.utils.UiUtils.showToast
 import java.io.File
 
 object SystemUtils {
     private const val MIME_TYPE_PDF = "application/pdf"
-
-    fun canDisplayMimeType(context: Context, mimeType: String?): Boolean {
-        val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_VIEW)
-        intent.setType(mimeType)
-        val list = pm.queryIntentActivities(
-            intent,
-            PackageManager.MATCH_DEFAULT_ONLY
-        )
-        return !list.isEmpty()
-    }
 
     @JvmStatic
     val isExternalStorageAvailable: Boolean
@@ -48,29 +34,10 @@ object SystemUtils {
             return Environment.MEDIA_MOUNTED == state
         }
 
-    fun startPDFViewer(context: Context, path: String) {
-        if (canDisplayMimeType(context, MIME_TYPE_PDF)) {
-            // Fire an intent to view the PDF chart
-            val pdfFile = File(path)
-            val pdfUri = try {
-                FileProvider.getUriForFile(context, "com.nadmm.airports.fileprovider", pdfFile)
-            } catch (_: IllegalArgumentException) {
-                // Shared storage can disappear between the download and opening the viewer.
-                showToast(context, "Unable to open the PDF")
-                return
-            }
-            val intent = Intent(Intent.ACTION_VIEW)
-            intent.setDataAndType(pdfUri, MIME_TYPE_PDF)
-            intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            context.startActivity(intent)
-        } else {
-            // No PDF viewer is installed, send user to Play Store
-            showToast(context, "Please install a PDF viewer app first")
-            val market = Intent(Intent.ACTION_VIEW)
-            val uri = "market://details?id=com.google.android.apps.pdfviewer".toUri()
-            market.setData(uri)
-            context.startActivity(market)
-        }
+    internal fun pdfIntent(context: Context, path: String): Intent {
+        val uri = FileProvider.getUriForFile(context, "com.nadmm.airports.fileprovider", File(path))
+        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, MIME_TYPE_PDF)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
     /**

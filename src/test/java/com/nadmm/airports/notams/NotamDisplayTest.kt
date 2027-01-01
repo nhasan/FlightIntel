@@ -101,9 +101,28 @@ class NotamDisplayTest {
         assertEquals("Est. end in 1 d 1 h", NotamDisplay.expirationLabel(estimated, now))
         val night = scheduled("DLY 0000-0600")
         assertNull(NotamDisplay.expirationLabel(night, now))
-        val cutoff = requireNotNull(night.end).minus(Duration.ofDays(30))
+        val cutoff = requireNotNull(night.end).minus(Duration.ofDays(10))
         assertNull(NotamDisplay.expirationLabel(night, cutoff))
-        assertEquals("Ends in 29 d 23 h", NotamDisplay.expirationLabel(night, cutoff.plusSeconds(1)))
+        assertEquals("Ends in 9 d", NotamDisplay.expirationLabel(night, cutoff.plusNanos(1)))
+    }
+
+    @Test
+    fun distantStartsAndWindowsKeepStatusAndPublishedTimesWithoutCountdowns() {
+        val start = now.plus(Duration.ofDays(10))
+        val upcoming = items[2].copy(start = start)
+        assertEquals("Upcoming", NotamDisplay.status(upcoming, now))
+        assertEquals("22 Dec 04:30Z – permanent", NotamDisplay.period(upcoming, null, now))
+        assertEquals("Starts in 9 d", NotamDisplay.status(upcoming, now.plusSeconds(1)))
+        assertEquals("Starts in 2 d 23 h", NotamDisplay.status(upcoming, now.plusSeconds(7 * 86400 + 1)))
+
+        val window = scheduled("2612220430 TO 2701010430")
+        assertEquals("Upcoming", NotamDisplay.status(window, now))
+        assertEquals("Next in 9 d", NotamDisplay.status(window, now.plusSeconds(1)))
+        assertEquals("Active", NotamDisplay.status(window, start))
+        assertEquals("Active until 31 Dec 23:30 EST",
+            NotamDisplay.keyStatus(window, ZoneId.of("America/New_York"), start))
+        assertEquals("Active for 9 d", NotamDisplay.status(window, start.plusSeconds(1)))
+        assertNull(NotamDisplay.expirationLabel(window, start))
     }
 
     @Test
@@ -175,6 +194,16 @@ class NotamDisplayTest {
     }
 
     @Test
+    fun reportActionsPreserveLineBreaksInTheNotice() {
+        val text = "RWY 06/24 CLSD\nEXC XNG"
+        val notice = items[1].copy(text = text)
+        assertEquals(
+            "TTN 12/025 (A1234/26) - $text\n9 Dec 12:00Z – 12 Dec 05:10Z",
+            NotamDisplay.asText(notice, "TTN", null, now),
+        )
+    }
+
+    @Test
     fun endedOnesAreLeftOut() {
         // 12/025 ends at 05:10Z
         assertEquals(4, NotamDisplay.current(items, now).size)
@@ -230,6 +259,7 @@ class NotamDisplayTest {
         // FAA Order JO 7930.2: NOT MNT is not monitored, as COND NOT MNT; MNT alone, as MNT CTAF, monitor
         assertEquals("NAVIGATION VOR/DME UNMONITORED", NotamPlainLanguage.decode("NAV VOR/DME NOT MNT"))
         assertEquals("CONDITION UNMONITORED", NotamPlainLanguage.decode("COND NOT MNT"))
+        assertEquals("CDN IS THE COORDINATION FACILITY.", NotamPlainLanguage.decode("CDN IS THE CDN FAC."))
         assertEquals("SERVICE TOWER CLOSED MONITOR CTAF 122.8", NotamPlainLanguage.decode("SVC TWR CLSD MNT CTAF 122.8"))
         assertEquals("NAVIGATION VOR/DME RUNWAY 06 OTS/TEST", NotamPlainLanguage.decode("NAV VOR/DME RWY 06 OTS/TEST"))
         assertEquals("SURFACE-400FT ABOVE GROUND LEVEL MONDAY-FRIDAY 1300-2100",
@@ -241,6 +271,26 @@ class NotamDisplayTest {
                 "RWY 27 FICON 5/5/5 50 PCT 1/8IN DRY SN PLOWED AND SWEPT 150FT WID 24IN BERMS OBS AT 2612122343.",
             ),
         )
+    }
+
+    @Test
+    fun operatorRequirementsAndDirectRoutesAreSearchableInBothForms() {
+        val raw = "ACFT OPR MUST MEET NTL SECURITY RQMNTS. ROUTE DCT KNTL."
+        val item = items[2].copy(text = raw)
+        assertEquals("AIRCRAFT OPERATORS MUST MEET NATIONAL SECURITY REQUIREMENTS. ROUTE DIRECT KNTL.", item.decodedText)
+        assertEquals(raw, item.text)
+        assertTrue(NotamDisplay.matches(item, "ntl security rqmnts"))
+        assertTrue(NotamDisplay.matches(item, "national security requirements"))
+    }
+
+    @Test
+    fun checkAndClearanceDeliveryKeepTaxiwayNamesAndFrequencies() {
+        val raw = "CK NOTAMS. CTC CD 121.75. TWY CD AND TWY CK CLSD."
+        val item = items[1].copy(text = raw)
+        assertEquals("CHECK NOTAMS. CONTACT CLEARANCE DELIVERY 121.75. TAXIWAY CD AND TAXIWAY CK CLOSED.", item.decodedText)
+        assertEquals(raw, item.text)
+        assertTrue(NotamDisplay.matches(item, "ctc cd"))
+        assertTrue(NotamDisplay.matches(item, "contact clearance delivery"))
     }
 
     @Test
@@ -405,7 +455,7 @@ class NotamDisplayTest {
     fun scheduledNotams() {
         // now is 12 Dec 04:30Z
         val day = scheduled("DLY 0900-1800")
-        assertEquals("Next in 4 h", NotamDisplay.status(day, now))
+        assertEquals("Next in 4 h 30 min", NotamDisplay.status(day, now))
         assertEquals(false, NotamDisplay.activeNow(day, now))
         assertEquals(true, NotamDisplay.upcoming(day, now))
         val preview = now.plusSeconds(6 * 3600L)
@@ -460,7 +510,7 @@ class NotamDisplayTest {
         // Applying now first: closures, then outages, then field conditions, by subject; then the soonest
         assertEquals(listOf("rwy", "nightly", "papi", "ils", "ficon", "daily", "soon"), key.map { it.key })
 
-        assertEquals("Until 20 Dec 00:00Z", NotamDisplay.keyStatus(rwy, null, now))
+        assertEquals("Ends in 7 d", NotamDisplay.keyStatus(rwy, null, now))
         // A field condition report: its summary, and how old it is
         val report = ficon.copy(fieldCondition = NotamFieldCondition.parse(ficon.text))
         assertEquals("RWY 27: 5/5/5, 100% wet", NotamDisplay.keyText(report))
@@ -470,7 +520,7 @@ class NotamDisplayTest {
         assertEquals(null, NotamDisplay.fieldConditionObserved(rwy, null, now))
         assertEquals(null, NotamDisplay.keyText(rwy))
         assertEquals("Permanent", NotamDisplay.keyStatus(ils, null, now))
-        assertEquals("Active for 1 h", NotamDisplay.keyStatus(nightly, null, now))
+        assertEquals("Active for 1 h 30 min", NotamDisplay.keyStatus(nightly, null, now))
         assertEquals("From 12 Dec 09:00Z", NotamDisplay.keyStatus(daily, null, now))
         assertEquals("From 12 Dec 15:00 EST", NotamDisplay.keyStatus(soon, ZoneId.of("America/New_York"), now))
         // Not the lights of signs or taxiways, but a closure that names a taxiway

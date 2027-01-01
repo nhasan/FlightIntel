@@ -23,18 +23,32 @@ import android.app.Application
 import android.database.sqlite.SQLiteException
 import android.location.Location
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
+import androidx.lifecycle.viewmodel.compose.saveable
 import com.nadmm.airports.data.DatabaseManager
+import com.nadmm.airports.data.FavoriteActions
+import com.nadmm.airports.data.FavoriteKind
+import com.nadmm.airports.permissions.FacilityQueries
+import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.MapOrigin
+import com.nadmm.airports.ui.map.facilityMapSaver
+import com.nadmm.airports.ui.map.mapPoint
+import com.nadmm.airports.wx.utils.NearbyWxCursor
+import com.nadmm.airports.wx.utils.favoriteWeatherStations
+import com.nadmm.airports.wx.utils.weatherStations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,74 +56,123 @@ import kotlinx.coroutines.withContext
 
 internal data class WeatherPageState(
     val results: WeatherResults? = null,
+    val origin: MapOrigin? = null,
     val message: String? = null,
     val retry: Boolean = false,
     val refreshing: Boolean = false,
     val cacheOnly: Boolean = false,
-)
+) {
+    val waitingForStations get() = results == null && message == null
+}
 
-private data class StationQuery(
+internal data class StationQuery(
     val stations: List<WeatherStation>? = null,
+    val origin: MapOrigin? = null,
     val message: String? = null,
     val retry: Boolean = false,
-)
+    val pending: Boolean = false,
+) {
+    val reportIds get() = stations?.mapTo(mutableSetOf(), WeatherStation::id).orEmpty()
 
-/** Each page keeps its own selection and progress. Observations are shared by station ID. */
+    /** A pending or failed lookup cannot decide whether a saved plot is still present. */
+    fun retainsPlot(id: String) = pending || stations == null || stations.any {
+        it.id == id && mapPoint(it.latitude, it.longitude) != null
+    }
+}
+
+/** A pending query may still display old rows. Movement can reorder the same set of stations. */
+internal fun Flow<StationQuery>.reportRequests() = filterNot { it.pending }
+    .map { it.reportIds }
+    .distinctUntilChanged()
+    .filterNot { it.isEmpty() }
+
+/** Nearby and Favorites each own the state shared by their List and Map tabs. */
 internal class WeatherPage(
     private val scope: CoroutineScope,
-    private val application: Application,
-    private val reports: MutableStateFlow<Map<String, StationReport>>,
+    private val session: WeatherSession,
+    saved: SavedStateHandle,
     val nearby: Boolean,
+    initialOrder: WeatherOrder = if (nearby) WeatherOrder.DISTANCE else WeatherOrder.NAME,
 ) {
     private val query = MutableStateFlow(StationQuery())
-    private val order = MutableStateFlow(if (nearby) WeatherOrder.DISTANCE else WeatherOrder.NAME)
+    private val source = if (nearby) "nearby" else "favorites"
+    private val order = saved.getMutableStateFlow("$source.order", initialOrder)
+    val selectedOrder get() = order.value
     private val refreshing = MutableStateFlow(false)
     private val cacheOnly = MutableStateFlow(false)
     private var stationsJob: Job? = null
     private var reportJob: Job? = null
-    private var requested: List<String> = emptyList()
-    private var readStations: (() -> List<WeatherStation>?)? = null
+    private var requested: Set<String> = emptySet()
+    private var readStations: (() -> StationQuery)? = null
+    @OptIn(SavedStateHandleSaveableApi::class)
+    val map: FacilityMapState = saved.saveable("$source.map", saver = facilityMapSaver) { FacilityMapState() }
 
-    val state = combine(query, order, reports, refreshing, cacheOnly) { data, selection, weather, busy, savedOnly ->
+    val state = combine(
+        query, order, session.observations, refreshing, cacheOnly,
+    ) { data, selection, weather, busy, savedOnly ->
         WeatherPageState(
-            data.stations?.let { WeatherResults(it, weather, selection) }, data.message, data.retry, busy, savedOnly,
+            results = data.stations?.let { WeatherResults(it, weather, selection) },
+            origin = data.origin, message = data.message, retry = data.retry, refreshing = busy, cacheOnly = savedOnly,
         )
-    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), WeatherPageState())
+    }.flowOn(Dispatchers.Default).stateIn(
+        // A hidden page may have lost its position while it had no subscribers.
+        scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), WeatherPageState(),
+    )
 
     fun select(value: WeatherOrder) {
         order.value = value
     }
 
-    fun message(text: String) {
+    fun reset() {
         stationsJob?.cancel()
+        reportJob?.cancel()
         readStations = null
-        query.value = StationQuery(message = text)
+        stationsJob = null
+        requested = emptySet()
+        refreshing.value = false
+        query.value = StationQuery()
+        map.recenter()
     }
 
-    fun load(read: () -> List<WeatherStation>?) {
-        readStations = read
+    fun load(origin: MapOrigin? = null, read: () -> List<WeatherStation>?) {
+        // Publish the radius and center with the corresponding stations, even during a location change.
+        readStations = { StationQuery(read(), origin) }
         retry()
     }
 
     fun retry() {
         val read = readStations ?: return
         stationsJob?.cancel()
-        if (query.value.retry) query.value = StationQuery()
+        query.update { if (it.retry) StationQuery(pending = true) else it.copy(pending = true) }
         stationsJob = scope.launch {
-            val stations = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 try {
                     read()
                 } catch (_: SQLiteException) {
                     null
                 }
             }
-            query.value = if (stations == null) {
+            query.value = if (result?.stations == null) {
                 StationQuery(message = "Weather station data is unavailable.", retry = true)
-            } else StationQuery(stations)
+            } else {
+                val selected = map.selectedId
+                if (selected != null && !result.retainsPlot(selected)) map.selectedId = null
+                result
+            }
         }
     }
 
-    fun loadReports(ids: List<String>, force: Boolean, savedOnly: Boolean) {
+    fun refresh(savedOnly: Boolean) {
+        val current = query.value
+        if (current.retry) retry()
+        else loadReports(current.reportIds, force = true, savedOnly)
+    }
+
+    suspend fun observeReports(savedOnly: () -> Boolean) {
+        query.reportRequests().collect { ids -> loadReports(ids, force = false, savedOnly()) }
+    }
+
+    private fun loadReports(ids: Set<String>, force: Boolean, savedOnly: Boolean) {
         if (ids.isEmpty()) return
         if (reportJob?.isActive == true && requested == ids && savedOnly == cacheOnly.value &&
             (!force || refreshing.value)) return
@@ -119,10 +182,7 @@ internal class WeatherPage(
         refreshing.value = force
         reportJob = scope.launch {
             try {
-                val latest = MetarRepository.load(application, ids, force, savedOnly) { cached ->
-                    if (cached.isNotEmpty()) reports.update { cached + it }
-                }
-                reports.update { it.withReports(latest) }
+                session.loadObservations(ids, force, savedOnly)
             } finally {
                 if (reportJob == coroutineContext[Job]) refreshing.value = false
             }
@@ -130,37 +190,18 @@ internal class WeatherPage(
     }
 }
 
-/** Keep a last good in-memory report even if its file was unavailable or an older request finished late. */
-internal fun Map<String, StationReport>.withReports(latest: Map<String, StationReport>) = this +
-    latest.mapValues { [id, incoming] ->
-        val previous = get(id)?.metar
-        val next = incoming.metar
-        when {
-            previous == null -> incoming
-            next == null || next.observationTime < previous.observationTime -> {
-                val status = if (incoming.status == ReportStatus.AVAILABLE) ReportStatus.UNAVAILABLE else incoming.status
-                StationReport(previous, status)
-            }
-            next.observationTime == previous.observationTime && next.fetchTime < previous.fetchTime ->
-                incoming.copy(metar = previous)
-            else -> incoming
-        }
-    }
-
-internal data class WeatherNotice(val message: String, val removedId: String? = null)
-
-internal class WeatherViewModel(application: Application) : AndroidViewModel(application) {
+internal class WeatherViewModel(
+    application: Application, session: WeatherSession, saved: SavedStateHandle, initialOrder: WeatherOrder,
+) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
-    private val reports = MutableStateFlow<Map<String, StationReport>>(emptyMap())
-    private val notices = Channel<WeatherNotice>(Channel.CONFLATED)
-    val messages = notices.receiveAsFlow()
-    val favoriteIds = db.favoriteWxIds.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    private val favoriteLocation = MutableStateFlow<Location?>(null)
-    val nearby = WeatherPage(viewModelScope, application, reports, nearby = true)
+    val actions = FavoriteActions(db, viewModelScope, FavoriteKind.WEATHER)
+    private val device = FacilityQueries(db.airportRevision, Location::distanceTo)
+    private var fixedOrigin: WeatherOrigin.Fixed? = null
+    val nearby = WeatherPage(viewModelScope, session, saved, nearby = true, initialOrder = initialOrder)
     val favorites by lazy {
-        val page = WeatherPage(viewModelScope, application, reports, nearby = false)
+        val page = WeatherPage(viewModelScope, session, saved, nearby = false)
         viewModelScope.launch {
-            combine(favoriteIds.filterNotNull(), favoriteLocation, ::Pair).collect { [ids, origin] ->
+            device.favorites(actions.favoriteIds).collect { [ids, origin] ->
                 page.load {
                     if (ids.isEmpty()) emptyList()
                     else db.getDatabase(DatabaseManager.DB_FADDS)?.favoriteWeatherStations(ids, origin)
@@ -170,35 +211,43 @@ internal class WeatherViewModel(application: Application) : AndroidViewModel(app
         page
     }
 
-    fun locate(location: Location, radius: Int, device: Boolean) {
+    fun resumeDevice() = device.resume(db.airportRevision)
+
+    fun locate(location: Location, radius: Int) {
         val origin = Location(location)
-        if (device) favoriteLocation.value = origin
-        nearby.load {
+        if (!device.update(origin, radius)) return
+        loadNearby(origin, MapOrigin(origin.latitude, origin.longitude, radius), searchOriginId = null)
+    }
+
+    fun loadFixed(origin: WeatherOrigin.Fixed, stations: List<WeatherStation>?) {
+        if (fixedOrigin == origin) return
+        if (fixedOrigin != null) nearby.reset()
+        fixedOrigin = origin
+        if (stations != null) {
+            nearby.load(origin.area) { stations }
+            return
+        }
+        val location = Location("").apply {
+            latitude = origin.area.latitude
+            longitude = origin.area.longitude
+            altitude = origin.altitude
+        }
+        loadNearby(location, origin.area, searchOriginId = origin.id.takeIf { origin.isStation },
+            includeAlternate = !origin.isStation)
+    }
+
+    private fun loadNearby(
+        origin: Location, area: MapOrigin, searchOriginId: String?, includeAlternate: Boolean = false,
+    ) {
+        nearby.load(area) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
-            NearbyWxCursor(database, origin, radius).weatherStations()
+            NearbyWxCursor(database, origin, area.radiusNm, includeUnlistedSensors = searchOriginId != null)
+                .weatherStations(includeAlternate = includeAlternate, searchOriginId = searchOriginId)
         }
     }
 
-    fun locationUnavailable(message: String) {
-        favoriteLocation.value = null
-        nearby.message(message)
-    }
-
-    fun dialUnavailable() {
-        notices.trySend(WeatherNotice("No phone app available."))
-    }
-
-    fun setFavorite(id: String, favorite: Boolean) {
-        viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) {
-                try {
-                    if (favorite) db.addToFavoriteWx(id) else db.removeFromFavoriteWx(id)
-                } catch (_: SQLiteException) {
-                    false
-                }
-            }
-            if (!success) notices.send(WeatherNotice("Couldn’t update favorites."))
-            else if (!favorite) notices.send(WeatherNotice("$id removed from favorites", id))
-        }
+    fun locationUnavailable() {
+        device.clear()
+        nearby.reset()
     }
 }

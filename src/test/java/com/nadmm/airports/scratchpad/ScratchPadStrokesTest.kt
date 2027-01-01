@@ -105,4 +105,108 @@ class ScratchPadStrokesTest {
         assertTrue(ScratchPadStrokes.parse("something else").isEmpty())
         assertEquals(1, ScratchPadStrokes.parse("strokes 1\n2.0 1 2 3 4\n2.0 x 1\n").size)
     }
+
+    @Test
+    fun redoReplaysAnEraseWithChangingIndicesAsOneGesture() {
+        val pad = ScratchPadStrokes()
+        for (x in 1..5) pad.add(line(x * 20f, 0f, x * 20f, 100f))
+        val all = pad.save()
+        pad.startErase()
+        pad.eraseAt(50f, 80f, 12f)
+        pad.eraseAt(100f, 30f, 3f)
+        pad.eraseAt(20f, 50f, 3f)
+        assertTrue(pad.endErase())
+        assertEquals(listOf(80), pad.ids())
+        assertTrue(pad.undo())
+        assertEquals(all, pad.save())
+        assertTrue(pad.canRedo)
+        assertTrue(pad.redo())
+        assertEquals(listOf(80), pad.ids())
+        assertFalse(pad.redo())
+        assertTrue(pad.undo())
+        assertEquals(all, pad.save())
+    }
+
+    @Test
+    fun interruptedEraseNeverReachesASnapshotOrHistory() {
+        val pad = ScratchPadStrokes()
+        pad.add(line(10f, 12f))
+        pad.add(line(20f, 50f))
+        pad.undo()
+        val saved = pad.save()
+        val revision = pad.revision
+        pad.startErase()
+        assertTrue(pad.eraseAt(10f, 12f, 3f))
+        assertEquals(saved, pad.snapshot().encode())
+        pad.cancelErase()
+        assertFalse(pad.endErase())
+        assertEquals(saved, pad.save())
+        assertEquals(revision, pad.revision)
+        assertTrue(pad.redo())
+        assertEquals(listOf(10, 20), pad.ids())
+    }
+
+    @Test
+    fun toolbarEditsCancelAPartiallyAppliedEraseBeforeChangingHistory() {
+        val pad = ScratchPadStrokes()
+        pad.add(line(40f, 50f))
+        val saved = pad.save()
+        pad.startErase()
+        assertTrue(pad.eraseAt(40f, 50f, 1f))
+        assertTrue(pad.undo())
+        assertFalse(pad.endErase())
+        assertTrue(pad.isEmpty)
+        assertTrue(pad.redo())
+        assertEquals(saved, pad.save())
+
+        pad.startErase()
+        assertTrue(pad.eraseAt(40f, 50f, 1f))
+        pad.clear()
+        assertFalse(pad.endErase())
+        assertTrue(pad.undo())
+        assertEquals(saved, pad.save())
+    }
+
+    @Test
+    fun redoOfClearIncludesLegacyInkAndResetsOnlyForRealEdits() {
+        val pad = ScratchPadStrokes()
+        pad.load(listOf(line(40f, 50f)), background = true)
+        pad.clear()
+        pad.add(line(10f, 10f))
+        assertTrue(pad.undo())
+        assertTrue(pad.undo())
+        assertTrue(pad.background)
+        pad.startErase()
+        assertFalse(pad.endErase())
+        assertTrue(pad.redo())
+        assertTrue(pad.isEmpty)
+        assertTrue(pad.redo())
+        assertEquals(listOf(10), pad.ids())
+        assertFalse(pad.background)
+        pad.undo()
+        pad.clear()
+        assertTrue(pad.canRedo)
+        pad.add(line(30f, 20f))
+        assertFalse(pad.canRedo)
+        assertEquals(listOf(30), pad.ids())
+    }
+
+    @Test
+    fun snapshotsAndHistoriesAreIndependentOfLaterChangesAndOtherPads() {
+        val clearance = ScratchPadStrokes()
+        val atis = ScratchPadStrokes()
+        clearance.add(line(10f, 10f))
+        val snapshot = clearance.snapshot()
+        clearance.undo()
+        atis.add(line(20f, 30f))
+        assertEquals("strokes 1\n2.0 10.0 10.0\n", snapshot.encode())
+        assertFalse(atis.canRedo)
+        assertTrue(clearance.redo())
+        assertEquals(listOf(10), clearance.ids())
+        assertEquals(listOf(20), atis.ids())
+        clearance.undo()
+        clearance.load(snapshot.strokes, false)
+        assertFalse(clearance.canRedo)
+        assertFalse(clearance.canUndo)
+    }
 }

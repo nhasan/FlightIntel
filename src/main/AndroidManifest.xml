@@ -31,246 +31,13 @@
             android:name=".FlightIntel"
             android:theme="@style/Theme.FlightIntel.Launcher"
             android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-	    <activity
-            android:label="@string/downloads"
-	        android:name=".data.DownloadActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/settings"
-            android:name=".PreferencesActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:name=".afd.AfdMainActivity" />
-
-        <activity
-            android:name=".afd.AirportActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/navaid_notams"
-            android:name=".notams.NavaidNotamActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".notams.NotamMapActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/airport_notams"
-            android:name=".notams.AirportNotamActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".wx.WxDetailActivity"
-            android:parentActivityName=".wx.WxMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".wx.WxMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/nearby_wx"
-            android:name=".wx.NearbyWxActivity"
-            android:parentActivityName=".FlightIntel">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".FlightIntel" />
-        </activity>
-
-        <activity
-            android:label="@string/instrument_procedures"
-            android:name=".aeronav.DtppActivity"
-            android:parentActivityName=".FlightIntel">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".FlightIntel" />
-        </activity>
-
-        <activity
-            android:label="@string/charts_download"
-            android:name=".aeronav.ChartsDownloadActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/weather"
-            android:name=".wx.WxMainActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/title_navdrawer_dof"
-            android:name=".dof.NearbyObstaclesActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".tfr.TfrListActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".tfr.TfrDetailActivity"
-            android:parentActivityName=".tfr.TfrListActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".tfr.TfrListActivity" />
-        </activity>
-
-        <activity android:name=".utils.ExternalStorageActivity" />
-
-        <activity
-            android:label="@string/clocks"
-            android:name=".clocks.ClocksActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/e6b"
-            android:name=".e6b.E6bActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".WebViewActivity" />
-
-        <activity
-            android:label="@string/about"
-            android:name=".AboutActivity"
-            android:parentActivityName=".FlightIntel">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".FlightIntel" />
-        </activity>
-
-        <activity
-            android:name=".DisclaimerActivity" />
-
-        <activity
-            android:label=""
-            android:name=".ImageViewActivity" />
-
-        <activity
-            android:label=""
-            android:name=".library.LibraryActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label="@string/title_navdrawer_checklists"
-            android:name=".checklists.ChecklistsActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".checklists.ChecklistActivity"
-            android:parentActivityName=".checklists.ChecklistsActivity" />
-
-        <activity
-            android:label=""
-            android:name=".checklists.ChecklistEditActivity"
-            android:windowSoftInputMode="adjustResize"
-            android:parentActivityName=".checklists.ChecklistsActivity" />
-
-        <activity
-            android:label="@string/scratch_pad"
-            android:name=".scratchpad.ScratchPadActivity"
-            android:parentActivityName=".afd.AfdMainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".afd.AfdMainActivity" />
-        </activity>
-
-        <activity
-            android:label=""
-            android:name=".utils.TextFileViewActivity" />
-
-    	<activity
-            android:label="@string/search"
-            android:launchMode="singleTop"
-            android:exported="false"
-            android:name=".afd.SearchActivity">
-        	<intent-filter>
-            	<action android:name="android.intent.action.SEARCH" />
-	        </intent-filter>
-	        <meta-data
-                android:name="android.app.searchable"
-                android:resource="@xml/searchable" />
-    	</activity>
-
-        <!-- declare the default searchable Activity for the whole app -->
-	    <meta-data
-            android:name="android.app.default_searchable"
-    	    android:value=".afd.SearchActivity" />
-
-		<provider
-            android:name=".providers.AirportsProvider"
-            android:exported="false"
-            android:authorities="com.nadmm.airports.providers.AirportsProvider"
-	        android:syncable="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -292,27 +59,24 @@
                 android:resource="@xml/scratchpad_paths" />
         </provider>
 
-		<service android:name=".wx.MetarService" />
-        <service android:name=".wx.TafService" />
-        <service android:name=".wx.PirepService" />
-        <service android:name=".wx.AirSigmetService" />
-        <service android:name=".wx.ProgChartService" />
-        <service android:name=".wx.WindsAloftService" />
-        <service android:name=".wx.IcingService" />
-        <service android:name=".wx.AreaForecastService" />
-        <service android:name=".wx.GfaService" />
         <service android:name=".library.LibraryService" />
-        <service android:name=".aeronav.DtppService" />
-        <service android:name=".aeronav.DafdService" />
-        <service android:name=".aeronav.ClassBService" />
-        <service android:name=".clocks.StopWatchService" />
-        <service android:name=".clocks.CountDownService" />
 
     </application>
     <queries>
         <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/pdf" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="image/png" />
         </intent>
     </queries>
 </manifest>

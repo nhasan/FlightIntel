@@ -192,4 +192,24 @@ class NotamGeometryTest {
         // Neither at the distance stated
         assertEquals(null, NotamGeometry.matchReference(stated.copy(distanceNm = 9.0), listOf(airport, vortac)))
     }
+
+    @Test
+    fun aLonePointOrNorthSouthLineGetsALocalViewport() {
+        val [west, east] = NotamGeometry.mapLongitudes(listOf(-121.6, -121.6), 0.04)
+        assertEquals(-121.62, west, 1e-9)
+        assertEquals(-121.58, east, 1e-9)
+        val [left, right] = NotamGeometry.mapLongitudes(listOf(179.99), 0.04)
+        assertEquals(179.97, left, 1e-9)
+        assertEquals(-179.99, right, 1e-9)
+    }
+
+    @Test
+    fun fitAndReferenceCrossTheDateLineByTheShortRoute() {
+        val points = listOf(NotamPosition(53.0, 179.8), NotamPosition(53.2, -179.9))
+        val bounds = NotamGeometry.mapLongitudes(points.map { it.longitude }, 0.04)
+        assertEquals(179.8 to -179.9, bounds)
+        val middle = requireNotNull(NotamGeometry.middle(listOf(NotamShape.Line(points))))
+        assertEquals(179.95, middle.longitude, 1e-9)
+        assertTrue(NotamGeometry.near(NotamPosition(53.1, 180.0), listOf(NotamShape.Line(points))))
+    }
 }

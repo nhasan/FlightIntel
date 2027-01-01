@@ -16,100 +16,106 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package com.nadmm.airports.wx
 
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.database.Cursor
-import android.view.View
-import android.widget.CheckBox
-import android.widget.TextView
-import androidx.core.net.toUri
-import com.nadmm.airports.ActivityBase
-import com.nadmm.airports.R
-import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.data.DatabaseManager.Awos1
-import com.nadmm.airports.data.DatabaseManager.Wxs
-import com.nadmm.airports.databinding.WxStationHeaderBinding
-import com.nadmm.airports.utils.DataUtils
-import com.nadmm.airports.utils.FormatUtils
-import com.nadmm.airports.utils.UiUtils
-import com.nadmm.airports.utils.WxUtils
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.TextBadge
+import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.screenLayout
+import com.nadmm.airports.wx.metar.StationReport
+import com.nadmm.airports.wx.taf.TafStation
+import com.nadmm.airports.wx.utils.isStaleObservation
 
-/**
- * The weather station header: its name, type and place, elevation, the
- * favorite star, and its phone and frequencies.
- */
-class WxStationHeader(private val activity: ActivityBase, val binding: WxStationHeaderBinding) {
-
-    init {
-        // Report ages belong to each tab's own report
-        binding.wxSubtitle.wxAge.visibility = View.GONE
-    }
-
-    /**
-     * Fills the header from a station cursor ([Wxs]) and its AWOS and
-     * airport details ([Awos1] with the airport's city and state).
-     */
-    @SuppressLint("SetTextI18n")
-    fun show(wxs: Cursor, awos: Cursor?) {
-        val title = binding.wxTitle
-        val subtitle = binding.wxSubtitle
-        if (!wxs.moveToFirst()) return
-        val icaoCode = wxs.getString(wxs.getColumnIndexOrThrow(Wxs.STATION_ID))
-        val stationName = wxs.getString(wxs.getColumnIndexOrThrow(Wxs.STATION_NAME))
-        title.wxStationName.text = "$icaoCode - $stationName"
-        title.wxStationInfo.text = "ASOS/AWOS"
-        if (awos != null && awos.moveToFirst()) {
-            val type = awos.getString(awos.getColumnIndexOrThrow(Awos1.WX_SENSOR_TYPE))
-                .takeUnless { it.isNullOrBlank() } ?: "ASOS/AWOS"
-            val city = awos.getString(awos.getColumnIndexOrThrow(Airports.ASSOC_CITY))
-            val state = awos.getString(awos.getColumnIndexOrThrow(Airports.ASSOC_STATE))
-            title.wxStationInfo.text = "$type, $city, $state"
-
-            awos.getString(awos.getColumnIndexOrThrow(Awos1.STATION_PHONE_NUMBER))
-                ?.takeIf { it.isNotBlank() }?.let {
-                    subtitle.wxStationPhone.text = it
-                    makeClickToCall(subtitle.wxStationPhone)
-                    subtitle.wxStationPhone.visibility = View.VISIBLE
+/** The reporting station, including its own observed category and contacts. */
+@Composable
+internal fun WxStationHeader(
+    id: String, state: StationDetailState, favorite: Boolean?, setFavorite: (Boolean) -> Unit, dial: (String) -> Unit,
+    issuer: TafStation? = null, airportPosition: String? = null,
+) {
+    val station = state.details?.station
+    val wide = screenLayout.isWide
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (station == null) {
+                    val title = listOfNotNull(id, issuer?.name).joinToString("  ")
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                } else {
+                    val subtitle = listOfNotNull(station.sensor, station.location, station.elevation)
+                        .filter(String::isNotBlank).joinToString("\u00a0· ")
+                    StationHeading(station.id, station.name, subtitle)
                 }
-            showFrequency(subtitle.wxStationFreq,
-                awos.getString(awos.getColumnIndexOrThrow(Awos1.STATION_FREQUENCY)))
-            showFrequency(subtitle.wxStationFreq2,
-                awos.getString(awos.getColumnIndexOrThrow(Awos1.SECOND_STATION_FREQUENCY)))
+                (issuer?.position ?: airportPosition)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (wide) {
+                StationReportRow(station, state.report, dial, Modifier.weight(1f).padding(horizontal = 12.dp))
+            }
+            StationFavoriteButton(id, favorite, setFavorite)
         }
-
-        val meters = wxs.getInt(wxs.getColumnIndexOrThrow(Wxs.STATION_ELEVATOIN_METER))
-        val elev = FormatUtils.formatFeet(DataUtils.metersToFeet(meters).toFloat())
-        title.wxStationInfo2.text = "Located at $elev MSL elevation"
-
-        val dbManager = activity.dbManager
-        title.airportStar.isChecked = dbManager.isFavoriteWx(icaoCode)
-        title.airportStar.setOnClickListener { v ->
-            if ((v as CheckBox).isChecked) dbManager.addToFavoriteWx(icaoCode)
-            else dbManager.removeFromFavoriteWx(icaoCode)
+        if (!wide) {
+            StationReportRow(station, state.report, dial, Modifier.fillMaxWidth().padding(top = 4.dp))
         }
     }
+}
 
-    /** The station's current flight category, from its latest METAR. */
-    fun showFlightCategory(flightCategory: String) {
-        WxUtils.setFlightCategoryDrawable(binding.wxTitle.wxStationInfo, flightCategory)
-    }
-
-    private fun showFrequency(tv: TextView, freq: String?) {
-        if (freq.isNullOrBlank()) return
-        UiUtils.setTextViewDrawable(tv, R.drawable.ic_outline_antenna_16)
-        tv.text = freq
-        tv.visibility = View.VISIBLE
-    }
-
-    private fun makeClickToCall(tv: TextView) {
-        if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) return
-        UiUtils.setTextViewDrawable(tv, R.drawable.ic_outline_phone_16)
-        tv.setOnClickListener {
-            val phone = DataUtils.decodePhoneNumber(tv.text.toString())
-            activity.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()))
+@Composable
+private fun StationReportRow(
+    station: WeatherStation?, report: StationReport?, dial: (String) -> Unit, modifier: Modifier,
+) {
+    val metar = report?.metar
+    if (metar == null && station?.frequency.isNullOrBlank() && station?.phone.isNullOrBlank()) return
+    Row(
+        modifier, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (metar != null) {
+            val stale = isStaleObservation(metar.observationTime, liveTimeMillis())
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                FlightCategoryBadge(FlightCategory.of(metar.flightCategory))
+                if (stale || report.saved) {
+                    Text(
+                        if (stale) "Stale" else "Saved", style = MaterialTheme.typography.labelMedium,
+                        color = if (stale) staleColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
+        if (station != null) StationContact(station, dial, grouped = true)
     }
+}
+
+@Composable
+internal fun FlightCategoryBadge(category: FlightCategory) {
+    val tint = category.contentColor()
+    WeatherBadge(category.label, tint.copy(alpha = 0.13f), tint, bold = true)
+}
+
+@Composable
+internal fun WeatherBadge(
+    text: String,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    bold: Boolean = false,
+) {
+    val style = MaterialTheme.typography.labelLarge
+    TextBadge(
+        text, containerColor, contentColor,
+        style = if (bold) style.copy(fontWeight = FontWeight.Bold) else style,
+        horizontalInset = 6.dp, verticalInset = 3.dp,
+    )
 }

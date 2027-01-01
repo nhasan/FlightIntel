@@ -129,6 +129,16 @@ class TfrScheduleTest {
         assertEquals(TfrStatus.EXPIRED, tfr.statusAt(120))
     }
 
+    @Test fun adjoiningAreasCanExtendAnActiveNoticePastTheCountdownLimit() {
+        val now = utc("2026-12-19T12:00")
+        val first = TfrSchedule(now, utc("2026-12-21T23:00"))
+        val second = TfrSchedule(first.end, utc("2026-12-29T12:00"))
+        val areas = listOf(first, second)
+        assertEquals("Ends in 2 d 11 h", first.at(now).countdown(now))
+        assertNull(areas.timingAt(now).countdown(now))
+        assertEquals("Ends in 9 d", areas.timingAt(now + 1).countdown(now + 1))
+    }
+
     @Test fun aContinuousAreaCanKeepAnIntermittentNoticeActive() {
         val tfr = carmel()
         val now = utc("2026-12-19T15:00")

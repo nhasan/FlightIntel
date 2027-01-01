@@ -21,145 +21,214 @@ package com.nadmm.airports.afd
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
-import com.nadmm.airports.ui.FacilityFilter
+import com.nadmm.airports.afd.map.AirportMap
+import com.nadmm.airports.permissions.LocationHost
+import com.nadmm.airports.permissions.LocationPermissionContent
+import com.nadmm.airports.permissions.LocationPermissionState
+import com.nadmm.airports.permissions.NearbyContent
+import com.nadmm.airports.ui.EmptyResultActions
+import com.nadmm.airports.ui.EmptyStatePage
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityListControls
+import com.nadmm.airports.ui.FacilityLoading
+import com.nadmm.airports.ui.FacilityPager
+import com.nadmm.airports.ui.FacilitySheet
 import com.nadmm.airports.ui.FacilitySort
-import com.nadmm.airports.ui.NearbyAndFavorites
+import com.nadmm.airports.ui.FlightIntelEmptyState
+import com.nadmm.airports.ui.FlightIntelToggleChip
+import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.ScreenPadding
+import com.nadmm.airports.ui.screenInsets
+import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
-import kotlinx.coroutines.flow.collectLatest
+import com.nadmm.airports.ui.screenLayout
+import com.nadmm.airports.ui.screenSideInsets
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AirportLists(
     model: AirportsViewModel,
     open: (AirportListDataModel) -> Unit,
-    singlePage: AirportPage?,
-    alwaysNearby: Boolean = false,
-    onTabChanged: (nearby: Boolean, hasFavorites: Boolean) -> Unit = { _, _ -> },
+    originId: String?,
+    navigate: () -> Unit,
+    search: () -> Unit,
+    alwaysNearby: Boolean,
+    locationHost: LocationHost?,
 ) {
     val favoriteIds by model.favoriteIds.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(model) {
-        model.favoriteNotices.collectLatest { notice ->
-            val result = snackbar.showSnackbar(
-                notice.text, actionLabel = notice.removed?.let { "Undo" },
-                duration = if (notice.removed != null) SnackbarDuration.Long else SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                notice.removed?.let { model.setFavorite(it, true) }
-            }
+    val ids = favoriteIds
+    if (ids == null) {
+        FacilityLoading("Loading airports…")
+        return
+    }
+    val home = originId == null
+    var nearby by rememberSaveable { mutableStateOf(!home || alwaysNearby || ids.isEmpty()) }
+    val page = if (nearby) model.nearby else model.favorites
+    val state by key(page) { page.state.collectAsStateWithLifecycle() }
+    locationHost?.ObserveSource(nearby, ids.isNotEmpty(), loaded = state.results != null)
+    val location = locationHost?.state?.takeIf { nearby && it != LocationPermissionState.READY }
+    val results = state.results?.takeIf { location == null }
+    val nearbyScroll = rememberLazyListState()
+    val favoritesScroll = rememberLazyListState()
+    val scroll = if (nearby) nearbyScroll else favoritesScroll
+    val choose: ((Boolean) -> Unit)? = if (!home) null else { source ->
+        if (source != nearby) {
+            page.map.selectedId = null
+            nearby = source
         }
     }
-    val wide = booleanResource(R.bool.facility_wide_layout)
-    Box(Modifier.fillMaxSize().windowInsetsPadding(
-        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-    )) {
-        val ids = favoriteIds
+    // A filter can change while the map is offscreen. Do not resurrect a hidden selection later.
+    LaunchedEffect(page, results) {
+        val site = page.map.selectedId ?: return@LaunchedEffect
+        if (results != null && results.mapRows.none { it.siteNumber == site }) page.map.selectedId = null
+    }
+
+    val selected = page.map.selectedId?.let { id -> results?.mapRows?.firstOrNull { it.siteNumber == id } }
+    FacilityPager(
+        nearby, choose, scroll, rememberFavoriteFeedback(model.actions),
+        sheet = selected?.let { airport ->
+            FacilitySheet(page.map, airport.siteNumber) {
+                AirportCard(airport, false, airport.siteNumber in ids, { open(airport) }) {
+                    model.setFavorite(airport, it)
+                }
+            }
+        },
+        toolbar = { list, behavior ->
+            AirportToolbar(
+                title = stringResource(if (home) R.string.airports else R.string.nearby_airports),
+                subtitle = listOfNotNull(
+                    results?.countLabel, originId, if (home) null else state.origin?.let { "${it.radiusNm} NM" },
+                ).joinToString(" · "),
+                home = home, navigate = navigate, search = search, behavior = behavior,
+            ) {
+                if (list) {
+                    val order = results?.takeIf { it.total > 0 }?.options?.order
+                    AirportSortAction("Sort airports", page.orders, order, AirportOrder::label) {
+                        if (page.sort(it)) scroll.requestScrollToItem(0)
+                    }
+                }
+            }
+        },
+        filters = {
+            if (results != null && results.total > 0) {
+                Box(Modifier.windowInsetsPadding(screenSideInsets)) {
+                    AirportFilters(results, page, scroll)
+                }
+            }
+        },
+    ) { list, _, sheetSize ->
         when {
-            ids == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            singlePage != null -> AirportList(singlePage, true, wide, ids, open, model::setFavorite)
-            else -> NearbyAndFavorites(alwaysNearby, ids.isNotEmpty(), onTabChanged) { nearby, selected ->
-                val page = if (nearby) model.nearby else model.favorites
-                AirportList(page, selected, wide, ids, open, model::setFavorite)
+            location != null -> LocationPermissionContent(location, NearbyContent.AIRPORTS, locationHost.onAction, search)
+            !list && results != null && results.mapRows.isNotEmpty() -> key(page) {
+                AirportMap(page.map, state.origin, originId, results.mapRows, sheetSize)
+            }
+            results == null || results.total == 0 ->
+                AirportEmptyState(state, page::retry, nearby, search)
+            results.visible.isEmpty() -> EmptyStatePage { NoMatchingAirports(page, scroll) }
+            else -> Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
+                AirportList(results, scroll, ids, open, model::setFavorite)
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
-private fun AirportList(
-    page: AirportPage,
-    selected: Boolean,
-    wide: Boolean,
+private fun AirportEmptyState(state: AirportPageState, retry: () -> Unit, nearby: Boolean, search: () -> Unit) {
+    EmptyStatePage {
+        val searchAction = @Composable {
+            TextButton(onClick = search) { Text(stringResource(R.string.search_hint)) }
+        }
+        when {
+            state.message != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                InlineFeedback(state.message, onAction = retry)
+                searchAction()
+            }
+            state.results == null -> FacilityLoading(
+                if (nearby) "Loading nearby airports…" else "Loading favorite airports…",
+            )
+            nearby -> FlightIntelEmptyState("No airports found nearby.", actions = searchAction)
+            else -> FlightIntelEmptyState(
+                message = "Tap the heart on an airport to add it here.",
+                title = "No favorite airports yet",
+                icon = R.drawable.ic_outline_favorite_border_24,
+                actions = searchAction,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoMatchingAirports(page: AirportPage, scroll: LazyListState, modifier: Modifier = Modifier) {
+    FlightIntelEmptyState("No airports match these filters.", modifier) {
+        EmptyResultActions(clearFilters = {
+            page.clearFilters()
+            scroll.requestScrollToItem(0)
+        })
+    }
+}
+
+@Composable
+private fun AirportFilters(
+    results: AirportResults, page: AirportPage, scroll: LazyListState, showSort: Boolean = false,
+) {
+    val options = results.options
+    FacilityListControls(screenLayout.isWide, filters = {
+        for (filter in AirportFilter.entries) {
+            FlightIntelToggleChip(filter.label, filter in options.filters, showCheckmark = true) {
+                page.toggle(filter)
+                scroll.requestScrollToItem(0)
+            }
+        }
+    }, sort = if (!showSort) null else {
+        { modifier ->
+            FacilitySort(
+                modifier, "airport", results.visible.size,
+                page.orders, options.order, AirportOrder::label, total = results.total,
+            ) { if (page.sort(it)) scroll.requestScrollToItem(0) }
+        }
+    })
+}
+
+@Composable
+internal fun AirportList(
+    results: AirportResults,
+    scroll: LazyListState,
     favorites: Set<String>,
     open: (AirportListDataModel) -> Unit,
     setFavorite: (AirportListDataModel, Boolean) -> Unit,
+    search: AirportPage? = null,
 ) {
-    val state by page.state.collectAsStateWithLifecycle()
-    val results = state.results
-    val query = state.query
-    if (results == null || results.total == 0) {
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            when {
-                state.message != null -> Text(state.message.orEmpty(), textAlign = TextAlign.Center)
-                results == null -> CircularProgressIndicator()
-                query != null -> Text("No airports found for “$query”.", textAlign = TextAlign.Center)
-                page.nearest -> Text("No airports found nearby.")
-                else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(painterResource(R.drawable.ic_outline_favorite_border_24), null,
-                        Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("No favorite airports yet", Modifier.padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.titleMedium)
-                    Text("Tap the heart on an airport to add it here.", textAlign = TextAlign.Center)
-                }
-            }
-        }
-        return
-    }
-
-    // Deliberate changes restart at the top. Stable site numbers keep the same row on a new fix.
-    val scroll = key(query, results.options) { rememberLazyListState() }
-    val filterScroll = rememberFilterBarScroll(scroll, settleLeadingBar = true)
-    FacilityList(scroll, selected, filterScroll, controls = {
-        val options = results.options
-        FacilityListControls(wide, filters = {
-            for (field in AirportField.entries) {
-                FacilityFilter(
-                    field.label, options.filters[field],
-                    results.choices.getValue(field).map { it.value to it.count }, AirportFilter::label,
-                ) { page.select(options.choose(field, it)) }
-            }
-        }) { modifier ->
-            FacilitySort(
-                modifier, "airport", results.visible.size,
-                AirportOrder.entries.filter { page.nearest || it != AirportOrder.DISTANCE },
-                options.order, AirportOrder::label, total = results.total,
-            ) { page.select(options.copy(order = it)) }
-        }
+    val wide = screenLayout.isWide
+    // Full search results still own their collapsible controls. The other lists use the pinned pager controls.
+    val filterScroll = if (search != null) rememberFilterBarScroll(scroll, settleLeadingBar = true) else null
+    FacilityList(scroll, filterScroll, controls = if (search == null) null else {
+        { AirportFilters(results, search, scroll, showSort = true) }
     }) {
-        if (results.visible.isEmpty()) {
-            item {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No airports match these filters.")
-                    TextButton(onClick = { page.select(results.options.copy(filters = emptyMap())) }) {
-                        Text("Clear filters")
-                    }
-                }
-            }
+        if (search != null && results.visible.isEmpty()) {
+            item { NoMatchingAirports(search, scroll, Modifier.fillMaxWidth().padding(ScreenPadding)) }
         }
         items(results.visible, key = { it.siteNumber }) { airport ->
             Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) {

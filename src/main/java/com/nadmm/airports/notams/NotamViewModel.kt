@@ -20,113 +20,107 @@
 package com.nadmm.airports.notams
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nadmm.airports.afd.AirportRecord
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.ZoneId
+import kotlinx.serialization.Serializable
 
-/** What a NOTAM screen shows */
-sealed interface NotamState {
-    data object Loading : NotamState
+internal sealed interface NotamState {
+    val target: NotamTarget?
 
-    /**
-     * [items] at [location], as of [fetchedAt]. [zone] is the location's
-     * time zone, when it's known, for local times. [changes] compares each NOTAM
-     * with the previous visit. [error] says why they couldn't be refreshed, when they couldn't.
-     */
+    data class Loading(override val target: NotamTarget? = null) : NotamState
+
     data class Loaded(
-        val location: String,
+        override val target: NotamTarget,
         val items: List<NotamItem>,
         val fetchedAt: Instant,
-        val zone: ZoneId?,
         val changes: Map<String, NotamChange>,
         val error: String?,
-    ) : NotamState
+    ) : NotamState {
+        val savedAt get() = fetchedAt.takeIf { error != null }
 
-    data class Failed(val error: String) : NotamState
+        // A restored map must never fall back to a different notice or a list position.
+        fun mappedNotice(key: String) = items.singleOrNull { it.mapKey == key }
+    }
+
+    data class Failed(override val target: NotamTarget?, val error: String) : NotamState
 }
 
-class NotamViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = NotamRepository(application)
+/** Scope the feed before computing either the list or the visit comparison. */
+internal suspend fun NotamResult.Loaded.forVisit(
+    target: NotamTarget, visit: NotamVisit, restored: Boolean = false,
+): NotamState.Loaded = withContext(Dispatchers.Default) {
+    val items = items(target)
+    val fingerprints = items.filter { it.identified }.associate { it.key to it.version }
+    currentCoroutineContext().ensureActive()
+    NotamState.Loaded(
+        target = target, items = items, fetchedAt = fetchedAt,
+        changes = visit.compare(fingerprints, successful = error == null && !restored), error = error,
+    )
+}
+
+/** The original comparison must survive process recreation even when Map is the visible entry. */
+@Serializable
+internal data class NotamCheckpoint(
+    val baseline: List<String>? = null, val fetched: Long? = null, val error: String? = null,
+)
+
+internal class NotamViewModel(application: Application, initial: NotamCheckpoint) :
+    AndroidViewModel(application) {
+    val facility = AirportRecord<Unit, NotamTarget>(viewModelScope)
+    var checkpoint by mutableStateOf(initial)
+        private set
     private val seenStore = NotamSeenStore(application)
-
-    private val _state = MutableStateFlow<NotamState>(NotamState.Loading)
-    val state: StateFlow<NotamState> = _state.asStateFlow()
-
+    private val _state = MutableStateFlow<NotamState>(NotamState.Loading())
+    val state = _state.asStateFlow()
     private val _refreshing = MutableStateFlow(false)
-    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+    val refreshing = _refreshing.asStateFlow()
 
-    private var location: String? = null
-    private var zone: ZoneId? = null
-    private var subjects: Set<NotamSubject>? = null
-    private lateinit var visit: NotamVisit
+    private var comparison: NotamVisit? = null
 
-    /**
-     * Shows the NOTAMs at [location], only those about [subjects] when given.
-     * Called again, as when the screen is recreated, it keeps what it has.
-     */
-    fun start(location: String, zone: ZoneId?, subjects: Set<NotamSubject>? = null) {
-        if (this.location != null) return
-        this.location = location
-        this.zone = zone
-        this.subjects = subjects
-        visit = seenStore.visit(seenKey)
-        load(force = false)
-    }
-
-    /**
-     * What the NOTAMs seen here are kept under: the location, and the
-     * subjects when only some are shown, so a navaid's screen doesn't mark
-     * the rest at an airport of the same ident as new.
-     */
-    private val seenKey: String
-        get() = listOfNotNull(location, subjects?.map { it.name }?.sorted()?.joinToString(",")).joinToString("/")
-
-    fun refresh() {
-        if (location != null) load(force = true)
-    }
-
-    private fun load(force: Boolean) {
-        val location = location ?: return
-        if (_refreshing.value) return
-        val subjects = subjects
-        // Without NOTAMs on screen, a try again shows the screen's own progress
-        if (_state.value is NotamState.Failed) _state.value = NotamState.Loading
+    fun load(
+        target: NotamTarget, force: Boolean, map: Boolean, read: suspend (String, Boolean) -> NotamResult,
+    ) {
+        if (_refreshing.value || !force && state.value.target != null) return
+        val previous = state.value as? NotamState.Loaded
+        if (previous == null) _state.value = NotamState.Loading(target)
+        _refreshing.value = true
         viewModelScope.launch {
-            _refreshing.value = true
-            _state.value = when (val result = repository.load(location, force)) {
-                is NotamResult.Failed ->
-                    // NOTAMs already shown stay, with the reason they couldn't be refreshed
-                    (_state.value as? NotamState.Loaded)?.copy(error = result.error) ?: NotamState.Failed(result.error)
-                is NotamResult.Loaded -> {
-                    (val notams, val fetchedAt, val error) = result
-                    val [items, fingerprints] = withContext(Dispatchers.Default) {
-                        val fingerprints = mutableMapOf<String, String>()
-                        val items = notams.mapNotNull { notice ->
-                            val item = NotamItem.from(notice, location)
-                            if (subjects != null && item.subject !in subjects) return@mapNotNull null
-                            fingerprints[item.key] = notice.fingerprint()
-                            item
-                        }
-                        items to fingerprints
+            try {
+                val visit = comparison ?: withContext(Dispatchers.IO) {
+                    seenStore.visit(target.seenKey, target.previousSeenKey, restored = checkpoint.baseline?.toSet())
+                }.also { comparison = it }
+                val next = when (val result = read(target.location, force)) {
+                    is NotamResult.Failed ->
+                        previous?.copy(error = result.error) ?: NotamState.Failed(target, result.error)
+                    is NotamResult.Loaded -> {
+                        // Restoring a recent cache after a failed pull must keep the Saved warning.
+                        val restored = !force && result.fetchedAt.toEpochMilli() == checkpoint.fetched
+                        val feed = if (restored && result.error == null && checkpoint.error != null) {
+                            result.copy(error = checkpoint.error)
+                        } else result
+                        if (previous?.fetchedAt == feed.fetchedAt && feed.error != null) previous.copy(error = feed.error)
+                        else feed.forVisit(target, visit, restored || map)
                     }
-                    NotamState.Loaded(
-                        location = location,
-                        items = items,
-                        fetchedAt = fetchedAt,
-                        zone = zone,
-                        changes = visit.compare(fingerprints, successful = error == null),
-                        error = error,
-                    )
                 }
+                if (next is NotamState.Loaded) {
+                    checkpoint = NotamCheckpoint(visit.baselineEntries(), next.fetchedAt.toEpochMilli(), next.error)
+                }
+                _state.value = next
+            } finally {
+                _refreshing.value = false
             }
-            _refreshing.value = false
         }
     }
 }

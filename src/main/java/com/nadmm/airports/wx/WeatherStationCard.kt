@@ -20,93 +20,129 @@
 package com.nadmm.airports.wx
 
 import android.content.pm.PackageManager
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FavoriteButton
-import com.nadmm.airports.utils.GeoUtils
-import com.nadmm.airports.utils.WxUtils
+import com.nadmm.airports.ui.facilityCardColors
+import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.utils.WindBarbIcon
+import com.nadmm.airports.wx.utils.WxUtils
+import com.nadmm.airports.wx.utils.conditionSummary
+import com.nadmm.airports.wx.utils.isStaleObservation
+import com.nadmm.airports.wx.utils.measurementsSummary
+import com.nadmm.airports.wx.utils.observationAge
 
 @Composable
 internal fun WeatherStationCard(
     row: WeatherRow,
     wide: Boolean,
     now: Long,
-    favorite: Boolean,
+    favorite: Boolean?,
     open: () -> Unit,
     dial: (String) -> Unit,
+    originId: String? = null,
+    highlighted: Boolean = false,
     setFavorite: (Boolean) -> Unit,
 ) {
     val station = row.station
-    val colors = MaterialTheme.colorScheme
-    Card(
-        onClick = open, modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSystemInDarkTheme()) colors.surfaceContainerHigh else colors.surfaceContainer,
-        ),
-    ) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (wide) {
-                    Column(Modifier.weight(2f).padding(top = 8.dp)) {
-                        StationHeading(station)
-                        station.position?.let { StationText(it) }
-                        station.elevation?.let { StationText(it) }
-                    }
-                    StationWeather(row, now, dial, Modifier.weight(3f).padding(start = 12.dp, top = 8.dp))
-                } else {
-                    StationHeading(station, Modifier.weight(1f).align(Alignment.Bottom).padding(top = 8.dp))
-                }
-                FavoriteButton(station.id, favorite, setFavorite)
+    val position = station.positionFrom(originId)
+    WeatherStationCard(station.id, favorite, open, setFavorite, highlighted, heading = {
+        if (wide) {
+            Column(Modifier.weight(2f).padding(top = 8.dp)) {
+                StationHeading(station.id, station.name, station.subtitle)
+                position?.let { StationText(it) }
+                station.elevation?.let { StationText(it) }
             }
-            if (!wide) {
-                Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    station.position?.let { StationText(it, Modifier.weight(1f)) }
-                    station.elevation?.let { StationText(it) }
-                }
-                StationWeather(row, now, dial, Modifier.padding(top = 4.dp, end = 8.dp))
+            StationWeather(row, now, dial, Modifier.weight(3f).padding(start = 12.dp, top = 8.dp))
+        } else {
+            StationHeading(
+                station.id, station.name, station.subtitle,
+                Modifier.weight(1f).align(Alignment.Bottom).padding(top = 8.dp),
+            )
+        }
+    }) {
+        if (!wide) {
+            Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                position?.let { StationText(it, Modifier.weight(1f)) }
+                station.elevation?.let { StationText(it) }
             }
+            StationWeather(row, now, dial, Modifier.padding(top = 4.dp, end = 8.dp))
         }
     }
 }
 
+/** Offline search uses the same station card and actions without requesting an observation. */
 @Composable
-private fun StationHeading(station: WeatherStation, modifier: Modifier = Modifier) {
+internal fun WeatherStationCard(
+    id: String, favorite: Boolean?, open: () -> Unit, setFavorite: (Boolean) -> Unit,
+    highlighted: Boolean = false,
+    heading: @Composable RowScope.() -> Unit, content: @Composable () -> Unit = {},
+) {
+    Card(
+        onClick = open, modifier = Modifier.fillMaxWidth(), colors = weatherCardColors(),
+        border = if (highlighted) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                heading()
+                StationFavoriteButton(id, favorite, setFavorite)
+            }
+            content()
+        }
+    }
+}
+
+/** Airport Details can show two favorite controls with the same identifier. */
+@Composable
+internal fun StationFavoriteButton(id: String, favorite: Boolean?, setFavorite: (Boolean) -> Unit) {
+    if (favorite != null) FavoriteButton("$id weather station", favorite, setFavorite)
+}
+
+@Composable
+internal fun weatherCardColors() = facilityCardColors()
+
+@Composable
+internal fun StationHeading(id: String, name: String, subtitle: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                station.id, Modifier.alignByBaseline(),
+                id, Modifier.alignByBaseline(),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
             )
-            Text(station.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
+            Text(name, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
         }
-        StationText(station.subtitle)
+        if (subtitle.isNotBlank()) StationText(subtitle)
     }
 }
 
@@ -131,8 +167,7 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val base = Color(WxUtils.getFlightCategoryColor(metar.flightCategory))
-                val tint = if (isSystemInDarkTheme()) lerp(base, Color.White, 0.34f) else lerp(base, Color.Black, 0.23f)
+                val tint = row.category.contentColor()
                 WeatherSymbols(metar, station.declination, tint)
                 Column(Modifier.weight(1f)) {
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -140,19 +175,7 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
                             row.category.label, Modifier.padding(end = 8.dp), color = tint,
                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                         )
-                        row.observedAt?.let { time ->
-                            val stale = isStaleObservation(time, now)
-                            val prefix = when {
-                                stale && weather.saved -> "Saved · Stale · "
-                                stale -> "Stale · "
-                                weather.saved -> "Saved · "
-                                else -> ""
-                            }
-                            Text(
-                                prefix + observationAge(time, now), style = MaterialTheme.typography.bodyMedium,
-                                color = if (stale) staleColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        ObservationAge(row, now)
                     }
                     val conditions = remember(metar) { metar.conditionSummary() }
                     val measurements = remember(metar) { metar.measurementsSummary() }
@@ -161,59 +184,96 @@ private fun StationWeather(row: WeatherRow, now: Long, dial: (String) -> Unit, m
                 }
             }
         }
-        StationContact(station, dial)
+        StationContact(station, dial, Modifier.padding(top = 4.dp))
     }
 }
 
 @Composable
-private fun staleColor() = if (isSystemInDarkTheme()) Color(0xFFFFCA76) else Color(0xFF865000)
+internal fun staleColor() = if (isSystemInDarkTheme()) Color(0xFFFFCA76) else Color(0xFF865000)
 
+@Composable
+private fun ObservationAge(row: WeatherRow, now: Long) {
+    val time = row.observedAt ?: return
+    val stale = isStaleObservation(time, now)
+    val saved = row.report?.saved == true
+    val prefix = when {
+        stale && saved -> "Saved · Stale · "
+        stale -> "Stale · "
+        saved -> "Saved · "
+        else -> ""
+    }
+    Text(
+        prefix + observationAge(time, now), style = MaterialTheme.typography.bodyMedium,
+        color = if (stale) staleColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Both halves always use this station's tint, even when adjacent stations report the same wind. */
 @Composable
 private fun WeatherSymbols(metar: Metar, variation: Float, tint: Color) {
+    val symbol = remember(metar, variation) { WxUtils.stationSymbol(metar, variation) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // A cached resource ID may be from an earlier APK. Resolve it from the published sky code.
         metar.skyConditions.lastOrNull()?.let { layer ->
-            val sky = remember(layer.skyCover) { SkyCondition.of(layer.skyCover) }
-            Icon(painterResource(sky.drawable), sky.description, Modifier.size(24.dp), tint)
+            Icon(painterResource(symbol.sky), layer.description, Modifier.size(24.dp), tint)
         }
-        if (WxUtils.isWindAvailable(metar)) {
-            val rotation = GeoUtils.applyDeclination(metar.windDirDegrees, variation).toFloat()
-            Icon(
-                painterResource(WxUtils.windBarbResource(metar.windSpeedKnots)), null,
-                Modifier.size(24.dp).rotate(rotation), tint,
-            )
-        }
+        symbol.barb?.let { WindBarbIcon(it, tint) }
     }
 }
 
 @Composable
-private fun StationContact(station: WeatherStation, dial: (String) -> Unit) {
+internal fun StationContact(
+    station: WeatherStation, dial: (String) -> Unit, modifier: Modifier = Modifier, grouped: Boolean = false,
+) {
     if (station.phone.isBlank() && station.frequency.isBlank()) return
-    val context = LocalContext.current
-    val canDial = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) }
-    FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = if (grouped) Arrangement.spacedBy(16.dp, Alignment.End) else Arrangement.End,
+    ) {
         if (station.frequency.isNotBlank()) {
-            Row(Modifier.weight(1f).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val frequency = if (grouped) Modifier else Modifier.weight(1f).padding(end = 8.dp)
+            Row(frequency, verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_outline_antenna_16), "Frequency", Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 StationText(station.frequency, Modifier.padding(start = 4.dp))
             }
         }
-        if (station.phone.isNotBlank()) {
-            val action = if (!canDial) Modifier else Modifier.clickable(
-                role = Role.Button, onClickLabel = "Dial ${station.id}",
-            ) { dial(station.phone) }
-            Row(action, verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_outline_phone_16), "Phone", Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                StationText(station.phone, Modifier.padding(start = 4.dp))
-            }
-        }
+        StationPhone(station, dial)
     }
 }
 
 @Composable
-private fun StationText(text: String, modifier: Modifier = Modifier) {
+private fun StationPhone(station: WeatherStation, dial: (String) -> Unit) {
+    if (station.phone.isBlank()) return
+    val context = LocalContext.current
+    val canDial = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) }
+    if (!canDial) {
+        PhoneNumber(station.phone)
+        return
+    }
+    // Keep the phone aligned with its frequency. Compose expands the touch target independently.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        Surface(
+            onClick = { dial(station.phone) },
+            modifier = Modifier.semantics {
+                role = Role.Button
+                onClick(label = "Dial ${station.id}", action = null)
+            },
+            color = Color.Transparent,
+        ) { PhoneNumber(station.phone) }
+    }
+}
+
+@Composable
+private fun PhoneNumber(phone: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_outline_phone_16), "Phone", Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        StationText(phone, Modifier.padding(start = 4.dp))
+    }
+}
+
+@Composable
+internal fun StationText(text: String, modifier: Modifier = Modifier) {
     Text(
         text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),

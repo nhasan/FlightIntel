@@ -17,6 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test the data cycle scripts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libdbi-perl libdbd-sqlite3-perl \
+            libtext-autoformat-perl libtext-csv-perl libjson-perl libxml-twig-perl libwww-perl
+          prove tool/t
+          python3 -m unittest discover tool/t
+
       # The app compiles to Java 25
       - uses: actions/setup-java@v6
         with:

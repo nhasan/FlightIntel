@@ -19,9 +19,6 @@
 
 package com.nadmm.airports.ui
 
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,63 +26,68 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.painterResource
-import androidx.core.view.MenuProvider
-import androidx.fragment.app.Fragment
-import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.res.stringResource
 import com.nadmm.airports.R
 
-/** Keep Search and Refresh in the same order on the TFR and NOTAM screens. */
-internal fun Fragment.addNoticeMenu(toggleSearch: () -> Unit, refresh: () -> Unit) {
-    requireActivity().addMenuProvider(object : MenuProvider {
-        override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-            menuInflater.inflate(R.menu.notice_menu, menu)
-        }
+/** Lists support pull-to-refresh. Maps use the toolbar so panning never refreshes the feed. */
+@Composable
+internal fun NoticeActions(
+    searchOpen: Boolean, toggleSearch: () -> Unit, refresh: (() -> Unit)? = null, refreshEnabled: Boolean = true,
+) {
+    TooltipIconButton(
+        R.drawable.ic_outline_search_24, if (searchOpen) "Close search" else stringResource(R.string.search),
+        onClick = toggleSearch,
+    )
+    if (refresh != null) {
+        TooltipIconButton(
+            R.drawable.ic_outline_refresh_24, stringResource(R.string.refresh), enabled = refreshEnabled, onClick = refresh,
+        )
+    }
+}
 
-        override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-            when (menuItem.itemId) {
-                R.id.menu_notice_search -> toggleSearch()
-                R.id.menu_notice_refresh -> refresh()
-                else -> return false
-            }
-            return true
-        }
-    }, viewLifecycleOwner, Lifecycle.State.RESUMED)
+/** Keep focus independent of where a responsive toolbar places its search field. */
+@Composable
+internal fun rememberNoticeSearchFocus(open: Boolean): FocusRequester {
+    val requester = remember { FocusRequester() }
+    // Open the keyboard only after a tap on Search, never when restoring a query.
+    var wasOpen by remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        if (open && !wasOpen) requester.requestFocus()
+        wasOpen = open
+    }
+    return requester
 }
 
 @Composable
 internal fun NoticeSearchField(
     label: String,
-    query: String,
-    onQueryChange: (String) -> Unit,
+    field: TextFieldState,
+    requester: FocusRequester,
     onClose: () -> Unit,
 ) {
-    val requester = remember { FocusRequester() }
     OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        state = field,
         modifier = Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = dimensionResource(R.dimen.item_padding))
+            .padding(horizontal = ScreenPadding)
             .focusRequester(requester),
         label = { Text(label) },
         trailingIcon = {
-            IconButton(onClick = onClose) {
-                Icon(painterResource(R.drawable.ic_cancel_24), contentDescription = "Close search")
-            }
+            TooltipIconButton(R.drawable.ic_cancel_24, "Close search", onClick = onClose)
         },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
     )
-    LaunchedEffect(requester) { requester.requestFocus() }
 }

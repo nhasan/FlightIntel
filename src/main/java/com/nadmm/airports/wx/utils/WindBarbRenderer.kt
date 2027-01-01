@@ -1,0 +1,94 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.wx.utils
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.dp
+
+/** The adjacent text gives the exact direction and speed. Only the drawing is rounded. */
+@Composable
+internal fun WindBarbIcon(barb: WindBarb, tint: Color, modifier: Modifier = Modifier) {
+    val renderer = remember { WindBarbRenderer(WindBarbGeometry.ICON) }
+    Canvas(modifier.size(24.dp)) {
+        val scale = size.minDimension / 100f
+        withTransform({
+            translate(center.x, center.y)
+            scale(scale, scale, Offset.Zero)
+        }) {
+            renderer.draw(this, barb, tint)
+        }
+    }
+}
+
+/** Reuse both paths across stations and frames. The caller positions the rotation center. */
+internal class WindBarbRenderer(private val geometry: WindBarbGeometry) {
+    private val staff = Path()
+    private val flags = Path()
+    private var stroke = Stroke()
+    private val halo = roundStroke(WindBarbGeometry.PLOT_HALO_WIDTH)
+    private val outline = roundStroke(1f)
+
+    fun draw(scope: DrawScope, barb: WindBarb, tint: Color) {
+        staff.rewind()
+        flags.rewind()
+        geometry.trace(barb, line = { start, end ->
+            staff.moveTo(start.x, start.y)
+            staff.lineTo(end.x, end.y)
+        }, pennant = { top, tip, base ->
+            flags.moveTo(top.x, top.y)
+            flags.lineTo(tip.x, tip.y)
+            flags.lineTo(base.x, base.y)
+            flags.close()
+        })
+        if (staff.isEmpty) return
+        val width = geometry.strokeWidth(barb)
+        if (width != stroke.width) {
+            stroke = if (geometry == WindBarbGeometry.PLOT) roundStroke(width) else Stroke(width)
+        }
+        scope.rotate(barb.degrees.toFloat(), Offset.Zero) {
+            if (geometry == WindBarbGeometry.PLOT) {
+                drawPath(staff, Color.White, style = halo)
+                if (!flags.isEmpty) drawPath(flags, Color.White, style = halo)
+            } else {
+                drawCircle(tint, 7.5f, Offset(0f, 38f), style = stroke)
+            }
+            drawPath(staff, tint, style = stroke)
+            if (!flags.isEmpty) {
+                drawPath(flags, tint)
+                if (geometry == WindBarbGeometry.PLOT) drawPath(flags, tint, style = outline)
+            }
+        }
+    }
+
+    private fun roundStroke(width: Float) = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+}

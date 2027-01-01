@@ -23,61 +23,135 @@ import android.app.Application
 import android.database.sqlite.SQLiteException
 import android.location.Location
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
+import androidx.lifecycle.viewmodel.compose.saveable
 import androidx.lifecycle.viewModelScope
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseManager.Airports
-import com.nadmm.airports.providers.AirportsProvider
+import com.nadmm.airports.data.FavoriteActions
+import com.nadmm.airports.data.FavoriteKind
+import com.nadmm.airports.data.RecentSearches
+import com.nadmm.airports.data.searchTerm
+import com.nadmm.airports.permissions.FacilityQueries
+import com.nadmm.airports.ui.map.FacilityMapState
+import com.nadmm.airports.ui.map.MapOrigin
+import com.nadmm.airports.ui.map.facilityMapSaver
+import com.nadmm.airports.utils.DbUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal data class AirportPageState(
     val results: AirportResults? = null,
     val message: String? = null,
-    val query: String? = null,
+    val request: AirportSearch? = null,
+    val origin: MapOrigin? = null,
 )
 
-/** Each tab owns its controls. A new location or favorite set only replaces the rows. */
-internal class AirportPage(private val scope: CoroutineScope, val nearest: Boolean = false) {
-    private val initial = AirportOptions(if (nearest) AirportOrder.DISTANCE else AirportOrder.NAME)
-    private val options = MutableStateFlow(initial)
-    private val rows = MutableStateFlow<List<AirportListDataModel>?>(null)
-    private val message = MutableStateFlow<String?>(null)
-    private var job: Job? = null
-    private val query = MutableStateFlow<String?>(null)
+/** Load the reference with its neighbors so it has the same runway, frequency and label data. */
+internal data class AirportArea(val origin: MapOrigin, val referenceSite: String? = null) {
+    fun includes(airport: AirportListDataModel) = airport.distance != null && airport.distance <= origin.radiusNm
+}
 
-    val state = combine(rows, options, message, query) { airports, selection, status, term ->
-        AirportPageState(airports?.let { AirportResults(it, selection) }, status, term)
-    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), AirportPageState())
+internal enum class AirportSource(val initialOrder: AirportOrder) {
+    NEARBY(AirportOrder.DISTANCE), FAVORITES(AirportOrder.NAME), SEARCH(AirportOrder.RELEVANCE),
+}
 
-    fun select(value: AirportOptions) {
-        options.value = value
-    }
+/** Each source owns its controls, map selection and camera across List and Map. */
+internal class AirportPage(
+    private val scope: CoroutineScope,
+    private val source: AirportSource,
+    private val saved: SavedStateHandle,
+) {
+    private data class Data(
+        val request: AirportSearch? = null,
+        val rows: List<AirportListDataModel>? = null,
+        val message: String? = null,
+        val area: AirportArea? = null,
+    )
 
-    fun showMessage(text: String) {
-        job?.cancel()
-        rows.value = null
-        message.value = text
-    }
-
-    fun load(term: String? = null, read: () -> List<AirportListDataModel>?) {
-        job?.cancel()
-        if (term != query.value) {
-            rows.value = null
-            options.value = initial
-            query.value = term
+    @OptIn(SavedStateHandleSaveableApi::class)
+    val map = saved.saveable("$source.map", saver = facilityMapSaver) { FacilityMapState() }
+    val orders = AirportOrder.entries.filter {
+        when (it) {
+            AirportOrder.DISTANCE, AirportOrder.RELEVANCE -> it == source.initialOrder
+            else -> true
         }
-        message.value = null
+    }
+    private val initial = AirportOptions(source.initialOrder)
+    private val options = saved.getMutableStateFlow("$source.options", initial)
+    private val data = MutableStateFlow(Data())
+    private var job: Job? = null
+    private var requestedArea: AirportArea? = null
+    private var loadedRevision = 0L
+    private var retryLoad: (() -> Unit)? = null
+
+    val state = combine(data, options) { loaded, selection ->
+        AirportPageState(
+            loaded.rows?.let { AirportResults(it, selection, loaded.area?.referenceSite) },
+            loaded.message, loaded.request, loaded.area?.origin,
+        )
+    }.flowOn(Dispatchers.Default).stateIn(
+        // A hidden page may have lost its position while it had no subscribers.
+        scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), AirportPageState(),
+    )
+
+    // List results are calculated in the background. Consecutive taps must use the latest selection.
+    fun toggle(filter: AirportFilter) = options.update { it.toggle(filter) }
+
+    fun clearFilters() = options.update { it.copy(filters = emptySet()) }
+
+    fun sort(order: AirportOrder): Boolean {
+        if (order == options.value.order) return false
+        options.update { it.copy(order = order) }
+        return true
+    }
+
+    fun reset() {
+        job?.cancel()
+        requestedArea = null
+        retryLoad = null
+        data.value = Data()
+        if (source == AirportSource.SEARCH) {
+            saved.remove<String>("submitted")
+            options.value = initial
+        }
+        map.recenter()
+    }
+
+    fun retry() {
+        retryLoad?.invoke()
+    }
+
+    fun load(
+        request: AirportSearch? = null, area: AirportArea? = null, revision: Long = 0L,
+        read: () -> List<AirportListDataModel>?,
+    ) {
+        // Reuse a completed or in-flight query on return. Favorites can change without a change of area.
+        if (data.value.message == null && loadedRevision == revision) {
+            if (request != null && request == data.value.request) return
+            if (area != null && area == requestedArea) return
+        }
+        job?.cancel()
+        loadedRevision = revision
+        requestedArea = area
+        retryLoad = null
+        if (request != null) {
+            // A restored full search has no rows yet. Only a different search clears its controls.
+            val term = request.term.takeIf { request.submitted }
+            if (saved.get<String>("submitted") != term) options.value = initial
+            saved["submitted"] = term
+        }
+        if (request != data.value.request || data.value.rows == null) data.value = Data(request, area = area)
         job = scope.launch {
             val airports = withContext(Dispatchers.IO) {
                 try {
@@ -86,34 +160,48 @@ internal class AirportPage(private val scope: CoroutineScope, val nearest: Boole
                     null
                 }
             }
-            rows.value = airports
-            if (airports == null) message.value = "Airport data is unavailable."
+            data.value = if (airports == null) {
+                retryLoad = { load(request, area, revision, read) }
+                Data(request, message = "Airport data is unavailable.", area = area)
+            } else Data(request, airports, area = area)
         }
     }
 }
 
-internal data class FavoriteNotice(val text: String, val removed: AirportListDataModel? = null)
-
-internal class AirportsViewModel(application: Application) : AndroidViewModel(application) {
+internal class AirportsViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
     private val db = DatabaseManager.instance(application)
-    val favoriteIds = db.favoriteAirportIds.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    private val notices = Channel<FavoriteNotice>(Channel.CONFLATED)
-    val favoriteNotices = notices.receiveAsFlow()
+    val history by lazy { RecentSearches(application, RecentSearches.Source.AIRPORTS) }
+    val actions = FavoriteActions(db, viewModelScope, FavoriteKind.AIRPORT)
+    val favoriteIds get() = actions.favoriteIds
 
-    val nearby = AirportPage(viewModelScope, nearest = true)
-    val search = AirportPage(viewModelScope)
-    private val favoriteLocation = MutableStateFlow<Location?>(null)
+    val nearby by lazy { AirportPage(viewModelScope, AirportSource.NEARBY, saved) }
+    val search by lazy { AirportPage(viewModelScope, AirportSource.SEARCH, saved) }
+    private val device = FacilityQueries(db.airportRevision, Location::distanceTo)
     val favorites by lazy {
-        val page = AirportPage(viewModelScope)
+        val page = AirportPage(viewModelScope, AirportSource.FAVORITES, saved)
         viewModelScope.launch {
-            combine(favoriteIds.filterNotNull(), favoriteLocation, ::Pair)
-                .collect { [sites, location] -> page.load { favoriteRows(sites, location) } }
+            device.favorites(favoriteIds).collect { [sites, location] ->
+                page.load { favoriteRows(sites, location) }
+            }
         }
         page
     }
 
-    fun setFavoriteLocation(location: Location?) {
-        favoriteLocation.value = location?.let(::Location)
+    fun resumeDevice() = device.resume(db.airportRevision)
+
+    fun locate(position: Location, radius: Int) {
+        val location = Location(position)
+        if (!device.update(location, radius)) return
+        loadNearby(location, radius, referenceSite = null)
+    }
+
+    fun locationUnavailable() {
+        device.clear()
+        nearby.reset()
+    }
+
+    fun loadFixed(origin: AirportListOrigin.Fixed, radius: Int) {
+        loadNearby(origin.location(), radius, origin.siteNumber)
     }
 
     private fun favoriteRows(sites: Set<String>, location: Location?): List<AirportListDataModel>? {
@@ -123,40 +211,34 @@ internal class AirportsViewModel(application: Application) : AndroidViewModel(ap
         return sites.chunked(900).flatMap { ids ->
             val selection = "a.${Airports.SITE_NUMBER} IN (${ids.joinToString { "?" }})"
             AirportsCursorHelper.query(database, selection, ids.toTypedArray()).airportRows(origin)
-        }.withCardDetails(database)
+        }.withCardDetails(database, includeMapData = true)
     }
 
-    fun loadNearby(reference: Location, radius: Int, excludeSite: String?) {
-        val location = Location(reference)
-        nearby.load {
+    private fun loadNearby(location: Location, radius: Int, referenceSite: String?) {
+        val area = AirportArea(MapOrigin(location.latitude, location.longitude, radius), referenceSite)
+        nearby.load(area = area, revision = db.airportRevision) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
-            NearbyAirportsCursor(database, location, radius, null).airportRows()
-                .filter { it.siteNumber != excludeSite && it.distance != null && it.distance <= radius }
-                .withCardDetails(database)
+            // As for nearby Navaids, allow for ellipsoidal distances at the edge of the spherical box.
+            val box = DbUtils.getBoundingBoxSelection(
+                Airports.REF_LATTITUDE_DEGREES, Airports.REF_LONGITUDE_DEGREES, location, radius + 1,
+            )
+            AirportsCursorHelper.query(database, box.first, box.second).airportRows(AirportOrigin(location))
+                .filter(area::includes)
+                .withCardDetails(database, includeMapData = true)
         }
     }
 
-    fun searchFor(term: String) {
-        search.load(term) {
-            val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
-            getApplication<Application>().contentResolver.query(
-                AirportsProvider.CONTENT_URI, null, null, arrayOf(term), null,
-            )?.airportRows()?.withCardDetails(database)
+    fun searchFor(text: String?, submitted: Boolean) {
+        val term = text?.searchTerm()
+        if (term == null) {
+            search.reset()
+            return
         }
+        val request = AirportSearch(term, submitted)
+        search.load(request, revision = db.airportRevision) { db.getDatabase(DatabaseManager.DB_FADDS)?.let(request::find) }
     }
 
     fun setFavorite(airport: AirportListDataModel, favorite: Boolean) {
-        viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) {
-                try {
-                    if (favorite) db.addToFavoriteAirports(airport.siteNumber)
-                    else db.removeFromFavoriteAirports(airport.siteNumber)
-                } catch (_: SQLiteException) {
-                    false
-                }
-            }
-            if (!success) notices.send(FavoriteNotice("Couldn’t update favorites."))
-            else if (!favorite) notices.send(FavoriteNotice("${airport.code} removed from favorites", airport))
-        }
+        actions.setFavorite(airport.siteNumber, favorite, airport.code)
     }
 }
