@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import kotlin.math.roundToInt
@@ -50,9 +51,28 @@ internal data class MapCamera(val center: GeoPoint, val zoom: Double)
 
 internal class FacilityMapState {
     var camera: MapCamera? = null
-    var selectedId by mutableStateOf<String?>(null)
+    private var selection by mutableStateOf<String?>(null)
+    private var dismissedId: String? = null
+    var selectedId: String?
+        get() = selection
+        set(value) {
+            selection = value
+            dismissedId = null
+        }
     var fitRequest by mutableIntStateOf(0)
         private set
+
+    // The modal consumes the next tap. Continue through coincident markers after it closes.
+    fun dismissSheet(id: String) {
+        if (selectedId != id) return
+        selectedId = null
+        dismissedId = id
+    }
+
+    fun pick(markers: List<FacilityMarker>, point: Offset): String? {
+        selectedId = pickFacility(markers, point, selectedId ?: dismissedId)
+        return selectedId
+    }
 
     fun recenter() {
         selectedId = null
@@ -86,20 +106,22 @@ internal fun <M : FacilityMarker> FacilityMap(
     origin: MapOrigin?,
     originId: String?,
     markers: List<MappedFacility<M>>,
-    active: Boolean,
     painter: FacilityPainter<M>,
     fitFavorites: String,
     legendLabel: String,
     legendTitle: String = legendLabel,
     legend: @Composable ColumnScope.() -> Unit,
     refreshing: Boolean = false,
-    popup: @Composable (M) -> Unit,
+    sheetSize: IntSize = IntSize.Zero,
+    active: Boolean = true,
+    popup: (@Composable (M) -> Unit)? = null,
 ) {
-    val selected = markers.firstOrNull { it.marker.id == state.selectedId }?.marker
+    val selected = state.selectedId?.let { id -> markers.firstOrNull { it.marker.id == id }?.marker }
+    val showPopup = popup != null && selected != null
     val radius = remember { SearchRadiusRenderer(unitsPerDp = 1f) }
     var anchor by remember { mutableStateOf(Offset.Unspecified) }
     var cardBounds by remember(selected?.id) { mutableStateOf<Rect?>(null) }
-    BackHandler(enabled = active && selected != null && !LocalDrawerOpen.current) { state.selectedId = null }
+    BackHandler(enabled = active && showPopup && !LocalDrawerOpen.current) { state.selectedId = null }
     val label = when {
         origin == null -> fitFavorites
         originId != null -> "Fit area around $originId"
@@ -115,10 +137,12 @@ internal fun <M : FacilityMarker> FacilityMap(
         },
         useLocation = origin != null && originId == null, popup = selected != null, refreshing = refreshing,
         mapKey = painter,
-        factory = { context, viewport -> FacilityMapView(context, viewport, state, painter, radius) { anchor = it } },
-        update = { it.show(markers, origin, selected?.id, cardBounds) },
+        factory = { context, viewport ->
+            FacilityMapView(context, viewport, state, painter, radius) { if (popup != null) anchor = it }
+        },
+        update = { it.show(markers, origin, selected?.id, cardBounds, sheetSize) },
     ) { viewport ->
-        if (selected != null && anchor != Offset.Unspecified) key(selected.id) {
+        if (showPopup && anchor != Offset.Unspecified) key(selected.id) {
             val position = Modifier.clearOfMarker(viewport, anchor) { cardBounds = it }
             Box(position.verticalScroll(rememberScrollState())) {
                 popup(selected)

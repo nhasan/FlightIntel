@@ -85,7 +85,7 @@ internal fun NearbyNavaidsScreen(
             }
         },
         filters = { if (data != null) AirportSubscreenHeader(data.overview) },
-    ) { list, active ->
+    ) { list, active, _ ->
         when {
             data == null || map == null -> AirportStatus(page.loading, "Nearby navaids unavailable.", retry)
             !list -> NavaidMap(data, map, active, open)

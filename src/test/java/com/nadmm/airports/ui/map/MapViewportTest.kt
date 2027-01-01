@@ -103,6 +103,35 @@ class MapViewportTest {
         assertEquals(424f, viewport.buttons.bottom)
     }
 
+    @Test fun mapSheetLiftsOnlyCoveredSymbolsAndCountsTheNavigationBarOnce() {
+        val viewport = bars.mapViewport(landscape, density, LayoutDirection.Ltr, popup = false)
+        assertEquals(null, viewport.sheetBounds(IntSize.Zero))
+        assertEquals(Rect(100f, 250f, 700f, 360f), viewport.sheetBounds(IntSize(1200, 220)))
+        // A 220 px sheet on the 720 px map leaves 500 px, including the 96 px label margin.
+        assertEquals(0, viewport.facilitySheetOffset(404, 2000, 0, 220))
+        assertEquals(-216, viewport.facilitySheetOffset(620, 2000, 0, 220))
+        assertEquals(0, viewport.facilitySheetOffset(710, 2000, 0, 0))
+        assertEquals(0, viewport.facilitySheetOffset(620, 2000, 0, 630))
+    }
+
+    @Test fun mapSheetResizeUsesTheOriginalProjectionWithoutAccumulatingOffsets() {
+        val viewport = bars.mapViewport(landscape, density, LayoutDirection.Ltr, popup = false)
+        val shift = viewport.facilitySheetOffset(620, 2000, 0, 220)
+        val y = 620L + shift
+        val south = 2000L + shift
+        assertEquals(shift, viewport.facilitySheetOffset(y, south, shift, 220))
+        assertEquals(-296, viewport.facilitySheetOffset(y, south, shift, 300))
+        assertEquals(-116, viewport.facilitySheetOffset(y, south, shift, 120))
+        assertEquals(0, viewport.facilitySheetOffset(y, south, shift, 0))
+    }
+
+    @Test fun mapSheetCannotScrollPastTheSouthernEdgeAtMinimumZoom() {
+        val viewport = bars.mapViewport(landscape, density, LayoutDirection.Ltr, popup = false)
+        assertEquals(-32, viewport.facilitySheetOffset(620, 752, 0, 220))
+        assertEquals(-32, viewport.facilitySheetOffset(588, 720, -32, 220))
+        assertEquals(0, viewport.facilitySheetOffset(620, 719, 0, 220))
+    }
+
     @Test fun aLandscapeCardUsesTheSafeMidpointAndReturnsToMapCoordinatesOnlyOnce() {
         val viewport = bars.mapViewport(landscape, density, LayoutDirection.Ltr, popup = true)
         // The projected x is right of the local midpoint, but left of the inset map's midpoint.

@@ -40,7 +40,7 @@ internal fun NavaidMap(data: NearbyNavaids, state: FacilityMapState, active: Boo
     val markers = remember(data) { navaidMarkers(data.rows) }
     val code = data.overview.airport.code
     FacilityMap(
-        state, data.origin, code, markers, active, rememberSectionalPainter(NavaidSymbolRenderer),
+        state, data.origin, code, markers, rememberSectionalPainter(NavaidSymbolRenderer), active = active,
         fitFavorites = "Fit all navaids", legendLabel = "Navaid symbols",
         legend = { NavaidLegend(code) },
     ) { marker ->

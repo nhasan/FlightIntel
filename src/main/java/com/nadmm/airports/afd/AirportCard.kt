@@ -51,12 +51,11 @@ internal fun AirportCard(
     wide: Boolean,
     favorite: Boolean,
     open: () -> Unit,
-    popup: Boolean = false,
     setFavorite: (Boolean) -> Unit,
 ) {
     Card(
         onClick = open, modifier = Modifier.fillMaxWidth(),
-        colors = facilityCardColors(popup),
+        colors = facilityCardColors(),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

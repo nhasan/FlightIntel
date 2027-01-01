@@ -27,6 +27,7 @@ import com.nadmm.airports.afd.AirportOptions
 import com.nadmm.airports.afd.AirportOrder
 import com.nadmm.airports.afd.AirportResults
 import com.nadmm.airports.afd.AirportRunway
+import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.layoutSectionalLabels
 import com.nadmm.airports.ui.map.mapActionBounds
 import com.nadmm.airports.ui.map.pickFacility
@@ -164,6 +165,24 @@ class AirportMarkerTest {
         assertEquals(selected.id, pickFacility(markers, selected.bounds.center, null))
         layoutSectionalLabels(markers, viewport, null, null, 11.0, measure)
         assertFalse(hidden.bounds.isEmpty)
+    }
+
+    @Test fun closingTheSheetLetsTheNextTapReachACoincidentAirportUntilTheMapMoves() {
+        val first = marker(1, 100f, 140f)
+        val second = marker(2, 100f, 140f)
+        val markers = listOf(second, first)
+        val state = FacilityMapState()
+        assertEquals(first.id, state.pick(markers, first.center))
+        state.dismissSheet(first.id)
+        assertNull(state.selectedId)
+        assertEquals(second.id, state.pick(markers, first.center))
+        state.dismissSheet(first.id)
+        assertEquals(second.id, state.selectedId)
+        state.dismissSheet(second.id)
+        assertEquals(first.id, state.pick(markers, first.center))
+        state.dismissSheet(first.id)
+        state.recenter()
+        assertEquals(first.id, state.pick(markers, first.center))
     }
 
     @Test fun identicalCoordinatesCycleBySiteAndPanningClearsOldLabelTargets() {

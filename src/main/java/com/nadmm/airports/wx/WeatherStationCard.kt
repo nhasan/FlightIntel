@@ -71,14 +71,13 @@ internal fun WeatherStationCard(
     favorite: Boolean?,
     open: () -> Unit,
     dial: (String) -> Unit,
-    popup: Boolean = false,
     originId: String? = null,
     highlighted: Boolean = false,
     setFavorite: (Boolean) -> Unit,
 ) {
     val station = row.station
     val position = station.positionFrom(originId)
-    WeatherStationCard(station.id, favorite, open, setFavorite, popup, highlighted, heading = {
+    WeatherStationCard(station.id, favorite, open, setFavorite, highlighted, heading = {
         if (wide) {
             Column(Modifier.weight(2f).padding(top = 8.dp)) {
                 StationHeading(station.id, station.name, station.subtitle)
@@ -107,11 +106,11 @@ internal fun WeatherStationCard(
 @Composable
 internal fun WeatherStationCard(
     id: String, favorite: Boolean?, open: () -> Unit, setFavorite: (Boolean) -> Unit,
-    popup: Boolean = false, highlighted: Boolean = false,
+    highlighted: Boolean = false,
     heading: @Composable RowScope.() -> Unit, content: @Composable () -> Unit = {},
 ) {
     Card(
-        onClick = open, modifier = Modifier.fillMaxWidth(), colors = weatherCardColors(popup),
+        onClick = open, modifier = Modifier.fillMaxWidth(), colors = weatherCardColors(),
         border = if (highlighted) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
@@ -131,7 +130,7 @@ internal fun StationFavoriteButton(id: String, favorite: Boolean?, setFavorite: 
 }
 
 @Composable
-internal fun weatherCardColors(popup: Boolean = false) = facilityCardColors(popup)
+internal fun weatherCardColors() = facilityCardColors()
 
 @Composable
 internal fun StationHeading(id: String, name: String, subtitle: String, modifier: Modifier = Modifier) {

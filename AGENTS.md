@@ -209,7 +209,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   unconsumed Compose `screenInsets`. Share its safe bounds and
   `MapControlLayout` across controls, cards, labels, hit testing and
   the scale. Keep marker projections in full-map pixels. Offset them
-  once for card placement inside the inset content. Hide the zoom pair
+  once for Navaid popup placement inside the inset content. Hide the zoom pair
   while a facility card needs that space or when a very short map needs
   it for the tile credit. Keep pinch and double-tap zoom.
   Put the offline banner above the map, keep cached tiles available
@@ -231,12 +231,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   symbols. Reuse its renderer in `MapLegend`. Name the origin and active
   radius in the facility legends. Omit the ring and legend row in
   Favorites.
-- Keep Airports, Navaids and Weather map popup backgrounds at 15% transparency
-  using `OsmMaps.POPUP_BACKGROUND_ALPHA`. Keep text and controls opaque.
-  Use the shared Material 3 `ui/map/MapBottomSheet.kt` for NOTAMs, Obstacles
-  and TFR overview maps. Let short summaries fit their content and scroll
-  longer ones. Back, a downward swipe or a tap outside the sheet dismisses
-  it without moving the map.
+- Keep Navaid map popup backgrounds at 15% transparency using
+  `OsmMaps.POPUP_BACKGROUND_ALPHA`. Keep text and controls opaque.
+  Use the shared Material 3 `ui/map/MapBottomSheet.kt` for Airports, Weather,
+  NOTAMs, Obstacles and TFR overview maps. Let short summaries fit their
+  content and scroll longer ones. Back, a downward swipe or an outside tap dismisses
+  it without changing the saved camera.
+- Show the selected Airport or Weather card in `FacilityPager` on the
+  resumed Map tab. Keep the same opaque card and independent actions as
+  the list. Move feedback into the open sheet so Undo and Retry remain
+  reachable, including on the map after the last favorite is removed.
+  Reserve the measured sheet bounds for label placement and lift a covered
+  symbol above the sheet when space allows. Restore the original
+  projection on dismissal. Close the sheet and tap overlapping
+  symbols again to cycle through them.
 - Collect ViewModel flows with `collectAsStateWithLifecycle()`. Keep transient
   controls in `rememberSaveable` where appropriate and key per-card state by
   stable item ID. Keep business logic testable outside Compose.
@@ -699,8 +707,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   count. Preserve a manual pan or zoom until the user recenters. Use
   the same legend and recenter controls as Weather.
 - Use sectional-style airport labels from the offline catalog. Reserve
-  space for symbols, identifiers and the open airport card. Then add
-  field elevation in feet MSL, lighting and the longest runway in hundreds
+  space for symbols and identifiers. Then add field elevation in feet
+  MSL, lighting and the longest runway in hundreds
   of feet. Round up at 70 ft. Keep exact lengths on the cards. Use **L** for confirmed
   sunset-to-sunrise lighting and **\*L** for other listed edge lights
   that need verification. Use a dash for missing data and private-field
@@ -711,7 +719,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   shared with CTAF just once. Keep the legend in sync. Read additional
   data with the airport results, never while drawing or moving the map.
 - Swipe from List to Map and reserve map gestures for panning and zooming.
-  Tapping a symbol or any line of its label opens the airport card.
+  Tapping a symbol or any line of its label opens the airport card in a bottom sheet.
   Tapping the card opens Airport Details. Preserve selection on return.
   Clear it on an empty tap, Back, pan, zoom, recenter, source change or
   loss of the selected airport from the filtered results.
@@ -744,7 +752,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   lengths, and use the first ID in alphabetical order for equal lengths.
   Show either runway or fuel on its own when the other is missing.
 - Keep **RP** beside the runway length on all airport cards, including full
-  search results and map popups. Use the same right-traffic ends as the map
+  search results and map sheets. Use the same right-traffic ends as the map
   label. List each published end once, including those on shorter runways.
   Show RP only for operational public airports with no tower or a part-time
   tower. Omit it at heliports and when no right-traffic ends are listed.
@@ -1342,7 +1350,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   station first by distance and on the first tap of its map symbol.
   Preserve the query and result position on return. Keep Weather home's
   source, tab, scroll position and map intact.
-- Share `wx/WeatherStationCard.kt` across lists, map popups and Airport
+- Share `wx/WeatherStationCard.kt` across lists, map sheets and Airport
   Details. Reuse its heading, card and favorite action in offline station
   search with the map shortcut and no report lookup. Use the same wide
   list layouts as Airports and share the sort menu and favorite button
@@ -1393,9 +1401,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and its dashed radius ring. Fit Favorites to all station locations.
   Label the airport in a clear space without covering station symbols,
   duplicating an on-site ID or interfering with map controls and cards.
-  Keep the shared map controls clear of the station card and scale.
+  Keep the shared map controls clear of the scale.
   Let the user swipe from List to Map and reserve map gestures for panning
-  and zooming. Tapping a station opens a card clear of the symbol. Tapping
+  and zooming. Tapping a station opens its card in a bottom sheet. Tapping
   the card opens station details. Preserve selection on return. Clear it
   on an empty tap, Back, pan, zoom, recenter or source change.
 - Resolve flight category colors through `wx/FlightCategoryColors.kt`.
