@@ -1378,7 +1378,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   **Winds Aloft** through **GFA**, **SIGMETs**, **Prog Charts** and **Icing**.
   Tap directly to a page or swipe between neighbors. Only the settled
   page in the resumed entry starts automatic loads. Preserve each page's
-  scroll position and selections.
+  scroll position and selections even when rotating on another tab.
+  Keep report state with the station entry and chart state with the
+  details visit.
 - Open stations on **METAR**. On the first four tabs show **Weather · KTTN**
   with the selected ID and a **Switch weather station** search action.
   Keep the ID when space is tight. A different TAF issuer belongs in the
