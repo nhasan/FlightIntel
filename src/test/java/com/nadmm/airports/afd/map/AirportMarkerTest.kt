@@ -146,7 +146,7 @@ class AirportMarkerTest {
         assertEquals(.16f, east.halfLength / south.halfLength, .0001f)
     }
 
-    @Test fun diskAndDiagramRunwaysStayTwoDpWideRegardlessOfLengthOrSpacing() {
+    @Test fun diskAndDiagramRunwaysShareOneWhiteWidthWithTheBorderOutside() {
         val long = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(42.0, -75.04, 42.0, -75.003))
         val short = AirportRunway("09R/27L", 2000, 90, "ASPH", RunwayEnds(41.999, -75.01, 41.999, -75.0026))
         val disk = runwayPattern(listOf(short), 2000)
@@ -157,21 +157,55 @@ class AirportMarkerTest {
         assertTrue(single.diagram && parallel.diagram && schematic.diagram)
         val lines = disk.lines + single.lines + parallel.lines + schematic.lines
         assertEquals(6, lines.size)
+        assertEquals(1.5f, RUNWAY_WIDTH, 0f)
         for (line in lines) {
-            assertEquals(0f, line.diagramClearance(line.center + Offset(0f, 1f)), .0001f)
-            assertEquals(0f, line.diagramClearance(line.center - Offset(0f, 1f)), .0001f)
+            assertEquals(-1.75f, line.diagramClearance(line.center + Offset(0f, .75f)), .0001f)
+            assertEquals(-1.75f, line.diagramClearance(line.center - Offset(0f, .75f)), .0001f)
         }
+        val [north, south] = parallel.lines
+        assertEquals(1f, south.center.y - north.center.y - RUNWAY_WIDTH, .0001f)
+        assertEquals(0f, south.center.y + north.center.y, .0001f)
+        assertTrue(south.center.x > north.center.x)
+        assertEquals(.2f, south.halfLength / north.halfLength, .0001f)
     }
 
-    @Test fun outlineCornersFollowTheOffsetRunwayWithSquareEnds() {
+    @Test fun widelySeparatedParallelsKeepTheirPhysicalSpacingEvenWithReversedEnds() {
+        val north = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(0.0, 0.0, 0.0, .027))
+        val south = AirportRunway("09R/27L", 10000, 270, "ASPH", RunwayEnds(-.01, .027, -.01, 0.0))
+        val [left, right] = runwayPattern(listOf(south, north), 10000).lines
+        val separation = right.center.y - left.center.y
+        assertTrue(separation > RUNWAY_WIDTH + 1f)
+        assertEquals(3652.21f / 10000f, separation / (2 * left.halfLength), .0001f)
+    }
+
+    @Test fun nearlyParallelRunwaysKeepOneDpClearAtTheirClosestEnds() {
+        val north = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(0.0, 0.0, 0.0, .027))
+        val south = AirportRunway("09R/27L", 10000, 88, "ASPH", RunwayEnds(-.002, 0.0, -.001, .027))
+        val [left, right] = runwayPattern(listOf(north, south), 10000).lines
+        val edge = right.center.y + right.direction.y * right.halfLength - right.direction.x * RUNWAY_WIDTH / 2
+        assertEquals(1f, edge - left.center.y - RUNWAY_WIDTH / 2, .0001f)
+    }
+
+    @Test fun sixSchematicParallelsKeepOneDpBetweenWhiteBars() {
+        val runways = listOf("09L", "09C", "09R", "10L", "10C", "10R").map {
+            AirportRunway(it, 10000, 90, "CONC")
+        }
+        val lines = runwayPattern(runways, 10000).lines
+        assertEquals(6, lines.size)
+        for ([first, second] in lines.zipWithNext()) {
+            assertEquals(1f, second.center.y - first.center.y - RUNWAY_WIDTH, .0001f)
+        }
+        assertEquals(-lines.last().center.y, lines.first().center.y, .0001f)
+    }
+
+    @Test fun beaconClearanceIncludesTheOutlineAtTheSidesAndEnds() {
         val center = Offset(2f, -3f)
         val line = RunwayStroke(runwayDirection(35), center, 7f)
-        val [a, b, c, d] = line.corners()
-        assertEquals(14f, (b - a).getDistance(), .0001f)
-        assertEquals(2f, (c - b).getDistance(), .0001f)
-        assertEquals(0f, ((a + d) / 2f - center + line.direction * 7f).getDistance(), .0001f)
-        assertEquals(0f, ((b + c) / 2f - center - line.direction * 7f).getDistance(), .0001f)
-        for (corner in line.corners()) assertEquals(0f, line.diagramClearance(corner), .0001f)
+        val end = line.direction * 8.75f
+        val side = runwayDirection(125) * 2.5f
+        for (offset in listOf(end, -end, side, -side, end + side, -end - side)) {
+            assertEquals(0f, line.diagramClearance(center + offset), .0001f)
+        }
     }
 
     @Test fun newarkKeepsStaggeredParallelsAndCrossingNearTheNorthEnd() {
@@ -186,7 +220,8 @@ class AirportMarkerTest {
         val [west, east, crossing] = pattern.lines
         assertEquals(6725f / 11000f, crossing.halfLength / west.halfLength, .0001f)
         assertTrue(west.center.x < east.center.x)
-        assertTrue(west.center.y > east.center.y)
+        val delta = east.center - west.center
+        assertTrue(delta.x * west.direction.x + delta.y * west.direction.y > 0f)
         assertTrue(crossing.center.y < west.center.y - west.halfLength * .75f)
         assertTrue(east.direction.x > 0 && east.direction.y < 0)
         for (line in pattern.lines) {

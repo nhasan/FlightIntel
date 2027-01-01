@@ -99,8 +99,8 @@ private fun AirportLegend() {
     )
     Symbol("Hard runway of 1,500–8,069 ft", paved.copy(runways = paved.runways + bar(30, 5f)))
     Text(
-        "White lines show relative runway lengths and true directions. Spacing is schematic without runway coordinates. " +
-            "Grass strips are omitted at paved fields.",
+        "White lines show relative runway lengths and true directions. Close parallels are spread apart for clarity. " +
+            "Spacing is schematic without runway coordinates. Grass strips are omitted at paved fields.",
     )
     Symbol("Soft, short or unknown runway", open)
     Symbol("Military or joint use with soft or short runways", AirportSymbol(AirportShape.MILITARY))

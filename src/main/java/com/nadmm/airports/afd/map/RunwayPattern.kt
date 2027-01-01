@@ -30,21 +30,20 @@ import kotlin.math.sin
 private const val FEET_PER_DEGREE = 365_221.0
 private val parallelThreshold = cos(Math.toRadians(3.0)).toFloat()
 
-internal const val RUNWAY_WIDTH = 2f
+internal const val RUNWAY_WIDTH = 1.5f
+internal const val RUNWAY_BORDER = 1.75f
+private const val MIN_RUNWAY_GAP = 1f
 
 /** A north-up line in marker dp. All strokes at a field use the same length scale. */
 internal data class RunwayStroke(
     val direction: Offset, val center: Offset, val halfLength: Float,
 ) {
-    fun corners(): List<Offset> {
-        val end = direction * halfLength
-        val side = direction.right * (RUNWAY_WIDTH / 2)
-        return listOf(center - end - side, center + end - side, center + end + side, center - end + side)
-    }
-
     fun diagramClearance(point: Offset): Float {
         val delta = point - center
-        return maxOf(abs(delta.dot(direction.right)) - RUNWAY_WIDTH / 2, abs(delta.dot(direction)) - halfLength)
+        return maxOf(
+            abs(delta.dot(direction.right)) - RUNWAY_WIDTH / 2,
+            abs(delta.dot(direction)) - halfLength,
+        ) - RUNWAY_BORDER
     }
 }
 
@@ -78,13 +77,13 @@ internal fun runwayPattern(land: List<AirportRunway>, longestHard: Int): RunwayP
     if (groups.isEmpty()) return RunwayPattern()
     // The catalog has no chart depiction flag. Expand short patterns that would merge in a disk.
     val diagram = longestHard >= 8070 || groups.size >= 3 || groups.any { it.size > 1 }
-    val axes = groups.flatten()
-    val lines = if (axes.size > 1 && axes.all { it.midpoint.isSpecified }) {
-        positioned(axes, diagram)
+    val multiple = groups.size > 1 || groups.first().size > 1
+    val lines = if (multiple && groups.all { group -> group.all { it.midpoint.isSpecified } }) {
+        positioned(groups, diagram)
     } else {
         schematic(groups, diagram)
     }
-    return RunwayPattern(lines, diagram)
+    return RunwayPattern(lines.flatMap(::separateParallels), diagram)
 }
 
 /** Project both physical ends onto one east/south plane in feet, keeping the published length. */
@@ -104,28 +103,57 @@ private fun AirportRunway.axis(origin: RunwayEnds?): Axis? {
     return trueHeading?.takeIf { it in 1..360 }?.let { Axis(runwayDirection(it), lengthFeet) }
 }
 
-private fun positioned(axes: List<Axis>, diagram: Boolean): List<RunwayStroke> {
-    val ends = axes.flatMap { listOf(it.midpoint - it.half, it.midpoint + it.half) }
+private fun positioned(groups: List<List<Axis>>, diagram: Boolean): List<List<RunwayStroke>> {
+    val ends = groups.flatten().flatMap { listOf(it.midpoint - it.half, it.midpoint + it.half) }
     val center = Offset(
         (ends.minOf { it.x } + ends.maxOf { it.x }) / 2,
         (ends.minOf { it.y } + ends.maxOf { it.y }) / 2,
     )
     val scale = (if (diagram) 9f else 5.9f) / ends.maxOf { (it - center).getDistance() }
-    return axes.map { axis ->
-        RunwayStroke(axis.direction, (axis.midpoint - center) * scale, axis.feet * scale / 2)
+    return groups.map { group ->
+        group.map { axis ->
+            RunwayStroke(axis.direction, (axis.midpoint - center) * scale, axis.feet * scale / 2)
+        }
     }
 }
 
 /** Older catalogs supply bearings but no coordinates. Separate parallel axes in runway ID order. */
-private fun schematic(groups: List<List<Axis>>, diagram: Boolean): List<RunwayStroke> {
+private fun schematic(groups: List<List<Axis>>, diagram: Boolean): List<List<RunwayStroke>> {
     val longest = groups.maxOf { group -> group.maxOf { it.feet } }
     val scale = (if (diagram) 8.5f else 5.8f) / longest
-    return groups.flatMap { group ->
+    return groups.map { group ->
         val spacing = minOf(6f, 10f / (group.size - 1).coerceAtLeast(1))
         group.mapIndexed { index, runway ->
             val lane = (index - (group.size - 1) / 2f) * spacing
             val midpoint = if (lane == 0f) Offset.Zero else group.first().direction.right * lane
             RunwayStroke(runway.direction, midpoint, runway.feet * scale)
         }
+    }
+}
+
+/** Spread close runways across their common heading, keeping lengths and longitudinal stagger. */
+private fun separateParallels(group: List<RunwayStroke>): List<RunwayStroke> {
+    if (group.size < 2) return group
+    val across = group.first().direction.right
+    val lines = group.sortedBy { it.center.dot(across) }
+    val centers = FloatArray(lines.size) { lines[it].center.dot(across) }
+    // Account for the ends too when the bearings differ by a few degrees.
+    val extents = FloatArray(lines.size) {
+        val line = lines[it]
+        line.halfLength * abs(line.direction.dot(across)) +
+            RUNWAY_WIDTH / 2 * abs(line.direction.right.dot(across))
+    }
+    // Average both passes so neither side of a close pair is pinned in place.
+    val forward = centers.copyOf()
+    val backward = centers.copyOf()
+    for (i in 1..lines.lastIndex) {
+        forward[i] = maxOf(centers[i], forward[i - 1] + extents[i - 1] + MIN_RUNWAY_GAP + extents[i])
+    }
+    for (i in lines.lastIndex - 1 downTo 0) {
+        backward[i] = minOf(centers[i], backward[i + 1] - extents[i + 1] - MIN_RUNWAY_GAP - extents[i])
+    }
+    return lines.mapIndexed { i, line ->
+        val shift = (forward[i] + backward[i]) / 2 - centers[i]
+        line.copy(center = line.center + across * shift)
     }
 }
