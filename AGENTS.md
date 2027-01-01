@@ -107,7 +107,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
   shared page padding and spacing at 16 dp. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
-- Omit the app bar **Refresh** button where pull-to-refresh is available.
+- Share `ui/FlightIntelPullToRefreshBox.kt` across Weather station lists,
+  METAR, TAF, PIREPs, Winds Aloft, Airport Details, Downloads, NOTAMs
+  and TFRs. Pass the active content's scroll state. Only refresh once
+  for an enabled pull that starts at the top. Scrolling back to the
+  top requires a new gesture to refresh.
+  Omit the app bar **Refresh** button where pull-to-refresh is available.
   Keep refresh actions on maps without the gesture and preserve inline retries.
 - Use Material 3 text fields with `TextFieldState` for editable text.
   Keep each editor above responsive layout branches and lazy rows. Use
@@ -1373,7 +1378,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   **Winds Aloft** through **GFA**, **SIGMETs**, **Prog Charts** and **Icing**.
   Tap directly to a page or swipe between neighbors. Only the settled
   page in the resumed entry starts automatic loads. Preserve each page's
-  scroll position and selections.
+  scroll position and selections even when rotating on another tab.
+  Keep report state with the station entry and chart state with the
+  details visit.
 - Open stations on **METAR**. On the first four tabs show **Weather · KTTN**
   with the selected ID and a **Switch weather station** search action.
   Keep the ID when space is tight. A different TAF issuer belongs in the
@@ -1706,8 +1713,7 @@ its Details entry. Never fall back to an airport for a missing radio.
   name first. Keep counts in the filter chips.
   Pull to refresh only on a gesture started at the top.
 - Share the Material 3 toolbar and preview indicator with TFRs through
-  `ui/NoticeToolbar.kt`. Share Search and the pull gesture in
-  `ui/NoticeSearch.kt`. Focus the search
+  `ui/NoticeToolbar.kt`. Share Search in `ui/NoticeSearch.kt`. Focus the search
   field on opening. Keep it above the filters when they scroll away.
   Leave 8 dp above and below the search field on both TFR and NOTAM
   screens. On landscape phones, size the inline toolbar for the full

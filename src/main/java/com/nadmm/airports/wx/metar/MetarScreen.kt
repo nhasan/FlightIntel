@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -31,7 +30,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -45,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenLayout
@@ -68,13 +67,10 @@ internal fun MetarScreen(
     val report = state.report
     val metar = report?.metar
     var expanded by rememberSaveable(id) { mutableStateOf(false) }
-    PullToRefreshBox(
-        isRefreshing = state.refreshing && metar != null,
-        onRefresh = refresh,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        // A short loading placeholder must not clamp the restored scroll position to zero.
-        ScreenColumn(scrollState = key(metar != null) { rememberScrollState() }) {
+    // A short loading placeholder must not clamp the restored scroll position to zero.
+    val scroll = key(metar != null) { rememberScrollState() }
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = metar != null) {
+        ScreenColumn(scrollState = scroll) {
             header()
             if (metar == null) {
                 if (state.refreshing || report == null) {

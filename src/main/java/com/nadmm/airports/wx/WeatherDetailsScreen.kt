@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -93,6 +94,8 @@ internal fun ActivityBase.WeatherDetailsScreen(
 ) {
     val tabs = WeatherTab.entries
     val pager = rememberPagerState(initialPage = station.initialTab.ordinal) { tabs.size }
+    // Keep offscreen report positions and selections when another tab is visible during rotation.
+    val reports = rememberSaveableStateHolder()
     val tab = tabs[pager.settledPage]
     val scope = rememberCoroutineScope()
     val toolbar = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -142,8 +145,10 @@ internal fun ActivityBase.WeatherDetailsScreen(
             val product = tabs[page]
             val selected = pager.settledPage == page
             if (product.stationReport) {
-                StationReportPage(station.id, product, session, localTime, selected, feedback, airport) {
-                    toolbar.state.heightOffset = toolbar.state.heightOffsetLimit
+                reports.SaveableStateProvider(product.name) {
+                    StationReportPage(station.id, product, session, localTime, selected, feedback, airport) {
+                        toolbar.state.heightOffset = toolbar.state.heightOffsetLimit
+                    }
                 }
             } else charts.Page(product, localTime, selected)
         }

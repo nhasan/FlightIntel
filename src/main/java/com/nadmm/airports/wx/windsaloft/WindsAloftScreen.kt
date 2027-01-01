@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.windsaloft
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,10 +43,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.screenLayout
@@ -89,16 +91,15 @@ internal fun WindsAloftScreen(
             if (winds == null) "No forecast available for $id." else "No new forecast available."
         else -> null
     }
-    PullToRefreshBox(
-        isRefreshing = state.refreshing && winds != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),
-    ) {
+    val scroll = key(winds != null) { rememberScrollState() }
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = winds != null) {
         if (winds == null) {
-            ScreenColumn {
+            ScreenColumn(scrollState = scroll) {
                 WindsStation(id, station)
                 if (warning != null) RetryMessage(warning, refresh)
                 else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
             }
-            return@PullToRefreshBox
+            return@FlightIntelPullToRefreshBox
         }
         val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
         val details = remember(winds, hour, zone) { WindsAloftDetails(winds, hour, zone) }
@@ -111,7 +112,7 @@ internal fun WindsAloftScreen(
             Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 WindsStation(id, station)
                 if (warning != null) RetryMessage("$warning Showing saved data from ${details.fetched}.", refresh)
-                ForecastTable(id, details, wide, compact)
+                ForecastTable(id, details, wide, compact, scroll)
             }
         }
     }
@@ -137,12 +138,11 @@ private fun WindsStation(id: String, station: WeatherStation?) {
 }
 
 @Composable
-private fun ForecastTable(id: String, details: WindsAloftDetails, wide: Boolean, compact: Boolean) {
+private fun ForecastTable(id: String, details: WindsAloftDetails, wide: Boolean, compact: Boolean, scroll: ScrollState) {
     var offset by rememberSaveable(id) { mutableIntStateOf(0) }
     var highlighted by rememberSaveable(id) { mutableIntStateOf(0) }
     val selected = details.selectedIndex(offset)
     val comparing = details.levels.firstOrNull { it.altitude == highlighted && it.hasValues }
-    val scroll = rememberScrollState()
     if (!wide) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             details.periods.forEachIndexed { index, period ->

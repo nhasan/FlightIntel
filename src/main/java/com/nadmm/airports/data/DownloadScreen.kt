@@ -21,8 +21,6 @@ package com.nadmm.airports.data
 
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,7 +46,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,8 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
@@ -73,6 +68,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
@@ -137,18 +133,10 @@ internal fun DownloadScreen(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection)
             .keepScreenOnIf(resumed && view.transferring),
     ) { padding ->
-        var pullFromTop by remember { mutableStateOf(true) }
-        PullToRefreshBox(
-            isRefreshing = view.checking && state.installed != null,
-            onRefresh = model::refresh,
-            enabled = pullFromTop && !state.busy,
-            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-                .pointerInput(scroll) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        pullFromTop = !scroll.canScrollBackward
-                    }
-                },
+        FlightIntelPullToRefreshBox(
+            scroll, isRefreshing = view.checking, onRefresh = model::refresh,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            enabled = !state.busy, hasContent = state.installed != null,
         ) {
             if (state.installed == null && view.checking) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))

@@ -1,0 +1,80 @@
+/*
+ * FlightIntel for Pilots
+ *
+ * Copyright 2026 Nadeem Hasan <nhasan@nadmm.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.nadmm.airports.ui
+
+import androidx.compose.foundation.ScrollState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RefreshGestureTest {
+    private val scroll = ScrollState(0)
+    private val gesture = RefreshGesture(scroll)
+    private var refreshes = 0
+
+    private fun release(enabled: Boolean = true) {
+        gesture.release(enabled) { refreshes++ }
+    }
+
+    @Test
+    fun returningToTheTopRequiresANewPull() {
+        scroll.dispatchRawDelta(120f)
+        gesture.begin(enabled = true)
+        scroll.dispatchRawDelta(-120f)
+        assertFalse(scroll.canScrollBackward)
+        assertFalse(gesture.eligible)
+        release()
+        assertEquals(0, refreshes)
+
+        gesture.begin(enabled = true)
+        assertTrue(gesture.eligible)
+        release()
+        release()
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun aNewGestureReplacesAnUnfinishedPull() {
+        gesture.begin(enabled = true)
+        scroll.dispatchRawDelta(1f)
+        gesture.begin(enabled = true)
+        release()
+        assertEquals(0, refreshes)
+    }
+
+    @Test
+    fun aPullMustBeEnabledAtBothStartAndRelease() {
+        gesture.begin(enabled = false)
+        release()
+        gesture.begin(enabled = true)
+        release(enabled = false)
+        release()
+        assertEquals(0, refreshes)
+    }
+
+    @Test
+    fun aReplacementScrollStateCannotRefreshFromThePreviousPull() {
+        gesture.begin(enabled = true)
+        val replacement = RefreshGesture(ScrollState(0))
+        replacement.release(enabled = true) { refreshes++ }
+        assertEquals(0, refreshes)
+    }
+}
