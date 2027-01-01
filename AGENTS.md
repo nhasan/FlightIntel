@@ -1914,38 +1914,47 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## Data cycle updates
 
-- Follow `tool/README.md` step by step and update it when the workflow changes.
+- Keep [the data sources](tool/README.md) current when changing a loader.
 - Build the downloadable databases with `tool/build_data.sh`. It defaults to
   the next 28-day cycle and only builds and checks. Use `--cycle current` or
   a start date as YYMMDD for another one. `tool/data_cycle.py` derives the
   FADDS, d-TPP and Chart Supplement names, so no cycle is configured by hand.
+- Follow [Publish a FlightIntel data cycle](tool/PUBLISHING.md) for setup,
+  checks, the dry run, publication and recovery. Keep it in sync with the tools.
 - Publishing needs `--publish` and the user's explicit approval for the exact
-  cycle. `tool/publish_data.py` uploads and verifies the files, then replaces
-  the manifest and only then deletes ended editions. Keep documents listed by
-  any library edition in the manifest, and unlisted ones for six months from
-  the date recorded in `database/unlisted.json`. Never upload to
+  cycle. Run one publisher at a time. `tool/publish_data.py` checks the exact
+  databases it will upload, including when run directly. `--yes` only skips
+  the prompt. Never replace a database or PDF used by a live edition.
+  Verify all referenced files, including PDFs from retained editions, before
+  replacing the manifest. Delete ended editions only after verifying the
+  published manifest. Keep unlisted PDFs for six months from the date
+  recorded in `database/unlisted.json`. Never upload to
   the bucket by other means. It uses the bucket-only service account key at
   `~/.config/flightintel/data-key.json` when present, without changing the
   gcloud login. Never print, copy or commit the key.
 - Look into each difference that `tool/check_data.py` marks with `!` in the FAA
   source before using `--accept-changes`. Never loosen a check to get a
-  cycle through. For a changed record layout, check the offsets in
-  `load_fadds.pl` before running `--update-layouts`.
-- From the 21 January 2027 cycle `build_data.sh` loads the airport data from
-  the CSV files with `tool/load_nasr.py`. The FAA's text files end with the
-  18 February cycle. Use `--format csv` or `--format txt` to choose, and
-  `tool/compare_nasr.py` to compare the two databases. Remove the text loader,
-  its layout check and the comparison once a CSV cycle has been published.
-- Keep the tables in `tool/nasr_schema.sql` and their value formats, including
-  fixed-width fuels and outlet frequencies and whole-foot airport elevations, for released apps. Read CSV
-  columns by name and stop on an unknown code. Leave facts that the CSV files
-  lack blank, such as whether a center frequency is charted.
-- A loader change rebuilds the affected database. The app won't offer a new
-  copy of an edition to anyone who has installed it, so get loader changes in
-  before a cycle is published. Refresh the obstacle file close to the
-  start of the cycle with `--refresh dof`.
+  cycle through. Only use `--update-layouts` for a legacy text comparison
+  after checking the offsets in `load_fadds.pl`.
+- Load airport data from the FAA's CSV files with `tool/load_nasr.py` for
+  every cycle. Do not fall back to text. Keep `--format txt` for local
+  comparisons with `tool/compare_nasr.py` while the legacy files are available.
+  Keep the text database in `comparison/` outside the publishable archives.
+  Remove the text loader, its layout check and the comparison once a CSV
+  cycle has been published.
+- Keep the tables in `tool/nasr_schema.sql` and their value formats for
+  released apps, including fixed-width fuels and outlet frequencies,
+  whole-foot airport elevations and Y for lighted segmented circles.
+  Read CSV columns by name and stop on an unknown code. Leave facts that
+  the CSV files lack blank, such as whether a center frequency is charted.
+- A loader change or failed refresh requires a rebuild. Invalidate the build
+  stamp before changing inputs and stop on SQLite errors. Keep the source date
+  and active record count in the obstacle database and validate both. Refresh
+  obstacles with `--refresh dof` close to the cycle start, before publishing.
+  Check the full 28-day d-TPP and 56-day Chart Supplement intervals.
 - Run `python3 -m unittest discover tool/t` and `prove tool/t` after changes
-  under `tool/`. In a worktree, point `FLIGHTINTEL_DATA` at a data directory.
+  under `tool/`. Build, check and publish use `tool/data` beside the scripts.
+  Set `FLIGHTINTEL_DATA` only to use another directory.
 
 ## Reliability and Android vitals
 

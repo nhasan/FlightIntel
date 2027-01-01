@@ -34,16 +34,15 @@ my $tz;
 
 my $geonames_url = "http://api.geonames.org/timezoneJSON?";
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1, PrintError => 0 } );
 
 my $sth_upd = $dbh->prepare( "update airports set TIMEZONE_ID=? where SITE_NUMBER=?" );
 
 my $row = 0;
 
 my $sth = $dbh->prepare( "SELECT SITE_NUMBER, REF_LATTITUDE_DEGREES, REF_LONGITUDE_DEGREES,"
-            ." TIMEZONE_ID FROM airports" )
-            or die "Can't prepare statement: $DBI::errstr\n";
-$sth->execute or die "Can't execute statement: $DBI::errstr\n";
+            ." TIMEZONE_ID FROM airports" );
+$sth->execute;
 
 while ( ( $site_number, $latitude, $longitude, $tz ) = $sth->fetchrow_array )
 {
@@ -56,23 +55,32 @@ while ( ( $site_number, $latitude, $longitude, $tz ) = $sth->fetchrow_array )
     }
 
     print "Processing row=[$row], site=[$site_number], lat=[$latitude], lon=[$longitude]\n";
-    my $json_text = get $geonames_url."lat=$latitude&lng=$longitude&username=nhasan";
-    my $json = decode_json( $json_text );
-    $tz = $json->{timezoneId};
-    if ( length( $tz ) == 0 )
+    # A service outage can leave a time zone missing. SQLite errors must still fail the build.
+    my $json = eval {
+        my $body = get $geonames_url."lat=$latitude&lng=$longitude&username=nhasan";
+        decode_json( $body );
+    };
+    if ( ref( $json ) ne "HASH" )
     {
-        print $json->{status}{message}."\n";
+        warn "GeoNames unavailable, stopping online time zone lookup\n";
+        last;
+    }
+    $tz = $json->{timezoneId};
+    if ( !length( $tz ) || ref( $tz ) )
+    {
+        warn "GeoNames returned no time zone for $site_number\n";
         next;
     }
 
     print "timezone=[$tz]\n";
-    $sth_upd->bind_param( 1, $json->{timezoneId} );
+    $sth_upd->bind_param( 1, $tz );
     $sth_upd->bind_param( 2, $site_number );
     $sth_upd->execute();
     sleep( 1 );
     ++$row;
 }
 
+$sth->finish;
 $dbh->disconnect();
 
 exit;

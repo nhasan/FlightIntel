@@ -119,6 +119,18 @@ class LoaderTest(unittest.TestCase):
                          [("AAA", None, "Y"), ("CCC", None, "Y")])
         self.assertEqual(query("SELECT REMARK_TEXT FROM remarks"), [("1.",), ("3.",)])
 
+    def test_lighted_segmented_circles_are_present(self):
+        for flag, expected in (("Y-L", "Y"), ("Y", "Y"), ("N", "N"), ("", "")):
+            with self.subTest(flag=flag):
+                query = self.load(APT_BASE=[self.AIRPORT | dict(SEG_CIRCLE_MKR_FLAG=flag)])
+                self.assertEqual([(expected,)], query("SELECT SEGMENTED_CIRCLE FROM airports"))
+
+    def test_responsible_center_supplies_both_contact_fields(self):
+        airport = self.AIRPORT | dict(RESP_ARTCC_ID="ZFW", ARTCC_NAME="FORT WORTH")
+        query = self.load(APT_BASE=[airport])
+        self.assertEqual([("ZFW", "Fort Worth")],
+                         query("SELECT BOUNDARY_ARTCC_ID, BOUNDARY_ARTCC_NAME FROM airports"))
+
     def test_runway_ends_follow_the_runway(self):
         key = dict(SITE_NO="1.", SITE_TYPE_CODE="A", RWY_ID="06/24")
         ends = [key | dict(RWY_END_ID="24", CNTRLN_OFFSET="790", CNTRLN_DIR_CODE="R", RWY_MARKING_COND="GOOD"),

@@ -19,11 +19,11 @@
 # * along with this program.  If not, see <http://www.gnu.org/licenses/>.
 # */
 
-"""Publishes a checked cycle to Google Storage.
+"""Checks a cycle and publishes it to Google Storage.
 
 Everything the manifest points to is uploaded and verified before the manifest
 changes, and old files are deleted only after that, so the app never sees a
-manifest entry without its file. build_data.sh runs the checks first.
+manifest entry without its file.
 """
 
 import argparse
@@ -32,6 +32,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -42,13 +43,13 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from check_data import NAMES, unpack
+from check_data import NAMES, add_data_argument, previous, unpack, validate
 from data_cycle import Cycle
 
-HERE = Path(__file__).resolve().parent
 BUCKET = "flightintel"
 MANIFEST = "database/manifest.xml"
 # When each library PDF was first found missing from every published edition, as {name: date}.
@@ -73,6 +74,17 @@ class PublishError(Exception):
 
 def md5(content):
     return base64.b64encode(hashlib.md5(content).digest()).decode()
+
+
+@dataclass(frozen=True)
+class Object:
+    size: int
+    digest: str | None
+    generation: int
+
+    def signature(self, store, name):
+        # Older composite uploads have no MD5 in the listing.
+        return self.size, self.digest or md5(store.read(name))
 
 
 class Store:
@@ -116,26 +128,25 @@ class Store:
         return self._get(f"https://commondatastorage.googleapis.com/{BUCKET}/{urllib.parse.quote(name)}")
 
     def list(self, prefix):
-        """Returns {name: (size, md5)}."""
+        """Include the generation to make writes conditional on what was reviewed."""
         self.token = self.token or self._gcloud("auth", "print-access-token")
         found, page = {}, ""
         while page is not None:
-            query = {"prefix": prefix, "fields": "nextPageToken,items(name,size,md5Hash)", "pageToken": page}
+            query = {"prefix": prefix, "fields": "nextPageToken,items(name,size,md5Hash,generation)", "pageToken": page}
             body = json.loads(self._get(f"{self.api}?{urllib.parse.urlencode(query)}",
                                         {"Authorization": f"Bearer {self.token}"}))
             for item in body.get("items", []):
-                found[item["name"]] = (int(item["size"]), item.get("md5Hash"))
+                found[item["name"]] = Object(int(item["size"]), item.get("md5Hash"), int(item["generation"]))
             page = body.get("nextPageToken")
         return found
 
-    def upload(self, file, name):
-        # Databases and the manifest can be replaced under the same name. A cached
-        # copy would not match the other, so ask Google not to keep one.
+    def upload(self, file, name, previous):
         fresh = ["--cache-control=no-cache"] if name.startswith("database/") else []
-        self._gcloud("storage", "cp", str(file), f"gs://{BUCKET}/{name}", "--predefined-acl=publicRead", *fresh)
+        self._gcloud("storage", "cp", str(file), f"gs://{BUCKET}/{name}", "--predefined-acl=publicRead",
+                     f"--if-generation-match={previous.generation if previous else 0}", *fresh)
 
-    def delete(self, name):
-        self._gcloud("storage", "rm", f"gs://{BUCKET}/{name}")
+    def delete(self, name, previous):
+        self._gcloud("storage", "rm", f"gs://{BUCKET}/{name}", f"--if-generation-match={previous.generation}")
 
 
 # --- Manifest --------------------------------------------------------------
@@ -164,11 +175,15 @@ def write_manifest(entries):
 # --- Plan ------------------------------------------------------------------
 
 def books(database):
-    """The storage names of the PDFs listed in a compressed library database."""
+    """The storage names and compressed sizes in a library edition."""
     with tempfile.TemporaryDirectory(prefix="flightintel-") as temp:
         with closing(sqlite3.connect(unpack(database, temp))) as db:
-            return {f"library/{category}/{book}.gz"
-                    for category, book in db.execute("SELECT CATEGORY_CODE, BOOK_NAME FROM library")}
+            return [(f"library/{category}/{book}.gz", size) for category, book, size in
+                    db.execute("SELECT CATEGORY_CODE, BOOK_NAME, DOWNLOAD_SIZE FROM library")]
+
+
+def inventory(store):
+    return {**store.list("database/"), **store.list("library/")}
 
 
 class Plan:
@@ -178,39 +193,39 @@ class Plan:
         data = Path(data)
         if cycle.end <= now:
             raise PublishError(f"Cycle {cycle.data} has already ended.")
-        remote = {**store.list("database/"), **store.list("library/")}
+        self.store = store
+        self.remote = remote = inventory(store)
 
-        self.uploads, self.replaced, self.kept = [], [], []
-        entries, needed = [], set()
+        self.uploads, self.kept, self.expected = [], [], {}
+        entries = []
 
-        # Keep the other published editions that haven't ended, usually the current cycle.
+        # Protect every live reference, including the cycle being published again.
         ours = {f"{name}_{cycle.data}.db" for name in NAMES}
         for fields in read_manifest(store.read(MANIFEST)) if MANIFEST in remote else []:
             file = fields["filename"]
             ends = datetime.fromisoformat(fields["end"])
-            if file in ours or ends <= now:
+            if ends <= now:
                 continue
             name = f"database/{file}.gz"
-            if name not in remote:
-                raise PublishError(f"The live manifest lists {file}, which isn't in the bucket.")
-            entries.append({**fields, "size": str(remote[name][0])})
-            self.kept.append(file)
+            self._keep(name, int(fields["size"]))
+            if file not in ours:
+                entries.append(fields)
+                self.kept.append(file)
             if fields["type"] == TYPES["library"][0]:
                 with tempfile.TemporaryDirectory(prefix="flightintel-") as temp:
-                    copy = Path(temp) / f"{file}.gz"
+                    copy = Path(temp) / "library.db.gz"
                     copy.write_bytes(store.read(name))
-                    needed |= books(copy)
+                    for book, size in books(copy):
+                        self._keep(book, size)
 
         listed = books(data / "database" / f"library_{cycle.data}.db.gz")
-        needed |= listed
-        for name in sorted(listed):
-            self._add(data / name, name, remote)
+        for name, size in sorted(listed):
+            self._add(data / name, name, size)
         for name in TYPES:
             file = data / "database" / f"{name}_{cycle.data}.db.gz"
             stored = f"database/{file.name}"
-            if self._add(file, stored, remote) and stored in remote:
-                self.replaced.append(file.name)
-            entries.append(entry(name, cycle, file.stat().st_size))
+            self._add(file, stored, file.stat().st_size)
+            entries.append(entry(name, cycle, self.expected[stored][0]))
 
         order = [kind for kind, _ in TYPES.values()]
         entries.sort(key=lambda fields: (order.index(fields["type"]), fields["start"]))
@@ -221,18 +236,30 @@ class Plan:
         old = {name for name in remote if self._ended(name, now)} - live
         self.recorded = json.loads(store.read(UNLISTED)) if UNLISTED in remote else {}
         unlisted = {name: self.recorded.get(name, now.date().isoformat()) for name in sorted(remote)
-                    if name.startswith("library/") and name.endswith(".pdf.gz") and name not in needed}
+                    if name.startswith("library/") and name.endswith(".pdf.gz") and name not in self.expected}
         due = {name for name, day in unlisted.items() if now.date() >= date.fromisoformat(day) + KEEP_UNLISTED}
         self.unlisted = {name: day for name, day in unlisted.items() if name not in due}
         self.deletes = sorted(old | due)
 
-    def _add(self, file, name, remote):
+    def _keep(self, name, size):
+        found = self.remote.get(name)
+        if not found or not size or found.size != size:
+            raise PublishError(f"A published edition needs {name} ({size} bytes), which is missing or the wrong size.")
+        self.expected[name] = found.signature(self.store, name)
+
+    def _add(self, file, name, size):
         content = file.read_bytes()
+        if not size or len(content) != size:
+            raise PublishError(f"{name} is {len(content)} bytes, expected {size}.")
         digest = md5(content)
-        if remote.get(name) == (len(content), digest):
-            return False
-        self.uploads.append((file, name, len(content), digest))
-        return True
+        if name in self.expected:
+            if self.expected[name] != (size, digest):
+                raise PublishError(f"Refusing to replace {name} used by a published edition. Use a new name or cycle.")
+            return
+        self.expected[name] = (size, digest)
+        found = self.remote.get(name)
+        if not found or found.signature(self.store, name) != (size, digest):
+            self.uploads.append((file, name, size, digest))
 
     @staticmethod
     def _ended(name, now):
@@ -253,29 +280,32 @@ class Plan:
         if self.unlisted:
             first = date.fromisoformat(min(self.unlisted.values())) + KEEP_UNLISTED
             print(f"  Keep {len(self.unlisted)} PDFs that are no longer listed, the first until {first}")
-        if self.replaced:
-            print(f"\n  ! {', '.join(self.replaced)} already published. The app won't offer the new copy\n"
-                  "    to anyone who has installed that edition.")
 
 
-def put(store, name, content):
+def put(store, name, content, previous):
     with tempfile.TemporaryDirectory(prefix="flightintel-") as temp:
         file = Path(temp) / Path(name).name
         file.write_bytes(content)
-        store.upload(file, name)
+        store.upload(file, name, previous)
 
 
 def run(store, plan, say=print):
-    for file, name, size, digest in plan.uploads:
+    if inventory(store) != plan.remote:
+        raise PublishError("The bucket changed since this plan was prepared. Review a fresh plan.")
+    for file, name, _, _ in plan.uploads:
         say(f"  Uploading {name}")
-        store.upload(file, name)
-    found = {**store.list("database/"), **store.list("library/")}
-    for _, name, size, digest in plan.uploads:
-        if found.get(name) != (size, digest):
-            raise PublishError(f"{name} didn't upload correctly. The manifest was not changed.")
+        store.upload(file, name, plan.remote.get(name))
+    found = inventory(store)
+    for name, expected in plan.expected.items():
+        item = found.get(name)
+        if not item or item.signature(store, name) != expected:
+            raise PublishError(f"{name} failed verification. The manifest was not changed.")
+    for name in (MANIFEST, UNLISTED):
+        if found.get(name) != plan.remote.get(name):
+            raise PublishError(f"{name} changed during upload. Review a fresh plan.")
 
     say("  Publishing the manifest")
-    put(store, MANIFEST, plan.manifest)
+    put(store, MANIFEST, plan.manifest, plan.remote.get(MANIFEST))
     if store.read(MANIFEST) != plan.manifest:
         raise PublishError("The published manifest isn't the one uploaded. No old files were deleted.")
 
@@ -286,35 +316,60 @@ def run(store, plan, say=print):
     for _, name, _, digest in plan.uploads:
         if name.startswith("database/") and md5(store.download(name)) != digest:
             late.append(name)
+    # Downloading can take a while. Don't apply old retention decisions to another publication.
+    if store.read(MANIFEST) != plan.manifest:
+        raise PublishError("The manifest changed during verification. No old files were deleted.")
     # Save the dates first. If a deletion fails, its file starts over and is kept longer.
     if plan.unlisted != plan.recorded:
-        put(store, UNLISTED, json.dumps(plan.unlisted, indent=1).encode())
+        put(store, UNLISTED, json.dumps(plan.unlisted, indent=1).encode(), plan.remote.get(UNLISTED))
     for name in plan.deletes:
         say(f"  Deleting {name}")
-        store.delete(name)
+        store.delete(name, plan.remote[name])
     if late:
         say(f"  ! Google still serves an older cached copy of {', '.join(late)}. This can take an hour.")
+
+
+def stage(data, cycle, folder):
+    """Keep the validated databases stable throughout confirmation and upload."""
+    source = data.resolve() / "database"
+    target = folder / "database"
+    target.mkdir()
+    for name in NAMES:
+        filename = f"{name}_{cycle.data}.db.gz"
+        shutil.copyfile(source / filename, target / filename)
+        old = previous(source, name, cycle)
+        if old:
+            (target / old.name).symlink_to(old)
+    # The catalog pins PDF sizes. The plan also verifies their digests before
+    # publishing, so there is no need to duplicate the whole document library.
+    (folder / "library").symlink_to(data.resolve() / "library")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cycle", help="YYMMDD")
-    parser.add_argument("--data", default=HERE / "data", type=Path)
+    add_data_argument(parser)
     parser.add_argument("--dry-run", action="store_true", help="only show what would change")
     parser.add_argument("--yes", action="store_true", help="don't ask before publishing")
+    parser.add_argument("--accept-changes", action="store_true", help="the listed differences have been reviewed")
     args = parser.parse_args()
-    store = Store()
     try:
-        plan = Plan(store, args.data, Cycle.parse(args.cycle), datetime.now(timezone.utc))
-        plan.show()
-        if args.dry_run:
-            return
-        if not args.yes:
-            if not sys.stdin.isatty():
-                raise PublishError("Nothing was published. Use --yes to publish without a prompt.")
-            if input(f"\nPublish cycle {args.cycle} to users? [y/N] ").strip().lower() not in ("y", "yes"):
-                raise PublishError("Nothing was published.")
-        run(store, plan)
+        cycle = Cycle.parse(args.cycle)
+        with tempfile.TemporaryDirectory(prefix="flightintel-publish-") as temp:
+            data = Path(temp)
+            stage(args.data, cycle, data)
+            validate(data, cycle, args.accept_changes)
+            store = Store()
+            plan = Plan(store, data, cycle, datetime.now(timezone.utc))
+            plan.show()
+            if args.dry_run:
+                return
+            if not args.yes:
+                if not sys.stdin.isatty():
+                    raise PublishError("Nothing was published. Use --yes to publish without a prompt.")
+                if input(f"\nPublish cycle {cycle.data} to users? [y/N] ").strip().lower() not in ("y", "yes"):
+                    raise PublishError("Nothing was published.")
+            run(store, plan)
     except (PublishError, OSError, ValueError, KeyError, sqlite3.Error) as error:
         sys.exit(str(error))
     print(f"  ✔ Cycle {args.cycle} is live")

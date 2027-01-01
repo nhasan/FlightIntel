@@ -104,6 +104,7 @@ FIELDS = {"LAT_LONG_SOURCE_CODE": "LATITUDE/LONGITUDE SOURCE", "DIST_DIR_SOURCE_
           "CRS_WIDTH": "COURSE WIDTH", "COMPASS_LOCATOR_NAME": "NAME", "MKR_FAC_TYPE_CODE": "FACILITY TYPE"}
 SERVICE = re.compile(r"\b(ARTCC|CERAP|TRACON|CONTROL FACILITY|PROVIDES|PRVDS|PRVDD)\b")
 SHAPES = {"E": "Elliptical"}
+CIRCLES = {"Y": "Y", "Y-L": "Y", "N": "N"}
 
 
 def fuels(text):
@@ -296,7 +297,9 @@ class Loader:
                 "TOWER_ON_SITE": "Y" if row["TWR_TYPE_CODE"].startswith("ATCT") else "N",
                 "UNICOM_FREQS": decimals(radios[faa].get("UNICOM"), 3),
                 "CTAF_FREQ": decimals(radios[faa].get("CTAF"), 3),
-                "SEGMENTED_CIRCLE": row["SEG_CIRCLE_MKR_FLAG"], "BEACON_COLOR": row["BCN_LENS_COLOR"],
+                # Released apps recognize only Y, including for a lighted circle.
+                "SEGMENTED_CIRCLE": code(CIRCLES, row["SEG_CIRCLE_MKR_FLAG"], "segmented circle"),
+                "BEACON_COLOR": row["BCN_LENS_COLOR"],
                 "LANDING_FEE": row["LNDG_FEE_FLAG"], "MEDICAL_USE": row["MEDICAL_USE_FLAG"],
                 "CONTRACT_FUEL_AVAILABLE": row["CONTR_FUEL_AVBL"],
                 "STORAGE_FACILITY": ",".join(name for name in ("BUOY", "HGR", "TIE")

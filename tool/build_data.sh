@@ -31,7 +31,7 @@
 #
 # Ubuntu package dependencies:
 #   sudo apt install curl unzip libdbi-perl libdbd-sqlite3-perl libtext-autoformat-perl \
-#       libtext-csv-perl libjson-perl
+#       libtext-csv-perl libjson-perl libxml-twig-perl libwww-perl
 #   sudo apt install pigz      # optional, faster compression
 #   sudo apt install python3
 #
@@ -51,26 +51,26 @@ Builds and checks the data files for a cycle. Nothing is published without
   -c, --cycle CYCLE     next (default), current or the start date as YYMMDD
   -r, --refresh NAME    Download NAME's source again and rebuild it (fadds,
                         dtpp, dcs or dof). Can be repeated
-  -a, --accept-changes  Accept the differences from the previous cycle that
-                        the last run listed
-  -f, --format FORMAT   Load the airport data from the FAA's csv or txt files.
-                        The default is csv from the 21 January 2027 cycle and
-                        txt before that. The text files end in February 2027
+  -a, --accept-changes  Accept all differences flagged on this run after review
+  -f, --format FORMAT   Airport builds use csv. Use txt only to make a local
+                        comparison from an already extracted subscription
   -p, --publish         Publish the cycle once it is built and checked
   -s, --serial          Build one data set at a time, with full output on the
                         console
   -h, --help            Show this help
 
-FLIGHTINTEL_DATA overrides the data directory.
+Data defaults to the data directory beside this script (tool/data).
+Set FLIGHTINTEL_DATA only to use a different directory.
+See tool/PUBLISHING.md for setup, a read-only preview and the publishing steps.
 EOF
 }
 
 SERIAL=0
 PUBLISH=0
 CYCLE=next
-FORMAT=
+FORMAT=csv
 CHECK_ARGS=()
-declare -A REFRESH
+declare -A REFRESH=()
 while (( $# )); do
     case $1 in
         -s|--serial)  SERIAL=1 ;;
@@ -132,9 +132,6 @@ fmt_time() {
 
 NAMES=$(./data_cycle.py "${CYCLE}") || exit 2
 eval "${NAMES}"
-if [[ -z ${FORMAT} ]]; then
-    [[ ${DATA_CYCLE} < 270121 ]] && FORMAT=txt || FORMAT=csv
-fi
 
 DATA_DIR=${FLIGHTINTEL_DATA:-data}
 OUT_DIR=${DATA_DIR}/database
@@ -142,6 +139,30 @@ LIBRARY_DIR=${DATA_DIR}/library
 LIBRARY_CONFIG=library_data.csv
 LOG_DIR=${DATA_DIR}/logs/${DATA_CYCLE}
 STAMP_DIR=${DATA_DIR}/stamps
+
+# Keep legacy comparisons away from the archives read by publish_data.py,
+# the time zone cache and the build stamps. Use the same source as the CSV build.
+if [[ ${FORMAT} == txt ]]; then
+    if (( PUBLISH || ${#REFRESH[@]} || ${#CHECK_ARGS[@]} )); then
+        error "Text is for local comparisons only. Omit --format txt to build or publish from CSV."
+        exit 2
+    fi
+    set -e
+    src=${DATA_DIR}/FADDS/${DATA_CYCLE}
+    if [[ ! -d ${src}/Layout_Data ]]; then
+        error "No legacy layouts in ${src}. Build the CSV cycle first and check that it includes text files."
+        exit 1
+    fi
+    ./check_data.py --layouts "${src}"
+    mkdir -p "${DATA_DIR}/comparison"
+    db=${DATA_DIR}/comparison/fadds_${DATA_CYCLE}.db
+    part=$(mktemp "${db}.XXXXXXXX")
+    trap 'rm -f -- "${part}" "${part}-journal"' EXIT
+    ./load_fadds.pl "${src}" "${part}"
+    mv -f -- "${part}" "${db}"
+    echo "Text database for local comparison: ${db}"
+    exit 0
+fi
 
 if command -v pigz > /dev/null; then
     GZIP_CMD=pigz
@@ -155,6 +176,7 @@ heading "FlightIntel data build"
 printf '  %-12s %s\n' \
     "DATA_CYCLE"  "${DATA_CYCLE}" \
     "FADDS_CYCLE" "${FADDS_CYCLE}" \
+    "FADDS_FORMAT" "${FORMAT}" \
     "DTPP_CYCLE"  "${DTPP_CYCLE}" \
     "DCS_CYCLE"   "${DCS_CYCLE}"
 printf '  %s%-12s %s%s\n' "${C_DIM}" "Logs" "${LOG_DIR}/" "${C_OFF}"
@@ -176,14 +198,6 @@ run() {
     "$@"
 }
 
-# run_optional CMD [ARGS...]: runs a step whose failure only warns.
-run_optional() {
-    step "$(basename "$1")" "$*"
-    if ! "$@"; then
-        echo "WARNING: $(basename "$1") failed, continuing"
-    fi
-}
-
 # download URL DEST: downloads URL unless DEST already exists or the job is
 # being refreshed. Downloads go to a .part file first, so a failed download is
 # never mistaken for a good one.
@@ -199,6 +213,8 @@ download() {
     (( SERIAL && TTY )) && progress=(--progress-bar)
     curl --fail --location --retry 3 --retry-delay 10 "${progress[@]}" \
         --output "${dest}.part" "${url}"
+    # Invalidate before the rename, even when both downloads have the same mtime.
+    rm -f -- "${dest%/*}/.extracted-${dest##*/}"
     mv -f -- "${dest}.part" "${dest}"
 }
 
@@ -218,13 +234,15 @@ extract() {
 begin_db() {
     DB=$1
     rm -f -- "${DB}" "${DB}-journal"
-    trap 'rm -f -- "${DB}" "${DB}-journal"' EXIT
+    trap 'rm -f -- "${DB}" "${DB}-journal" "${DB}.gz.part"' EXIT
 }
 
 # end_db: compresses the finished database.
 end_db() {
     step "compressing" "Compressing ${DB}"
-    "${GZIP_CMD}" -f -- "${DB}"
+    "${GZIP_CMD}" -c -- "${DB}" > "${DB}.gz.part"
+    mv -f -- "${DB}.gz.part" "${DB}.gz"
+    rm -f -- "${DB}"
     trap - EXIT
     ls -l "${DB}.gz"
 }
@@ -237,9 +255,8 @@ stamp_file() { printf '%s/%s_%s' "${STAMP_DIR}" "$1" "${DATA_CYCLE}"; }
 fingerprint() {
     local -a files
     case $1 in
-        fadds)   [[ ${FORMAT} == csv ]] && files=(load_nasr.py nasr_schema.sql) || files=(load_fadds.pl)
-                 files+=(load_wx_stations.pl load_atc_phones.pl atc_phones.csv
-                        cached_tz_lookup.pl geonames_tz_lookup.pl) ;;
+        fadds)   files=(load_nasr.py nasr_schema.sql load_wx_stations.pl load_atc_phones.pl
+                        atc_phones.csv cached_tz_lookup.pl geonames_tz_lookup.pl) ;;
         dtpp)    files=(load_dtpp_metadata.pl) ;;
         dcs)     files=(load_dafd_metadata.pl) ;;
         dof)     files=(load_dof.pl) ;;
@@ -258,20 +275,13 @@ job_fadds() {
     local name=28DaySubscription_Effective_${FADDS_CYCLE}.zip
     download "https://nfdc.faa.gov/webContent/28DaySub/${name}" "${src}/${name}"
     extract "${src}/${name}" "${src}"
-    # The text loader reads fixed positions, so stop before it misreads a new layout.
-    [[ ${FORMAT} == csv ]] || run ./check_data.py --layouts "${src}"
     begin_db "$(out_file fadds)"
-    if [[ ${FORMAT} == csv ]]; then
-        run ./load_nasr.py "${src}" "${DB}"
-    else
-        run ./load_fadds.pl "${src}" "${DB}"
-    fi
+    run ./load_nasr.py "${src}" "${DB}"
     run ./load_wx_stations.pl "${src}" "${DB}"
     run ./load_atc_phones.pl "${DB}"
     run ./cached_tz_lookup.pl "${DB}" "${prev}"
-    # Online lookup for airports with no cached timezone. Best effort: an API
-    # outage should not fail the whole build.
-    run_optional ./geonames_tz_lookup.pl "${DB}"
+    # The loader tolerates lookup outages but propagates database failures.
+    run ./geonames_tz_lookup.pl "${DB}"
     step "saving fadds_prev.db" "Copying ${DB} to ${prev}"
     cp -f -- "${DB}" "${prev}"
     end_db
@@ -324,11 +334,15 @@ job_main() {
     set -e -o pipefail
     trap 'exit 130' INT TERM
     JOB=$1
-    local stamp
+    local stamp stamp_path
+    stamp_path=$(stamp_file "${JOB}")
+    # A refresh can replace the source before a loader fails or is interrupted.
+    # Keep the last complete archive, but never reuse it as a successful refresh.
+    rm -f -- "${stamp_path}"
     stamp=$(fingerprint "${JOB}")
     printf '%s: started %(%F %T)T\n' "${JOB}" -1
     "job_$1"
-    printf '%s\n' "${stamp}" > "$(stamp_file "${JOB}")"
+    printf '%s\n' "${stamp}" > "${stamp_path}"
     printf '\n%s: finished %(%F %T)T\n' "${JOB}" -1
 }
 
@@ -499,14 +513,14 @@ fi
 # ---------------------------------------------------------------------------
 
 heading "Checking cycle ${DATA_CYCLE}"
+if (( PUBLISH )); then
+    # The publisher checks a private copy and uploads that same copy.
+    exec ./publish_data.py "${DATA_CYCLE}" --data "${DATA_DIR}" "${CHECK_ARGS[@]}"
+fi
 if ! ./check_data.py "${DATA_CYCLE}" --data "${DATA_DIR}" "${CHECK_ARGS[@]}"; then
     error "Nothing was published."
     exit 1
 fi
 heading "Built and checked in $(fmt_time $((SECONDS - BUILD_START)))"
 
-if (( PUBLISH )); then
-    heading "Publishing cycle ${DATA_CYCLE}"
-    exec ./publish_data.py "${DATA_CYCLE}" --data "${DATA_DIR}"
-fi
 echo "Nothing was published. Run again with --publish when it is ready."
