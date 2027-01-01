@@ -22,6 +22,7 @@ import com.nadmm.airports.wx.SkyCondition
 import com.nadmm.airports.wx.WxSymbol
 import com.nadmm.airports.wx.utils.WxUtils
 import com.nadmm.airports.wx.utils.WxUtils.computeFlightCategory
+import com.nadmm.airports.wx.utils.floatMeasurement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xml.sax.Attributes
@@ -101,29 +102,29 @@ class MetarParser {
                     }
                 }
                 "station_id" -> metar.stationId = text
-                "elevation_m" -> metar.stationElevationMeters = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "temp_c" -> metar.tempCelsius = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "dewpoint_c" -> metar.dewpointCelsius = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "elevation_m" -> metar.stationElevationMeters = text.floatMeasurement()
+                "temp_c" -> metar.tempCelsius = text.floatMeasurement()
+                "dewpoint_c" -> metar.dewpointCelsius = text.floatMeasurement()
                 "wind_dir_degrees" -> metar.windDirDegrees =
                     if (text == "VRB") 0 else text.toIntOrNull() ?: Int.MAX_VALUE
                 "wind_speed_kt" -> metar.windSpeedKnots = text.toIntOrNull() ?: Int.MAX_VALUE
                 "wind_gust_kt" -> metar.windGustKnots = text.toIntOrNull() ?: Int.MAX_VALUE
                 "visibility_statute_mi" -> metar.visibilitySM =
-                    if (text == "10+") 10.1f else text.toFloatOrNull() ?: Float.MAX_VALUE
-                "altim_in_hg" -> metar.altimeterHg = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "sea_level_pressure_mb" -> metar.seaLevelPressureMb = text.toFloatOrNull() ?: Float.MAX_VALUE
+                    if (text == "10+") 10.1f else text.floatMeasurement()
+                "altim_in_hg" -> metar.altimeterHg = text.floatMeasurement()
+                "sea_level_pressure_mb" -> metar.seaLevelPressureMb = text.floatMeasurement()
                 "wx_string" -> WxSymbol.parseWxSymbols(metar.wxList, text)
                 "flight_category" -> metar.flightCategory = text
-                "three_hr_pressure_tendency_mb" -> metar.pressureTend3HrMb = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "maxt_c" -> metar.maxTempCelsiusLast6Hours = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "mint_c" -> metar.minTempCelsiusLast6Hours = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "maxt24hr_c" -> metar.maxTempCelsiusLast24Hours = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "mint24hr_c" -> metar.minTempCelsiusLast24Hours = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "precip_in" -> metar.precipInches = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "pcp3hr_in" -> metar.precip3HrInches = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "pcp6hr_in" -> metar.precip6HrInches = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "pcp24hr_in" -> metar.precip24HrInches = text.toFloatOrNull() ?: Float.MAX_VALUE
-                "snow_in" -> metar.snowInches = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "three_hr_pressure_tendency_mb" -> metar.pressureTend3HrMb = text.floatMeasurement()
+                "maxt_c" -> metar.maxTempCelsiusLast6Hours = text.floatMeasurement()
+                "mint_c" -> metar.minTempCelsiusLast6Hours = text.floatMeasurement()
+                "maxt24hr_c" -> metar.maxTempCelsiusLast24Hours = text.floatMeasurement()
+                "mint24hr_c" -> metar.minTempCelsiusLast24Hours = text.floatMeasurement()
+                "precip_in" -> metar.precipInches = text.floatMeasurement()
+                "pcp3hr_in" -> metar.precip3HrInches = text.floatMeasurement()
+                "pcp6hr_in" -> metar.precip6HrInches = text.floatMeasurement()
+                "pcp24hr_in" -> metar.precip24HrInches = text.floatMeasurement()
+                "snow_in" -> metar.snowInches = text.floatMeasurement()
                 "vert_vis_ft" -> metar.vertVisibilityFeet = text.toIntOrNull() ?: Int.MAX_VALUE
                 "metar_type" -> metar.metarType = text
 

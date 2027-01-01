@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.wx.metar
 
+import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.wx.FlightCategory
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.utils.conditionSummary
@@ -54,6 +55,22 @@ class MetarRepositoryTest {
             writeText(Json.encodeToString(report))
             assertTrue(setLastModified(clock - age))
         }
+    }
+
+    @Test fun refreshUsesPrivateCacheDuringStorageOutageAndLeavesExternalReportsIntact() = runBlocking {
+        val original = writeSaved()
+        val cache = folder.newFolder("cache")
+        val fallback = SystemUtils.cacheDirectory("wx/metar", null) { cache }
+        assertEquals(cache.resolve("wx/metar"), fallback)
+        val fresh = MetarRepository.load(fallback, ids, true, false) { listOf(newer) }
+        assertEquals(StationReport(newer, ReportStatus.AVAILABLE), fresh.getValue("KAAA"))
+        val offline = MetarRepository.load(fallback, ids, false, true) { error("unexpected request") }
+        assertEquals(newer, offline.getValue("KAAA").metar)
+
+        val restored = SystemUtils.cacheDirectory("wx/metar", folder.root) { error("unexpected fallback") }
+        val saved = MetarRepository.load(restored, ids, false, true, clock) { error("unexpected request") }
+        assertEquals(StationReport(old, ReportStatus.AVAILABLE), saved.getValue("KAAA"))
+        assertEquals(clock, original.lastModified())
     }
 
     @Test fun freshCacheSurvivesAndStaleCacheIsReadBeforeDownload() = runBlocking {

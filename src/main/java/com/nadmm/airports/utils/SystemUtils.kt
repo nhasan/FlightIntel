@@ -58,5 +58,8 @@ object SystemUtils {
      * or the app's private cache while shared storage is unavailable.
      */
     fun getCacheDir(context: Context, dirName: String): File =
-        getExternalDir(context, dirName) ?: File(context.cacheDir, dirName).apply { mkdirs() }
+        cacheDirectory(dirName, getExternalDir(context, dirName)) { context.cacheDir }
+
+    internal fun cacheDirectory(dirName: String, externalDir: File?, privateCache: () -> File): File =
+        externalDir ?: File(privateCache(), dirName).apply { mkdirs() }
 }

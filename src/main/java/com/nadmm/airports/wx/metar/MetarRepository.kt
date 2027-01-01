@@ -21,6 +21,7 @@ package com.nadmm.airports.wx.metar
 
 import android.content.Context
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.SystemUtils
 import com.nadmm.airports.wx.NoaaService
 import com.nadmm.airports.wx.ReportStatus
 import java.io.File
@@ -59,9 +60,8 @@ internal object MetarRepository {
         context: Context, ids: Collection<String>, force: Boolean, cacheOnly: Boolean,
         onCached: (Map<String, StationReport>) -> Unit = {},
     ): Map<String, StationReport> = withContext(Dispatchers.IO) {
-        val directory = context.getExternalFilesDir("wx/metar")
-            ?: return@withContext ids.associateWith { StationReport(null, ReportStatus.FAILED) }
         lock.withLock {
+            val directory = SystemUtils.getCacheDir(context, "wx/metar")
             load(directory, ids, force, cacheOnly, onCached = onCached) { missing ->
                 val xml = File.createTempFile("metar", ".tmp", directory)
                 try {

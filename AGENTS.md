@@ -2464,7 +2464,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   hostname checks and block cleartext traffic app-wide. Never retry a
   failed TLS connection over HTTP. Keep a failed refresh distinct from
   an HTTP 204 response, which can mean an empty set of PIREPs.
-- Write weather caches atomically and treat unreadable copies as missing
+- Treat non-finite METAR and TAF measurements as missing during XML parsing.
+  Keep the other readings usable and safe to write to the JSON cache.
+  Write weather caches atomically and treat unreadable copies as missing
   so they are downloaded again. See `wx/utils/WxCache.kt`.
 
 ## Git and review
