@@ -324,7 +324,6 @@ private fun WeatherEmptyState(
 ) {
     val waiting = state.waitingForStations
     val initial = rememberInitialLoad(waiting, page.nearby)
-    if (active && waiting && !initial) RefreshProgressBar()
     EmptyStatePage {
         val actions = @Composable {
             if (search != null && state.results != null) {
@@ -352,4 +351,6 @@ private fun WeatherEmptyState(
             )
         }
     }
+    // Keep the bar above the scrollable page so accessibility services can find it.
+    if (active && waiting && !initial) RefreshProgressBar()
 }
