@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -64,6 +63,7 @@ import com.nadmm.airports.wx.RawReport
 import com.nadmm.airports.wx.ReportCard
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.WeatherBadge
+import com.nadmm.airports.wx.WeatherLoading
 import com.nadmm.airports.wx.contentColor
 import com.nadmm.airports.wx.staleColor
 import com.nadmm.airports.wx.utils.ReportField
@@ -93,9 +93,8 @@ internal fun TafScreen(
             if (station == null || taf == null) {
                 when {
                     state.stationError != null -> RetryMessage(state.stationError, refresh)
-                    state.refreshing && !initial -> Text("Loading TAF…")
-                    station == null || report == null ->
-                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
+                    state.refreshing || station == null || report == null ->
+                        WeatherLoading("Loading TAF…", initial = initial || !state.refreshing)
                     report.status.failure != null -> RetryMessage(report.status.failure, refresh)
                     else -> RetryMessage("No TAF available for ${station.id}.", refresh)
                 }

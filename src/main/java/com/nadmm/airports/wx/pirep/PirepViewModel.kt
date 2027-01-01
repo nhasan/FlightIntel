@@ -36,6 +36,10 @@ internal data class PirepState(
     val status: ReportStatus = ReportStatus.NOT_FETCHED,
     val refreshing: Boolean = false,
 ) {
+    // A retry hides the previous warning, but the failed request still ended the initial load.
+    val initialLoad get() = reports == null && status.failure == null
+    val warning get() = status.failure.takeUnless { refreshing }
+
     val count: String = buildString {
         append(items.size).append(if (items.size == 1) " report" else " reports")
         val urgent = items.count { it.urgent }

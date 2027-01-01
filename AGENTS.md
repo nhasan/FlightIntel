@@ -1422,6 +1422,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   formatting, station queries and cache helpers in `wx/utils/`. Keep the
   shared chart models, controls, viewer and loading code in `wx/chart/`.
   Keep the pager and shared station and report components in `wx/`.
+- Use `WeatherLoading` in `wx/WxReport.kt` for METAR, TAF, PIREPs,
+  Winds Aloft and the Prog Charts forecast schedule. Label the initial
+  spinner with the loading message. On retry, show that message only when
+  there is no readable data. Let `FlightIntelPullToRefreshBox` draw the
+  single refresh bar. Keep saved reports and successful empty PIREP results
+  visible during refresh.
 - Use a Material 3 toolbar and pinned scrollable tabs in Weather details.
   Keep the Compose pager in order from **METAR**, **TAF**, **PIREP** and
   **Winds Aloft** through **GFA**, **SIGMETs**, **Prog Charts** and **Icing**.
