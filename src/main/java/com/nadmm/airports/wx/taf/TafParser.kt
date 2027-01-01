@@ -20,6 +20,7 @@ package com.nadmm.airports.wx.taf
 
 import com.nadmm.airports.wx.SkyCondition
 import com.nadmm.airports.wx.WxSymbol
+import com.nadmm.airports.wx.utils.floatMeasurement
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.DefaultHandler
 import java.io.File
@@ -92,7 +93,7 @@ class TafParser {
                 "bulletin_time" -> taf.bulletinTime = safeParseTime(text)
                 "valid_time_from" -> taf.validTimeFrom = safeParseTime(text)
                 "valid_time_to" -> taf.validTimeTo = safeParseTime(text)
-                "elevation_m" -> taf.stationElevationMeters = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "elevation_m" -> taf.stationElevationMeters = text.floatMeasurement()
                 "remarks" -> taf.remarks = text
                 "forecast" -> {
                     // The timeline needs the entire forecast, including earlier prevailing conditions.
@@ -116,11 +117,11 @@ class TafParser {
                 "wind_shear_speed_kt" -> forecast?.windShearSpeedKnots = text.measurement()
                 "wind_shear_hgt_ft_agl" -> forecast?.windShearHeightFeetAGL = text.measurement()
                 "visibility_statute_mi" -> forecast?.visibilitySM =
-                    if (text == "6+") 6.1f else text.toFloatOrNull() ?: Float.MAX_VALUE
-                "altim_in_hg" -> forecast?.altimeterHg = text.toFloatOrNull() ?: Float.MAX_VALUE
+                    if (text == "6+") 6.1f else text.floatMeasurement()
+                "altim_in_hg" -> forecast?.altimeterHg = text.floatMeasurement()
                 "vert_vis_ft" -> forecast?.vertVisibilityFeet = text.measurement()
                 "valid_time" -> temperature?.validTime = safeParseTime(text)
-                "sfc_temp_c" -> temperature?.surfaceTempCentigrade = text.toFloatOrNull() ?: Float.MAX_VALUE
+                "sfc_temp_c" -> temperature?.surfaceTempCentigrade = text.floatMeasurement()
                 "taf" -> {
                     taf.isValid = true
                     reports.add(taf)

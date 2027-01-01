@@ -35,6 +35,9 @@ internal data class ReportField(
 internal val reportTime: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, HH:mm z", Locale.US)
 internal val Float.reported get() = isFinite() && this != Float.MAX_VALUE
 
+// XML can contain NaN or overflow to infinity. Treat either as missing before caching the report as JSON.
+internal fun String.floatMeasurement(): Float = toFloatOrNull()?.takeIf(Float::isFinite) ?: Float.MAX_VALUE
+
 internal fun windDirection(degrees: Int) =
     "${GeoUtils.getCardinalDirection(degrees.toFloat())} ${FormatUtils.formatDegrees(degrees)} true"
 
