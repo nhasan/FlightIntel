@@ -97,8 +97,8 @@ internal fun AirportSubscreenHeader(overview: AirportOverview, showUseBadges: Bo
 @Composable
 internal fun AirportUseBadges(overview: AirportOverview) {
     val colors = MaterialTheme.colorScheme
+    val dark = isSystemInDarkTheme()
     if (overview.showMilitaryBadge) {
-        val dark = isSystemInDarkTheme()
         TextBadge(
             "Military",
             containerColor = if (dark) colors.errorContainer else colors.error,
@@ -107,7 +107,7 @@ internal fun AirportUseBadges(overview: AirportOverview) {
         )
     }
     if (overview.showJointUseBadge) {
-        TextBadge("Joint use", colors.primaryContainer, colors.onPrimaryContainer, verticalInset = 0.dp)
+        TextBadge("Joint use", jointUseContainer(dark), colors.onSurface, verticalInset = 0.dp)
     }
 }
 
