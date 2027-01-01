@@ -35,11 +35,10 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.lang.reflect.Constructor
 import java.net.HttpURLConnection
+import java.net.ProtocolException
 import java.net.URI
 import java.net.URL
-import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SSLSession
 import kotlin.math.max
 
 object NetworkUtils {
@@ -72,6 +71,22 @@ object NetworkUtils {
 
     fun canDownloadData(context: Context): Boolean =
         FlightSettings(context.flightPreferences).mobileData || !isConnectedToMeteredNetwork(context)
+
+    internal fun openHttpsConnection(url: URL): HttpsURLConnection {
+        val host = url.host
+        if (!url.protocol.equals("https", ignoreCase = true) || host.isNullOrBlank()) {
+            throw ProtocolException("Expected an HTTPS URL with a host")
+        }
+        val connection = url.openConnection() as? HttpsURLConnection
+            ?: throw ProtocolException("Expected an HTTPS connection")
+        // Keep the platform's certificate and hostname checks for every provider.
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 30_000
+        if (!host.equals("faa.gov", ignoreCase = true) && !host.endsWith(".faa.gov", ignoreCase = true)) {
+            connection.setRequestProperty("User-Agent", "FlightIntel/${Application.version} (Android; nhasan@nadmm.com)")
+        }
+        return connection
+    }
 
     @JvmStatic
     @Throws(Exception::class)
@@ -115,24 +130,8 @@ object NetworkUtils {
         }
         var f: InputStream? = null
         var out: OutputStream? = null
+        val conn = openHttpsConnection(url)
         try {
-            val hostnameVerifier =
-                HostnameVerifier { _: String?, _: SSLSession? -> true }
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 30_000
-            if (conn is HttpsURLConnection) {
-                conn.hostnameVerifier = hostnameVerifier
-            }
-            if (!url.host.contains("faa.gov")) {
-                // Do not override for FAA websites
-                conn.setRequestProperty(
-                    "User-Agent", String.format(
-                        "FlightIntel/%s (Android; nhasan@nadmm.com)",
-                        Application.version
-                    )
-                )
-            }
             val status = conn.responseCode
             if (status == HttpURLConnection.HTTP_NO_CONTENT) {
                 throw NoContentException()
@@ -187,6 +186,7 @@ object NetworkUtils {
                 out?.close()
             } catch (_: IOException) {
             }
+            conn.disconnect()
         }
         return true
     }
@@ -225,24 +225,8 @@ object NetworkUtils {
         var f: InputStream? = null
         val `in`: CountingInputStream
         var out: OutputStream? = null
+        val conn = openHttpsConnection(url)
         try {
-            val hostnameVerifier =
-                HostnameVerifier { _: String?, _: SSLSession? -> true }
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 30_000
-            if (conn is HttpsURLConnection) {
-                conn.hostnameVerifier = hostnameVerifier
-            }
-            if (!url.host.contains("faa.gov")) {
-                // Do not override for FAA websites
-                conn.setRequestProperty(
-                    "User-Agent", String.format(
-                        "FlightIntel/%s (Android; nhasan@nadmm.com)",
-                        Application.version
-                    )
-                )
-            }
             val status = conn.responseCode
             if (status != HttpURLConnection.HTTP_OK) {
                 progress?.let { progress ->
@@ -297,6 +281,7 @@ object NetworkUtils {
                 out?.close()
             } catch (_: IOException) {
             }
+            conn.disconnect()
         }
         return true
     }
