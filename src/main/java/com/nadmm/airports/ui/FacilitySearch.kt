@@ -149,7 +149,7 @@ internal fun FacilitySearch(
         SearchLayout(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), splitWhenShort,
             controls = {
-                FacilitySearchField(
+                SearchInputField(
                     field, placeholder, back, showKeyboardOnFocus, { showKeyboardOnFocus = it },
                     voice = voice, submit = ::submit,
                 )
@@ -206,7 +206,7 @@ internal fun SearchLayout(
 }
 
 @Composable
-private fun FacilitySearchField(
+internal fun SearchInputField(
     field: TextFieldState, placeholder: String, back: () -> Unit, showKeyboardOnFocus: Boolean,
     setShowKeyboard: (Boolean) -> Unit, voice: (() -> Unit)?, submit: (String) -> Unit,
 ) {

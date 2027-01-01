@@ -31,13 +31,20 @@ data class Book(
     val edition: String,
     /** Who publishes it, or its number, such as FAA-H-8083-25C */
     val author: String,
+    /** Compressed download size in bytes. */
     val size: Long,
     /** A new edition, which the list marks */
     val isNew: Boolean,
 ) {
     /** What names it across categories */
     val key get() = "$category/$name"
+
+    internal val label get() = listOf(title, edition).metadata()
+
+    internal fun detail(grouped: Boolean) = if (grouped) author.trim() else listOf(author, edition).metadata()
 }
+
+private fun List<String>.metadata() = map(String::trim).filter(String::isNotBlank).distinct().joinToString(" · ")
 
 /**
  * Books one after another with the same title, such as a periodical's
@@ -54,7 +61,9 @@ sealed interface BookState {
     data object Queued : BookState
     /** Downloading: [done] of [total] bytes, [total] 0 while unknown */
     data class Downloading(val done: Long, val total: Long) : BookState
-    data class Downloaded(val path: String, val deletionError: BookProblem? = null) : BookState
+    data class Downloaded(
+        val path: String, val deletionError: BookProblem? = null, val bytes: Long = 0, val deleting: Boolean = false,
+    ) : BookState
     data class Failed(val problem: BookProblem) : BookState
 }
 
@@ -68,38 +77,56 @@ enum class BookProblem(val message: String) {
     DELETE("Couldn’t delete this book"),
 }
 
-/** Only the latest tap can open a viewer. A result arriving after departure just updates the book. */
-internal data class BookRequest(val book: Book, val path: String? = null)
+/** Only an explicit tap on an already saved book can request a PDF viewer. */
+internal data class BookRequest(val book: Book, val path: String)
 
-internal fun BookRequest?.after(result: LibraryService.Result): BookRequest? = when {
-    this == null || result.action != LibraryService.ACTION_GET_BOOK || result.key != book.key -> this
-    result.pdfPath == null -> null
-    else -> copy(path = result.pdfPath)
+internal fun BookState.viewerRequest(book: Book): BookRequest? =
+    if (this is BookState.Downloaded && !deleting) BookRequest(book, path) else null
+
+/** Only claim confirmed copies that still belong to the current catalog and are saved on this device. */
+internal fun MutableMap<String, BookState>.beginDeletion(
+    catalog: LibraryCatalog, confirmed: List<Book>,
+): Map<String, ArrayList<String>> {
+    val requested = confirmed.toSet()
+    val batches = mutableMapOf<String, ArrayList<String>>()
+    for (book in catalog.allBooks) {
+        if (book !in requested) continue
+        val saved = this[book.key] as? BookState.Downloaded ?: continue
+        if (saved.deleting) continue
+        this[book.key] = saved.copy(deleting = true, deletionError = null)
+        batches.getOrPut(book.category) { arrayListOf() } += book.name
+    }
+    return batches
 }
 
 /** The file can disappear after the catalog check. Only offer a new download for that exact file. */
 internal fun MutableMap<String, BookState>.markMissingBook(path: String): Boolean {
-    val key = entries.firstOrNull { (it.value as? BookState.Downloaded)?.path == path }?.key ?: return false
+    val key = entries.firstOrNull { [_, state] ->
+        state is BookState.Downloaded && !state.deleting && state.path == path
+    }?.key ?: return false
     this[key] = BookState.Failed(BookProblem.INVALID)
     return true
 }
 
 /** A catalog check can finish after a tap. Only the requested transfer may finish that operation. */
 internal fun BookState.after(result: LibraryService.Result): BookState {
+    if (this is BookState.Downloaded && deleting && result.action != LibraryService.ACTION_DELETE_BOOK) return this
     val path = result.pdfPath
+    val saved = (this as? BookState.Downloaded)?.takeIf { it.path == path }
+    val size = if (result.bytes == 0L && saved != null) saved.bytes else result.bytes
     return when (result.action) {
         LibraryService.ACTION_DOWNLOAD_PROGRESS -> BookState.Downloading(result.done, result.total)
-        LibraryService.ACTION_GET_BOOK -> if (path != null) BookState.Downloaded(path)
+        LibraryService.ACTION_GET_BOOK -> if (path != null) BookState.Downloaded(path, bytes = size)
             else BookState.Failed(result.problem ?: BookProblem.DOWNLOAD)
         LibraryService.ACTION_DELETE_BOOK -> when {
-            path != null -> BookState.Downloaded(path, BookProblem.DELETE)
-            result.problem != null && this is BookState.Downloaded -> copy(deletionError = result.problem)
+            path != null -> BookState.Downloaded(path, BookProblem.DELETE, size)
+            result.problem != null && this is BookState.Downloaded -> copy(deleting = false, deletionError = result.problem)
             else -> BookState.NotDownloaded
         }
         else -> when {
             this is BookState.Queued || this is BookState.Downloading -> this
-            this is BookState.Downloaded && this.path == path -> this
-            path != null -> BookState.Downloaded(path)
+            saved != null -> if (saved.bytes == size) saved else saved.copy(bytes = size)
+            path != null -> BookState.Downloaded(path, bytes = size)
             this is BookState.Failed -> this
             else -> BookState.NotDownloaded
         }
@@ -122,7 +149,7 @@ object LibraryList {
         val groups = ArrayList<BookGroup>()
         for (book in books) {
             val last = groups.lastOrNull()
-            if (last != null && last.title == book.title) {
+            if (last != null && last.title == book.title && last.books.first().category == book.category) {
                 groups[groups.size - 1] = last.copy(books = last.books + book)
             } else {
                 groups += BookGroup(book.title, listOf(book))

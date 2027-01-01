@@ -30,6 +30,16 @@ class LibraryListTest {
         Book("periodicals", "$title-$edition.pdf", title, edition, "FAA", 1000, isNew = false)
 
     @Test
+    fun blankOrRepeatedMetadataDoesNotLeaveSeparatorsAndIssueActionsNameThePublication() {
+        val manual = book("Guidance", " Sep 2015 ").copy(author = "  ")
+        assertEquals("Sep 2015", manual.detail(grouped = false))
+        val issue = book("Callback", "Issue 563").copy(author = " NASA ")
+        assertEquals("NASA", issue.detail(grouped = true))
+        assertEquals("Callback · Issue 563", issue.label)
+        assertEquals("Guidance", manual.copy(edition = "Guidance").label)
+    }
+
+    @Test
     fun issuesOfOnePeriodicalAreGroupedUnderItsTitle() {
         val groups = LibraryList.groups(listOf(
             book("Callback", "Issue 562"),

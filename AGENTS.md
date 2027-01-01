@@ -110,7 +110,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep the feature's colors and let longer labels wrap. Retain filter
   chips for actions and announce running timers on the tab itself.
 - Share `ui/FlightIntelEmptyState.kt` across Airports, Weather, Obstacles,
-  NOTAMs, TFRs, E6B and Instrument Procedures. Use `EmptyStatePage` on
+  NOTAMs, TFRs, E6B, Library and Instrument Procedures. Use `EmptyStatePage` on
   standalone pages so actions stay reachable with enlarged text. Let lazy
   lists and map overlays place the message themselves. Supply only applicable
   callbacks to `EmptyResultActions`. Clearing a search, clearing filters and
@@ -379,14 +379,34 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Library
 
+- Keep swipeable category tabs and an **All categories** menu on phones.
+  On tablets with room, put the categories and counts beside the books.
+  Use two columns of books when the available pane and text size allow.
+  Let titles and metadata wrap. Group consecutive issues by publication
+  within a category and include the edition in action labels.
+- Start on the first published category. Keep **On device** available
+  for saved books across all categories. Group this page only by category
+  and repeat the publication title and edition on each saved issue.
+  Offer **Delete all** here only. Confirm the number and storage size
+  of the saved books and remove only those copies. Keep later downloads.
+- Search the whole catalog by title, category, edition, author and
+  publication number. Share
+  `SearchInputField` and `SearchLayout` with facility search. Back from
+  search returns to the same category and position.
 - Keep the selected tab by category code and each category's scroll
   position across temporary visits, rotation and catalog reordering.
   Publish the categories and books together. Offer **Retry** and
   **Downloads** for a missing, unreadable or empty Documents Library.
   Only a complete, current category listing can retire old files.
+- Tapping an unsaved book, its download icon or **Retry** saves the PDF.
+  A completed download never opens the viewer. Open a PDF only after
+  tapping an already saved book. Show the compressed size for downloads
+  and measure actual saved PDFs off the main thread for storage used.
+  Put transfer progress and any pause or error message with its **Retry**
+  or **Settings** action inside the affected book card.
 - Keep the queue and per-book results while another page is open.
   Recheck the mobile data preference before each queued transfer.
-  Only the latest request on the resumed Library page can launch a PDF.
+  Honor only the latest read request on the resumed Library page.
   Clear it on departure and recheck the opened book on return. Keep
   existing PDFs readable offline and confirm every deletion. Save the
   pending book key on the category page so the confirmation stays visible

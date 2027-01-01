@@ -21,6 +21,7 @@ package com.nadmm.airports.library
 import android.content.Intent
 import android.os.Bundle
 import com.nadmm.airports.aeronav.completePdf
+import com.nadmm.airports.aeronav.isFileName
 import com.nadmm.airports.data.DatabaseManager
 import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.utils.CoroutineIntentService
@@ -36,6 +37,17 @@ class LibraryService : CoroutineIntentService("library") {
 
     override suspend fun onHandleIntent(intent: Intent?) {
         val category = intent?.getStringExtra(CATEGORY) ?: return
+        if (intent.action == ACTION_DELETE_BOOK) {
+            val names = intent.getStringArrayListExtra(BOOK_NAMES) ?: return
+            val revision = intent.getLongExtra(REVISION, -1)
+            val database = DatabaseManager.instance(this)
+            for (book in names) {
+                // A catalog repair can run while a batch waits behind a download.
+                val current = database.isCurrent(DatabaseType.LIBRARY, revision)
+                Events.post(deleteBook(localDataDir, category, book, current))
+            }
+            return
+        }
         val dir = try {
             getCategoryDir(category)
         } catch (_: SecurityException) {
@@ -59,7 +71,7 @@ class LibraryService : CoroutineIntentService("library") {
                 } catch (_: SecurityException) {
                     null
                 }
-                Events.post(Result(ACTION_CHECK_BOOKS, category, book, path))
+                Events.post(Result(ACTION_CHECK_BOOKS, category, book, path).withPdfSize())
             }
             return
         }
@@ -68,14 +80,13 @@ class LibraryService : CoroutineIntentService("library") {
         val result = try {
             when {
                 dir == null -> Result(action, category, book, problem = BookProblem.STORAGE)
-                action == ACTION_DELETE_BOOK -> Result(action, category, book, removeBook(dir, book))
                 action == ACTION_GET_BOOK -> getBook(dir, category, book)
                 else -> return
             }
         } catch (_: SecurityException) {
             Result(action, category, book, problem = BookProblem.STORAGE)
         }
-        Events.post(result)
+        Events.post(result.withPdfSize())
     }
 
     private fun getBook(dir: File, category: String, book: String): Result {
@@ -133,7 +144,7 @@ class LibraryService : CoroutineIntentService("library") {
 
     internal data class Result(
         val action: String, val category: String, val bookName: String, val pdfPath: String? = null,
-        val problem: BookProblem? = null, val done: Long = 0, val total: Long = 0,
+        val problem: BookProblem? = null, val done: Long = 0, val total: Long = 0, val bytes: Long = 0,
     ) {
         val key get() = "$category/$bookName"
     }
@@ -152,12 +163,35 @@ class LibraryService : CoroutineIntentService("library") {
     }
 }
 
+/** Measure the saved PDF on the service worker. The catalog lists the compressed transfer size. */
+internal fun LibraryService.Result.withPdfSize(): LibraryService.Result {
+    val path = pdfPath ?: return this
+    return try {
+        copy(bytes = File(path).length())
+    } catch (_: SecurityException) {
+        this
+    }
+}
+
+/** Delete only the explicitly requested file, without creating or enumerating any directories. */
+internal fun deleteBook(root: File?, category: String, book: String, current: Boolean): LibraryService.Result {
+    val result = LibraryService.Result(LibraryService.ACTION_DELETE_BOOK, category, book)
+    if (!current || !category.isFileName() || !book.isFileName()) return result.copy(problem = BookProblem.DELETE)
+    if (root == null) return result.copy(problem = BookProblem.STORAGE)
+    return try {
+        result.copy(pdfPath = removeBook(root.resolve(category), book)).withPdfSize()
+    } catch (_: SecurityException) {
+        result.copy(problem = BookProblem.STORAGE)
+    }
+}
+
 /**
  * Deletes [book] from [directory]. The result is the book's path when it's
  * still there and readable, so a failed removal leaves it available offline;
  * null once it's gone, including when it was already missing.
  */
 internal fun removeBook(directory: File, book: String): String? {
-    directory.resolve(book).delete()
+    val file = directory.resolve(book)
+    if (file.isFile) file.delete()
     return downloadedPath(directory, book)
 }

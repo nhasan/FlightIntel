@@ -30,6 +30,9 @@ import com.nadmm.airports.utils.forEach
 
 internal sealed interface LibraryContent
 
+// Category codes are file names, so this page key cannot collide with a published category.
+internal val OnDevice = Category("/saved", "On device")
+
 internal enum class LibraryIssue(val detail: String) : LibraryContent {
     MISSING("Install Documents Library from Downloads to browse publications."),
     UNREADABLE("Couldn’t read Documents Library. Retry or check the database in Downloads."),
@@ -41,9 +44,32 @@ internal class LibraryCatalog(
     val revision: Long, val categories: List<Category>, val books: Map<String, List<Book>>,
 ) : LibraryContent {
     val codes = categories.map { it.code }
-    val keys = books.values.asSequence().flatten().map(Book::key).toSet()
+    val pages = listOf(OnDevice) + categories
+    val allBooks = categories.flatMap { books.getValue(it.code) }
+    val keys = allBooks.mapTo(mutableSetOf(), Book::key)
+    val groups = LibraryList.groups(allBooks)
 
     fun page(code: String?) = codes.indexOf(code).coerceAtLeast(0)
+
+    fun initialPage(code: String?) = if (code == OnDevice.code) 0 else page(code) + 1
+
+    /** Only include saved copies listed when the prompt opened, even if more downloads finish. */
+    fun confirmedCopies(keys: List<String>, state: (Book) -> BookState): List<Book> {
+        val confirmed = keys.toSet()
+        return allBooks.filter { it.key in confirmed && (state(it) as? BookState.Downloaded)?.deleting == false }
+    }
+
+    private val searchIndex = categories.flatMap { category ->
+        books.getValue(category.code).map { book ->
+            "${category.title} ${book.title} ${book.edition} ${book.author}".lowercase()
+        }
+    }
+
+    /** Match terms in any order, including parts of a publication number. */
+    fun find(query: String): List<Book> {
+        val terms = query.trim().lowercase().split(Regex("\\s+"))
+        return allBooks.filterIndexed { index, _ -> terms.all { it in searchIndex[index] } }
+    }
 }
 
 internal fun libraryContent(revision: Long, categories: List<Category>, books: List<Book>): LibraryContent {
