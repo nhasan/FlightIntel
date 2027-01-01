@@ -2471,6 +2471,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## Git and review
 
+- Gradle JVM tests use US formatting for fixed display expectations. For
+  locale-specific cases, change only `Locale.Category.FORMAT` and restore
+  it in `finally`. Keep Android display formatting local to the device.
 - Run routine read-only `grep` and `rg` searches without asking first.
 - Check branch, status and diffs before editing or staging. Preserve manual
   edits, include requested changes and keep unrelated work out of the commit.
