@@ -93,10 +93,7 @@ internal fun SQLiteDatabase.airportField(row: Cursor): AirportField {
         state = field.state.ifBlank { row.text(Airports.ASSOC_COUNTY) },
     )
     val [pads, runways] = landingAreas(site, declination).partition { it.helipad }
-    val overview = AirportOverview(
-        airport, row.text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
-        airportCycleEnd(row.text(Airports.EFFECTIVE_DATE)), runways, pads,
-    )
+    val overview = row.airportSummary(airport, runways, pads)
     return AirportField(overview, location, declination)
 }
 

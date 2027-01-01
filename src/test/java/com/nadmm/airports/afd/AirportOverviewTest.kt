@@ -59,6 +59,34 @@ class AirportOverviewTest {
         assertFalse(published.estimated)
     }
 
+    @Test fun militaryBadgeRequiresBothPrivateUseAndMilitaryOwnership() {
+        val privateField = overview(field.copy(use = "PR"))
+        for (owner in listOf("MA", "MN", "MR", "CG")) {
+            assertTrue(owner, privateField.copy(ownershipType = owner).showMilitaryBadge)
+        }
+        for (owner in listOf("PU", "PR", "", "M", "XX")) {
+            assertFalse(owner, privateField.copy(ownershipType = owner).showMilitaryBadge)
+        }
+    }
+
+    @Test fun publicAndUnknownUseHideTheMilitaryBadgeEvenWithMilitaryOwnership() {
+        for (use in listOf("PU", "", "XX")) {
+            val details = overview(field.copy(use = use))
+            for (owner in listOf("MA", "MN", "MR", "CG")) {
+                assertFalse(owner, details.copy(ownershipType = owner).showMilitaryBadge)
+            }
+        }
+    }
+
+    @Test fun jointUseRequiresThePublishedCivilMilitaryFlag() {
+        val charleston = overview(field.copy(icao = "KCHS", faa = "CHS")).copy(ownershipType = "MA", jointUseCode = "Y")
+        assertTrue(charleston.showJointUseBadge)
+        assertFalse(charleston.showMilitaryBadge)
+        for (code in listOf("", "N", "XX")) {
+            assertFalse(charleston.copy(jointUseCode = code).showJointUseBadge)
+        }
+    }
+
     @Test fun scrolledToolbarShowsIdentifierAndNameWithFaaFallback() {
         assertEquals("KPAO · Palo Alto", overview().toolbarSubtitle)
         assertEquals("4CA3 · Hospital", overview(field.copy(icao = null, faa = "4CA3", name = "Hospital")).toolbarSubtitle)

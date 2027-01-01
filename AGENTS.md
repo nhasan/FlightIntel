@@ -867,6 +867,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Show the ICAO identifier with FAA fallback in the list's tower color,
   name, location, facility type for non-airports, use, tower status and
   operational status. Keep favorite and map actions together.
+  Show a red **Military** badge beside the status in the Airport Details
+  header only for private use (`FACILITY_USE=PR`) with Air Force, Navy,
+  Army or Coast Guard ownership (`OWNERSHIP_TYPE` codes `MA`, `MN`, `MR`
+  or `CG`). Omit it for public or unknown use. Show an amber **Joint use**
+  badge only for `CIVIL_MILITARY_JOINT_USE=Y`, including KCHS. Keep
+  military landing rights and procedure availability separate.
   Use the shared `AirportToolbar` and derive its subtitle from the visible list.
   Keep **Airport Details** as the toolbar title. When the header scrolls
   away, show the identifier and airport name in the subtitle. Clear it
@@ -1122,6 +1128,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   airport heading and a single scrolling list. Shorten the title to
   **Procedures** when space is limited. Keep **Switch airport** separate
   from **Find a procedure**. Pin Find as the cycle card scrolls away.
+  Share the **Military** and **Joint use** badges with Airport Details.
+  Show them once in the pinned airport heading, including during Find.
+  Keep them independent of d-TPP, chart badges and search results.
   Use the shared side-by-side search layout above a landscape keyboard
   when space is short. Show the cycle, volume and validity dates in the
   preferred zone. Put the saved and total file counts in the label only.

@@ -20,11 +20,13 @@
 package com.nadmm.airports.afd
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.nadmm.airports.afd.map.AirportMarker
 import com.nadmm.airports.afd.map.AirportSymbolRenderer
 import com.nadmm.airports.ui.FlightIntelDarkColors
 import com.nadmm.airports.ui.FlightIntelLightColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AirportColorsTest {
@@ -42,6 +44,16 @@ class AirportColorsTest {
         for (fallback in fallbacks) {
             assertEquals(Color(0xFF4080C0), AirportBaseColors.forTower("Y", fallback))
             assertEquals(Color(0xFFA0305C), AirportBaseColors.forTower("N", fallback))
+        }
+    }
+
+    @Test fun jointUseBadgeKeepsAmberDistinctAndTextReadableInBothThemes() {
+        for ([dark, colors] in listOf(false to FlightIntelLightColors, true to FlightIntelDarkColors)) {
+            val background = jointUseContainer(dark)
+            assertTrue(background.red > background.green && background.green > background.blue)
+            val text = colors.onSurface.luminance()
+            val fill = background.luminance()
+            assertTrue((maxOf(text, fill) + 0.05f) / (minOf(text, fill) + 0.05f) >= 4.5f)
         }
     }
 

@@ -34,3 +34,5 @@ internal val AirportBaseColors = AirportColors(
     towered = Color(0xFF4080C0),
     nonTowered = Color(0xFFA0305C),
 )
+
+internal fun jointUseContainer(dark: Boolean) = if (dark) Color(0xFF714B00) else Color(0xFFFFC107)

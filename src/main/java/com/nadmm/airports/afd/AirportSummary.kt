@@ -20,10 +20,12 @@
 package com.nadmm.airports.afd
 
 import android.database.Cursor
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +34,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.data.DatabaseManager.Airports
+import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
@@ -70,16 +74,40 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 }
 
 @Composable
-internal fun AirportSubscreenHeader(overview: AirportOverview) {
+internal fun AirportSubscreenHeader(overview: AirportOverview, showUseBadges: Boolean = false) {
     val warning = overview.headerWarning(liveTimeMillis())
+    val hasBadge = showUseBadges && (overview.showMilitaryBadge || overview.showJointUseBadge)
     Column(
         Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)
-            .padding(screenContentPadding(top = 4.dp, bottom = 8.dp)),
+            .padding(screenContentPadding(top = 4.dp, bottom = if (hasBadge) 4.dp else 8.dp)),
     ) {
-        AirportName(overview.airport, compact = true)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            AirportName(overview.airport, compact = true)
+            if (hasBadge) AirportUseBadges(overview)
+        }
         if (warning.isNotEmpty()) {
             Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+@Composable
+internal fun AirportUseBadges(overview: AirportOverview) {
+    val colors = MaterialTheme.colorScheme
+    val dark = isSystemInDarkTheme()
+    if (overview.showMilitaryBadge) {
+        TextBadge(
+            "Military",
+            containerColor = if (dark) colors.errorContainer else colors.error,
+            contentColor = if (dark) colors.onErrorContainer else colors.onError,
+            verticalInset = 0.dp,
+        )
+    }
+    if (overview.showJointUseBadge) {
+        TextBadge("Joint use", jointUseContainer(dark), colors.onSurface, verticalInset = 0.dp)
     }
 }
 
@@ -88,11 +116,16 @@ internal fun AirportOverview.headerWarning(now: Long): String = buildList {
     if (cycleEnd != null && now >= cycleEnd) add("Airport data expired")
 }.joinToString(" · ")
 
-/** Read just the airport record without loading the parent screen's runways or weather stations. */
-internal fun Cursor.airportSummary(): AirportOverview {
+/** Restored child screens read the same airport identity without loading the parent's landing areas. */
+internal fun Cursor.airportSummary(
+    airport: AirportListDataModel = AirportRowReader(this).read(),
+    runways: List<LandingArea> = emptyList(),
+    helipads: List<LandingArea> = emptyList(),
+): AirportOverview {
     fun text(column: String) = getString(getColumnIndexOrThrow(column)).orEmpty().trim()
     return AirportOverview(
-        AirportRowReader(this).read(), text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
-        airportCycleEnd(text(Airports.EFFECTIVE_DATE)), emptyList(), emptyList(),
+        airport, text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
+        airportCycleEnd(text(Airports.EFFECTIVE_DATE)), runways, helipads,
+        ownershipType = text(Airports.OWNERSHIP_TYPE), jointUseCode = text(Airports.CIVIL_MILITARY_JOINT_USE),
     )
 }
