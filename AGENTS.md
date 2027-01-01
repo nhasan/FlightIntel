@@ -733,9 +733,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the symbol. Use one scale for published lengths and the relative
   locations of physical runway ends. Preserve stagger and intersections.
   Use 1.5 dp white runway bars on the map and in the legend, both inside
-  filled circles and on outlined diagrams. Keep at least 1 dp between the
-  white edges of parallel runways. Move close parallels sideways to preserve
-  their stagger. On diagrams add a 1.75 dp colored border outside each bar.
+  filled circles and on outlined diagrams. Keep exactly 1.5 dp between
+  adjacent white edges of parallel runways. Align each parallel group
+  with its longest runway and preserve order and stagger by shifting
+  only sideways. On diagrams add a 1.75 dp colored border outside each bar.
   Leave the map visible through enclosed spaces between runway outlines.
   Scale only runway length with the published dimensions.
   When coordinates are missing, use published true headings with schematic

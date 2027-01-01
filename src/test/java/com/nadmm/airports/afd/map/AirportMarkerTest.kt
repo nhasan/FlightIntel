@@ -156,7 +156,8 @@ class AirportMarkerTest {
             assertEquals(3108f / 5694f, short.halfLength / long.halfLength, .0001f)
             val delta = long.center - short.center
             val across = delta.y * short.direction.x - delta.x * short.direction.y
-            assertTrue(across >= RUNWAY_WIDTH + 1f - .0001f)
+            assertEquals(1.5f, across - RUNWAY_WIDTH, .0001f)
+            assertEquals(long.direction, short.direction)
             for (line in icon.runways) {
                 val end = line.direction * line.halfLength
                 val side = Offset(-line.direction.y, line.direction.x) * (RUNWAY_WIDTH / 2)
@@ -192,37 +193,39 @@ class AirportMarkerTest {
             assertEquals(-1.75f, line.diagramClearance(line.center - Offset(0f, .75f)), .0001f)
         }
         val [north, south] = parallel.lines
-        assertEquals(1f, south.center.y - north.center.y - RUNWAY_WIDTH, .0001f)
+        assertEquals(1.5f, south.center.y - north.center.y - RUNWAY_WIDTH, .0001f)
         assertEquals(0f, south.center.y + north.center.y, .0001f)
         assertTrue(south.center.x > north.center.x)
         assertEquals(.2f, south.halfLength / north.halfLength, .0001f)
     }
 
-    @Test fun widelySeparatedParallelsKeepTheirPhysicalSpacingEvenWithReversedEnds() {
+    @Test fun widelySeparatedParallelsUseTheSameGapEvenWithReversedEnds() {
         val north = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(0.0, 0.0, 0.0, .027))
         val south = AirportRunway("09R/27L", 10000, 270, "ASPH", RunwayEnds(-.01, .027, -.01, 0.0))
         val [left, right] = runwayPattern(listOf(south, north), 10000).lines
         val separation = right.center.y - left.center.y
-        assertTrue(separation > RUNWAY_WIDTH + 1f)
-        assertEquals(3652.21f / 10000f, separation / (2 * left.halfLength), .0001f)
+        assertEquals(1.5f, separation - RUNWAY_WIDTH, .0001f)
+        assertEquals(0f, left.center.y + right.center.y, .0001f)
+        assertEquals(0f, (left.direction + right.direction).getDistance(), .0001f)
     }
 
-    @Test fun nearlyParallelRunwaysKeepOneDpClearAtTheirClosestEnds() {
-        val north = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(0.0, 0.0, 0.0, .027))
-        val south = AirportRunway("09R/27L", 10000, 88, "ASPH", RunwayEnds(-.002, 0.0, -.001, .027))
+    @Test fun nearlyParallelRunwaysUseTheLongestAxisForAnEvenGapAtBothEnds() {
+        val north = AirportRunway("09L/27R", 9000, 88, "CONC", RunwayEnds(0.0, 0.0, .001, .025))
+        val south = AirportRunway("09R/27L", 10000, 90, "ASPH", RunwayEnds(-.002, 0.0, -.002, .027))
         val [left, right] = runwayPattern(listOf(north, south), 10000).lines
-        val edge = right.center.y + right.direction.y * right.halfLength - right.direction.x * RUNWAY_WIDTH / 2
-        assertEquals(1f, edge - left.center.y - RUNWAY_WIDTH / 2, .0001f)
+        assertEquals(Offset(1f, 0f), right.direction)
+        assertEquals(right.direction, left.direction)
+        assertEquals(1.5f, right.center.y - left.center.y - RUNWAY_WIDTH, .0001f)
     }
 
-    @Test fun sixSchematicParallelsKeepOneDpBetweenWhiteBars() {
+    @Test fun sixSchematicParallelsKeepTheSameGapBetweenEveryPairOfWhiteBars() {
         val runways = listOf("09L", "09C", "09R", "10L", "10C", "10R").map {
             AirportRunway(it, 10000, 90, "CONC")
         }
         val lines = runwayPattern(runways, 10000).lines
         assertEquals(6, lines.size)
         for ([first, second] in lines.zipWithNext()) {
-            assertEquals(1f, second.center.y - first.center.y - RUNWAY_WIDTH, .0001f)
+            assertEquals(1.5f, second.center.y - first.center.y - RUNWAY_WIDTH, .0001f)
         }
         assertEquals(-lines.last().center.y, lines.first().center.y, .0001f)
     }
