@@ -2362,6 +2362,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   runway end. Preserve attendance field positions and remark subjects.
   Include radar, military operations and airspace notes in tower remarks.
   Keep satellite frequency restrictions on the served airport's channel.
+- Preserve aviation abbreviations when formatting NASR CSV names. In
+  `tool/load_wx_stations.pl`, keep the weather feed's capitalization in
+  `wxs.STATION_NAME` and normalize whitespace only. FlightIntel displays
+  those names directly.
 - A loader change or failed refresh requires a rebuild. Invalidate the build
   stamp before changing inputs and stop on SQLite errors. Keep the source date
   and active record count in the obstacle database and validate both. Refresh

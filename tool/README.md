@@ -26,9 +26,11 @@ a loader or configuration changes, a refresh is requested or new PDFs arrive.
 | `dof` | FAA daily obstacle file | [load_dof.pl](load_dof.pl) |
 | `library` | [Library catalog](library_data.csv) and local PDFs | [load_library.pl](load_library.pl) |
 
-The airport job adds weather stations from aviationweather.gov and
-[ATC phone numbers](atc_phones.csv). It reuses cached time zones, looks up
-missing ones with GeoNames and saves the updated cache.
+The airport job adds [weather stations](load_wx_stations.pl) from aviationweather.gov
+and [ATC phone numbers](atc_phones.csv). FlightIntel displays the station names
+from `wxs.STATION_NAME`. The loader keeps the feed's capitalization, including
+abbreviations such as AFB and JNGB. The job reuses cached time zones, looks
+up missing ones with GeoNames and saves the updated cache.
 
 ## Local files
 
