@@ -80,11 +80,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and airport selectors. Give each control one labeled button action.
   Keep single frequencies, unlinked readings and empty altitudes read-only.
 - Share `ExpandableHeader` in `ui/ExpandableSection.kt` for NOTAM and
-  procedure groups, Weather reports and earlier TAF periods, TFR Details
-  and Checklists. Keep expansion state, lazy row keys and scrolling with
-  the caller. Give each toggle one heading, an action label, its expanded
-  or collapsed state and a decorative chevron. Keep Copy, Share and Reset
-  independent. Omit the toggle and chevron for static headings during Find.
+  procedure groups, Chart Downloads regions, Weather reports and earlier
+  TAF periods, TFR Details and Checklists. Keep expansion state, lazy row
+  keys and scrolling with the caller. Give each toggle one heading, an
+  action label, its expanded or collapsed state and a decorative chevron.
+  Keep Copy, Share and Reset independent. Omit the toggle and chevron
+  for static headings during Find.
 - Share `SingleChoiceMenuItems` in `ui/FlightIntelMenus.kt` for sorts, filters,
   exposed dropdowns and Scratch Pad templates. Use Material 3
   `SelectableDropdownMenuItem` with one decorative check for the current
@@ -1132,15 +1133,23 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   two columns when width and font size allow. Reuse the Instrument
   Procedures cycle dates, warnings, time preference and PDF storage.
   Link to Downloads for expired or unavailable data.
-- Put the home airport's volume first with a neutral **Home** badge,
-  then order by volume code. Resolve saved FAA and ICAO identifiers.
+- Group volumes by the region prefix of the FAA volume code. Put the
+  home region first and open it initially. Put the home volume first
+  within it with a neutral **Home** badge. Otherwise order by code.
+  Keep each region independently expandable with its volume count.
+  Preserve the open regions across rotation and temporary visits.
+  Resolve saved FAA and ICAO identifiers.
   Use the shared offline airport picker with a three-character minimum.
   Show the volume beside each suggestion using its FAA code. Selecting
-  an airport scrolls to and highlights its volume without downloading it.
+  an airport opens its region, scrolls to the matching volume and
+  highlights it without downloading it.
   Explain missing procedures. Keep the Settings-only TEST option out.
 - Count each distinct, published, valid PDF in its volume once, including
-  charts saved from airport pages. Show saved counts and storage used
-  outside **Download**, **Resume** and **Retry**. Confirm transfers and
+  charts saved from airport pages. Show saved counts and **X MB of
+  storage used** for each volume and each collapsed region. Use tenths
+  of a megabyte and **<0.1 MB** for smaller files. Wait for all volumes
+  before showing regional totals. Keep **Download**, **Resume** and
+  **Retry** separate from the counts and sizes. Confirm transfers and
   overflow deletions. Verify deletions and keep shared legends. Directory
   checks must never evict charts. Retire only earlier editions after
   opening a current catalog. Preserve upcoming editions.

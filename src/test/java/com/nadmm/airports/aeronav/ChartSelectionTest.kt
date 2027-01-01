@@ -21,8 +21,10 @@ package com.nadmm.airports.aeronav
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
@@ -35,6 +37,46 @@ class ChartSelectionTest {
     private val catalog = requireNotNull(index.catalog(cycle, "TTN"))
     private val lookup = ChartSelection.Airport("SJC", "KSJC", "SW-2")
     private val selection = ChartSelection(cycle.code, lookup, ChartSelection.Action("NE-2", delete = true))
+
+    @Test fun regionsKeepHomeFirstWithoutChangingTheVolumesOrTheirTransferTitles() {
+        index.add("AK-1", "ANC", "c.pdf", "")
+        index.add("SW-1", "DEN", "d.pdf", "")
+        index.add("SW-3", "LAX", "e.pdf", "")
+        index.add("XX-1", "OTHER", "f.pdf", "")
+        val charts = requireNotNull(index.catalog(cycle, "SJC"))
+        assertEquals(listOf("Southwest", "Alaska", "Northeast", "XX"), charts.regions.map { it.name })
+        val southwest = charts.regions.first()
+        assertEquals(listOf("SW-2", "SW-1", "SW-3"), southwest.volumes.map { it.code })
+        assertEquals("SW-2 · Southwest", southwest.volumes.first().title)
+        assertEquals("XX-1", charts.regions.last().volumes.single().title)
+        assertEquals(charts.volumes.toSet(), charts.regions.flatMap { it.volumes }.toSet())
+        assertEquals(listOf(southwest), charts.regions.filter(selection::expanded))
+
+        val moved = charts.withHome("TTN")
+        assertEquals(listOf("NE", "AK", "SW", "XX"), moved.regions.map { it.code })
+        assertEquals(listOf("SW-1", "SW-2", "SW-3"), moved.regions[2].volumes.map { it.code })
+        assertSame(southwest.volumes.first(), moved.regions[2].volumes[1])
+        assertEquals(listOf(moved.regions.first()), moved.regions.filter(selection::expanded))
+    }
+
+    @Test fun lookupOpensTheMatchingRegionAndKeepsIndependentChoicesForThisCycle() {
+        val [northeast, southwest] = catalog.regions
+        val folded = selection.toggle(northeast).toggle(southwest).toggle(southwest)
+        assertFalse(folded.expanded(northeast))
+        assertFalse(folded.expanded(southwest))
+        val picked = folded.select("SJC", "KSJC", southwest.volumes.single())
+        assertEquals(lookup, picked.airport)
+        assertNull(picked.pending)
+        assertFalse(picked.expanded(northeast))
+        assertTrue(picked.expanded(southwest))
+        val restored = Json.decodeFromString<ChartSelection>(Json.encodeToString(picked))
+        assertEquals(picked, restored.inCatalog(catalog))
+        assertEquals(lookup, restored.toggle(southwest).airport)
+        val reduced = VolumeIndex().apply { add("NE-2", "TTN", "a.pdf", "") }
+        assertEquals(mapOf("NE" to false), restored.inCatalog(requireNotNull(reduced.catalog(cycle, null))).regionExpansion)
+        val next = requireNotNull(index.catalog(cycle.copy(code = "2701"), "TTN"))
+        assertEquals(ChartSelection("2701"), restored.inCatalog(next))
+    }
 
     @Test fun aSettingsReturnReordersTheSameVolumesAndKeepsTheSelection() {
         val moved = catalog.withHome("SJC")
