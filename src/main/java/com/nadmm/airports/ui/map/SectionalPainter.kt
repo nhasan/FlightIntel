@@ -70,7 +70,7 @@ private class SectionalPainter<M : SectionalMarker>(
             scope.drawCircle(Color.White, SELECTED_RADIUS, marker.center)
             scope.drawCircle(SectionalInk, 13.5f, marker.center)
         }
-        val icon = if (selected) Rect(marker.center, marker.symbolRadius) else marker.symbol
+        val icon = if (selected) marker.symbolBounds() else marker.symbol
         icons.draw(scope, marker, icon, marker.center, hardwareAccelerated)
         labels.draw(scope, marker, marker.bounds, marker.bounds.center, hardwareAccelerated)
     }

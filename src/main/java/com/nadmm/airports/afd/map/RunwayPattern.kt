@@ -32,8 +32,9 @@ private val parallelThreshold = cos(Math.toRadians(3.0)).toFloat()
 
 internal const val RUNWAY_WIDTH = 1.5f
 internal const val RUNWAY_BORDER = 1.75f
-private const val MIN_RUNWAY_GAP = 1f
-private const val PAIR_HALF_LENGTH = 6.5f
+private const val PARALLEL_GAP = 1.5f
+private const val RUNWAY_FEET_PER_DP = 650f
+private const val MIN_LONGEST_BAR = 4f
 
 /** A north-up line in marker dp. All strokes at a field use the same length scale. */
 internal data class RunwayStroke(
@@ -77,19 +78,32 @@ internal fun runwayPattern(land: List<AirportRunway>, longestHard: Int): RunwayP
     }
     if (groups.isEmpty()) return RunwayPattern()
     // The catalog has no chart depiction flag. A disk fits two runways, including parallels.
-    val count = groups.sumOf { it.size }
-    val diagram = longestHard >= 8070 || count >= 3
-    val lines = if (count > 1 && groups.all { group -> group.all { it.midpoint.isSpecified } }) {
-        positioned(groups, diagram)
-    } else {
-        val halfLength = when {
-            diagram -> 8.5f
-            count == 2 -> PAIR_HALF_LENGTH
-            else -> 5.8f
-        }
-        schematic(groups, halfLength)
+    val axes = groups.flatten()
+    val diagram = longestHard >= 8070 || axes.size >= 3
+    val longest = axes.maxOf { it.feet }
+    val positioned = axes.size > 1 && axes.all { it.midpoint.isSpecified }
+    val ends = if (positioned) axes.flatMap { listOf(it.midpoint - it.half, it.midpoint + it.half) } else emptyList()
+    val center = if (positioned) Offset(
+        (ends.minOf { it.x } + ends.maxOf { it.x }) / 2,
+        (ends.minOf { it.y } + ends.maxOf { it.y }) / 2,
+    ) else Offset.Zero
+
+    // Use the same scale across airports unless a whole pattern needs help fitting or staying legible.
+    val radius = when {
+        diagram -> if (positioned) 9f else 8.5f
+        axes.size == 2 -> 6.5f
+        else -> 6.25f
     }
-    return RunwayPattern(lines.flatMap(::separateParallels), diagram)
+    val reach = ends.maxOfOrNull { (it - center).getDistance() } ?: (longest / 2f)
+    val scale = minOf(radius / reach, maxOf(1f / RUNWAY_FEET_PER_DP, MIN_LONGEST_BAR / longest))
+    val lines = groups.flatMap { group ->
+        val strokes = group.map { axis ->
+            val offset = if (positioned) (axis.midpoint - center) * scale else Offset.Zero
+            RunwayStroke(axis.direction, offset, axis.feet * scale / 2)
+        }
+        spaceParallels(strokes)
+    }
+    return RunwayPattern(lines, diagram)
 }
 
 /** Project both physical ends onto one east/south plane in feet, keeping the published length. */
@@ -109,57 +123,20 @@ private fun AirportRunway.axis(origin: RunwayEnds?): Axis? {
     return trueHeading?.takeIf { it in 1..360 }?.let { Axis(runwayDirection(it), lengthFeet) }
 }
 
-private fun positioned(groups: List<List<Axis>>, diagram: Boolean): List<List<RunwayStroke>> {
-    val ends = groups.flatten().flatMap { listOf(it.midpoint - it.half, it.midpoint + it.half) }
-    val center = Offset(
-        (ends.minOf { it.x } + ends.maxOf { it.x }) / 2,
-        (ends.minOf { it.y } + ends.maxOf { it.y }) / 2,
-    )
-    val scale = (if (diagram) 9f else PAIR_HALF_LENGTH) / ends.maxOf { (it - center).getDistance() }
-    return groups.map { group ->
-        group.map { axis ->
-            RunwayStroke(axis.direction, (axis.midpoint - center) * scale, axis.feet * scale / 2)
-        }
-    }
-}
-
-/** Older catalogs supply bearings but no coordinates. Separate parallel axes in runway ID order. */
-private fun schematic(groups: List<List<Axis>>, halfLength: Float): List<List<RunwayStroke>> {
-    val longest = groups.maxOf { group -> group.maxOf { it.feet } }
-    val scale = halfLength / longest
-    return groups.map { group ->
-        val spacing = minOf(6f, 10f / (group.size - 1).coerceAtLeast(1))
-        group.mapIndexed { index, runway ->
-            val lane = (index - (group.size - 1) / 2f) * spacing
-            val midpoint = if (lane == 0f) Offset.Zero else group.first().direction.right * lane
-            RunwayStroke(runway.direction, midpoint, runway.feet * scale)
-        }
-    }
-}
-
-/** Spread close runways across their common heading, keeping lengths and longitudinal stagger. */
-private fun separateParallels(group: List<RunwayStroke>): List<RunwayStroke> {
+/** Keep the gap constant from end to end, preserving lane order, lengths and stagger. */
+private fun spaceParallels(group: List<RunwayStroke>): List<RunwayStroke> {
     if (group.size < 2) return group
-    val across = group.first().direction.right
+    // Small bearing differences would taper the gap. Use the longest runway's axis for the group.
+    val longest = group.maxBy { it.halfLength }.direction
+    val along = if (longest.dot(group.first().direction) < 0) -longest else longest
+    val across = along.right
     val lines = group.sortedBy { it.center.dot(across) }
-    val centers = FloatArray(lines.size) { lines[it].center.dot(across) }
-    // Account for the ends too when the bearings differ by a few degrees.
-    val extents = FloatArray(lines.size) {
-        val line = lines[it]
-        line.halfLength * abs(line.direction.dot(across)) +
-            RUNWAY_WIDTH / 2 * abs(line.direction.right.dot(across))
-    }
-    // Average both passes so neither side of a close pair is pinned in place.
-    val forward = centers.copyOf()
-    val backward = centers.copyOf()
-    for (i in 1..lines.lastIndex) {
-        forward[i] = maxOf(centers[i], forward[i - 1] + extents[i - 1] + MIN_RUNWAY_GAP + extents[i])
-    }
-    for (i in lines.lastIndex - 1 downTo 0) {
-        backward[i] = minOf(centers[i], backward[i + 1] - extents[i + 1] - MIN_RUNWAY_GAP - extents[i])
-    }
-    return lines.mapIndexed { i, line ->
-        val shift = (forward[i] + backward[i]) / 2 - centers[i]
-        line.copy(center = line.center + across * shift)
+    val midpoint = (lines.first().center + lines.last().center).dot(across) / 2
+    return lines.mapIndexed { index, line ->
+        val position = midpoint + (index - lines.lastIndex / 2f) * (RUNWAY_WIDTH + PARALLEL_GAP)
+        line.copy(
+            direction = if (line.direction.dot(along) < 0) -along else along,
+            center = line.center + across * (position - line.center.dot(across)),
+        )
     }
 }

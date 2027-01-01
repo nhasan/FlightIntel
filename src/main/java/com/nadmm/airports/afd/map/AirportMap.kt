@@ -69,7 +69,8 @@ private fun AirportLegend() {
     @Composable
     fun Symbol(label: String, icon: AirportSymbol, tower: String = "N") {
         LegendSymbol(label) {
-            translate(center.x, center.y) {
+            val offsetY = (icon.symbolAscent - icon.symbolRadius) / 2 * density
+            translate(center.x, center.y + offsetY) {
                 scale(density, Offset.Zero) { AirportSymbolRenderer.draw(this, tower, icon) }
             }
         }
@@ -102,13 +103,18 @@ private fun AirportLegend() {
         paved.copy(runways = paved.runways + bar(30, 5f)),
     )
     Text(
-        "White lines show relative runway lengths and true directions. Close parallels are spread apart for clarity. " +
-            "Spacing is schematic without runway coordinates. Grass strips are omitted at paved fields.",
+        "White lines show relative runway lengths. Very short or wide layouts are resized to fit. " +
+            "Parallel runways use uniform spacing and the longest runway’s direction in each group. " +
+            "Without coordinates, positions are schematic. Paved fields omit grass strips.",
     )
     Symbol("Soft, short or unknown runway", open)
     Symbol("Military or joint use with soft or short runways", AirportSymbol(AirportShape.MILITARY))
     Symbol("Fuel listed. Check availability even when ticks are absent.", paved.copy(fuel = true))
-    Symbol("Beacon from sunset to sunrise", paved.copy(beacon = true), "Y")
+    Symbol(
+        "Beacon from sunset to sunrise. The star replaces the top fuel tick.",
+        paved.copy(beacon = true, fuel = true),
+        "Y",
+    )
     Symbol("Seaplane base", AirportSymbol(AirportShape.SEAPLANE))
     Symbol("Seaplane base with fuel listed", AirportSymbol(AirportShape.SEAPLANE, fuel = true))
     Symbol("Land and water runways", open.copy(waterway = true))
@@ -117,6 +123,7 @@ private fun AirportLegend() {
     Symbol("Private use with soft or short runways", AirportSymbol(AirportShape.PRIVATE))
     Symbol("Closed facility", AirportSymbol(AirportShape.CLOSED))
     Text("Reading a field label", style = MaterialTheme.typography.titleSmall)
+    Text("Map labels use the FAA identifier. The airport card shows the ICAO identifier when available.")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("285  *L  72", style = MaterialTheme.typography.titleMedium)
         Key("285", "Field elevation in feet MSL")

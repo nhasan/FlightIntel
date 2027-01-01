@@ -22,10 +22,16 @@ package com.nadmm.airports.afd.map
 import androidx.compose.ui.geometry.Offset
 import com.nadmm.airports.afd.AirportListDataModel
 import com.nadmm.airports.afd.AirportRunway
+import kotlin.math.sqrt
 
 internal enum class AirportShape {
     HARD, DIAGRAM, OPEN, MILITARY, PRIVATE, HELIPORT, ULTRALIGHT, CLOSED, SEAPLANE, FOREIGN,
 }
+
+internal const val BEACON_SCALE = 1.25f
+internal val beaconLowerTip = Offset(2.2f, 3.1f)
+private val upperLeft = Offset(-9f, -9f)
+private val upperRight = Offset(9f, -9f)
 
 internal data class AirportSymbol(
     val shape: AirportShape,
@@ -35,19 +41,31 @@ internal data class AirportSymbol(
     val waterway: Boolean = false,
 ) {
     val largeDisk = shape == AirportShape.HARD && runways.size == 2
+    val circleRadius = when {
+        largeDisk -> 8.5f
+        shape == AirportShape.HARD -> 7.6f
+        else -> 6.8f
+    }
+    val topFuelTick = fuel && !beacon
+    val beaconCenter = when {
+        !beacon -> Offset.Zero
+        shape != AirportShape.DIAGRAM -> {
+            // Place the two lower tips on the circle at their actual horizontal offsets.
+            val tip = beaconLowerTip * BEACON_SCALE
+            Offset(0f, -sqrt(circleRadius * circleRadius - tip.x * tip.x) - tip.y)
+        }
+        clearance(upperLeft) > clearance(upperRight) -> upperLeft
+        else -> upperRight
+    }
     val symbolRadius = when {
         shape == AirportShape.DIAGRAM -> 14.5f
         largeDisk -> 13.5f
         else -> 12.5f
     }
+    // Reserve extra space only above the center for the top point and its halo.
+    val symbolAscent = maxOf(symbolRadius, -beaconCenter.y + 4.35f * BEACON_SCALE)
 
-    // Put the beacon in the upper corner with more room beside an outlined pattern.
-    private val beaconOffset = if (largeDisk) 9f else 8.1f
-    val beaconCenter = if (beacon && shape == AirportShape.DIAGRAM &&
-        clearance(-beaconOffset) > clearance(beaconOffset)
-    ) Offset(-beaconOffset, -beaconOffset) else Offset(beaconOffset, -beaconOffset)
-
-    private fun clearance(x: Float) = runways.minOf { it.diagramClearance(Offset(x, -beaconOffset)) }
+    private fun clearance(point: Offset) = runways.minOf { it.diagramClearance(point) }
 }
 
 // FAA Aeronautical Chart User's Guide, VFR symbols, pp. 14 and 23–24.

@@ -729,13 +729,16 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and 14% into non-towered labels. For unknown tower status use `onSurface`
   for identifiers, dark gray for symbols and sectional ink for labels.
   Follow the FAA Chart User's Guide airport symbols (pages 14 and 23–24).
-  For a hard runway of at least 1,500 ft, fit the north-up pattern to
-  the symbol. Use one scale for published lengths and the relative
-  locations of physical runway ends. Preserve stagger and intersections.
+  For a hard runway of at least 1,500 ft, draw the north-up pattern at
+  650 ft per dp across airports. Enlarge very short patterns so the longest
+  white bar reaches 4 dp and shrink oversized patterns to fit the symbol.
+  Apply one scale to all lengths and physical offsets at each airport.
+  Preserve stagger and intersections.
   Use 1.5 dp white runway bars on the map and in the legend, both inside
-  filled circles and on outlined diagrams. Keep at least 1 dp between the
-  white edges of parallel runways. Move close parallels sideways to preserve
-  their stagger. On diagrams add a 1.75 dp colored border outside each bar.
+  filled circles and on outlined diagrams. Keep exactly 1.5 dp between
+  adjacent white edges of parallel runways. Align each parallel group
+  with its longest runway and preserve order and stagger by shifting
+  only sideways. On diagrams add a 1.75 dp colored border outside each bar.
   Leave the map visible through enclosed spaces between runway outlines.
   Scale only runway length with the published dimensions.
   When coordinates are missing, use published true headings with schematic
@@ -753,14 +756,20 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Check the state and compare the boundary center with the FAA center directory.
   Show fuel ticks only on eligible public-use circles with listed fuel.
   Use the beacon's own sunset-to-sunrise schedule for the hollow star.
+  Center it at 12 o'clock with just the two lower tips touching the
+  circle. Replace only the top fuel tick when fuel is listed. Reserve
+  room above the symbol for the star and its halo, including during
+  selection. On outlined diagrams use the upper corner with more clearance.
   Key by site number and load all symbol data with the map rows.
   Fit Nearby to the origin and dashed radius ring and Favorites to all
   matching locations, even when a filter changes the set but keeps the
   count. Preserve a manual pan or zoom until the user recenters. Use
   the same legend and recenter controls as Weather.
-- Use sectional-style airport labels from the offline catalog. Reserve
-  space for symbols and identifiers. Then add field elevation in feet
-  MSL, lighting and the longest runway in hundreds
+- Use sectional-style airport labels from the offline catalog. Show the
+  FAA identifier at every zoom, including beside the full airport name.
+  Keep site numbers for selection. Reserve space for symbols and
+  identifiers. Then add field elevation in feet MSL, lighting and
+  the longest runway in hundreds
   of feet. Round up at 70 ft. Keep exact lengths on the cards. Use **L** for confirmed
   sunset-to-sunrise lighting and **\*L** for other listed edge lights
   that need verification. Use a dash for missing data and private-field
