@@ -20,7 +20,7 @@ a loader or configuration changes, a refresh is requested or new PDFs arrive.
 
 | Database | Source and contents | Loader |
 | --- | --- | --- |
-| `fadds` | FAA NASR CSV for airports, runways, frequencies, navaids and landing systems | [load_nasr.py](load_nasr.py) |
+| `fadds` | FAA NASR CSV for airports, runways, frequencies, navaids and landing systems, plus AIXM for boundary centers and navaid classes | [load_nasr.py](load_nasr.py) |
 | `dtpp` | FAA d-TPP XML for the 28-day instrument procedure index | [load_dtpp_metadata.pl](load_dtpp_metadata.pl) |
 | `dcs` | FAA Chart Supplement XML for the 56-day page index | [load_dafd_metadata.pl](load_dafd_metadata.pl) |
 | `dof` | FAA daily obstacle file | [load_dof.pl](load_dof.pl) |
@@ -31,6 +31,24 @@ and [ATC phone numbers](atc_phones.csv). FlightIntel displays the station names
 from `wxs.STATION_NAME`. The loader keeps the feed's capitalization, including
 abbreviations such as AFB and JNGB. The job reuses cached time zones, looks
 up missing ones with GeoNames and saves the updated cache.
+
+### Airport and navaid details
+
+CSV determines which records enter the database. The [AIXM reader](nasr_aixm.py)
+streams two XML files from the same NASR subscription automatically.
+No separate download or build option is needed.
+
+- `NAV_AIXM.zip` supplies missing navaid classes. The loader keeps the
+  CSV class when present and matches by identifier, facility type and
+  original name. Voice and service volumes remain separate facts.
+- `APT_AIXM.zip` identifies the ARTCC whose boundary contains an airport.
+  The loader follows the airport reference to its site number. The
+  responsible ARTCC comes from CSV and determines the ATC contact.
+  For example, in cycle `270121`, 09A is within Atlanta's boundary (ZTL)
+  and Memphis (ZME) is responsible.
+
+FlightIntel can still use earlier databases with only one center. It shows
+that center and uses its ID for contacts until the next database takes effect.
 
 ## Local files
 
@@ -72,10 +90,15 @@ the option for multiple sources. Preview the new files before publication.
   coordinate columns at the end of `runways` store degrees, with both
   values null for an end without a complete position. Displaced thresholds
   remain separate for localizer course width calculations.
-- NASR supplies NDB classes and separate service volumes. Unpublished
-  classes and center frequency charting status stay blank. Some tower and
-  satellite channels lack `R`, `T`, `X` or `FM` suffixes. Preserve the
-  supplied values. The responsible ARTCC determines the office contact.
+- For a missing class or boundary ARTCC, check the files under
+  `Additional_Data/AIXM/AIXM_5.1/XML-Subscriber-Files/` in the subscription.
+  Missing or ambiguous matches stay blank and trigger a review warning.
+  For a missing responsible ARTCC, check `RESP_ARTCC_ID` and `ARTCC_NAME`
+  in `APT_BASE.csv`. Without the ID, the app cannot look up the center's phone number.
+  A mismatched effective date stops the build. Use `--refresh fadds` to
+  retry with a corrected subscription.
+- Center frequency charting status stays blank. Some tower and satellite
+  channels lack `R`, `T`, `X` or `FM` suffixes. Preserve the supplied values.
 - Check both chart validity intervals, the obstacle date, count and heights,
   and the presence and compressed size of each cataloged PDF.
 

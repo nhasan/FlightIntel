@@ -19,6 +19,8 @@
 
 package com.nadmm.airports.afd.communications
 
+import com.nadmm.airports.afd.AirportCenters
+import com.nadmm.airports.data.DatabaseManager.Airports
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,6 +28,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContactsTest {
+    @Test fun centerContactUsesTheResponsibleOfficeAndRetainsOlderSingleCenterData() {
+        fun offices(vararg fields: Pair<String, String>): Map<Facility, List<String>> {
+            val centers = AirportCenters(fields.toMap()::get)
+            return controlFacilities("09A", RadioCalls(), centers.contactId)
+        }
+        val boundary = Airports.BOUNDARY_ARTCC_ID to "ZTL"
+        val current = offices(boundary, Airports.RESPONSIBLE_ARTCC_ID to "ZME")
+        assertEquals(listOf("Memphis Center"), current[Facility("ZME", "ARTCC")])
+        assertFalse(Facility("ZTL", "ARTCC") in current)
+        assertEquals(listOf("Atlanta Center"), offices(boundary)[Facility("ZTL", "ARTCC")])
+        val missing = offices(boundary, Airports.RESPONSIBLE_ARTCC_ID to "", Airports.RESPONSIBLE_ARTCC_NAME to "Memphis")
+        assertFalse(missing.keys.any { it.type == "ARTCC" })
+    }
+
     @Test fun approachAndDepartureUseTheSameFacilityKeyOrder() {
         val offices = controlFacilities(
             "TST", RadioCalls("Test", "New York", "Philadelphia", "Syracuse", "Socal"), "ZNY",

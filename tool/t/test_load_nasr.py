@@ -26,6 +26,9 @@ class FakeSource:
     def __init__(self, **files):
         self.files = files
 
+    def aixm(self, product):
+        return ()
+
     def rows(self, name):
         return (Row(row) for row in self.files.get(name, ()))
 
@@ -165,8 +168,9 @@ class LoaderTest(unittest.TestCase):
     def test_responsible_center_supplies_both_contact_fields(self):
         airport = self.AIRPORT | dict(RESP_ARTCC_ID="ZFW", ARTCC_NAME="FORT WORTH")
         query = self.load(APT_BASE=[airport])
-        self.assertEqual([("ZFW", "Fort Worth")],
-                         query("SELECT BOUNDARY_ARTCC_ID, BOUNDARY_ARTCC_NAME FROM airports"))
+        self.assertEqual([("ZFW", "Fort Worth", "", "")],
+                         query("SELECT RESPONSIBLE_ARTCC_ID, RESPONSIBLE_ARTCC_NAME, "
+                               "BOUNDARY_ARTCC_ID, BOUNDARY_ARTCC_NAME FROM airports"))
 
     def test_runway_ends_follow_the_runway(self):
         key = dict(SITE_NO="1.", SITE_TYPE_CODE="A", RWY_ID="06/24")

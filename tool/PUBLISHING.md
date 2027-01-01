@@ -3,7 +3,8 @@
 Run both commands from the repository root. Start with [setup](#setup) on a
 new machine. If books changed, [update the Library](README.md#library-updates)
 before building. If a loader changed, [test it](README.md#testing-loader-changes)
-before publishing. The airport job uses FAA NASR CSV automatically.
+before publishing. The airport job reads FAA NASR CSV and fills in
+[two details from AIXM](README.md#airport-and-navaid-details) automatically.
 
 ## 1. Preview the next cycle
 

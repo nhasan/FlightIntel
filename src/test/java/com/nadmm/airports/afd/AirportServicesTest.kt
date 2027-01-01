@@ -19,12 +19,14 @@
 
 package com.nadmm.airports.afd
 
+import android.database.Cursor
 import com.nadmm.airports.data.DatabaseManager.Airports
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.Proxy
 
 class AirportServicesTest {
     private val field = AirportListDataModel(
@@ -34,7 +36,7 @@ class AirportServicesTest {
 
     private fun services(vararg fields: Pair<String, String>, fuel: String = field.fuel): AirportServices {
         val data = fields.toMap()
-        return field.copy(fuel = fuel).services { data[it].orEmpty() }
+        return field.copy(fuel = fuel).services(AirportCenters(data::get)) { data[it].orEmpty() }
     }
 
     @Test fun trentonGroupsFieldServicesAndDecodesPublishedFacilities() {
@@ -57,7 +59,7 @@ class AirportServicesTest {
         )
         assertEquals(listOf("Charter", "Flight instruction", "Rental", "Sales"), result.additional)
         assertEquals("Eastern", result.region)
-        assertEquals("Washington (ZDC)", result.center)
+        assertEquals(listOf(AirportFact("ARTCC", "Washington (ZDC)")), result.centers)
         assertEquals("TTN", result.notamFacility)
         assertEquals("Yes", result.notamD)
         assertEquals("Millville (MIV)", result.station)
@@ -111,13 +113,57 @@ class AirportServicesTest {
             Airports.FSS_NAME to "Dillingham", Airports.NOTAM_FACILITY_ID to "DLG",
         )
         assertEquals("ABC", result.region)
-        assertEquals("ZAN", result.center)
+        assertEquals(listOf(AirportFact("ARTCC", "ZAN")), result.centers)
         assertEquals("DLG", result.notamFacility)
         assertEquals("Dillingham", result.station)
         assertTrue(result.phones.isEmpty())
         val partial = services(Airports.BOUNDARY_ARTCC_NAME to "Anchorage", Airports.FSS_ID to "ENA")
-        assertEquals("Anchorage", partial.center)
+        assertEquals(listOf(AirportFact("ARTCC", "Anchorage")), partial.centers)
         assertEquals("ENA", partial.station)
+    }
+
+    @Test fun legacyAirportCursorNeedsOnlyTheTwoBoundaryColumns() {
+        // Cycle 261224 at 09A. Fail if a query requires an absent column or tries to read index -1.
+        val columns = listOf(Airports.BOUNDARY_ARTCC_ID, Airports.BOUNDARY_ARTCC_NAME)
+        val values = listOf("ZTL", "Atlanta")
+        val cursor = Cursor::class.java
+        val row = Proxy.newProxyInstance(cursor.classLoader, arrayOf(cursor)) { _, method, args ->
+            when (method.name) {
+                "getColumnIndex" -> columns.indexOf(args.single() as String)
+                "getString" -> values[args.single() as Int]
+                else -> error("Unexpected cursor call ${method.name}")
+            }
+        } as Cursor
+        val centers = row.airportCenters()
+        assertEquals(listOf(AirportFact("ARTCC", "Atlanta (ZTL)")), centers.facts())
+        assertEquals("ZTL", centers.contactId)
+    }
+
+    @Test fun differentCentersAreLabeledAndMatchingCentersAppearOnce() {
+        val butler = services(
+            Airports.BOUNDARY_ARTCC_ID to "ZTL", Airports.BOUNDARY_ARTCC_NAME to "Atlanta",
+            Airports.RESPONSIBLE_ARTCC_ID to "ZME", Airports.RESPONSIBLE_ARTCC_NAME to "Memphis",
+        )
+        assertTrue(butler.hasFaa)
+        assertEquals(
+            listOf(AirportFact("Responsible ARTCC", "Memphis (ZME)"), AirportFact("Boundary ARTCC", "Atlanta (ZTL)")),
+            butler.centers,
+        )
+        val shared = services(
+            Airports.BOUNDARY_ARTCC_ID to "ZDC", Airports.BOUNDARY_ARTCC_NAME to "Washington",
+            Airports.RESPONSIBLE_ARTCC_ID to "ZDC", Airports.RESPONSIBLE_ARTCC_NAME to "",
+        )
+        assertEquals(listOf(AirportFact("ARTCC", "Washington (ZDC)")), shared.centers)
+    }
+
+    @Test fun partialCenterRecordsNeverMixTheNameAndIdOfDifferentOffices() {
+        val partial = services(Airports.BOUNDARY_ARTCC_NAME to "Atlanta", Airports.RESPONSIBLE_ARTCC_ID to "ZME")
+        assertEquals(
+            listOf(AirportFact("Responsible ARTCC", "ZME"), AirportFact("Boundary ARTCC", "Atlanta")),
+            partial.centers,
+        )
+        val single = services(Airports.RESPONSIBLE_ARTCC_ID to "ZME")
+        assertEquals(listOf(AirportFact("ARTCC", "ZME")), single.centers)
     }
 
     @Test fun alaskaKeepsBothContactsAndLocalCodesAreNeverDialedAsTollFree() {

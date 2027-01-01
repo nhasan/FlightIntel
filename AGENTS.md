@@ -1020,6 +1020,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   fuel or repair data. Omit missing storage and absent oxygen supplies.
   Wrap distinct additional services in non-interactive chips.
 - Show FAA region, ARTCC, NOTAM facility and explicit NOTAM D availability.
+  Show the responsible and boundary ARTCCs separately when they differ.
+  Use the responsible ID for ATC contacts. Only use the boundary ID for
+  contacts with older databases that lack the responsible columns.
   Tap the facility to open the selected airport's NOTAMs. Show the assigned
   flight service station and its local and toll-free entries using
   Communications' dialing and Alaska rules. **All contacts** opens
@@ -2364,12 +2367,18 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Keep the text database in `comparison/` outside the publishable archives.
   Remove the text loader, its layout check and the comparison once a CSV
   cycle has been published.
+- Keep NASR CSV authoritative for which records to load. Use
+  `tool/nasr_aixm.py` to stream the matching AIXM files from the same
+  subscription. Fill missing navaid classes only on a unique match by ID,
+  type and raw name. Join boundary ARTCCs by airport site number via the
+  AIXM airport reference. Keep the responsible ID and name from CSV
+  separate. Leave unresolved values blank and flag them in the checks.
 - Keep the tables in `tool/nasr_schema.sql` and their value formats for
   released apps, including fixed-width fuels and outlet frequencies,
   whole-foot airport elevations and Y for lighted segmented circles.
-  Read CSV columns by name and stop on an unknown code. Leave facts that
-  the CSV files lack blank, including unpublished navaid classes and
-  whether a center frequency is charted. Keep frequency suffixes as supplied.
+  Read CSV columns by name and stop on an unknown code. Leave unpublished
+  facts blank, including whether a center frequency is charted. Keep
+  frequency suffixes as supplied.
   Validate each DMS hemisphere and require exactly one record per named
   runway end. Preserve attendance field positions and remark subjects.
   Include radar, military operations and airspace notes in tower remarks.

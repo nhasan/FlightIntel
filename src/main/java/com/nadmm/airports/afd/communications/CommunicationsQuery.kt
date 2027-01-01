@@ -22,6 +22,7 @@ package com.nadmm.airports.afd.communications
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import com.nadmm.airports.afd.AirportOverview
+import com.nadmm.airports.afd.airportCenters
 import com.nadmm.airports.afd.airportSummary
 import com.nadmm.airports.data.DatabaseManager.Aff1
 import com.nadmm.airports.data.DatabaseManager.Aff3
@@ -137,7 +138,7 @@ internal fun SQLiteDatabase.communications(row: Cursor): Communications {
 
     contacts.add(ContactSection.AIRPORT, "Manager", row.text(Airports.MANAGER_PHONE))
     contacts.add(ContactSection.AIRPORT, "Owner", row.text(Airports.OWNER_PHONE))
-    val control = controlFacilities(faa, calls, row.text(Airports.BOUNDARY_ARTCC_ID))
+    val control = controlFacilities(faa, calls, row.airportCenters().contactId)
     for ([key, labels] in control) contacts.readOffice(this, key, labels, ContactSection.ATC)
     read(Tower9.TABLE_NAME, Tower9.FACILITY_ID, faa, Tower9.ATIS_SERIAL_NO) {
         val purpose = text(Tower9.ATIS_PURPOSE)
