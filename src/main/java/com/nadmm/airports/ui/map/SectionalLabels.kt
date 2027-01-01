@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Rect
 
 internal abstract class SectionalMarker(
     override val id: String, code: String, val symbolRadius: Float = SYMBOL_HALO,
+    private val symbolAscent: Float = symbolRadius,
 ) : FacilityMarker {
     override var center = Offset.Zero
     override var bounds = Rect.Zero
@@ -32,6 +33,11 @@ internal abstract class SectionalMarker(
     var block = identifier
     val visibleBlock get() = if (bounds.isEmpty) null else block
     var symbol = Rect.Zero
+
+    fun symbolBounds(selected: Boolean = false): Rect {
+        val radius = if (selected) SELECTED_RADIUS else symbolRadius
+        return Rect(center.x - radius, center.y - maxOf(symbolAscent, radius), center.x + radius, center.y + radius)
+    }
 }
 
 internal const val SYMBOL_HALO = 10.5f
@@ -53,7 +59,7 @@ internal fun layoutSectionalLabels(
     for (marker in visible) {
         marker.bounds = Rect.Zero
         marker.block = marker.identifier
-        marker.symbol = Rect(marker.center, if (marker.id == selected) SELECTED_RADIUS else marker.symbolRadius)
+        marker.symbol = marker.symbolBounds(selected = marker.id == selected)
     }
 
     fun place(marker: SectionalMarker, block: SectionalBlock): Boolean {
@@ -74,11 +80,12 @@ internal fun layoutSectionalLabels(
         val x = marker.center.x
         val y = marker.center.y
         val dx = marker.symbol.width / 2 + width + 2f
-        val dy = marker.symbol.height / 2 + height + 2f
-        return fits(x, y + dy) || fits(x, y - dy)
+        val below = marker.symbol.bottom + height + 2f
+        val above = marker.symbol.top - height - 2f
+        return fits(x, below) || fits(x, above)
             || fits(x + dx, y) || fits(x - dx, y)
-            || fits(x + width, y + dy) || fits(x - width, y + dy)
-            || fits(x + width, y - dy) || fits(x - width, y - dy)
+            || fits(x + width, below) || fits(x - width, below)
+            || fits(x + width, above) || fits(x - width, above)
     }
 
     for (marker in visible) {

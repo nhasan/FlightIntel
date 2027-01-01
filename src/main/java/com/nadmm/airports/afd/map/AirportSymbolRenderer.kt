@@ -65,10 +65,16 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         if (icon.waterway) translate(8f, 6f) {
             rotate(-35f, Offset.Zero) { scale(.63f, Offset.Zero) { anchor(color) } }
         }
-        if (icon.beacon) translate(icon.beaconCenter.x, icon.beaconCenter.y) {
-            drawPath(star, Color.White, style = Stroke(1.5f, join = StrokeJoin.Round))
-            drawPath(star, color)
-            scale(.43f, Offset.Zero) { drawPath(star, Color.White) }
+        if (icon.beacon && icon.shape == AirportShape.DIAGRAM) beacon(color, icon)
+    }
+
+    private fun DrawScope.beacon(color: Color, icon: AirportSymbol) {
+        translate(icon.beaconCenter.x, icon.beaconCenter.y) {
+            scale(BEACON_SCALE, Offset.Zero) {
+                drawPath(star, Color.White, style = Stroke(1.5f, join = StrokeJoin.Round))
+                drawPath(star, color)
+                scale(.43f, Offset.Zero) { drawPath(star, Color.White) }
+            }
         }
     }
 
@@ -81,6 +87,8 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         val radius = icon.circleRadius
         if (icon.fuel) ticks(icon, Color.White, 4.5f, 1.2f)
         drawCircle(Color.White, radius + 1.2f, Offset.Zero)
+        // Paint the rim over the star's halo so only the two tips meet the circle.
+        if (icon.beacon) beacon(color, icon)
         if (icon.fuel) ticks(icon, color, 2.25f, 0f)
         drawCircle(color, radius, Offset.Zero)
         if (icon.shape != AirportShape.HARD) drawCircle(Color.White, radius - 1.55f, Offset.Zero)
@@ -139,9 +147,9 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
             lineTo(.85f, -1.1f)
             lineTo(3.55f, -1.1f)
             lineTo(1.4f, .55f)
-            lineTo(2.2f, 3.1f)
+            lineTo(beaconLowerTip.x, beaconLowerTip.y)
             lineTo(0f, 1.55f)
-            lineTo(-2.2f, 3.1f)
+            lineTo(-beaconLowerTip.x, beaconLowerTip.y)
             lineTo(-1.4f, .55f)
             lineTo(-3.55f, -1.1f)
             lineTo(-.85f, -1.1f)

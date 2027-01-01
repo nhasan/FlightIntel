@@ -69,7 +69,8 @@ private fun AirportLegend() {
     @Composable
     fun Symbol(label: String, icon: AirportSymbol, tower: String = "N") {
         LegendSymbol(label) {
-            translate(center.x, center.y) {
+            val offsetY = (icon.symbolAscent - icon.symbolRadius) / 2 * density
+            translate(center.x, center.y + offsetY) {
                 scale(density, Offset.Zero) { AirportSymbolRenderer.draw(this, tower, icon) }
             }
         }

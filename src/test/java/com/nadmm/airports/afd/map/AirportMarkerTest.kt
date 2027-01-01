@@ -310,8 +310,29 @@ class AirportMarkerTest {
                 assertFalse(icon.topFuelTick)
                 assertEquals(0f, icon.beaconCenter.x, 0f)
                 assertTrue(icon.beaconCenter.y < -icon.circleRadius)
-                assertTrue(-icon.beaconCenter.y + 3.6f + .75f <= marker.symbolRadius)
+                val tip = beaconLowerTip * BEACON_SCALE
+                for (x in listOf(-tip.x, tip.x)) {
+                    val point = icon.beaconCenter + Offset(x, tip.y)
+                    assertEquals(icon.circleRadius, point.getDistance(), .0001f)
+                }
+                val notch = icon.beaconCenter.y + 1.55f * BEACON_SCALE
+                assertTrue(notch < -icon.circleRadius)
+                val top = icon.beaconCenter.y - (3.6f + .75f) * BEACON_SCALE
+                assertTrue(marker.symbolBounds().top <= top)
+                assertTrue(marker.symbolBounds(selected = true).top <= top)
             }
+        }
+    }
+
+    @Test fun labelAboveASelectedAirportClearsTheBeaconWithoutMovingTheAirport() {
+        val marker = AirportMarker(field.copy(beaconSchedule = "SS-SR"))
+        val center = Offset(100f, 220f)
+        marker.center = center
+        for (selected in listOf(null, marker.id)) {
+            layoutSectionalLabels(listOf(marker), viewport, null, selected, 6.0, measure, Rect(0f, 244f, 360f, 480f))
+            assertEquals(center, marker.center)
+            assertFalse(marker.bounds.isEmpty)
+            assertTrue(marker.bounds.bottom < marker.symbol.top)
         }
     }
 

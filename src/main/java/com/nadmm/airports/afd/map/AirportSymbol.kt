@@ -22,13 +22,16 @@ package com.nadmm.airports.afd.map
 import androidx.compose.ui.geometry.Offset
 import com.nadmm.airports.afd.AirportListDataModel
 import com.nadmm.airports.afd.AirportRunway
+import kotlin.math.sqrt
 
 internal enum class AirportShape {
     HARD, DIAGRAM, OPEN, MILITARY, PRIVATE, HELIPORT, ULTRALIGHT, CLOSED, SEAPLANE, FOREIGN,
 }
 
-private val upperLeft = Offset(-8.1f, -8.1f)
-private val upperRight = Offset(8.1f, -8.1f)
+internal const val BEACON_SCALE = 1.25f
+internal val beaconLowerTip = Offset(2.2f, 3.1f)
+private val upperLeft = Offset(-9f, -9f)
+private val upperRight = Offset(9f, -9f)
 
 internal data class AirportSymbol(
     val shape: AirportShape,
@@ -45,16 +48,22 @@ internal data class AirportSymbol(
     }
     val topFuelTick = fuel && !beacon
     val beaconCenter = when {
-        shape != AirportShape.DIAGRAM -> Offset(0f, -circleRadius - 2f)
-        beacon && clearance(upperLeft) > clearance(upperRight) -> upperLeft
+        !beacon -> Offset.Zero
+        shape != AirportShape.DIAGRAM -> {
+            // Place the two lower tips on the circle at their actual horizontal offsets.
+            val tip = beaconLowerTip * BEACON_SCALE
+            Offset(0f, -sqrt(circleRadius * circleRadius - tip.x * tip.x) - tip.y)
+        }
+        clearance(upperLeft) > clearance(upperRight) -> upperLeft
         else -> upperRight
     }
     val symbolRadius = when {
         shape == AirportShape.DIAGRAM -> 14.5f
-        beacon -> -beaconCenter.y + 4.5f // Include the star tip and its white halo.
         largeDisk -> 13.5f
         else -> 12.5f
     }
+    // Reserve extra space only above the center for the top point and its halo.
+    val symbolAscent = maxOf(symbolRadius, -beaconCenter.y + 4.35f * BEACON_SCALE)
 
     private fun clearance(point: Offset) = runways.minOf { it.diagramClearance(point) }
 }
