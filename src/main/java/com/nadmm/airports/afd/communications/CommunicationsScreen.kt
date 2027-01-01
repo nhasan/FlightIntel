@@ -28,27 +28,22 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.afd.AirportDataFooter
 import com.nadmm.airports.afd.AirportSubscreen
 import com.nadmm.airports.ui.ExpandableSection
+import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.ui.screenLayout
-import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CommunicationsScreen(
     data: Communications, startContacts: Boolean, localTime: Boolean, dial: (String) -> Unit,
@@ -63,18 +58,9 @@ internal fun CommunicationsScreen(
         val wide = screenLayout.fitsTwoColumns(width)
         if (both) {
             val pager = rememberPagerState(initialPage = if (startContacts) 1 else 0) { 2 }
-            val scope = rememberCoroutineScope()
             val contactsSelected = pager.settledPage == 1
             SideEffect { onTabSelected(contactsSelected) }
-            PrimaryTabRow(pager.currentPage) {
-                for ([index, title] in listOf("Frequencies", "Contacts").withIndex()) {
-                    Tab(
-                        selected = pager.currentPage == index,
-                        onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                        text = { Text(title) },
-                    )
-                }
-            }
+            FlightIntelPagerTabs(pager, listOf("Frequencies", "Contacts"))
             HorizontalPager(pager, Modifier.weight(1f)) { page ->
                 Page(data, page == 1, if (page == 1) contacts else frequencies, expanded, wide, localTime, dial)
             }
