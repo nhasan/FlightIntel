@@ -640,8 +640,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Show installed files independently of the network. Group each cycle by
   its exact start and end and distinguish current, upcoming, expired and
   unreadable files. Show dates in the preferred zone and apply the
-  [time remaining](#time-remaining) rule. Use side-by-side lists when
-  width and font size allow. Keep the last valid manifest on failure.
+  [time remaining](#time-remaining) rule. Put available and installed lists
+  side by side when width and font size allow. On roomy tablets with one
+  list and a common cycle, separate airspace data from PDF indexes.
+  Keep each edition's dates, toggle and download order intact.
+  Keep the last valid manifest on failure.
   Reuse it for ten minutes. Pull down to force a check.
 - From Airport Details, Instrument Procedures and airport-relative Obstacles,
   show the requested database, airport, status, dates and download size
@@ -651,6 +654,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Use Material 3 `ListItem` for available and installed database rows
   and expandable edition headers. Keep individual downloads on their own
   icon buttons and give transfer progress and cycle dates the full width.
+- Mark Instrument Procedures, Chart Supplement and Documents Library as
+  **Index only** in available, installed and requested database rows.
+  Show where to download individual PDFs separately. Include each installed
+  database's contents, size on disk and installation date when available.
+  Keep saved PDFs out of database sizes and use compressed bytes for transfers.
 - Always ask before downloading databases on a metered connection, even
   when **Use mobile data** is enabled. Confirm the size of the exact
   selection. Show total and per-file

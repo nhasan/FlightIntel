@@ -28,12 +28,19 @@ import java.time.Duration
 import java.time.Instant
 
 /** Display order also puts the airport catalog ahead of the larger obstacle download. */
-internal enum class DatabaseType(val code: String, val title: String, val detail: String) {
+internal enum class DatabaseType(
+    val code: String, val title: String, val detail: String, val indexOnly: Boolean = false,
+) {
     AIRPORTS(DB_FADDS, "National Airspace System", "Airports, navaids and frequencies"),
-    PROCEDURES(DB_DTPP, "Instrument Procedures", "FAA d-TPP index"),
-    SUPPLEMENT(DB_DAFD, "Chart Supplement", "FAA d-CS index"),
-    OBSTACLES(DB_DOF, "Obstacles", "Digital Obstacle File"),
-    LIBRARY(DB_LIBRARY, "Documents Library", "Publication catalog");
+    PROCEDURES(
+        DB_DTPP, "Instrument Procedures",
+        "Download individual charts from Airport Details or full volumes from Charts.", indexOnly = true,
+    ),
+    SUPPLEMENT(
+        DB_DAFD, "Chart Supplement", "Download each page separately from Airport Details.", indexOnly = true,
+    ),
+    OBSTACLES(DB_DOF, "Obstacles", "Obstacle locations, types and heights"),
+    LIBRARY(DB_LIBRARY, "Documents Library", "Download each PDF separately in Library.", indexOnly = true);
 
     companion object {
         fun from(code: String) = entries.find { it.code == code }
@@ -57,6 +64,8 @@ internal data class DatabaseFile(
     val description: String,
     val size: Long = 0, // Compressed bytes, only known for a published file
     val readable: Boolean = true,
+    val installedAt: Instant? = null,
+    val installedBytes: Long? = null,
 ) {
     val type get() = id.type
 }

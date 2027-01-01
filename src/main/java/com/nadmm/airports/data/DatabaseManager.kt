@@ -664,7 +664,7 @@ class DatabaseManager private constructor(private val context: Context) {
                 val type = DatabaseType.from(field(Catalog.TYPE)) ?: continue
                 val file = catalogFile(
                     type, field(Catalog.VERSION), field(Catalog.DB_NAME), field(Catalog.DESCRIPTION),
-                    field(Catalog.START_DATE), field(Catalog.END_DATE),
+                    field(Catalog.START_DATE), field(Catalog.END_DATE), field(Catalog.INSTALL_DATE),
                 )
                 if (file != null) add(file) else Log.w(TAG, "Skipping invalid ${type.code} catalog entry")
             }

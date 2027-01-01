@@ -43,6 +43,33 @@ class DownloadDataTest {
     private val future = files.map { it.copy(id = it.id.copy(version = 20270121), cycle = next) }
     private val manifest = DownloadManifest(files + future, start)
 
+    @Test fun onlyIndexesPointToSeparateFileDownloads() {
+        val details = DatabaseType.entries.associateWith { databaseDetails(it).text }
+        val indexes = details.filterValues { it.startsWith("Index only.") }
+        assertEquals(setOf(DatabaseType.PROCEDURES, DatabaseType.SUPPLEMENT, DatabaseType.LIBRARY), indexes.keys)
+        assertTrue("Airport Details" in indexes.getValue(DatabaseType.PROCEDURES))
+        assertTrue("Charts" in indexes.getValue(DatabaseType.PROCEDURES))
+        assertTrue("Airport Details" in indexes.getValue(DatabaseType.SUPPLEMENT))
+        assertTrue("Library" in indexes.getValue(DatabaseType.LIBRARY))
+        for (type in listOf(DatabaseType.PROCEDURES, DatabaseType.SUPPLEMENT)) {
+            val replacement = databaseDetails(type, "KSFO", replacement = true).text
+            assertEquals("Replacement · KSFO · ${indexes.getValue(type)}", replacement)
+        }
+        assertEquals("Obstacles near KSFO", databaseDetails(DatabaseType.OBSTACLES, "KSFO").text)
+    }
+
+    @Test fun tabletColumnsSeparateIndexesWithoutChangingTheDownloadOrder() {
+        val columns = databaseColumns(files)
+        val data = columns.first().second
+        val indexes = columns.last().second
+        assertEquals(listOf(DatabaseType.AIRPORTS, DatabaseType.OBSTACLES), data.map { it.type })
+        assertEquals(listOf(DatabaseType.PROCEDURES, DatabaseType.SUPPLEMENT, DatabaseType.LIBRARY),
+            indexes.map { it.type })
+        assertTrue(databaseColumns(data).isEmpty())
+        assertTrue(databaseColumns(indexes).isEmpty())
+        assertEquals(DatabaseType.entries, files.map { it.type })
+    }
+
     @Test fun leavingDownloadsWaitsForLocalWritesButNotTheManifest() {
         fun DownloadState.exit(requiresData: Boolean = true) =
             DownloadDisplay(this, inventory(start), offline = false, setup = false).exit(requiresData)

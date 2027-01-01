@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -70,6 +71,7 @@ import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.MenuAction
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.keepScreenOnIf
@@ -143,11 +145,15 @@ internal fun DownloadScreen(
             if (state.installed == null && view.checking) {
                 if (initial) CircularProgressIndicator(Modifier.align(Alignment.Center))
                 else Text(view.subtitle, Modifier.align(Alignment.Center))
-            } else BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = screenLayout.fitsTwoColumns(maxWidth)
+            } else BoxWithConstraints(Modifier.align(Alignment.TopCenter).widthIn(max = 1200.dp).fillMaxSize()) {
+                val layout = screenLayout
+                val wide = layout.fitsTwoColumns(maxWidth, minWidth = if (layout.isTablet) 760.dp else 600.dp)
+                val sideBySide = wide && !view.focusedOnly && view.available.isNotEmpty() && view.installed.isNotEmpty()
+                val splitFiles = wide && layout.isTablet && !sideBySide
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    Modifier.fillMaxSize().verticalScroll(scroll)
+                        .padding(horizontal = ScreenPadding, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(ScreenPadding),
                 ) {
                     DownloadNotice(view, model::refresh, { model.download(view.retry) }) { delete = true }
                     if (state.canRead) {
@@ -157,14 +163,14 @@ internal fun DownloadScreen(
                         if (view.showSummary) {
                             DownloadSummary(view, dates, wide, { model.download(view.files) }, model::stop, onContinue)
                         }
-                        if (wide && !view.focusedOnly && view.available.isNotEmpty() && view.installed.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (sideBySide) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ScreenPadding)) {
                                 Column(Modifier.weight(1f)) { AvailableFiles(view, dates, model::download) }
                                 Column(Modifier.weight(1f)) { InstalledFiles(view, dates, expansions, toggle) }
                             }
                         } else {
-                            AvailableFiles(view, dates, model::download)
-                            InstalledFiles(view, dates, expansions, toggle)
+                            AvailableFiles(view, dates, model::download, splitFiles)
+                            InstalledFiles(view, dates, expansions, toggle, splitFiles)
                         }
                     }
                 }
