@@ -52,6 +52,10 @@ Builds and checks the data files for a cycle. Nothing is published without
   -r, --refresh NAME    Download NAME's source again and rebuild it (fadds,
                         dtpp, dcs or dof). Can be repeated
   -a, --accept-changes  Accept all differences flagged on this run after review
+  -f, --format FORMAT   Airport builds use csv. Use txt only to make a local
+                        comparison from a downloaded subscription
+      --preview         Build locally and show the publication plan without
+                        changing the bucket. Cannot be used with --publish
   -p, --publish         Publish the cycle once it is built and checked
   -s, --serial          Build one data set at a time, with full output on the
                         console
@@ -64,18 +68,26 @@ EOF
 }
 
 SERIAL=0
+PREVIEW=0
 PUBLISH=0
 CYCLE=next
+FORMAT=csv
 CHECK_ARGS=()
-declare -A REFRESH
+declare -A REFRESH=()
 while (( $# )); do
     case $1 in
         -s|--serial)  SERIAL=1 ;;
+        --preview)    PREVIEW=1 ;;
         -p|--publish) PUBLISH=1 ;;
         -a|--accept-changes) CHECK_ARGS+=(--accept-changes) ;;
         -c|--cycle)
             [[ -n ${2:-} ]] || { usage >&2; exit 2; }
             CYCLE=$2; shift ;;
+        -f|--format)
+            case ${2:-} in
+                csv|txt) FORMAT=$2; shift ;;
+                *) usage >&2; exit 2 ;;
+            esac ;;
         -r|--refresh)
             case ${2:-} in
                 fadds|dtpp|dcs|dof) REFRESH[$2]=1; shift ;;
@@ -86,6 +98,10 @@ while (( $# )); do
     esac
     shift
 done
+if (( PREVIEW && PUBLISH )); then
+    echo "Choose either --preview or --publish." >&2
+    exit 2
+fi
 
 # ---------------------------------------------------------------------------
 # Console output
@@ -131,6 +147,33 @@ LIBRARY_DIR=${DATA_DIR}/library
 LIBRARY_CONFIG=library_data.csv
 LOG_DIR=${DATA_DIR}/logs/${DATA_CYCLE}
 STAMP_DIR=${DATA_DIR}/stamps
+SUBSCRIPTION=28DaySubscription_Effective_${FADDS_CYCLE}.zip
+FADDS_DIR=${DATA_DIR}/FADDS/${DATA_CYCLE}
+
+# Keep legacy comparisons away from the archives read by publish_data.py,
+# the time zone cache and the build stamps. Use the same source as the CSV build.
+if [[ ${FORMAT} == txt ]]; then
+    if (( PREVIEW || PUBLISH || ${#REFRESH[@]} || ${#CHECK_ARGS[@]} )); then
+        error "Text is for local comparisons only. Omit --format txt to build, preview or publish from CSV."
+        exit 2
+    fi
+    set -e
+    src=${DATA_DIR}/comparison/${DATA_CYCLE}
+    mkdir -p "${src}"
+    if ! unzip -o -q -d "${src}" "${FADDS_DIR}/${SUBSCRIPTION}" \
+            {APT,TWR,AWOS,NAV,ILS,AFF,WXL,COM}.txt Layout_Data/{apt,Twr,awos,nav,ils,aff,Wxl,com}_rf.txt; then
+        error "Legacy comparison requires a downloaded subscription with all text files and layouts."
+        exit 1
+    fi
+    ./check_data.py --layouts "${src}"
+    db=${DATA_DIR}/comparison/fadds_${DATA_CYCLE}.db
+    part=$(mktemp "${db}.XXXXXXXX")
+    trap 'rm -f -- "${part}" "${part}-journal"' EXIT
+    ./load_fadds.pl "${src}" "${part}"
+    mv -f -- "${part}" "${db}"
+    echo "Text database for local comparison: ${db}"
+    exit 0
+fi
 
 if command -v pigz > /dev/null; then
     GZIP_CMD=pigz
@@ -144,6 +187,7 @@ heading "FlightIntel data build"
 printf '  %-12s %s\n' \
     "DATA_CYCLE"  "${DATA_CYCLE}" \
     "FADDS_CYCLE" "${FADDS_CYCLE}" \
+    "FADDS_FORMAT" "${FORMAT}" \
     "DTPP_CYCLE"  "${DTPP_CYCLE}" \
     "DCS_CYCLE"   "${DCS_CYCLE}"
 printf '  %s%-12s %s%s\n' "${C_DIM}" "Logs" "${LOG_DIR}/" "${C_OFF}"
@@ -222,8 +266,8 @@ stamp_file() { printf '%s/%s_%s' "${STAMP_DIR}" "$1" "${DATA_CYCLE}"; }
 fingerprint() {
     local -a files
     case $1 in
-        fadds)   files=(load_fadds.pl load_wx_stations.pl load_atc_phones.pl atc_phones.csv
-                        cached_tz_lookup.pl geonames_tz_lookup.pl) ;;
+        fadds)   files=(load_nasr.py nasr_schema.sql load_wx_stations.pl load_atc_phones.pl
+                        atc_phones.csv cached_tz_lookup.pl geonames_tz_lookup.pl) ;;
         dtpp)    files=(load_dtpp_metadata.pl) ;;
         dcs)     files=(load_dafd_metadata.pl) ;;
         dof)     files=(load_dof.pl) ;;
@@ -237,16 +281,12 @@ fingerprint() {
 # ---------------------------------------------------------------------------
 
 job_fadds() {
-    local src=${DATA_DIR}/FADDS/${DATA_CYCLE}
     local prev=${OUT_DIR}/fadds_prev.db
-    local name=28DaySubscription_Effective_${FADDS_CYCLE}.zip
-    download "https://nfdc.faa.gov/webContent/28DaySub/${name}" "${src}/${name}"
-    extract "${src}/${name}" "${src}"
-    # The loader reads fixed positions, so stop before it misreads a new layout.
-    run ./check_data.py --layouts "${src}"
+    local source=${FADDS_DIR}/${SUBSCRIPTION}
+    download "https://nfdc.faa.gov/webContent/28DaySub/${SUBSCRIPTION}" "${source}"
     begin_db "$(out_file fadds)"
-    run ./load_fadds.pl "${src}" "${DB}"
-    run ./load_wx_stations.pl "${src}" "${DB}"
+    run ./load_nasr.py "${source}" "${DB}"
+    run ./load_wx_stations.pl "${FADDS_DIR}" "${DB}"
     run ./load_atc_phones.pl "${DB}"
     run ./cached_tz_lookup.pl "${DB}" "${prev}"
     # The loader tolerates lookup outages but propagates database failures.
@@ -481,15 +521,36 @@ fi
 # Check and publish
 # ---------------------------------------------------------------------------
 
+# Pin the resolved date and keep any one-command data directory override.
+show_command() {
+    printf '  '
+    if [[ -n ${FLIGHTINTEL_DATA:-} ]]; then
+        printf 'FLIGHTINTEL_DATA=%q ' "${DATA_DIR}"
+    fi
+    printf './tool/build_data.sh --cycle %s %s\n' "${DATA_CYCLE}" "$*"
+}
+
 heading "Checking cycle ${DATA_CYCLE}"
+args=("${DATA_CYCLE}" --data "${DATA_DIR}" "${CHECK_ARGS[@]}")
+if (( PREVIEW )); then
+    ./publish_data.py "${args[@]}" --dry-run || exit $?
+    echo "Preview only. Nothing was published."
+    echo "After approval, publish cycle ${DATA_CYCLE} from the repository root."
+    show_command --publish
+    if (( ${#CHECK_ARGS[@]} )); then
+        echo "Append --accept-changes only if the same reviewed warnings remain."
+    fi
+    exit 0
+fi
 if (( PUBLISH )); then
     # The publisher checks a private copy and uploads that same copy.
-    exec ./publish_data.py "${DATA_CYCLE}" --data "${DATA_DIR}" "${CHECK_ARGS[@]}"
+    exec ./publish_data.py "${args[@]}"
 fi
-if ! ./check_data.py "${DATA_CYCLE}" --data "${DATA_DIR}" "${CHECK_ARGS[@]}"; then
+if ! ./check_data.py "${args[@]}"; then
     error "Nothing was published."
     exit 1
 fi
 heading "Built and checked in $(fmt_time $((SECONDS - BUILD_START)))"
 
-echo "Nothing was published. Run again with --publish when it is ready."
+echo "Nothing was published. When ready, preview cycle ${DATA_CYCLE} from the repository root."
+show_command --refresh dof --preview

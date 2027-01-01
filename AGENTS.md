@@ -2314,12 +2314,17 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 
 ## Data cycle updates
 
+- Keep [the data sources](tool/README.md) current when changing a loader.
 - Build the downloadable databases with `tool/build_data.sh`. It defaults to
   the next 28-day cycle and only builds and checks. Use `--cycle current` or
   a start date as YYMMDD for another one. `tool/data_cycle.py` derives the
   FADDS, d-TPP and Chart Supplement names, so no cycle is configured by hand.
 - Follow [Publish a FlightIntel data cycle](tool/PUBLISHING.md) for setup,
-  checks, the dry run, publication and recovery. Keep it in sync with the tools.
+  preview, publication and recovery. Keep the guide and `tool/README.md`
+  focused on the NASR CSV workflow. Use `tool/build_data.sh --refresh dof --preview`
+  to build and check the next cycle and read the production plan
+  without changing the bucket. Use the printed YYMMDD for publication.
+  Keep the reviewed archives unchanged for publication and retries.
 - Publishing needs `--publish` and the user's explicit approval for the exact
   cycle. Run one publisher at a time. `tool/publish_data.py` checks the exact
   databases it will upload, including when run directly. `--yes` only skips
@@ -2333,8 +2338,25 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   gcloud login. Never print, copy or commit the key.
 - Look into each difference that `tool/check_data.py` marks with `!` in the FAA
   source before using `--accept-changes`. Never loosen a check to get a
-  cycle through. For a changed record layout, check the offsets in
-  `load_fadds.pl` before running `--update-layouts`.
+  cycle through. Only use `--update-layouts` for a legacy text comparison
+  after checking the offsets in `load_fadds.pl`.
+- Have `tool/load_nasr.py` read the one dated CSV archive inside the
+  downloaded NASR subscription for every build. Ignore old extractions
+  and change reports. Do not fall back to text. Keep `--format txt` for local
+  comparisons with `tool/compare_nasr.py` while the legacy files are available.
+  Keep the text database in `comparison/` outside the publishable archives.
+  Remove the text loader, its layout check and the comparison once a CSV
+  cycle has been published.
+- Keep the tables in `tool/nasr_schema.sql` and their value formats for
+  released apps, including fixed-width fuels and outlet frequencies,
+  whole-foot airport elevations and Y for lighted segmented circles.
+  Read CSV columns by name and stop on an unknown code. Leave facts that
+  the CSV files lack blank, including unpublished navaid classes and
+  whether a center frequency is charted. Keep frequency suffixes as supplied.
+  Validate each DMS hemisphere and require exactly one record per named
+  runway end. Preserve attendance field positions and remark subjects.
+  Include radar, military operations and airspace notes in tower remarks.
+  Keep satellite frequency restrictions on the served airport's channel.
 - A loader change or failed refresh requires a rebuild. Invalidate the build
   stamp before changing inputs and stop on SQLite errors. Keep the source date
   and active record count in the obstacle database and validate both. Refresh
