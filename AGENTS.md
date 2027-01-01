@@ -729,9 +729,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and 14% into non-towered labels. For unknown tower status use `onSurface`
   for identifiers, dark gray for symbols and sectional ink for labels.
   Follow the FAA Chart User's Guide airport symbols (pages 14 and 23–24).
-  For a hard runway of at least 1,500 ft, fit the north-up pattern to
-  the symbol. Use one scale for published lengths and the relative
-  locations of physical runway ends. Preserve stagger and intersections.
+  For a hard runway of at least 1,500 ft, draw the north-up pattern at
+  650 ft per dp across airports. Enlarge very short patterns so the longest
+  white bar reaches 4 dp and shrink oversized patterns to fit the symbol.
+  Apply one scale to all lengths and physical offsets at each airport.
+  Preserve stagger and intersections.
   Use 1.5 dp white runway bars on the map and in the legend, both inside
   filled circles and on outlined diagrams. Keep exactly 1.5 dp between
   adjacent white edges of parallel runways. Align each parallel group

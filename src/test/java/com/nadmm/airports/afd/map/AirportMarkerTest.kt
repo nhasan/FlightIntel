@@ -169,6 +169,53 @@ class AirportMarkerTest {
         }
     }
 
+    @Test fun reidHillviewAndSanJoseShareTheSameScaleWithOrWithoutCoordinates() {
+        val rhv = listOf(
+            AirportRunway("13L/31R", 3100, 143, "ASPH-F",
+                RunwayEnds(37.33651369, -121.82260172, 37.32972519, -121.81616794)),
+            AirportRunway("13R/31L", 3099, 143, "ASPH-F",
+                RunwayEnds(37.33601503, -121.82342503, 37.32922961, -121.81699264)),
+        )
+        val sjc = listOf(
+            AirportRunway("12L/30R", 11000, 139, "CONC-G",
+                RunwayEnds(37.37499447, -121.94017719, 37.35225911, -121.91525575)),
+            AirportRunway("12R/30L", 11000, 139, "CONC-G",
+                RunwayEnds(37.37372964, -121.94198875, 37.35099356, -121.91706750)),
+        )
+        for (coordinates in listOf(true, false)) {
+            fun pattern(runways: List<AirportRunway>) = runwayPattern(
+                if (coordinates) runways else runways.map { it.copy(ends = null) },
+                runways.maxOf { it.lengthFeet },
+            )
+            val short = pattern(rhv)
+            val long = pattern(sjc)
+            assertFalse(short.diagram)
+            assertTrue(long.diagram)
+            val [left, right] = short.lines
+            for (runway in long.lines) {
+                assertEquals(3100f / 11000, left.halfLength / runway.halfLength, .0001f)
+                assertEquals(3099f / 11000, right.halfLength / runway.halfLength, .0001f)
+            }
+        }
+    }
+
+    @Test fun fitLimitsApplyToTheWholePatternAndPreserveRelativeLengths() {
+        fun pattern(feet: Int) = runwayPattern(listOf(
+            AirportRunway("09/27", feet, 90, "CONC"),
+            AirportRunway("18/36", feet / 2, 180, "ASPH"),
+        ), feet)
+        val small = pattern(1800)
+        val typical = pattern(5200)
+        val large = pattern(16000)
+        assertEquals(4f, small.lines.first().halfLength * 2, .0001f)
+        assertEquals(8f, typical.lines.first().halfLength * 2, .0001f)
+        assertEquals(17f, large.lines.first().halfLength * 2, .0001f)
+        for (result in listOf(small, typical, large)) {
+            val [long, short] = result.lines
+            assertEquals(.5f, short.halfLength / long.halfLength, .0001f)
+        }
+    }
+
     @Test fun shortRunwaysRetainTheirActualLengthRatioEvenInOlderCatalogs() {
         val long = AirportRunway("18/36", 10000, 180, "CONC")
         val short = AirportRunway("09/27", 1600, 90, "ASPH")
@@ -271,7 +318,7 @@ class AirportMarkerTest {
         assertTrue(across.direction.x > .99f)
         assertTrue(up.direction.y < -.99f)
         assertTrue(up.center.x > across.center.x)
-        assertTrue(across.halfLength > 5f)
+        assertEquals(4f, across.halfLength * 2, .0001f)
     }
 
     @Test fun softFieldRingsAndFuelReflectMilitaryJointAndPrivateUse() {

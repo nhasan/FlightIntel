@@ -33,7 +33,8 @@ private val parallelThreshold = cos(Math.toRadians(3.0)).toFloat()
 internal const val RUNWAY_WIDTH = 1.5f
 internal const val RUNWAY_BORDER = 1.75f
 private const val PARALLEL_GAP = 1.5f
-private const val PAIR_HALF_LENGTH = 6.5f
+private const val RUNWAY_FEET_PER_DP = 650f
+private const val MIN_LONGEST_BAR = 4f
 
 /** A north-up line in marker dp. All strokes at a field use the same length scale. */
 internal data class RunwayStroke(
@@ -77,19 +78,32 @@ internal fun runwayPattern(land: List<AirportRunway>, longestHard: Int): RunwayP
     }
     if (groups.isEmpty()) return RunwayPattern()
     // The catalog has no chart depiction flag. A disk fits two runways, including parallels.
-    val count = groups.sumOf { it.size }
-    val diagram = longestHard >= 8070 || count >= 3
-    val lines = if (count > 1 && groups.all { group -> group.all { it.midpoint.isSpecified } }) {
-        positioned(groups, diagram)
-    } else {
-        val halfLength = when {
-            diagram -> 8.5f
-            count == 2 -> PAIR_HALF_LENGTH
-            else -> 5.8f
-        }
-        schematic(groups, halfLength)
+    val axes = groups.flatten()
+    val diagram = longestHard >= 8070 || axes.size >= 3
+    val longest = axes.maxOf { it.feet }
+    val positioned = axes.size > 1 && axes.all { it.midpoint.isSpecified }
+    val ends = if (positioned) axes.flatMap { listOf(it.midpoint - it.half, it.midpoint + it.half) } else emptyList()
+    val center = if (positioned) Offset(
+        (ends.minOf { it.x } + ends.maxOf { it.x }) / 2,
+        (ends.minOf { it.y } + ends.maxOf { it.y }) / 2,
+    ) else Offset.Zero
+
+    // Use the same scale across airports unless a whole pattern needs help fitting or staying legible.
+    val radius = when {
+        diagram -> if (positioned) 9f else 8.5f
+        axes.size == 2 -> 6.5f
+        else -> 6.25f
     }
-    return RunwayPattern(lines.flatMap(::spaceParallels), diagram)
+    val reach = ends.maxOfOrNull { (it - center).getDistance() } ?: (longest / 2f)
+    val scale = minOf(radius / reach, maxOf(1f / RUNWAY_FEET_PER_DP, MIN_LONGEST_BAR / longest))
+    val lines = groups.flatMap { group ->
+        val strokes = group.map { axis ->
+            val offset = if (positioned) (axis.midpoint - center) * scale else Offset.Zero
+            RunwayStroke(axis.direction, offset, axis.feet * scale / 2)
+        }
+        spaceParallels(strokes)
+    }
+    return RunwayPattern(lines, diagram)
 }
 
 /** Project both physical ends onto one east/south plane in feet, keeping the published length. */
@@ -107,29 +121,6 @@ private fun AirportRunway.axis(origin: RunwayEnds?): Axis? {
         if (distance > 0f) return Axis(vector / distance, lengthFeet, (start + end) / 2f)
     }
     return trueHeading?.takeIf { it in 1..360 }?.let { Axis(runwayDirection(it), lengthFeet) }
-}
-
-private fun positioned(groups: List<List<Axis>>, diagram: Boolean): List<List<RunwayStroke>> {
-    val ends = groups.flatten().flatMap { listOf(it.midpoint - it.half, it.midpoint + it.half) }
-    val center = Offset(
-        (ends.minOf { it.x } + ends.maxOf { it.x }) / 2,
-        (ends.minOf { it.y } + ends.maxOf { it.y }) / 2,
-    )
-    val scale = (if (diagram) 9f else PAIR_HALF_LENGTH) / ends.maxOf { (it - center).getDistance() }
-    return groups.map { group ->
-        group.map { axis ->
-            RunwayStroke(axis.direction, (axis.midpoint - center) * scale, axis.feet * scale / 2)
-        }
-    }
-}
-
-/** Without positions the stable runway ID order determines the lanes. */
-private fun schematic(groups: List<List<Axis>>, halfLength: Float): List<List<RunwayStroke>> {
-    val longest = groups.maxOf { group -> group.maxOf { it.feet } }
-    val scale = halfLength / longest
-    return groups.map { group ->
-        group.map { RunwayStroke(it.direction, Offset.Zero, it.feet * scale) }
-    }
 }
 
 /** Keep the gap constant from end to end, preserving lane order, lengths and stagger. */
