@@ -36,14 +36,21 @@ private val databaseName = Regex("[a-zA-Z0-9_-]+\\.db")
 /** A bad catalog row must not prevent the other databases from opening or being repaired. */
 internal fun catalogFile(
     type: DatabaseType, version: String, name: String, description: String, start: String, end: String,
+    installDate: String? = null,
 ): DatabaseFile? {
     val edition = version.toIntOrNull() ?: return null
     if (edition <= 0 || !databaseName.matches(name)) return null
+    val installedAt = try {
+        installDate?.let(Instant::parse)
+    } catch (_: DateTimeParseException) {
+        // A missing or invalid installation timestamp does not affect the edition's validity.
+        null
+    }
     return try {
         val from = Instant.parse(start)
         val until = Instant.parse(end)
         if (from >= until) null
-        else DatabaseFile(DatabaseId(type, edition), DataCycle(from, until), name, description)
+        else DatabaseFile(DatabaseId(type, edition), DataCycle(from, until), name, description, installedAt = installedAt)
     } catch (_: DateTimeParseException) {
         null
     }

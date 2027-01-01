@@ -47,9 +47,10 @@ internal class DownloadRepository(context: Context) {
         // A process death can leave an unfinished transfer, but never an installed entry for it.
         folder.listFiles()?.filter { it.name.endsWith(".db.part") }?.forEach { it.delete() }
         return manager.installedFiles().map { entry ->
-            val db = openCatalogFile(folder.resolve(entry.name), entry.type)
+            val file = folder.resolve(entry.name)
+            val db = openCatalogFile(file, entry.type)
             db?.close()
-            entry.copy(readable = db != null)
+            entry.copy(readable = db != null, installedBytes = file.takeIf(File::isFile)?.length())
         }.sortedBy { it.type }
     }
 

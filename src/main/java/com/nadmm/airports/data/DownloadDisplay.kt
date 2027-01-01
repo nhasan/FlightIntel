@@ -28,12 +28,21 @@ import java.util.Locale
 
 internal fun databaseCount(count: Int) = if (count == 1) "1 database" else "$count databases"
 
+internal fun databaseColumns(files: List<DatabaseFile>): List<Pair<String, List<DatabaseFile>>> {
+    val [indexes, data] = files.partition { it.type.indexOnly }
+    if (indexes.isEmpty() || data.isEmpty()) return emptyList()
+    return listOf("Airspace data" to data, "PDF indexes" to indexes)
+}
+
 internal class DownloadDates(val now: Instant, local: Boolean) {
     private val zone = if (local) ZoneId.systemDefault() else ZoneId.of("UTC")
+    private val date = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US).withZone(zone)
     private val full = DateTimeFormatter.ofPattern("MMM d, yyyy  HH:mm z", Locale.US).withZone(zone)
     private val time = DateTimeFormatter.ofPattern("HH:mm z", Locale.US).withZone(zone)
 
     fun at(instant: Instant): String = full.format(instant)
+
+    fun installed(instant: Instant): String = "Installed ${date.format(instant)}"
 
     fun checked(instant: Instant): String =
         if (instant.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate()) time.format(instant)
@@ -117,7 +126,7 @@ internal class DownloadDisplay(
         files.isNotEmpty() && needsSetup -> "Setup required"
         files.isNotEmpty() -> if (files.size == 1) "1 update available" else "${files.size} updates available"
         inventory.expiredInUse -> "Expired data"
-        inventory.currentComplete -> "All data current"
+        inventory.currentComplete -> "All databases current"
         else -> databaseCount(inventory.current.size) + " current"
     }
 
@@ -129,7 +138,7 @@ internal class DownloadDisplay(
         files.isNotEmpty() -> "Updates available"
         inventory.expiredInUse -> "Data has expired"
         inventory.missing.isNotEmpty() -> "Missing databases"
-        upToDate -> "Data is up to date"
+        upToDate -> "Databases are up to date"
         else -> "Current cycle"
     }
 }

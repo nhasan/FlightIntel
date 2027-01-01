@@ -54,9 +54,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.TextBadge
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.facilityCardColors
@@ -69,13 +74,6 @@ internal fun RequestedDatabase(
 ) {
     val offer = focus.offer
     val current = focus.status == EditionStatus.CURRENT
-    val code = airport?.takeIf { it.isNotBlank() }
-    val purpose = when (focus.type) {
-        DatabaseType.PROCEDURES -> code?.let { "Procedure index for $it" } ?: focus.type.detail
-        DatabaseType.SUPPLEMENT -> code?.let { "Publication index for $it" } ?: focus.type.detail
-        DatabaseType.OBSTACLES -> code?.let { "Obstacles near $it" } ?: focus.type.detail
-        else -> focus.type.detail
-    }
     Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FlowRow(
@@ -90,7 +88,7 @@ internal fun RequestedDatabase(
                     else -> StatusLabel(focus.status)
                 }
             }
-            Secondary(if (offer != null && focus.status == EditionStatus.EXPIRED) "Replacement · $purpose" else purpose)
+            DatabaseDetails(focus.type, airport, replacement = offer != null && focus.status == EditionStatus.EXPIRED)
             val cycle = (offer ?: focus.installed)?.cycle
             if (cycle != null) {
                 if (dates.now < cycle.start) {
@@ -170,7 +168,8 @@ private fun SummaryHeading(view: DownloadDisplay) {
         Secondary(if (item != null) "The ${item.type.title} database couldn’t be opened. Download it again."
             else "Some databases couldn’t be opened. Download them again.")
     } else if (view.needsSetup) {
-        Secondary("FlightIntel needs aviation data to show airports, procedures and obstacles offline.")
+        Secondary("FlightIntel needs these databases for offline lookups. " +
+            "Download charts, supplement pages and books separately.")
     } else if (view.inventory.expiredInUse && view.files.isNotEmpty() && view.focus?.status != EditionStatus.EXPIRED) {
         Text("Some installed data has expired.", color = MaterialTheme.colorScheme.error)
     }
@@ -232,20 +231,23 @@ private fun TransferSummary(progress: DownloadProgress, stopping: Boolean, stop:
 }
 
 @Composable
-internal fun AvailableFiles(view: DownloadDisplay, dates: DownloadDates, download: (List<DatabaseFile>) -> Unit) {
+internal fun AvailableFiles(
+    view: DownloadDisplay, dates: DownloadDates, download: (List<DatabaseFile>) -> Unit, splitFiles: Boolean = false,
+) {
     if (view.files.isEmpty() || view.focusedOnly) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GroupHeading(if (view.needsSetup) "Available data" else "Available updates")
         for ([cycle, files] in view.available) {
-            Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-                if (view.available.size > 1) {
-                    Column(Modifier.padding(16.dp)) { CycleDates(cycle, dates) }
-                    HorizontalDivider()
-                }
-                for ([index, file] in files.withIndex()) {
-                    if (index > 0) RowDivider()
-                    key(file.id) { AvailableRow(file, view, dates) { download(listOf(file)) } }
-                }
+            DatabaseCards(
+                files, splitFiles,
+                header = if (view.available.size == 1) null else {
+                    {
+                        Column(Modifier.padding(16.dp)) { CycleDates(cycle, dates) }
+                        HorizontalDivider()
+                    }
+                },
+            ) { file ->
+                AvailableRow(file, view, dates) { download(listOf(file)) }
             }
         }
     }
@@ -263,7 +265,7 @@ private fun AvailableRow(file: DatabaseFile, view: DownloadDisplay, dates: Downl
         supportingContent = {
             Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
                 when {
-                    active == null -> Secondary(file.type.detail)
+                    active == null -> DatabaseDetails(file.type)
                     active.installing -> {
                         Secondary("Installing…")
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -302,6 +304,7 @@ private fun AvailableRow(file: DatabaseFile, view: DownloadDisplay, dates: Downl
 @Composable
 internal fun InstalledFiles(
     view: DownloadDisplay, dates: DownloadDates, expansions: Map<String, Boolean>, toggle: (String, Boolean) -> Unit,
+    splitFiles: Boolean = false,
 ) {
     if (view.installed.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -314,21 +317,54 @@ internal fun InstalledFiles(
                     view.files.isEmpty() && (current || view.inventory.expiredInUse && group.status == EditionStatus.EXPIRED)
                 val id = "${group.status}:${group.cycle.start}/${group.cycle.end}"
                 val expanded = expansions[id] ?: expand
-                Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
-                    if (!simple) {
-                        EditionHeader(group, dates, expanded, group.cycle != view.summaryCycle || view.transferring) {
-                            toggle(id, !expanded)
+                DatabaseCards(
+                    group.files, splitFiles, expanded = simple || expanded,
+                    header = if (simple) null else {
+                        {
+                            EditionHeader(group, dates, expanded, group.cycle != view.summaryCycle || view.transferring) {
+                                toggle(id, !expanded)
+                            }
+                            if (expanded) RowDivider()
                         }
-                    }
-                    if (simple || expanded) {
-                        for ([index, file] in group.files.withIndex()) {
-                            if (index > 0 || !simple) RowDivider()
-                            InstalledRow(file, current)
-                        }
-                    }
+                    },
+                ) { file -> InstalledRow(file, current, dates) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DatabaseCards(
+    files: List<DatabaseFile>, split: Boolean, expanded: Boolean = true,
+    header: (@Composable () -> Unit)? = null, content: @Composable (DatabaseFile) -> Unit,
+) {
+    // Keep a single set of dates and a single expand action for each edition.
+    val columns = if (split && header == null) databaseColumns(files) else emptyList()
+    if (columns.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ScreenPadding)) {
+            for ([title, group] in columns) {
+                Card(Modifier.weight(1f), colors = facilityCardColors()) {
+                    Text(
+                        title, Modifier.padding(start = ScreenPadding, top = 12.dp).semantics { heading() },
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    )
+                    DatabaseRows(group, content)
                 }
             }
         }
+    } else {
+        Card(Modifier.fillMaxWidth(), colors = facilityCardColors()) {
+            header?.invoke()
+            if (expanded) DatabaseRows(files, content)
+        }
+    }
+}
+
+@Composable
+private fun DatabaseRows(files: List<DatabaseFile>, content: @Composable (DatabaseFile) -> Unit) {
+    for ([index, file] in files.withIndex()) {
+        if (index > 0) RowDivider()
+        key(file.id) { content(file) }
     }
 }
 
@@ -363,12 +399,22 @@ private fun EditionHeader(
 }
 
 @Composable
-private fun InstalledRow(file: DatabaseFile, current: Boolean) {
+private fun InstalledRow(file: DatabaseFile, current: Boolean, dates: DownloadDates) {
     ListItem(
         modifier = Modifier.heightIn(min = 48.dp),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        supportingContent = {
+            Column(Modifier.padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DatabaseDetails(file.type)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val style = MaterialTheme.typography.bodySmall
+                    file.installedBytes?.let { Text("${formatBytes(it)} on device", style = style) }
+                    if (file.readable) file.installedAt?.let { Text(dates.installed(it), style = style) }
+                }
+            }
+        },
         trailingContent = if (file.readable && current) { { Check() } } else null,
     ) {
         FlowRow(
@@ -379,6 +425,25 @@ private fun InstalledRow(file: DatabaseFile, current: Boolean) {
             if (!file.readable) StatusLabel(EditionStatus.DAMAGED)
         }
     }
+}
+
+internal fun databaseDetails(type: DatabaseType, airport: String? = null, replacement: Boolean = false) =
+    buildAnnotatedString {
+        if (replacement) append("Replacement · ")
+        if (type.indexOnly) {
+            if (!airport.isNullOrBlank()) append("$airport · ")
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("Index only. ") }
+        }
+        if (type == DatabaseType.OBSTACLES && !airport.isNullOrBlank()) append("Obstacles near $airport")
+        else append(type.detail)
+    }
+
+@Composable
+private fun DatabaseDetails(type: DatabaseType, airport: String? = null, replacement: Boolean = false) {
+    Text(
+        databaseDetails(type, airport, replacement),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

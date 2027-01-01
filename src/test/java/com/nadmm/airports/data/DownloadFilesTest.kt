@@ -57,6 +57,20 @@ class DownloadFilesTest {
         assertEquals(DatabaseId(DatabaseType.AIRPORTS, 20261224), installed()?.id)
     }
 
+    @Test fun installDateIsIndependentOfTheEffectiveDateAndOptionalForOlderFiles() {
+        fun installed(date: String?) = requireNotNull(catalogFile(
+            DatabaseType.AIRPORTS, "20261224", "fadds_261224.db", "FAA",
+            "2026-12-24T09:01:00Z", "2027-01-21T09:01:00Z", date,
+        ))
+        val file = installed("2026-12-23T23:45:00Z")
+        val dates = DownloadDates(file.cycle.start, local = false)
+        assertEquals("Installed Dec 23, 2026", dates.installed(requireNotNull(file.installedAt)))
+        assertNull(installed("bad date").installedAt)
+        assertNull(installed(null).installedAt)
+        assertNull(parse(entry).single().installedBytes)
+        assertNull(parse(entry).single().installedAt)
+    }
+
     @Test fun manifestRetainsBothEditionsAndCompressedByteCounts() {
         val second = entry.replace("261224", "270121")
             .replace("2027-01-21", "2027-02-18").replace("2026-12-24", "2027-01-21")
