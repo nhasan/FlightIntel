@@ -25,6 +25,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class ChartSelection(
     val cycle: String = "", val airport: Airport? = null, val pending: Action? = null,
+    val regionExpansion: Map<String, Boolean> = emptyMap(),
 ) {
     @Serializable
     data class Airport(val faa: String, val identifier: String, val volume: String)
@@ -32,12 +33,22 @@ internal data class ChartSelection(
     @Serializable
     data class Action(val volume: String, val delete: Boolean)
 
+    fun expanded(region: ChartRegion) = regionExpansion[region.code] ?: region.isHome
+
+    fun toggle(region: ChartRegion) = copy(regionExpansion = regionExpansion + (region.code to !expanded(region)))
+
+    fun select(faa: String, identifier: String, volume: ChartVolume) = copy(
+        airport = Airport(faa, identifier, volume.code), pending = null,
+        regionExpansion = regionExpansion + (volume.regionCode to true),
+    )
+
     /** A new cycle can reuse both the volume name and the airport identifier. */
     fun inCatalog(catalog: ChartCatalog): ChartSelection {
         if (cycle != catalog.cycle.code) return ChartSelection(catalog.cycle.code)
         return copy(
             airport = airport?.takeIf { catalog.byAirport[it.faa] == it.volume },
             pending = pending?.takeIf { catalog.volume(it.volume) != null },
+            regionExpansion = regionExpansion.filterKeys { code -> catalog.regions.any { it.code == code } },
         )
     }
 }

@@ -23,3 +23,8 @@ import java.util.Locale
 
 /** A number of charts: 1 chart, 1,000 charts */
 fun chartCount(charts: Int) = if (charts == 1) "1 chart" else String.format(Locale.US, "%,d charts", charts)
+
+internal fun chartStorageUsed(bytes: Long, locale: Locale): String {
+    val size = if (bytes in 1..<100_000L) "<%.1f".format(locale, 0.1) else "%.1f".format(locale, bytes / 1_000_000.0)
+    return "$size MB of storage used"
+}

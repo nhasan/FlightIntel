@@ -26,6 +26,12 @@ internal data class VolumeUsage(val count: Int = 0, val bytes: Long = 0) {
     constructor(files: Map<String, Long>) : this(files.size, files.values.sum())
 }
 
+/** Wait for every volume before reporting storage for a collapsed region. */
+internal fun ChartRegion.usage(saved: Map<String, VolumeUsage>): VolumeUsage? {
+    val checked = volumes.map { saved[it.code] ?: return null }
+    return VolumeUsage(checked.sumOf { it.count }, checked.sumOf { it.bytes })
+}
+
 internal enum class VolumeInterruption(val message: String?) {
     STOPPED(null),
     OFFLINE("Download interrupted. Reconnect to finish the volume."),

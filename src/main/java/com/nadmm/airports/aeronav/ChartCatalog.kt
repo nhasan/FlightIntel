@@ -26,19 +26,29 @@ import com.nadmm.airports.data.DatabaseManager.Dtpp
 import com.nadmm.airports.data.DatabaseType
 import com.nadmm.airports.utils.forEach
 
-private val regions = mapOf(
+private val regionNames = mapOf(
     "AK" to "Alaska", "EC" to "East Central", "NC" to "North Central", "NE" to "Northeast",
     "NW" to "Northwest", "PC" to "Pacific", "SC" to "South Central", "SE" to "Southeast", "SW" to "Southwest",
 )
 
 internal class ChartVolume(val code: String, val files: Set<String>) {
-    val title = regions[code.substringBefore('-')]?.let { "$code · $it" } ?: code
+    val regionCode = code.substringBefore('-').ifBlank { code }
+    val title = regionNames[regionCode]?.let { "$code · $it" } ?: code
     val total = files.size
+}
+
+internal class ChartRegion(val code: String, val volumes: List<ChartVolume>, val isHome: Boolean) {
+    val name = regionNames[code] ?: code
 }
 
 internal class ChartCatalog(
     val cycle: ProcedureCycle, val volumes: List<ChartVolume>, val home: String?, val byAirport: Map<String, String>,
 ) {
+    // Group in catalog order so the home volume leads its region and that region leads the list.
+    val regions = volumes.groupBy { it.regionCode }.map { [code, group] ->
+        ChartRegion(code, group, group.first().code == home)
+    }
+
     fun volume(code: String) = volumes.firstOrNull { it.code == code }
 
     /** A Settings edit only changes the ordering. The index and the checked PDFs remain valid. */

@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -79,7 +79,8 @@ internal fun ChartDownloads(
     val state by model.state.collectAsStateWithLifecycle()
     val catalog = state.catalog
     val feedback = rememberFeedback()
-    val grid = rememberLazyGridState()
+    val list = rememberLazyListState()
+    var reveal by remember(catalog?.cycle?.code) { mutableStateOf<String?>(null) }
     val toolbar = TopAppBarDefaults.pinnedScrollBehavior()
     var searching by rememberSaveable { mutableStateOf(false) }
     var selection by rememberSerializable { mutableStateOf(ChartSelection()) }
@@ -113,7 +114,7 @@ internal fun ChartDownloads(
         }
     }
     BackHandler(active && searching && catalog != null) { searching = false }
-    if (searching && catalog != null) {
+    if (searching && catalog != null && choices != null) {
         AirportPicker(
             hint = "Find a chart volume by airport", back = { searching = false }, feedback = feedback,
             pinned = progress,
@@ -124,16 +125,15 @@ internal fun ChartDownloads(
                 )
             },
         ) { airport ->
-            val code = catalog.byAirport[airport.faa]
-            if (code == null) {
+            val volume = catalog.byAirport[airport.faa]?.let(catalog::volume)
+            if (volume == null) {
                 feedback.show("No instrument procedures are listed for ${airport.code}.")
             } else {
-                selection = ChartSelection(
-                    catalog.cycle.code, airport = ChartSelection.Airport(airport.faa, airport.code, code),
-                )
+                selection = choices.select(airport.faa, airport.code, volume)
                 searching = false
-                // A single full-width header precedes the volumes in either grid layout.
-                grid.requestScrollToItem(1 + catalog.volumes.indexOfFirst { it.code == code })
+                // The cycle summary precedes the regions. A tall region may need a second scroll to the row.
+                list.requestScrollToItem(1 + catalog.regions.indexOfFirst { it.code == volume.regionCode })
+                reveal = volume.code
             }
         }
         return
@@ -169,9 +169,11 @@ internal fun ChartDownloads(
                     "Chart volumes unavailable", "Install or repair Instrument Procedures in Downloads.",
                     model::refresh, downloads,
                 )
-                catalog == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                catalog == null || choices == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 else -> VolumeList(
-                    catalog, state, dates, model.network, grid, choices?.airport, downloads, settings, retry = model::refresh,
+                    catalog, state, dates, model.network, list, choices, downloads, settings, retry = model::refresh,
+                    reveal = reveal, revealed = { reveal = null },
+                    toggle = { region -> selection = choices.toggle(region) },
                     choose = { code, delete ->
                         if (active) selection = selection.copy(pending = ChartSelection.Action(code, delete))
                     },

@@ -26,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.util.Locale
 
 class VolumeDownloadsTest {
     private val cycle = ProcedureCycle(
@@ -60,6 +61,25 @@ class VolumeDownloadsTest {
         assertNull(noHome.home)
         assertEquals(listOf("AK-1", "NE-2", "SW-2"), noHome.volumes.map { it.code })
         assertNull(VolumeIndex().catalog(cycle, null))
+    }
+
+    @Test
+    fun storageLabelsUseMegabytesEvenForASingleSmallChart() {
+        assertEquals("<0.1 MB of storage used", chartStorageUsed(8_000, Locale.US))
+        assertEquals("0.1 MB of storage used", chartStorageUsed(100_000, Locale.US))
+        assertEquals("0.2 MB of storage used", chartStorageUsed(214_000, Locale.US))
+        assertEquals("123.5 MB of storage used", chartStorageUsed(123_480_000, Locale.US))
+        assertEquals("123,5 MB of storage used", chartStorageUsed(123_480_000, Locale.GERMANY))
+    }
+
+    @Test
+    fun regionStorageIncludesOnlySavedChartsAndWaitsForEveryVolume() {
+        val other = ChartVolume("NE-1", setOf("f.pdf"))
+        val northeast = ChartRegion("NE", listOf(other, volume), isHome = false)
+        val partial = mapOf("NE-2" to VolumeUsage(2, 800), "SW-1" to VolumeUsage(5, 900))
+        assertNull(northeast.usage(partial))
+        assertEquals(VolumeUsage(2, 800), northeast.usage(partial + ("NE-1" to VolumeUsage())))
+        assertEquals(VolumeUsage(3, 1200), northeast.usage(partial + ("NE-1" to VolumeUsage(1, 400))))
     }
 
     @Test
