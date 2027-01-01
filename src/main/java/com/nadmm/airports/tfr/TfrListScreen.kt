@@ -42,8 +42,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -77,14 +75,17 @@ import com.nadmm.airports.ui.FilterBarScroll
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
+import com.nadmm.airports.ui.LoadingPlaceholder
 import com.nadmm.airports.ui.NoticeActions
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.filterBarOffset
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFilterBarScroll
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
 import com.nadmm.airports.ui.rememberSearchField
 import com.nadmm.airports.ui.revealFraction
@@ -135,6 +136,7 @@ internal fun TfrListScreen(
         appliedTerm = term
     }
     (val now, val rows, val preview) = state
+    val initial = rememberInitialLoad(state.loading && rows == null)
     // A preview can outlast every notice. Always leave a way back to Now.
     val airport = origin?.code
     val filterState = remember(airport) {
@@ -239,8 +241,10 @@ internal fun TfrListScreen(
                     rows == null -> Box(
                         Modifier.fillMaxSize(), contentAlignment = Alignment.Center,
                     ) {
-                        if (state.loading) CircularProgressIndicator()
-                        else TfrMessage("No saved TFRs are available.", "Try again", refresh)
+                        if (!state.loading) TfrMessage("No saved TFRs are available.", "Try again", refresh)
+                        else if (page == pager.currentPage) {
+                            LoadingPlaceholder(initial, "Loading TFRs…", indicator)
+                        }
                     }
                     page == 1 -> Box(
                         Modifier.fillMaxSize().padding(top = inset), contentAlignment = Alignment.Center,
@@ -254,11 +258,11 @@ internal fun TfrListScreen(
                             }
                             else -> TfrMap(activity, mapped, origin, model.mapState, now)
                         }
-                        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                        if (state.loading && onMap) RefreshProgressBar(Modifier.align(Alignment.TopCenter))
                     }
                     else -> FlightIntelPullToRefreshBox(
-                        scroll, state.loading, refresh,
-                        Modifier.windowInsetsPadding(screenInsets), indicatorModifier = indicator,
+                        scroll, state.loading && !onMap, refresh, Modifier.windowInsetsPadding(screenInsets),
+                        enabled = !onMap, indicatorModifier = indicator,
                     ) {
                         LazyColumn(
                             state = scroll,

@@ -74,12 +74,14 @@ import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.dial
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFavoriteFeedback
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.wx.map.WeatherMap
@@ -204,14 +206,16 @@ internal fun WeatherLists(
             location != null -> LocationPermissionContent(location, NearbyContent.WEATHER, locationHost.onAction, search)
             !list && (results != null || airport != null && state.results != null) -> key(page) {
                 WeatherMap(
-                    page.map, state.origin, originId, results?.rows.orEmpty(), now, state.refreshing,
+                    page.map, state.origin, originId, results?.rows.orEmpty(), now, state.refreshing && active,
                     active && interactive, airport = airport != null,
                 ) {
                     StationCard(it, popup = true)
                 }
             }
-            results == null -> WeatherEmptyState(state, page, search, switchAirport(list))
-            else -> WeatherList(results, scroll, state.refreshing, refresh) { StationCard(it, popup = false) }
+            results == null -> Box(Modifier.fillMaxSize()) {
+                WeatherEmptyState(state, page, active, search, switchAirport(list))
+            }
+            else -> WeatherList(results, scroll, active, state.refreshing, refresh) { StationCard(it, popup = false) }
         }
     }
 }
@@ -308,10 +312,12 @@ private fun WeatherWarning(state: WeatherPageState, results: WeatherResults, ref
 
 @Composable
 private fun WeatherList(
-    results: WeatherResults, scroll: LazyListState,
+    results: WeatherResults, scroll: LazyListState, active: Boolean,
     refreshing: Boolean, refresh: () -> Unit, card: @Composable (WeatherRow) -> Unit,
 ) {
-    FlightIntelPullToRefreshBox(scroll, refreshing, refresh, Modifier.windowInsetsPadding(screenInsets)) {
+    FlightIntelPullToRefreshBox(
+        scroll, refreshing && active, refresh, Modifier.windowInsetsPadding(screenInsets), enabled = active,
+    ) {
         FacilityList(scroll) {
             items(results.rows, key = { it.station.id }) { row ->
                 Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) { card(row) }
@@ -322,8 +328,11 @@ private fun WeatherList(
 
 @Composable
 private fun WeatherEmptyState(
-    state: WeatherPageState, page: WeatherPage, search: (() -> Unit)?, switchAirport: (() -> Unit)?,
+    state: WeatherPageState, page: WeatherPage, active: Boolean, search: (() -> Unit)?, switchAirport: (() -> Unit)?,
 ) {
+    val waiting = state.results == null && state.message == null
+    val initial = rememberInitialLoad(waiting, page.nearby)
+    if (active && waiting && !initial) RefreshProgressBar()
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -334,7 +343,8 @@ private fun WeatherEmptyState(
                 Text(state.message, textAlign = TextAlign.Center)
                 if (state.retry) Button(onClick = page::retry) { Text("Retry") }
             }
-            state.results == null -> CircularProgressIndicator()
+            initial -> CircularProgressIndicator()
+            waiting -> Text("Loading weather stations…")
             page.nearby -> Text("No weather stations found nearby.")
             else -> {
                 Icon(painterResource(R.drawable.ic_outline_favorite_border_24), null,

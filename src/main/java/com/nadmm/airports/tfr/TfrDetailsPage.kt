@@ -36,7 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -77,12 +76,15 @@ import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.LoadingPlaceholder
 import com.nadmm.airports.ui.MenuAction
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.map.rememberDetailMapState
 import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.screenSideInsets
 import com.nadmm.airports.ui.share
@@ -104,14 +106,16 @@ internal fun TfrDetailsPage(
     // down even for a single frame would lose the selected tab, camera and expanded sections.
     val details = content?.takeIf { it.tfr === notice || it.version == notice?.selectionVersion }
     var openedVersion by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    val initial = rememberInitialLoad(feed.loading && notice == null, id)
     if (details == null) {
         Column {
             DetailsBar(id, onBack)
             if (feed.preview != null) TfrPreviewBanner(activity, feed.now)
             feed.cachedAt?.let { TfrCacheWarning(activity, it, feed.loading, retry) }
             Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center) {
-                if (feed.loading || notice != null) CircularProgressIndicator()
-                else Column(
+                if (feed.loading || notice != null) {
+                    LoadingPlaceholder(initial || notice != null, "Loading TFR $id…")
+                } else Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -197,32 +201,35 @@ private fun DetailPages(
         }
         if (feed.preview != null) TfrPreviewBanner(activity, now)
         feed.cachedAt?.let { TfrCacheWarning(activity, it, feed.loading, retry) }
-        HorizontalPager(
-            state = pager,
-            modifier = Modifier.fillMaxSize(),
-            userScrollEnabled = pager.settledPage == 0,
-        ) { page ->
-            if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
-                TfrDetailScreen(
-                    activity, content, now, scroll, context, onCopy, onShare,
-                    onMap = { area ->
-                        fit(area)
-                        scope.launch { pager.animateScrollToPage(1) }
-                    },
-                )
-            } else {
-                TfrDetailMap(
-                    activity, remember(tfr) { TfrRow(tfr) }, now, map, focused,
-                    recenter = { fit(null) },
-                    onAreas = { areas ->
-                        when (areas.size) {
-                            0 -> Unit
-                            1 -> showText(areas.single())
-                            else -> choices = areas.map(tfr.areas::indexOf).toIntArray()
-                        }
-                    },
-                )
+        Box(Modifier.fillMaxSize()) {
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = pager.settledPage == 0,
+            ) { page ->
+                if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
+                    TfrDetailScreen(
+                        activity, content, now, scroll, context, onCopy, onShare,
+                        onMap = { area ->
+                            fit(area)
+                            scope.launch { pager.animateScrollToPage(1) }
+                        },
+                    )
+                } else {
+                    TfrDetailMap(
+                        activity, remember(tfr) { TfrRow(tfr) }, now, map, focused,
+                        recenter = { fit(null) },
+                        onAreas = { areas ->
+                            when (areas.size) {
+                                0 -> Unit
+                                1 -> showText(areas.single())
+                                else -> choices = areas.map(tfr.areas::indexOf).toIntArray()
+                            }
+                        },
+                    )
+                }
             }
+            if (feed.loading) RefreshProgressBar()
         }
     }
     choices?.let { indices ->

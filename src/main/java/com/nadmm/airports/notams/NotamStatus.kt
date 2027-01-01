@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.LoadingPlaceholder
 import com.nadmm.airports.ui.NoticePreviewIndicator
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.screenSideInsets
@@ -89,9 +89,9 @@ internal fun NotamIndicators(
 }
 
 @Composable
-internal fun NotamLoading() {
-    Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
+internal fun NotamLoading(initial: Boolean) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
+        LoadingPlaceholder(initial, "Loading NOTAMs…")
     }
 }
 

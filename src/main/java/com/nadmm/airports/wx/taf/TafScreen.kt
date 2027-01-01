@@ -56,6 +56,7 @@ import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.FlightCategoryBadge
 import com.nadmm.airports.wx.Measurement
@@ -82,7 +83,8 @@ internal fun TafScreen(
     val taf = report?.taf
     val scroll = key(taf != null) { rememberScrollState() }
     val positions = remember(taf) { ForecastPositions() }
-    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = taf != null) {
+    val initial = rememberInitialLoad(report == null && state.stationError == null)
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = !initial) {
         ScreenColumn(scrollState = scroll) {
             // Include the issuer's full header height in jumps from the timeline.
             if (station != null) {
@@ -91,7 +93,8 @@ internal fun TafScreen(
             if (station == null || taf == null) {
                 when {
                     state.stationError != null -> RetryMessage(state.stationError, refresh)
-                    state.refreshing || station == null || report == null ->
+                    state.refreshing && !initial -> Text("Loading TAF…")
+                    station == null || report == null ->
                         CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
                     report.status.failure != null -> RetryMessage(report.status.failure, refresh)
                     else -> RetryMessage("No TAF available for ${station.id}.", refresh)

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -35,7 +34,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +73,7 @@ import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightIntelFloatingToolbar
 import com.nadmm.airports.ui.FloatingToolbarButton
 import com.nadmm.airports.ui.MenuAction
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.map.MapOfflineBanner
 import com.nadmm.airports.ui.screenInsets
@@ -148,7 +147,7 @@ internal fun AirportCharts(
             Box(Modifier.fillMaxSize()) {
                 if (failure == null) {
                     if (ready) ChartPage(viewer, fullScreen)
-                    if (viewer.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (viewer.loading) RefreshProgressBar()
                 } else {
                     ChartError(failure, viewer::retry, viewer::open)
                 }

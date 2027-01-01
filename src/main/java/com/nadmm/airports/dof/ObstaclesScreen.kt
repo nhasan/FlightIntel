@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
@@ -32,7 +31,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
@@ -69,6 +67,7 @@ import com.nadmm.airports.ui.FilterChoice
 import com.nadmm.airports.ui.FilterMenuChip
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.screenSideInsets
 import kotlinx.coroutines.launch
@@ -179,7 +178,7 @@ internal fun ObstaclesScreen(
                     }
                 } else if (page == 0) {
                     ObstacleMap(
-                        nearby, status, clearFilters, position, airport, map, model.refreshing,
+                        nearby, status, clearFilters, position, airport, map, model.refreshing && !onList,
                         sheetHeight, model::onViewportChanged,
                     )
                 } else if (status != null) {
@@ -198,7 +197,7 @@ internal fun ObstaclesScreen(
                                 }
                             }
                         }
-                        if (model.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (model.refreshing && onList) RefreshProgressBar()
                     }
                 }
             }

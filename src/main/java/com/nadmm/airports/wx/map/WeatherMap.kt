@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalGraphicsContext
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.map.FacilityMap
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.MapOrigin
@@ -54,6 +55,7 @@ internal fun WeatherMap(
     if (stations.isEmpty() && airportId == null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center) {
             Text("No station coordinates available.")
+            if (refreshing) RefreshProgressBar(Modifier.align(Alignment.TopCenter))
         }
         return
     }

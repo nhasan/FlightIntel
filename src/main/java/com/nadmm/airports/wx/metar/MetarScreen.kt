@@ -69,12 +69,14 @@ internal fun MetarScreen(
     var expanded by rememberSaveable(id) { mutableStateOf(false) }
     // A short loading placeholder must not clamp the restored scroll position to zero.
     val scroll = key(metar != null) { rememberScrollState() }
-    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = metar != null) {
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = report != null) {
         ScreenColumn(scrollState = scroll) {
             header()
             if (metar == null) {
-                if (state.refreshing || report == null) {
+                if (report == null) {
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
+                } else if (state.refreshing) {
+                    Text("Loading METAR…")
                 } else {
                     val message = report.status.failure ?: "No METAR available for $id."
                     RetryMessage(message, refresh)

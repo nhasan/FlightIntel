@@ -55,6 +55,7 @@ import com.nadmm.airports.ui.map.NoticeRed
 import com.nadmm.airports.ui.map.ReferenceBlue
 import com.nadmm.airports.ui.map.rememberDetailMapState
 import com.nadmm.airports.ui.rememberFeedback
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.screenSideInsets
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,7 @@ internal fun ActivityBase.NotamMapScreen(
     onBack: () -> Unit, onRefresh: () -> Unit,
 ) {
     val feed = state as? NotamState.Loaded
+    val initial = rememberInitialLoad(state is NotamState.Loading)
     val item = remember(feed, noticeKey) { feed?.mappedNotice(noticeKey) }
     val target = state.target
     val live = Instant.ofEpochMilli(liveTimeMillis())
@@ -92,7 +94,7 @@ internal fun ActivityBase.NotamMapScreen(
         }
         NotamIndicators(feed, preview, live, zone, retry = onRefresh, refreshing = refreshing)
         when {
-            state is NotamState.Loading -> NotamLoading()
+            state is NotamState.Loading -> NotamLoading(initial)
             state is NotamState.Failed -> NotamUnavailable(
                 "Couldn’t load NOTAMs. ${state.error}", retry = onRefresh, back = onBack,
             )
@@ -110,7 +112,7 @@ internal fun ActivityBase.NotamMapScreen(
                 // A changed notice must never reuse an old overlay, camera or resolved reference.
                 key(item.version) {
                     val entry = LocalLifecycleOwner.current.lifecycle
-                    NotamMap(item, feed.target, lookup = { stated ->
+                    NotamMap(item, feed.target, refreshing, lookup = { stated ->
                         try {
                             withContext(Dispatchers.IO) {
                                 val db = dbManager.getDatabase(DatabaseManager.DB_FADDS)
@@ -149,7 +151,7 @@ internal fun ActivityBase.NotamMapScreen(
 
 @Composable
 private fun NotamMap(
-    item: NotamItem, target: NotamTarget, lookup: suspend (StatedReference) -> NotamReference?,
+    item: NotamItem, target: NotamTarget, refreshing: Boolean, lookup: suspend (StatedReference) -> NotamReference?,
     showNotice: () -> Unit,
 ) {
     val map = rememberDetailMapState()
@@ -169,7 +171,7 @@ private fun NotamMap(
     MapControls(
         recenter = map::recenter, recenterLabel = "Fit NOTAM and references",
         legendLabel = "NOTAM map legend", legend = { NotamLegend(symbols, it) },
-        mapKey = labels,
+        mapKey = labels, refreshing = refreshing,
         factory = { context, viewport ->
             val airport = target.airport?.let { NotamReference(target.location, it, airport = true) }
             NotamMapView(context, viewport, map, item, airport, stated, symbols, labels, showNotice)

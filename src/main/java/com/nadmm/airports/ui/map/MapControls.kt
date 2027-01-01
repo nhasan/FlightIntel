@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -53,6 +52,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FlightIntelFloatingToolbar
 import com.nadmm.airports.ui.FloatingToolbarButton
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.utils.OsmMaps
 
@@ -99,7 +99,7 @@ internal fun <T : MapContainer> MapControls(
                     onRelease = { it.release() },
                 )
             }
-            if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (refreshing) RefreshProgressBar()
             Box(Modifier.fillMaxSize().windowInsetsPadding(insets)) {
                 val layout = viewport.controls
                 content(viewport)
