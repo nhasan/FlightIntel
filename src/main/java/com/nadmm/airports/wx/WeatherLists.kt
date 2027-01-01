@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,7 +41,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +59,7 @@ import com.nadmm.airports.permissions.LocationPermissionState
 import com.nadmm.airports.permissions.NearbyContent
 import com.nadmm.airports.ui.EmptyStatePage
 import com.nadmm.airports.ui.FacilityList
+import com.nadmm.airports.ui.FacilityLoading
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
 import com.nadmm.airports.ui.FlightIntelEmptyState
@@ -98,7 +97,7 @@ internal fun WeatherLists(
     val feedback = rememberFavoriteFeedback(model.actions)
     val ids = favoriteIds
     if (ids == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        FacilityLoading("Loading weather stations…")
         return
     }
     val fixed = fixedOrigin != null
@@ -323,7 +322,7 @@ private fun WeatherList(
 private fun WeatherEmptyState(
     state: WeatherPageState, page: WeatherPage, active: Boolean, search: (() -> Unit)?, switchAirport: (() -> Unit)?,
 ) {
-    val waiting = state.results == null && state.message == null
+    val waiting = state.waitingForStations
     val initial = rememberInitialLoad(waiting, page.nearby)
     if (active && waiting && !initial) RefreshProgressBar()
     EmptyStatePage {
@@ -340,7 +339,9 @@ private fun WeatherEmptyState(
                 if (state.retry) Button(onClick = page::retry) { Text("Retry") }
                 actions()
             }
-            initial -> CircularProgressIndicator()
+            initial -> FacilityLoading(
+                if (page.nearby) "Loading nearby weather stations…" else "Loading favorite weather stations…",
+            )
             waiting -> Text("Loading weather stations…")
             page.nearby -> FlightIntelEmptyState("No weather stations found nearby.", actions = actions)
             else -> FlightIntelEmptyState(

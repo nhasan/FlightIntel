@@ -19,22 +19,18 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nadmm.airports.ui.FacilityList
+import com.nadmm.airports.ui.FacilityLoading
 import com.nadmm.airports.ui.FacilitySearch
 import com.nadmm.airports.ui.FacilitySearchEmptyState
 import com.nadmm.airports.ui.Feedback
@@ -69,8 +65,7 @@ internal fun AirportPicker(
             page.request != AirportSearch(term, submitted = false) -> Unit
             !test && page.message != null ->
                 FacilitySearchEmptyState(page.message) { model.searchFor(term, submitted = false) }
-            !test && results == null ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            !test && results == null -> FacilityLoading("Searching airports…")
             !test && results?.total == 0 -> FacilitySearchEmptyState("No airports found for “$term”.")
             else -> key(term) {
                 FacilityList(rememberLazyListState()) {

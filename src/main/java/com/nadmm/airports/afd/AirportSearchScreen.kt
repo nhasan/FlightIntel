@@ -20,18 +20,15 @@
 package com.nadmm.airports.afd
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +49,7 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.ui.FacilityList
+import com.nadmm.airports.ui.FacilityLoading
 import com.nadmm.airports.ui.FacilitySearch
 import com.nadmm.airports.ui.FacilitySearchEmptyState
 import com.nadmm.airports.ui.FavoriteButton
@@ -90,8 +88,7 @@ internal fun AirportSearchScreen(
         when {
             current.request != AirportSearch(term, submitted) -> Unit
             current.message != null -> FacilitySearchEmptyState(current.message) { model.searchFor(term, submitted) }
-            results == null || ids == null ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            results == null || ids == null -> FacilityLoading("Searching airports…")
             results.total == 0 -> FacilitySearchEmptyState("No airports found for “$term”.")
             submitted -> key(term) {
                 AirportList(results, rememberLazyListState(), ids, ::select, model::setFavorite, model.search)

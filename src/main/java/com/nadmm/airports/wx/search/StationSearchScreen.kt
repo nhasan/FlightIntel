@@ -20,17 +20,14 @@
 package com.nadmm.airports.wx.search
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -39,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.ui.FacilityList
+import com.nadmm.airports.ui.FacilityLoading
 import com.nadmm.airports.ui.FacilitySearch
 import com.nadmm.airports.ui.FacilitySearchEmptyState
 import com.nadmm.airports.ui.TooltipIconButton
@@ -87,8 +85,7 @@ internal fun StationSearchScreen(
             current is StationSearchState.Unavailable -> FacilitySearchEmptyState(
                 "Weather station data is unavailable.", retry = model::retry,
             )
-            current !is StationSearchState.Results || ids == null ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            current !is StationSearchState.Results || ids == null -> FacilityLoading("Searching weather stations…")
             current.query != term -> Unit
             current.stations.isEmpty() -> FacilitySearchEmptyState("No matching weather stations.")
             else -> key(term) {
