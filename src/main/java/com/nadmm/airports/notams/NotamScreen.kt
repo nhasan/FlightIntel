@@ -56,10 +56,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.NoticeActions
-import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.ScreenPadding
@@ -105,7 +105,7 @@ internal fun NotamScreen(
         when (state) {
             is NotamState.Loading -> NotamLoading()
             is NotamState.Failed -> NotamUnavailable("Couldn’t load NOTAMs. ${state.error}", retry = onRefresh)
-            is NotamState.Loaded -> NoticeRefreshBox(list, refreshing, onRefresh) {
+            is NotamState.Loaded -> FlightIntelPullToRefreshBox(list, refreshing, onRefresh) {
                 NotamList(
                     state, list, cards, initialKey, search.query.orEmpty(), search::close,
                     zone, live, preview, ::selectTime, onShowMap, interactive, takeHighlight,

@@ -74,10 +74,10 @@ import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FilterBarScroll
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.NoticeActions
-import com.nadmm.airports.ui.NoticeRefreshBox
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.SearchFieldState
@@ -256,9 +256,9 @@ internal fun TfrListScreen(
                         }
                         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                     }
-                    else -> NoticeRefreshBox(
+                    else -> FlightIntelPullToRefreshBox(
                         scroll, state.loading, refresh,
-                        Modifier.windowInsetsPadding(screenInsets), indicator,
+                        Modifier.windowInsetsPadding(screenInsets), indicatorModifier = indicator,
                     ) {
                         LazyColumn(
                             state = scroll,

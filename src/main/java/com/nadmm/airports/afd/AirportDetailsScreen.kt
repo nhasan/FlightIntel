@@ -19,8 +19,6 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -35,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,8 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -63,6 +58,7 @@ import com.nadmm.airports.tfr.NearbyTfrSummary
 import com.nadmm.airports.ui.ExpandableSection
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberSearchField
 import com.nadmm.airports.ui.screenContentPadding
@@ -112,19 +108,8 @@ internal fun AirportDetailsScreen(
     var rawReports by rememberSaveable(site) { mutableStateOf(emptySet<DatisType>()) }
     var radio by rememberSaveable(site) { mutableStateOf<String?>(null) }
     val selectRadio = { service: String? -> radio = service }
-    var pullFromTop by remember { mutableStateOf(true) }
 
-    PullToRefreshBox(
-        isRefreshing = refreshing, onRefresh = actions.refresh, enabled = pullFromTop,
-        modifier = Modifier.fillMaxSize().windowInsetsPadding(screenInsets)
-            .pointerInput(list) {
-                // Scrolling back to the top must never turn into a refresh in the same gesture.
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    pullFromTop = !list.canScrollBackward
-                }
-            },
-    ) {
+    FlightIntelPullToRefreshBox(list, refreshing, actions.refresh, Modifier.windowInsetsPadding(screenInsets)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = screenLayout.fitsTwoColumns(maxWidth)
             // Long reports need the full width. Keep the usual paired layout at other airports.
