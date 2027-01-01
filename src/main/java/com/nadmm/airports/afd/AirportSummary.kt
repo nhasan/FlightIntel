@@ -74,18 +74,19 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 }
 
 @Composable
-internal fun AirportSubscreenHeader(overview: AirportOverview, showMilitaryBadge: Boolean = false) {
+internal fun AirportSubscreenHeader(overview: AirportOverview, showUseBadges: Boolean = false) {
     val warning = overview.headerWarning(liveTimeMillis())
+    val hasBadge = showUseBadges && (overview.showMilitaryBadge || overview.showJointUseBadge)
     Column(
         Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)
-            .padding(screenContentPadding(top = 4.dp, bottom = if (showMilitaryBadge) 4.dp else 8.dp)),
+            .padding(screenContentPadding(top = 4.dp, bottom = if (hasBadge) 4.dp else 8.dp)),
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             AirportName(overview.airport, compact = true)
-            if (showMilitaryBadge) MilitaryBadge()
+            if (hasBadge) AirportUseBadges(overview)
         }
         if (warning.isNotEmpty()) {
             Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
@@ -94,15 +95,20 @@ internal fun AirportSubscreenHeader(overview: AirportOverview, showMilitaryBadge
 }
 
 @Composable
-internal fun MilitaryBadge() {
+internal fun AirportUseBadges(overview: AirportOverview) {
     val colors = MaterialTheme.colorScheme
-    val dark = isSystemInDarkTheme()
-    TextBadge(
-        "Military",
-        containerColor = if (dark) colors.errorContainer else colors.error,
-        contentColor = if (dark) colors.onErrorContainer else colors.onError,
-        verticalInset = 0.dp,
-    )
+    if (overview.showMilitaryBadge) {
+        val dark = isSystemInDarkTheme()
+        TextBadge(
+            "Military",
+            containerColor = if (dark) colors.errorContainer else colors.error,
+            contentColor = if (dark) colors.onErrorContainer else colors.onError,
+            verticalInset = 0.dp,
+        )
+    }
+    if (overview.showJointUseBadge) {
+        TextBadge("Joint use", colors.primaryContainer, colors.onPrimaryContainer, verticalInset = 0.dp)
+    }
 }
 
 internal fun AirportOverview.headerWarning(now: Long): String = buildList {
@@ -119,6 +125,7 @@ internal fun Cursor.airportSummary(
     fun text(column: String) = getString(getColumnIndexOrThrow(column)).orEmpty().trim()
     return AirportOverview(
         airport, text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
-        airportCycleEnd(text(Airports.EFFECTIVE_DATE)), runways, helipads, text(Airports.OWNERSHIP_TYPE),
+        airportCycleEnd(text(Airports.EFFECTIVE_DATE)), runways, helipads,
+        ownershipType = text(Airports.OWNERSHIP_TYPE), jointUseCode = text(Airports.CIVIL_MILITARY_JOINT_USE),
     )
 }

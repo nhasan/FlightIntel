@@ -162,9 +162,7 @@ internal fun InstrumentProcedures(
                 splitWhenShort = finding,
                 controls = {
                     Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)) {
-                        state.page.airport?.let { overview ->
-                            AirportSubscreenHeader(overview, showMilitaryBadge = overview.showMilitaryBadge)
-                        }
+                        state.page.airport?.let { AirportSubscreenHeader(it, showUseBadges = true) }
                         if (finding) {
                             ProcedureSearch(
                                 search.field, groups.sumOf { it.charts.size }, close = search::close,

@@ -220,7 +220,7 @@ private fun AirportIdentity(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(overview.description, style = type.bodyMedium, color = secondary)
-            if (overview.showMilitaryBadge) MilitaryBadge()
+            AirportUseBadges(overview)
         }
     }
 }

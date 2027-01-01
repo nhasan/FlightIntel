@@ -69,12 +69,21 @@ class AirportOverviewTest {
         }
     }
 
-    @Test fun publicAndUnknownUseHideTheBadgeEvenWithMilitaryOwnership() {
+    @Test fun publicAndUnknownUseHideTheMilitaryBadgeEvenWithMilitaryOwnership() {
         for (use in listOf("PU", "", "XX")) {
             val details = overview(field.copy(use = use))
             for (owner in listOf("MA", "MN", "MR", "CG")) {
                 assertFalse(owner, details.copy(ownershipType = owner).showMilitaryBadge)
             }
+        }
+    }
+
+    @Test fun jointUseRequiresThePublishedCivilMilitaryFlag() {
+        val charleston = overview(field.copy(icao = "KCHS", faa = "CHS")).copy(ownershipType = "MA", jointUseCode = "Y")
+        assertTrue(charleston.showJointUseBadge)
+        assertFalse(charleston.showMilitaryBadge)
+        for (code in listOf("", "N", "XX")) {
+            assertFalse(charleston.copy(jointUseCode = code).showJointUseBadge)
         }
     }
 
