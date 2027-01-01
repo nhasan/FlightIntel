@@ -157,12 +157,11 @@ internal fun FacilitySearch(
             },
         ) {
             when {
-                text.isEmpty() && history == null -> SearchMessage(hint, example)
-                text.isEmpty() && history != null -> {
-                    val entries by history.entries.collectAsStateWithLifecycle(
+                text.isEmpty() -> {
+                    val entries = history?.entries?.collectAsStateWithLifecycle(
                         initialValue = remember(history) { history.read() },
-                    )
-                    if (entries.isEmpty()) SearchMessage(hint, example)
+                    )?.value
+                    if (history == null || entries.isNullOrEmpty()) FacilitySearchEmptyState(example, title = hint)
                     else RecentSearchList(entries, history::remove, history::clear) { entry ->
                         if (entry.id == null) {
                             repeatSearch(entry.text)
@@ -173,7 +172,7 @@ internal fun FacilitySearch(
                         }
                     }
                 }
-                term == null -> SearchMessage("Enter at least $MIN_SEARCH_LENGTH characters to search.")
+                term == null -> FacilitySearchEmptyState("Enter at least $MIN_SEARCH_LENGTH characters to search.")
                 else -> matches(term, submitted) { submit(term) }
             }
         }
@@ -337,15 +336,12 @@ private fun RecentSearchList(
 }
 
 @Composable
-internal fun SearchMessage(title: String, hint: String? = null, retry: (() -> Unit)? = null) {
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+internal fun FacilitySearchEmptyState(message: String, title: String? = null, retry: (() -> Unit)? = null) {
+    FlightIntelEmptyState(
+        message = message,
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenPadding),
+        title = title,
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (retry != null) Button(onClick = retry) { Text("Retry") }
+        if (retry != null) Button(onClick = retry, modifier = Modifier.padding(top = 8.dp)) { Text("Retry") }
     }
 }

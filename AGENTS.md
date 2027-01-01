@@ -109,11 +109,16 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep the feature's colors and let longer labels wrap. Retain filter
   chips for actions and announce running timers on the tab itself.
 - Share `ui/FlightIntelEmptyState.kt` across Airports, Weather, Obstacles,
-  NOTAMs and TFRs. Use `EmptyStatePage` on standalone pages so actions
-  stay reachable with enlarged text. Let lazy lists and map overlays
-  place the message themselves. Supply only applicable callbacks to
-  `EmptyResultActions`. Clearing a search, clearing filters and returning
-  to Now each preserve the other selections.
+  NOTAMs, TFRs, E6B and Instrument Procedures. Use `EmptyStatePage` on
+  standalone pages so actions stay reachable with enlarged text. Let lazy
+  lists and map overlays place the message themselves. Supply only applicable
+  callbacks to `EmptyResultActions`. Clearing a search, clearing filters and
+  returning to Now each preserve the other selections.
+- Use `FacilitySearchEmptyState` in `ui/FacilitySearch.kt` for search hints,
+  no matches and retryable errors in Airport Search, the airport picker
+  and Weather station search. Scroll only the results pane. Keep empty
+  results in the E6B and Instrument Procedures lists. Keep each field's
+  existing clear or close action.
 - Reuse `ScreenColumn`, `ScreenPadding`, `screenContentPadding`, `screenInsets`
   and `screenSideInsets` from `ui/ScreenContent.kt` where they fit. Keep the
   shared page padding and spacing at 16 dp. For custom lists, preserve

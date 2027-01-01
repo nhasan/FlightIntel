@@ -53,8 +53,8 @@ import com.nadmm.airports.R
 import com.nadmm.airports.data.RecentSearches
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilitySearch
+import com.nadmm.airports.ui.FacilitySearchEmptyState
 import com.nadmm.airports.ui.FavoriteButton
-import com.nadmm.airports.ui.SearchMessage
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 
 @Composable
@@ -89,10 +89,10 @@ internal fun AirportSearchScreen(
         val results = current.results
         when {
             current.request != AirportSearch(term, submitted) -> Unit
-            current.message != null -> SearchMessage(current.message, retry = { model.searchFor(term, submitted) })
+            current.message != null -> FacilitySearchEmptyState(current.message) { model.searchFor(term, submitted) }
             results == null || ids == null ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            results.total == 0 -> SearchMessage("No airports found for “$term”.")
+            results.total == 0 -> FacilitySearchEmptyState("No airports found for “$term”.")
             submitted -> key(term) {
                 AirportList(results, rememberLazyListState(), ids, ::select, model::setFavorite, model.search)
             }

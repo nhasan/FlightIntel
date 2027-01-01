@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,7 +52,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.FlightIntelEmptyState
 import com.nadmm.airports.ui.NoticeSearchField
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
 
@@ -113,8 +116,8 @@ internal fun E6bCatalog(
             for ([group, entries] in groups) {
                 item(group.key) { CatalogGroup(group.title, group.icon, entries, selected, onOpen) }
             }
-            if (groups.isEmpty() && converter == null) item {
-                Text("No matching calculators", Modifier.padding(vertical = 16.dp))
+            if (groups.isEmpty() && converter == null) item("empty") {
+                FlightIntelEmptyState("No matching calculators", Modifier.fillMaxWidth().padding(vertical = ScreenPadding))
             }
         }
     }
