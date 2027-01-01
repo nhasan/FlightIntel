@@ -76,7 +76,8 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 @Composable
 internal fun AirportSubscreenHeader(overview: AirportOverview, showUseBadges: Boolean = false) {
     val warning = overview.headerWarning(liveTimeMillis())
-    val hasBadge = showUseBadges && (overview.showMilitaryBadge || overview.showJointUseBadge)
+    val airport = overview.airport
+    val hasBadge = showUseBadges && airport.hasUseBadge
     Column(
         Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)
             .padding(screenContentPadding(top = 4.dp, bottom = if (hasBadge) 4.dp else 8.dp)),
@@ -85,8 +86,8 @@ internal fun AirportSubscreenHeader(overview: AirportOverview, showUseBadges: Bo
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            AirportName(overview.airport, compact = true)
-            if (hasBadge) AirportUseBadges(overview)
+            AirportName(airport, compact = true)
+            if (hasBadge) AirportUseBadges(airport)
         }
         if (warning.isNotEmpty()) {
             Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
@@ -95,10 +96,10 @@ internal fun AirportSubscreenHeader(overview: AirportOverview, showUseBadges: Bo
 }
 
 @Composable
-internal fun AirportUseBadges(overview: AirportOverview) {
+internal fun AirportUseBadges(airport: AirportListDataModel) {
     val colors = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
-    if (overview.showMilitaryBadge) {
+    if (airport.showMilitaryBadge) {
         TextBadge(
             "Military",
             containerColor = if (dark) colors.errorContainer else colors.error,
@@ -106,7 +107,7 @@ internal fun AirportUseBadges(overview: AirportOverview) {
             verticalInset = 0.dp,
         )
     }
-    if (overview.showJointUseBadge) {
+    if (airport.showJointUseBadge) {
         TextBadge("Joint use", jointUseContainer(dark), colors.onSurface, verticalInset = 0.dp)
     }
 }
@@ -126,6 +127,5 @@ internal fun Cursor.airportSummary(
     return AirportOverview(
         airport, text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
         airportCycleEnd(text(Airports.EFFECTIVE_DATE)), runways, helipads,
-        ownershipType = text(Airports.OWNERSHIP_TYPE), jointUseCode = text(Airports.CIVIL_MILITARY_JOINT_USE),
     )
 }

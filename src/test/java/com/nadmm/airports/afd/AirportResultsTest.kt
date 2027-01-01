@@ -48,6 +48,56 @@ class AirportResultsTest {
         use = "PR", fuel = "A+", distance = 20f, elevation = 5500f)
     private val rows = listOf(field, strip, privateField)
 
+    @Test fun militaryBadgeRequiresBothPrivateUseAndMilitaryOwnership() {
+        for (owner in listOf("MA", "MN", "MR", "CG")) {
+            assertTrue(owner, privateField.copy(ownershipType = owner).showMilitaryBadge)
+        }
+        for (owner in listOf("PU", "PR", "", "M", "XX")) {
+            assertFalse(owner, privateField.copy(ownershipType = owner).showMilitaryBadge)
+        }
+    }
+
+    @Test fun publicAndUnknownUseHideTheMilitaryBadgeEvenWithMilitaryOwnership() {
+        for (use in listOf("PU", "", "XX")) {
+            val airport = field.copy(use = use)
+            for (owner in listOf("MA", "MN", "MR", "CG")) {
+                assertFalse(owner, airport.copy(ownershipType = owner).showMilitaryBadge)
+            }
+        }
+    }
+
+    @Test fun jointUseRequiresThePublishedCivilMilitaryFlag() {
+        val charleston = field.copy(icao = "KCHS", faa = "CHS", ownershipType = "MA", jointUseCode = "Y")
+        assertTrue(charleston.showJointUseBadge)
+        assertFalse(charleston.showMilitaryBadge)
+        for (code in listOf("", "N", "XX")) {
+            assertFalse(charleston.copy(jointUseCode = code).showJointUseBadge)
+        }
+    }
+
+    @Test fun badgesReplaceOnlyTheUseLabelOnCards() {
+        val military = privateField.copy(ownershipType = "MR")
+        val joint = field.copy(ownershipType = "MR", jointUseCode = "Y")
+        val search = joint.copy(distance = null, bearing = null, longestRunway = AirportRunway("15/33", 9997))
+        assertEquals("Example, CA\u00a0· Heliport", military.subtitle)
+        assertTrue(military.showMilitaryBadge)
+        assertFalse(military.showJointUseBadge)
+        assertEquals("Example, CA", joint.subtitle)
+        assertEquals("Example, CA\u00a0· 321\u00a0ft\u00a0MSL", search.subtitle)
+        assertTrue(search.showJointUseBadge)
+        assertFalse(search.showMilitaryBadge)
+        assertEquals("", joint.copy(city = "", state = "").subtitle)
+    }
+
+    @Test fun publicFilterStillUsesPublishedUseWhenABadgeReplacesTheLabel() {
+        val military = privateField.copy(ownershipType = "MR")
+        val joint = field.copy(ownershipType = "MR", jointUseCode = "Y")
+        val options = AirportOptions(AirportOrder.RELEVANCE, setOf(PUBLIC))
+        val results = AirportResults(listOf(military, joint, strip), options)
+        assertEquals(listOf(joint, strip), results.visible)
+        assertEquals(listOf(joint), results.visible.filter { it.showJointUseBadge })
+    }
+
     @Test fun elevationStaysWithItsUnitsAndLeavesTheSubtitleWhenDistanceIsShown() {
         assertEquals("Example, CA\u00a0· Public", field.subtitle)
         assertEquals("321\u00a0ft\u00a0MSL", field.elevationLabel)

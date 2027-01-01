@@ -24,6 +24,8 @@ import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.DataUtils
 import com.nadmm.airports.utils.FormatUtils
 
+private val militaryOwnershipTypes = setOf("MA", "MN", "MR", "CG")
+
 /** An airport row shared by the device, airport-relative, favorites and search lists. */
 internal data class AirportListDataModel(
     val siteNumber: String,
@@ -51,10 +53,15 @@ internal data class AirportListDataModel(
     val rightTraffic: List<String> = emptyList(),
     val towerHours: String = "",
     val weatherChannel: AirportWeatherChannel? = null,
+    val ownershipType: String = "",
+    val jointUseCode: String = "",
 ) {
     val code = icao?.takeIf { it.isNotBlank() } ?: faa
     val location = listOf(city, state).filter(String::isNotBlank).joinToString(", ")
     val operational = status == "O"
+    val showMilitaryBadge = use == "PR" && ownershipType in militaryOwnershipTypes
+    val showJointUseBadge = jointUseCode == "Y"
+    val hasUseBadge get() = showMilitaryBadge || showJointUseBadge
     val partTimeTower = tower == "Y" && towerHours.isNotBlank() &&
         towerHours != "24" && !towerHours.startsWith("SEE ")
 
@@ -99,11 +106,13 @@ internal data class AirportListDataModel(
             val facility = DataUtils.decodeLandingFacilityType(siteNumber)
             if (location.isNotEmpty()) add(location)
             if (facility.isNotBlank() && facility != "Airport") add(facility)
-            add(when (use) {
-                "PU" -> "Public"
-                "PR" -> "Private"
-                else -> "Use\u00a0unknown"
-            })
+            if (!hasUseBadge) {
+                add(when (use) {
+                    "PU" -> "Public"
+                    "PR" -> "Private"
+                    else -> "Use\u00a0unknown"
+                })
+            }
             // Search and favorites without a fix have no distance line.
             if (distance == null || bearing == null) elevationLabel?.let(::add)
         }.joinToString("\u00a0· ")
@@ -135,6 +144,8 @@ internal class AirportRowReader(private val cursor: Cursor) {
     private val city = cursor.getColumnIndexOrThrow(Airports.ASSOC_CITY)
     private val state = cursor.getColumnIndexOrThrow(Airports.ASSOC_STATE)
     private val use = cursor.getColumnIndexOrThrow(Airports.FACILITY_USE)
+    private val ownership = cursor.getColumnIndexOrThrow(Airports.OWNERSHIP_TYPE)
+    private val jointUse = cursor.getColumnIndexOrThrow(Airports.CIVIL_MILITARY_JOINT_USE)
     private val tower = cursor.getColumnIndexOrThrow(Airports.TOWER_ON_SITE)
     private val lighting = cursor.getColumnIndexOrThrow(Airports.LIGHTING_SCHEDULE)
     private val status = cursor.getColumnIndexOrThrow(Airports.STATUS_CODE)
@@ -154,6 +165,7 @@ internal class AirportRowReader(private val cursor: Cursor) {
             siteNumber = text(site), icao = text(icao).ifEmpty { null }, faa = text(faa),
             name = text(name), city = text(city), state = text(state),
             use = text(use), tower = text(tower), status = text(status),
+            ownershipType = text(ownership), jointUseCode = text(jointUse),
             elevation = text(elevation).toFloatOrNull(),
             ctaf = text(ctaf), unicom = text(unicom), fuel = cursor.getString(fuel).orEmpty(),
             distance = position?.distance, bearing = position?.bearing,

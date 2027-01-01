@@ -758,10 +758,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and magenta non-towered identifiers in both themes. Give
   **Public** and **Private** the same neutral text style and regular weight.
   Show **Heliport** between the location and use on heliport cards.
+  Share the **Military** and **Joint use** badges with Airport Details
+  and Instrument Procedures. On list and map cards, replace the use
+  label with the badge when present. Keep the location, facility type
+  and any subtitle elevation. Let the badge wrap. Read ownership and
+  joint use with the airport rows. Keep map symbols and labels unchanged.
 - Place field elevation at the right of the distance and initial course
-  line. When there is no distance line, keep elevation beside **Public**
-  or **Private** in the subtitle. Keep the value and ft MSL together
-  when the line wraps. For non-operational airports omit elevation
+  line. When there is no distance line, keep elevation in the subtitle.
+  Keep the value and ft MSL together when the line wraps.
+  For non-operational airports omit elevation
   and show status in place of radio, runway and fuel. Use `surfaceContainerHigh`
   for dark airport cards and `surfaceContainer` in light mode.
 - Prefer **Tower** and **Ground** on airport list and map cards, in Airport
