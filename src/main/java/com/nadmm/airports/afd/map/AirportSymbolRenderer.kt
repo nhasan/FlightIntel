@@ -36,7 +36,7 @@ import com.nadmm.airports.ui.map.SectionalSymbols
 
 /** North-up airport symbols in dp about the origin, shared by the map and its legend. */
 internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
-    private val labelColors = AirportColors(
+    val labelColors = AirportColors(
         towered = SectionalInk.copy(alpha = .28f).compositeOver(AirportBaseColors.towered),
         nonTowered = SectionalInk.copy(alpha = .14f).compositeOver(AirportBaseColors.nonTowered),
     )

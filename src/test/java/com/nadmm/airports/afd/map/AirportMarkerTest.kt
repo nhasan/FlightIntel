@@ -468,8 +468,8 @@ class AirportMarkerTest {
         }
         assertEquals(listOf("ZZZ"), lines(6.0))
         assertEquals(listOf("ZZZ", "321 – 24"), lines(8.0))
-        assertEquals(listOf("ZZZ", "122.9 Ⓒ", "321 – 24"), lines(9.0))
-        assertEquals(listOf("ALPINE (ZZZ)", "321 – 24", "122.9 Ⓒ", "RP 31"), lines(11.0))
+        assertEquals(listOf("ZZZ", "122.9 🅒", "321 – 24"), lines(9.0))
+        assertEquals(listOf("ALPINE (ZZZ)", "321 – 24", "122.9 🅒", "RP 31"), lines(11.0))
         val lastLine = Offset(marker.bounds.center.x, marker.bounds.bottom - 7f)
         assertEquals(marker.id, pickFacility(markers, lastLine, null))
         assertEquals(listOf("ZZZ"), lines(6.0))

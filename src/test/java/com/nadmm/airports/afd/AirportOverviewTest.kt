@@ -202,7 +202,7 @@ class AirportOverviewTest {
     }
 
     @Test fun nonToweredFieldsLeadWithCtafAndUnicomAndOmitMissingServices() {
-        val airport = field.copy(tower = "N", channels = AirportChannels("119.000", null, "125.200"))
+        val airport = field.copy(tower = "N", channels = AirportChannels("119.000", null, listOf("125.200")))
         assertEquals(listOf("CTAF", "UNICOM", "ATIS"), airport.overviewFrequencies().map { it.service })
         assertEquals(listOf(AirportFrequency("ATIS", "125.200")),
             airport.copy(ctaf = "", unicom = "").overviewFrequencies())

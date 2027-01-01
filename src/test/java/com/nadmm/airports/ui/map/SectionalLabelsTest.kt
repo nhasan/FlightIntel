@@ -21,6 +21,7 @@ package com.nadmm.airports.ui.map
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,7 +31,7 @@ import org.junit.Test
 
 class SectionalLabelsTest {
     private val viewport = Rect(0f, 0f, 360f, 480f)
-    private val full = SectionalBlock(listOf("ALPINE (KZZZ)", "CT 118.1★ Ⓒ", "321 *L 24"), 10.0)
+    private val full = SectionalBlock(listOf("ALPINE (KZZZ)", "CT 118.1★ 🅒", "321 *L 24"), 10.0)
     private val marker = object : SectionalMarker("123A", "KZZZ") {
         override val details = listOf(full)
     }.apply { center = Offset(168.25f, 148.75f) }
@@ -40,6 +41,18 @@ class SectionalLabelsTest {
         layoutSectionalLabels(markers, viewport, null, selected, 10.0, { lines ->
             if (lines.size == 1) 29.5f else width
         }, card)
+    }
+
+    @Test fun inverseCtafOccupiesOneDiskAfterTheFrequencyAndAnyPartTimeStar() {
+        for (line in listOf("CT 118.1★ 🅒", "122.8 🅒", "6 L 24  122.8 🅒")) {
+            val slot = ctafPlaceholder(line).single()
+            assertEquals("🅒", line.substring(slot.start, slot.end))
+            assertEquals(line.length, slot.end)
+            assertEquals(12.sp, slot.item.width)
+            assertEquals(slot.item.width, slot.item.height)
+        }
+        assertTrue(ctafPlaceholder("CT 118.1★").isEmpty())
+        assertTrue(ctafPlaceholder("UNICOM 122.8").isEmpty())
     }
 
     @Test fun newTextMetricsCanChangeTheDetailWithoutReplacingTheMarker() {

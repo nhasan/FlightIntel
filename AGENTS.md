@@ -780,8 +780,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   lighting. Omit runway figures for heliports and closed facilities.
 - As zoom and spacing allow, add name, tower, CTAF, UNICOM, ATIS or
   on-field weather frequency and published right-traffic ends. Mark
-  part-time towers with **★** and CTAF with **Ⓒ**. Show a frequency
-  shared with CTAF just once. Keep the legend in sync. Read additional
+  part-time towers with **★** and CTAF with a white **C** on a solid
+  disk in the label color. Show a frequency shared with CTAF just once.
+  List distinct ATIS and D-ATIS channels in frequency order on the
+  detailed map label. Keep the legend in sync. Read additional
   data with the airport results, never while drawing or moving the map.
 - Swipe from List to Map and reserve map gestures for panning and zooming.
   Tapping a symbol or any line of its label opens the airport card in a bottom sheet.
