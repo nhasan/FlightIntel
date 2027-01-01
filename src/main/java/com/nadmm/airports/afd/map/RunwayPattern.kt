@@ -30,15 +30,21 @@ import kotlin.math.sin
 private const val FEET_PER_DEGREE = 365_221.0
 private val parallelThreshold = cos(Math.toRadians(3.0)).toFloat()
 
-internal const val RUNWAY_WIDTH = 2f
+internal const val DIAGRAM_RUNWAY_WIDTH = 4f
 
 /** A north-up line in marker dp. All strokes at a field use the same length scale. */
 internal data class RunwayStroke(
     val direction: Offset, val center: Offset, val halfLength: Float,
 ) {
-    fun clearance(point: Offset): Float {
+    fun corners(): List<Offset> {
+        val end = direction * halfLength
+        val side = direction.right * (DIAGRAM_RUNWAY_WIDTH / 2)
+        return listOf(center - end - side, center + end - side, center + end + side, center - end + side)
+    }
+
+    fun diagramClearance(point: Offset): Float {
         val delta = point - center
-        return maxOf(abs(delta.dot(direction.right)) - RUNWAY_WIDTH / 2, abs(delta.dot(direction)) - halfLength)
+        return maxOf(abs(delta.dot(direction.right)) - DIAGRAM_RUNWAY_WIDTH / 2, abs(delta.dot(direction)) - halfLength)
     }
 }
 

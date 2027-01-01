@@ -146,16 +146,29 @@ class AirportMarkerTest {
         assertEquals(.16f, east.halfLength / south.halfLength, .0001f)
     }
 
-    @Test fun runwayEdgesStayOneDpFromTheCenterlineInEveryPattern() {
+    @Test fun outlinedRunwaysHaveTheSameThickBorderRegardlessOfLengthOrSpacing() {
         val long = AirportRunway("09L/27R", 10000, 90, "CONC", RunwayEnds(42.0, -75.04, 42.0, -75.003))
         val short = AirportRunway("09R/27L", 2000, 90, "ASPH", RunwayEnds(41.999, -75.01, 41.999, -75.0026))
-        val disk = runwayPattern(listOf(short), 2000)
         val parallel = runwayPattern(listOf(long, short), 10000)
         val schematic = runwayPattern(listOf(long.copy(ends = null), short.copy(ends = null)), 10000)
-        for (line in disk.lines + parallel.lines + schematic.lines) {
-            assertEquals(0f, line.clearance(line.center + Offset(0f, 1f)), .0001f)
-            assertEquals(0f, line.clearance(line.center - Offset(0f, 1f)), .0001f)
+        val single = runwayPattern(listOf(long), 10000)
+        val lines = single.lines + parallel.lines + schematic.lines
+        assertEquals(5, lines.size)
+        for (line in lines) {
+            assertEquals(0f, line.diagramClearance(line.center + Offset(0f, 2f)), .0001f)
+            assertEquals(0f, line.diagramClearance(line.center - Offset(0f, 2f)), .0001f)
         }
+    }
+
+    @Test fun outlineCornersFollowTheOffsetRunwayWithSquareEnds() {
+        val center = Offset(2f, -3f)
+        val line = RunwayStroke(runwayDirection(35), center, 7f)
+        val [a, b, c, d] = line.corners()
+        assertEquals(14f, (b - a).getDistance(), .0001f)
+        assertEquals(4f, (c - b).getDistance(), .0001f)
+        assertEquals(0f, ((a + d) / 2f - center + line.direction * 7f).getDistance(), .0001f)
+        assertEquals(0f, ((b + c) / 2f - center - line.direction * 7f).getDistance(), .0001f)
+        for (corner in line.corners()) assertEquals(0f, line.diagramClearance(corner), .0001f)
     }
 
     @Test fun newarkKeepsStaggeredParallelsAndCrossingNearTheNorthEnd() {

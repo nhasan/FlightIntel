@@ -34,12 +34,14 @@ internal data class AirportSymbol(
     val beacon: Boolean = false,
     val waterway: Boolean = false,
 ) {
+    val contours by lazy(LazyThreadSafetyMode.NONE) { runwayContours(runways) }
+
     // Put the beacon in the upper corner with more room beside an outlined pattern.
     val beaconX = if (beacon && shape == AirportShape.DIAGRAM &&
         clearance(-BEACON_OFFSET) > clearance(BEACON_OFFSET)
     ) -BEACON_OFFSET else BEACON_OFFSET
 
-    private fun clearance(x: Float) = runways.minOf { it.clearance(Offset(x, -BEACON_OFFSET)) }
+    private fun clearance(x: Float) = runways.minOf { it.diagramClearance(Offset(x, -BEACON_OFFSET)) }
 }
 
 internal const val BEACON_OFFSET = 8.1f

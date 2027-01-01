@@ -22,6 +22,8 @@ package com.nadmm.airports.afd.map
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.PathSegment
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -36,8 +38,9 @@ import com.nadmm.airports.ui.map.SectionalSymbols
 
 /** North-up airport symbols in dp about the origin, shared by the map and its legend. */
 internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
+    private const val DISK_RUNWAY_WIDTH = 2f
     private const val CENTERLINE_WIDTH = .7f
-    private const val OUTLINE_WIDTH = (RUNWAY_WIDTH - CENTERLINE_WIDTH) / 2f
+    private const val OUTLINE_WIDTH = (DIAGRAM_RUNWAY_WIDTH - CENTERLINE_WIDTH) / 2f
 
     private val labelColors = AirportColors(
         towered = SectionalInk.copy(alpha = .28f).compositeOver(AirportBaseColors.towered),
@@ -54,8 +57,12 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         when (icon.shape) {
             AirportShape.DIAGRAM -> {
                 // Paint each pass across all runways so the white centers meet at intersections.
-                for (line in icon.runways) runway(line, Color.White, RUNWAY_WIDTH + 2f, 1f)
-                for (line in icon.runways) runway(line, color)
+                for (line in icon.runways) runway(line, Color.White, DIAGRAM_RUNWAY_WIDTH + 2f, 1f)
+                if (icon.contours.isEmpty()) {
+                    for (line in icon.runways) runway(line, color, DIAGRAM_RUNWAY_WIDTH)
+                } else {
+                    for (contour in icon.contours) drawPath(contour, color)
+                }
                 for (line in icon.runways) {
                     runway(line, Color.White, CENTERLINE_WIDTH, -minOf(OUTLINE_WIDTH, line.halfLength * .3f))
                 }
@@ -76,7 +83,7 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         }
     }
 
-    private fun DrawScope.runway(line: RunwayStroke, color: Color, width: Float = RUNWAY_WIDTH, extension: Float = 0f) {
+    private fun DrawScope.runway(line: RunwayStroke, color: Color, width: Float, extension: Float = 0f) {
         val end = line.direction * (line.halfLength + extension)
         drawLine(color, line.center - end, line.center + end, width)
     }
@@ -90,7 +97,7 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         drawCircle(color, radius, Offset.Zero)
         if (!solid) drawCircle(Color.White, radius - 1.55f, Offset.Zero)
         when (icon.shape) {
-            AirportShape.HARD -> for (line in icon.runways) runway(line, Color.White)
+            AirportShape.HARD -> for (line in icon.runways) runway(line, Color.White, DISK_RUNWAY_WIDTH)
             AirportShape.MILITARY -> drawCircle(color, 3.5f, Offset.Zero, style = Stroke(1.3f))
             AirportShape.HELIPORT -> {
                 drawLine(color, Offset(-2.1f, -3.6f), Offset(-2.1f, 3.6f), 1.45f)
@@ -165,4 +172,33 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
             lineTo(2.4f, 3.6f)
         }
     }
+}
+
+/** Fill each boundary independently so interior rings cannot cut holes in the airport color.
+ *  Open gaps and disconnected runway groups retain their original outlines. */
+internal fun runwayContours(lines: List<RunwayStroke>): List<Path> {
+    // Fewer than three rectangles cannot enclose an area.
+    if (lines.size < 3) return emptyList()
+    val union = Path()
+    for (line in lines) {
+        val strip = Path().apply {
+            for ([index, point] in line.corners().withIndex()) {
+                if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+            }
+            close()
+        }
+        if (!union.op(union, strip, PathOperation.Union)) return emptyList()
+    }
+    val contours = mutableListOf<Path>()
+    for (segment in union) {
+        val points = segment.points
+        when (segment.type) {
+            PathSegment.Type.Move -> contours.add(Path().apply { moveTo(points[0], points[1]) })
+            PathSegment.Type.Line -> contours.last().lineTo(points[2], points[3])
+            PathSegment.Type.Close -> contours.last().close()
+            PathSegment.Type.Done -> break
+            else -> return emptyList() // Only straight edges are expected.
+        }
+    }
+    return contours
 }
