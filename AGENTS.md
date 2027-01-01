@@ -1131,7 +1131,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Group charts by type and keep FAA sequence order within each group.
   Preserve the published names in `bodyMedium`, procedure codes in
   `bodySmall` and Added, Changed and Deleted badges. Leave deleted entries
-  visible and disabled. Find immediately matches all terms in any order
+  visible and disabled. Show a searchable **Helicopter** badge for the
+  whole word **COPTER** or **HELICOPTER** anywhere in the published
+  chart title, including parenthesized departures. The FAA retired the
+  d-TPP copter field. Keep each chart in its original group.
+  Find immediately matches all terms in any order
   against names, codes and categories, including short runway identifiers.
   Ignore case and punctuation. Match category terms at word starts so
   **MIN** finds Minimums without including all Terminal Arrivals.

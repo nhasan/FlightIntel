@@ -260,12 +260,21 @@ private fun ProcedureRow(
         verticalAlignment = Alignment.CenterVertically,
         trailingContent = if (chart.deleted) null else { { StatusIcon(status) } },
         supportingContent = {
-            if (action != null || chart.code.isNotBlank()) {
+            if (chart.helicopter || action != null || chart.code.isNotBlank()) {
                 FlowRow(
                     Modifier.padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (chart.helicopter) {
+                        val match = terms.any(chart::matchesHelicopter)
+                        TextBadge(
+                            "Helicopter",
+                            containerColor = if (match) colors.tertiaryContainer else colors.primaryContainer,
+                            contentColor = if (match) colors.onTertiaryContainer else colors.onPrimaryContainer,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                     if (action != null) {
                         TextBadge(
                             action,

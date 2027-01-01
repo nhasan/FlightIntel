@@ -80,14 +80,20 @@ internal fun SQLiteDatabase.procedureCycle(): ProcedureCycle? = query(
     chartCycle(cursor.getString(0), cursor.getString(1), cursor.getString(2))
 }
 
+// The FAA retired the d-TPP copter field. The title can mark an approach or a departure, e.g. HUDSN ONE (COPTER).
+private val helicopterMarker = Regex("""\b(?:HELI)?COPTER\b""", RegexOption.IGNORE_CASE)
+
 internal data class ProcedureChart(
     val id: Long, val type: String, val name: String, val pdfName: String,
     val code: String = "", val action: String = "",
 ) {
     val deleted = action.startsWith("D")
+    val helicopter = helicopterMarker.containsMatchIn(name)
     private val searchText = name.compact() + " " + code.compact()
 
-    fun matches(term: String) = term in searchText
+    fun matchesHelicopter(term: String) = helicopter && "HELICOPTER".startsWith(term)
+
+    fun matches(term: String) = term in searchText || matchesHelicopter(term)
 }
 
 internal data class ProcedureGroup(
