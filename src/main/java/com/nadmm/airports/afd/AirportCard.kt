@@ -75,18 +75,24 @@ internal fun AirportCard(
 
 @Composable
 private fun AirportHeading(airport: AirportListDataModel, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     Column(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AirportIdentifier(airport, Modifier.alignByBaseline())
             Text(airport.name, Modifier.alignByBaseline(), style = type.titleMedium)
         }
-        Text(
-            airport.subtitle,
-            color = colors.onSurfaceVariant,
-            style = type.bodyMedium.copy(lineBreak = LineBreak.Heading),
-        )
+        val subtitle = airport.subtitle
+        if (airport.hasUseBadge) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (subtitle.isNotEmpty()) AirportFact(subtitle)
+                AirportUseBadges(airport)
+            }
+        } else {
+            AirportFact(subtitle)
+        }
     }
 }
 

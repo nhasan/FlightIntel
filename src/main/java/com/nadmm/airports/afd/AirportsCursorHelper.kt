@@ -43,6 +43,8 @@ object AirportsCursorHelper {
             Airports.ELEVATION_MSL,
             Airports.STATUS_CODE,
             Airports.FACILITY_USE,
+            Airports.OWNERSHIP_TYPE,
+            Airports.CIVIL_MILITARY_JOINT_USE,
             Airports.TOWER_ON_SITE,
             Airports.LIGHTING_SCHEDULE,
             Airports.REF_LATTITUDE_DEGREES,
