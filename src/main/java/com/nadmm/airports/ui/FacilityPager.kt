@@ -34,17 +34,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -54,7 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.map.mapFeedbackBounds
-import kotlinx.coroutines.launch
 
 /** The source and controls apply to both pages. Only List allows horizontal paging gestures. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,7 +67,6 @@ internal fun FacilityPager(
     content: @Composable (list: Boolean, active: Boolean) -> Unit,
 ) {
     val pager = rememberPagerState(initialPage = if (startOnMap) 1 else 0) { 2 }
-    val scope = rememberCoroutineScope()
     val behavior = TopAppBarDefaults.pinnedScrollBehavior(scroll, canScroll = { pager.settledPage == 0 })
     val list = pager.currentPage == 0
     Scaffold(
@@ -101,15 +96,7 @@ internal fun FacilityPager(
                     }
                 }
                 filters()
-                PrimaryTabRow(pager.currentPage, Modifier.windowInsetsPadding(screenSideInsets)) {
-                    for ([index, title] in listOf("List", "Map").withIndex()) {
-                        Tab(
-                            selected = pager.currentPage == index,
-                            onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            text = { Text(title) },
-                        )
-                    }
-                }
+                FlightIntelPagerTabs(pager, listOf("List", "Map"), Modifier.windowInsetsPadding(screenSideInsets))
                 status()
             }
         },
