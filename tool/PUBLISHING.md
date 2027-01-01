@@ -72,7 +72,7 @@ this step.
 | `✘` | Stop, fix the cause and rebuild. An error always blocks publication. |
 
 When comparing a CSV build with an earlier text edition, expect differences
-in navaids, markers, radar fields and center frequencies. See the
+in navaid counts and classes, markers, radar fields and center frequencies. See the
 [CSV comparison notes](README.md#reviewing-the-first-csv-cycle) and verify
 each warning against the files for this cycle.
 
@@ -89,8 +89,9 @@ steps 4 and 5. Stop if any new warning appears. Never weaken a check to make
 a cycle pass.
 
 Before publishing a loader change, test the databases in a debug build with
-disposable data. Check Airport Details, frequencies, runways, procedures
-and the obstacle map. Users who already installed an edition may never
+disposable data. Check Airport Details, attendance, frequency restrictions
+at the served airport, both ends of a runway, procedures and the obstacle
+map. Users who already installed an edition may never
 receive a corrected copy with the same date.
 
 ## 4. Preview the production changes
@@ -144,7 +145,8 @@ and check again.
 | --- | --- |
 | Build or refresh failed | Read `tool/data/logs/$cycle/<name>.log`. Fix the cause and rerun the build. A failed refresh forces a rebuild. Repeat `--refresh` if the download itself failed. Add `--serial` for full output. |
 | FAA reissued a source | Rebuild with `--refresh fadds`, `--refresh dtpp`, `--refresh dcs` or `--refresh dof`. Repeat the option for multiple sources. Review the checks again. |
-| Missing CSV column, malformed row or unknown code | Check `tool/data/logs/$cycle/fadds.log` and the FAA files under `tool/data/FADDS/$cycle/CSV_Data/`. Compare the CSV definitions with the previous cycle. If the format changed, update [load_nasr.py](load_nasr.py), add a regression test and rebuild. |
+| Missing or ambiguous CSV archive | Inspect `CSV_Data/` inside the subscription ZIP in `tool/data/FADDS/$cycle/`. Expect one dated CSV ZIP. A two-date change report alone is insufficient. Retry with `--refresh fadds` once a complete subscription is available. |
+| Missing column, malformed row, invalid hemisphere or incomplete runway | Check `tool/data/logs/$cycle/fadds.log` against the subscription's CSV files. Each named runway end needs exactly one record. If the format changed, update [load_nasr.py](load_nasr.py), add a regression test and rebuild. |
 | A live file differs or a retained PDF is missing | Stop and investigate. Restore the original local bytes or use a new book filename for a revision. The publisher refuses to replace live files. Escalate missing bucket objects to the maintainer. |
 | Bucket changed or an upload failed before the manifest write | Resolve the failure, preview again and review the new plan. Matching uploads can be reused. |
 | Failure at or after **Publishing the manifest** | The cycle may already be live. Verify in Downloads and preview again before retrying with the same files. A cleanup failure does not roll back the manifest. |

@@ -25,8 +25,10 @@ The five jobs run in parallel. Use `--serial` to see one log at a time.
 | `dof` | Obstacles | FAA daily obstacle file | [load_dof.pl](load_dof.pl) |
 | `library` | Documents in the Library | [library_data.csv](library_data.csv) and local PDFs | [load_library.pl](load_library.pl) |
 
-The airport loader reads the dated archive in `FADDS/<cycle>/CSV_Data/`
-by column name. It uses [nasr_schema.sql](nasr_schema.sql) to preserve the
+The airport loader reads the single dated `CSV_Data/DD_Mmm_YYYY_CSV.zip`
+inside the downloaded subscription in `FADDS/<cycle>/`. It ignores the
+two-date change report and earlier extractions, including after a refresh.
+It reads columns by name and uses [nasr_schema.sql](nasr_schema.sql) to preserve the
 tables and value formats that released apps read. If the FAA changes a
 column or code, check the supplied `*_CSV_DATA_STRUCTURE.csv` files and
 update the loader and its tests. The build stops on CSV errors.
@@ -55,8 +57,18 @@ its own data by default. To share an existing cache, see the
 
 Compare each warning with the FAA source for the same cycle. In the
 January 2027 data, CSV omits decommissioned navaids, landing system
-components and markers. Some radar fields and the charted status of center
-frequencies are also absent. Leave unavailable fields blank.
+components and markers. Some radar fields are also absent. Check these
+differences before accepting a change in the number of populated fields.
+
+- Only the NDB class is supplied. Other navaid classes remain blank.
+  Voice capability and the VOR and DME service volumes remain separate.
+- CSV lacks the charted status of center frequencies and omits some
+  `R`, `T`, `X` and `FM` suffixes on tower and satellite channels. Keep
+  the frequency as published. An absent qualifier does not establish
+  direction, modulation or charted status.
+- Check Communications for radar, military operations and airspace
+  remarks. Check a satellite frequency at the airport it serves. For
+  example, in cycle `270121` the outage note on 127.2 belongs at AKH.
 
 The airport's responsible ARTCC supplies both the ID and name in the
 existing `BOUNDARY_ARTCC_*` columns. The CSV contains only the responsible
@@ -65,8 +77,9 @@ the center. FlightIntel looks up the office phone by center ID.
 
 While the FAA still supplies legacy files, you can compare both loaders
 on the same subscription. First [build the CSV cycle](PUBLISHING.md#2-build-locally).
-Then use the same date for this optional local comparison. The text loader
-reads the already extracted files and writes only to `tool/data/comparison/`.
+Then use the same date for this optional local comparison. The comparison
+extracts text files and layouts from that subscription into
+`tool/data/comparison/<cycle>/` and writes its database under `tool/data/comparison/`.
 It leaves the CSV archive, build stamps and time zone cache in place.
 
 ```bash
@@ -79,7 +92,7 @@ gzip -dc "tool/data/database/fadds_$cycle.db.gz" > "tool/data/comparison/csv_$cy
 The text loader checks [layout hashes](fadds_layouts.sha256). If those
 change, compare `Layout_Data/` with the previous subscription and verify
 the offsets in [load_fadds.pl](load_fadds.pl) before running
-`./tool/check_data.py --update-layouts "tool/data/FADDS/$cycle"`.
+`./tool/check_data.py --update-layouts "tool/data/comparison/$cycle"`.
 CSV builds skip this legacy check. Always return to the
 [normal build and checks](PUBLISHING.md#2-build-locally) before previewing
 a publication.

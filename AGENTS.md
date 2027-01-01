@@ -1936,8 +1936,9 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   source before using `--accept-changes`. Never loosen a check to get a
   cycle through. Only use `--update-layouts` for a legacy text comparison
   after checking the offsets in `load_fadds.pl`.
-- Load airport data from the FAA's CSV files with `tool/load_nasr.py` for
-  every cycle. Do not fall back to text. Keep `--format txt` for local
+- Have `tool/load_nasr.py` read the one dated CSV archive inside the
+  downloaded NASR subscription for every build. Ignore old extractions
+  and change reports. Do not fall back to text. Keep `--format txt` for local
   comparisons with `tool/compare_nasr.py` while the legacy files are available.
   Keep the text database in `comparison/` outside the publishable archives.
   Remove the text loader, its layout check and the comparison once a CSV
@@ -1946,7 +1947,12 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   released apps, including fixed-width fuels and outlet frequencies,
   whole-foot airport elevations and Y for lighted segmented circles.
   Read CSV columns by name and stop on an unknown code. Leave facts that
-  the CSV files lack blank, such as whether a center frequency is charted.
+  the CSV files lack blank, including unpublished navaid classes and
+  whether a center frequency is charted. Keep frequency suffixes as supplied.
+  Validate each DMS hemisphere and require exactly one record per named
+  runway end. Preserve attendance field positions and remark subjects.
+  Include radar, military operations and airspace notes in tower remarks.
+  Keep satellite frequency restrictions on the served airport's channel.
 - A loader change or failed refresh requires a rebuild. Invalidate the build
   stamp before changing inputs and stop on SQLite errors. Keep the source date
   and active record count in the obstacle database and validate both. Refresh

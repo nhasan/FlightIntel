@@ -1,6 +1,7 @@
 """Run build_data.sh with disposable archives and offline stand-ins for the loaders."""
 
 import gzip
+import io
 import os
 import shutil
 import subprocess
@@ -40,9 +41,18 @@ class BuildTest(unittest.TestCase):
         self.db = self.root / "data/database/dof_270121.db.gz"
         self.stamp = self.root / "data/stamps/dof_270121"
 
-    def source(self, content):
+    def source(self, content, *, csv=True, legacy=False):
         with zipfile.ZipFile(self.root / "source.zip", "w") as archive:
             archive.writestr("DOF.DAT", content)
+            if csv:
+                data = io.BytesIO()
+                with zipfile.ZipFile(data, "w") as inner:
+                    inner.writestr("APT_BASE.csv", f"ARPT_NAME\n{content}\n")
+                archive.writestr("CSV_Data/21_Jan_2027_CSV.zip", data.getvalue())
+            if legacy:
+                for name in ("apt", "Twr", "awos", "nav", "ils", "aff", "Wxl", "com"):
+                    archive.writestr(f"Layout_Data/{name}_rf.txt", "layout")
+                    archive.writestr(f"{name.upper()}.txt", "legacy")
 
     def build(self, *flags, cycle="270121", expected=0, data=None):
         caller = self.root / "caller"
@@ -70,8 +80,10 @@ class BuildTest(unittest.TestCase):
         self.source("current")
         self.build()
         self.build("--format", "txt", expected=1)  # No legacy layouts.
-        self.assertFalse((self.root / "data/comparison").exists())
-        (self.root / "data/FADDS/270121/Layout_Data").mkdir()
+        self.assertFalse((self.root / "data/comparison/fadds_270121.db").exists())
+        self.source("current", legacy=True)
+        self.build("--refresh", "fadds")
+        self.assertFalse((self.root / "data/FADDS/270121/APT.txt").exists())
         db = self.root / "data/database/fadds_270121.db.gz"
         cache = self.root / "data/database/fadds_prev.db"
         original = db.read_bytes()
@@ -87,6 +99,32 @@ class BuildTest(unittest.TestCase):
         self.build("--publish")
         self.assertEqual(b"csv", gzip.decompress(db.read_bytes()))
         self.assertTrue((self.root / "publish-args").exists())
+
+    def test_refresh_cannot_load_an_old_extracted_csv_archive(self):
+        # Exercise the real archive selection with only a single airport column.
+        shutil.copy(Path(__file__).resolve().parents[1] / "load_nasr.py", self.root / "nasr.py")
+        (self.root / "load_nasr.py").write_text("""#!/usr/bin/env python3
+import sys
+from nasr import Source
+from pathlib import Path
+airport = next(Source(sys.argv[1]).rows("APT_BASE"))
+Path(sys.argv[2]).write_text(airport["ARPT_NAME"])
+""")
+        self.source("old")
+        self.build()
+        src = self.root / "data/FADDS/270121"
+        with zipfile.ZipFile(self.root / "source.zip") as archive:
+            archive.extract("CSV_Data/21_Jan_2027_CSV.zip", src)
+        self.source("incomplete", csv=False)
+        self.build("--refresh", "fadds", "--publish", expected=1)
+        self.build("--publish", expected=1)
+        self.assertFalse((self.root / "data/stamps/fadds_270121").exists())
+        self.assertFalse((self.root / "publish-args").exists())
+        db = self.root / "data/database/fadds_270121.db.gz"
+        self.assertEqual(b"old", gzip.decompress(db.read_bytes()))
+        self.source("reissued")
+        self.build("--refresh", "fadds")
+        self.assertEqual(b"reissued", gzip.decompress(db.read_bytes()))
 
     def test_csv_failure_stops_publication_without_text_fallback(self):
         self.source("current")

@@ -4,6 +4,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+import zipfile
 from contextlib import closing
 from pathlib import Path
 
@@ -11,7 +12,7 @@ TOOL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL))
 
 import load_nasr
-from load_nasr import Loader, Source, course_width, date, fuels, navaid_class, remark_code, remark_text, title
+from load_nasr import Loader, Source, course_width, date, fuels, remark_code, remark_text, title
 
 
 class Row(dict):
@@ -53,6 +54,22 @@ class ValuesTest(unittest.TestCase):
     def test_dates(self):
         self.assertEqual([date(text) for text in ("2027/01/21", "1943/03", "")], ["01/21/2027", "03/1943", ""])
 
+    def test_hemispheres_must_match_the_axis(self):
+        row = Row(LAT_DEG="40", LAT_MIN="30", LAT_SEC="0", LAT_HEMIS="N",
+                  LONG_DEG="73", LONG_MIN="45", LONG_SEC="0", LONG_HEMIS="W")
+        self.assertEqual(load_nasr.dms(row), (40.5, -73.75))
+        self.assertEqual(load_nasr.dms(row | dict(LAT_HEMIS="S", LONG_HEMIS="E")), (-40.5, 73.75))
+        for column, invalid in (("LONG_HEMIS", ""), ("LONG_HEMIS", "X"), ("LAT_HEMIS", "W")):
+            with self.subTest(column=column, invalid=invalid), self.assertRaisesRegex(ValueError, column):
+                load_nasr.dms(row | {column: invalid})
+
+    def test_attendance_preserves_missing_schedule_fields(self):
+        self.assertEqual(load_nasr.attendance(Row(MONTH="NOV-APR", DAY="UNATNDD")), "NOV-APR/UNATNDD/")
+        self.assertEqual(load_nasr.attendance(Row(MONTH="DEC-APR", HOUR="UNATNDD")), "DEC-APR//UNATNDD")
+        self.assertEqual(load_nasr.attendance(Row(DAY="SUN", HOUR="1200-1700")), "/SUN/1200-1700")
+        self.assertEqual(load_nasr.attendance(Row(HOUR="UNATNDD")), "UNATNDD")
+        self.assertEqual(load_nasr.attendance(Row()), "")
+
     def test_airport_elevations_are_whole_feet(self):
         self.assertEqual([load_nasr.whole(text) for text in ("212.6", "62.3", "-114.5", "0", "")],
                          ["213", "62", "-114", "0", ""])
@@ -75,17 +92,11 @@ class ValuesTest(unittest.TestCase):
         def text(code, column):
             return remark_text(Row(LEGACY_ELEMENT_NUMBER=code, REF_COL_NAME=column, REMARK="TEXT"))
         self.assertEqual(text("A110-RWY_02", "LAHSO_ALD"), "(LAHSO ALD, RWY 02) TEXT")
+        runway = Row(LEGACY_ELEMENT_NUMBER="A110-17/35", TAB_NAME="RUNWAY", ELEMENT="17/35",
+                     REF_COL_NAME="RWY_LEN_DATE", REMARK="HELICOPTER RWY")
+        self.assertEqual(remark_text(runway), "(RWY LEN DATE, RWY 17/35) HELICOPTER RWY")
         self.assertEqual(text("A110-3", "GENERAL_REMARK"), "TEXT")
         self.assertEqual(text("A42-05_MARK", "RWY_MARKING_COND"), "TEXT")
-
-    def test_navaid_classes(self):
-        def kind(name, **columns):
-            return navaid_class(Row(NAV_TYPE=name, **columns))
-        self.assertEqual(kind("VORTAC", ALT_CODE="VH", DME_SSV="H", SIMUL_VOICE_FLAG="N"), "H-VORTACW")
-        self.assertEqual(kind("VOR/DME", ALT_CODE="VL", DME_SSV="DH", SIMUL_VOICE_FLAG="Y"), "L-VOR/DME")
-        self.assertEqual(kind("DME", DME_SSV="DL"), "L-DME")
-        self.assertEqual(kind("NDB", NDB_CLASS_CODE="MHW"), "MHW")
-        self.assertEqual(kind("VOT"), "VOT")
 
     def test_course_width(self):
         antenna, threshold = (40.0, -75.0), (40.03, -75.0)
@@ -141,6 +152,16 @@ class LoaderTest(unittest.TestCase):
             RECIPROCAL_END_CONTROLLING_OBJECT_OFFSET, RECIPROCAL_END_MARKING_CONDITION FROM runways"""),
             [("ASPH-E", "06", 50, "24", "790R", "G")])
 
+    def test_each_named_runway_end_must_appear_once(self):
+        key = dict(SITE_NO="1.", SITE_TYPE_CODE="A", RWY_ID="04L/22R")
+        for ids in ((), ("22R",), ("04L", "22R", "04L"), ("04L", "22L")):
+            ends = [key | dict(RWY_END_ID=end) for end in ids]
+            with self.subTest(ids=ids), self.assertRaisesRegex(ValueError, "04L/22R"):
+                self.load(APT_BASE=[self.AIRPORT], APT_RWY=[key], APT_RWY_END=ends)
+        pad = key | dict(RWY_ID="H1")
+        query = self.load(APT_BASE=[self.AIRPORT], APT_RWY=[pad], APT_RWY_END=[pad | dict(RWY_END_ID="H1")])
+        self.assertEqual(query("SELECT BASE_END_ID, RECIPROCAL_END_ID FROM runways"), [("H1", "")])
+
     def test_frequencies_go_to_their_tables(self):
         own = dict(FACILITY="AAA", SERVICED_FACILITY="AAA", FACILITY_TYPE="ATCT", SERVICED_SITE_TYPE="AIRPORT")
         query = self.load(
@@ -156,6 +177,67 @@ class LoaderTest(unittest.TestCase):
                                "FROM tower7"), [("118.35 ;SW", "2.*A", "1.*A")])
         self.assertEqual(query("SELECT REMARK_TEXT FROM tower6"), [("TOWER NOTE",)])
 
+    def test_only_published_navaid_classes_are_shown(self):
+        query = self.load(NAV_BASE=[
+            dict(NAV_ID="AA", NAV_TYPE="NDB", NDB_CLASS_CODE="HW/LOM", SIMUL_VOICE_FLAG="N"),
+            dict(NAV_ID="SXW", NAV_TYPE="VOR/DME", ALT_CODE="L", DME_SSV="L", SIMUL_VOICE_FLAG="N"),
+            dict(NAV_ID="YTS", NAV_TYPE="VOR/DME"),
+            dict(NAV_ID="ABC", NAV_TYPE="VORTAC", ALT_CODE="VH", DME_SSV="DH", SIMUL_VOICE_FLAG="Y"),
+        ])
+        self.assertEqual(query("SELECT NAVAID_ID, NAVAID_TYPE, NAVAID_CLASS, VOICE_FEATURE, "
+                               "PROTECTED_FREQUENCY_ALTITUDE, DME_SERVICE_VOLUME FROM nav1 ORDER BY _id"),
+                         [("AA", "NDB", "HW/LOM", "N", "", ""), ("SXW", "VOR/DME", "", "N", "L", "L"),
+                          ("YTS", "VOR/DME", "", "", "", ""), ("ABC", "VORTAC", "", "Y", "VH", "DH")])
+
+    def test_satellite_notes_stay_on_the_served_frequency(self):
+        channel = dict(FACILITY="CLT", FACILITY_TYPE="ATCT", SERVICED_FACILITY="AKH", FREQ_USE="CD/P",
+                       FREQ="127.2", REMARK="CD FREQ 127.2 OTS INDEFLY AT GASTONIA MUNI (AKH).")
+        query = self.load(
+            APT_BASE=[self.AIRPORT | dict(ARPT_ID="AKH"), self.AIRPORT | dict(ARPT_ID="CFO", SITE_NO="2.")],
+            FRQ=[channel, channel | dict(FACILITY="D01", FACILITY_TYPE="TRACON", SERVICED_FACILITY="CFO",
+                                        FREQ="121.75", SECTORIZATION="SW", REMARK="2100-0700 LCL"),
+                 channel | dict(FREQ="120.05", FREQ_USE="APCH/P DEP/P", REMARK="")])
+        self.assertEqual(query("SELECT FACILITY_ID, SATELLITE_AIRPORT_SITE_NUMBER, SATELLITE_AIRPORT_FREQ "
+                               "FROM tower7 ORDER BY _id"), [
+            ("CLT", "1.*A", "127.2 ;CD FREQ 127.2 OTS INDEFLY AT GASTONIA MUNI (AKH)."),
+            ("D01", "2.*A", "121.75 ;SW; 2100-0700 LCL"),
+            ("CLT", "1.*A", "120.05")])
+        self.assertEqual(query("SELECT * FROM tower6"), [])
+
+    def test_channel_qualifiers_are_preserved_only_when_published(self):
+        own = dict(FACILITY="OZR", FACILITY_TYPE="ATCT", SERVICED_FACILITY="OZR", FREQ_USE="LCL/S")
+        query = self.load(FRQ=[own | dict(FREQ="122.5"), own | dict(FREQ="122.5R"),
+                               own | dict(FREQ="109.5T", SERVICED_FACILITY="AAA"),
+                               dict(FACILITY="YUMA", FACILITY_TYPE="RCAG", ARTCC_OR_FSS_ID="ZYL",
+                                    FREQ="124.7", SERVICED_FACILITY="AAA", SERVICED_SITE_TYPE="AIRPORT")],
+                          APT_BASE=[self.AIRPORT])
+        self.assertEqual(query("SELECT MASTER_AIRPORT_FREQ FROM tower3 ORDER BY _id"), [("122.5",), ("122.5R",)])
+        self.assertEqual(query("SELECT SATELLITE_AIRPORT_FREQ FROM tower7"), [("109.5T",)])
+        self.assertEqual(query("SELECT FREQ_USAGE_NAME FROM aff3"), [("",)])
+
+    def test_atc_remarks_keep_their_subject(self):
+        query = self.load(ATC_RMK=[
+            dict(FACILITY_ID="SFO", TAB_NAME="ATIS", REF_COL_NAME="ATIS_PHONE_NO", REMARK="PHONE NRS 650-821-0677."),
+            dict(FACILITY_ID="GXF", TAB_NAME="APCH_DEP_CTL_PROV", REF_COL_NAME="CTL_TYPE_CODE", REMARK="CLSD WKEND."),
+            dict(FACILITY_ID="CEF", TAB_NAME="ATIS", REF_COL_NAME="DESCRIPTION", REMARK="NO NOTAM MP."),
+            dict(FACILITY_ID="SFO", TAB_NAME="ARPT_CTL_REMARK", REF_COL_NAME="ATC_REMARK", REMARK="ASSC IN USE.")])
+        self.assertEqual(query("SELECT FACILITY_ID, REMARK_TEXT FROM tower6 ORDER BY _id"), [
+            ("SFO", "(ATIS PHONE NR) PHONE NRS 650-821-0677."), ("GXF", "(APCH/DEP CTL TYPE) CLSD WKEND."),
+            ("CEF", "(ATIS DESCRIPTION) NO NOTAM MP."), ("SFO", "ASSC IN USE.")])
+
+    def test_radar_military_and_airspace_remarks_appear_once(self):
+        radar = dict(FACILITY_ID="JRF", RADAR_NO="1", REMARK="(RADAR_TYPE) GCA OTS INDEFLY.")
+        query = self.load(
+            RDR=[radar, radar | dict(RADAR_NO="2")],
+            MIL_OPS=[dict(ARPT_ID="PHX", REMARK="(MIL_OPS_HRS) 48 HR PPR; CLSD WKEND."),
+                     dict(ARPT_ID="CEF", REMARK="(AMCP_HRS) COMMAND POST.; (PMSV_HRS) NGT OBSTN LTD.")],
+            CLS_ARSP=[dict(ARPT_ID="JFK", CLASS_B_AIRSPACE="Y", REMARK="(CLASS_B_AIRSPACE) EXPECT RE-ENTRY.")])
+        self.assertEqual(query("SELECT FACILITY_ID, ELEMENT_NUMBER, REMARK_TEXT FROM tower6 ORDER BY _id"), [
+            ("JRF", "TA31", "(RADAR_TYPE) GCA OTS INDEFLY."), ("PHX", "TA54", "(MIL_OPS_HRS) 48 HR PPR; CLSD WKEND."),
+            ("CEF", "TA41", "(AMCP_HRS) COMMAND POST."), ("CEF", "TA42", "(PMSV_HRS) NGT OBSTN LTD."),
+            ("JFK", "", "(CLASS_B_AIRSPACE) EXPECT RE-ENTRY.")])
+        self.assertEqual(query("SELECT AIRSPACE_TYPES FROM tower8"), [("YNNN",)])
+
     def test_navaid_remarks_with_a_shared_identifier(self):
         first, second = (dict(NAV_ID="AA", NAV_TYPE="NDB", CITY=city) for city in ("FIRST", "SECOND"))
         query = self.load(NAV_BASE=[first, second], NAV_RMK=[second | dict(REMARK="SECOND ONLY")])
@@ -168,6 +250,17 @@ class LoaderTest(unittest.TestCase):
                           FRQ=[outlet | dict(FREQ=freq) for freq in ("122.1R", "121.5", "122.1R", "123.65")])
         self.assertEqual(query("SELECT COMM_OUTLET_FREQS FROM com"), [("121.5    122.1R   123.65",)])
 
+    def test_center_positions_do_not_require_a_frequency(self):
+        query = self.load(
+            ATC_BASE=[dict(FACILITY_ID="ZAB", FACILITY_TYPE="ARTCC", FACILITY_NAME="ALBUQUERQUE"),
+                      dict(FACILITY_ID="ZYL", FACILITY_TYPE="CERAP", FACILITY_NAME="YUMA CERAP")],
+            ARB_BASE=[dict(LOCATION_ID="ZAB", LAT_DECIMAL="35.173375", LONG_DECIMAL="-106.56752222"),
+                      dict(LOCATION_ID="ZYL")],
+            FRQ=[dict(FACILITY="ZYL", FACILITY_TYPE="CERAP", LAT_DECIMAL="32.65657", LONG_DECIMAL="-114.60598")])
+        self.assertEqual(query("SELECT ARTCC_ID, ARTCC_LATTITUDE_DEGREES, ARTCC_LONGITUDE_DEGREES "
+                               "FROM aff1 ORDER BY ARTCC_ID"),
+                         [("ZAB", 35.173375, -106.56752222), ("ZYL", 32.65657, -114.60598)])
+
     def test_center_remarks_leave_out_who_serves_the_airport(self):
         row = dict(FACILITY="YUMA", ARTCC_OR_FSS_ID="ZYL", FACILITY_TYPE="RCAG", SERVICED_FACILITY="NYL",
                    SERVICED_SITE_TYPE="AIRPORT", FREQ="124.7")
@@ -179,6 +272,19 @@ class LoaderTest(unittest.TestCase):
 
 
 class SourceTest(unittest.TestCase):
+    def test_subscription_requires_exactly_one_dated_csv_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "subscription.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("CSV_Data/24_Dec_2026_CSV-21_Jan_2027_CSV.zip", "change report")
+            with self.assertRaisesRegex(ValueError, "found 0"):
+                Source(path)
+            with zipfile.ZipFile(path, "a") as archive:
+                archive.writestr("CSV_Data/24_Dec_2026_CSV.zip", "old")
+                archive.writestr("CSV_Data/21_Jan_2027_CSV.zip", "new")
+            with self.assertRaisesRegex(ValueError, "found 2"):
+                Source(path)
+
     def test_reads_columns_by_name_and_rejects_ragged_rows(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)

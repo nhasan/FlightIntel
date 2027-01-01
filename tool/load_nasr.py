@@ -103,6 +103,10 @@ FIELDS = {"LAT_LONG_SOURCE_CODE": "LATITUDE/LONGITUDE SOURCE", "DIST_DIR_SOURCE_
           "DIST_FRM_AER": "DISTANCE FROM AER", "LAT_DEG": "LATITUDE", "LONG_DEG": "LONGITUDE", "ILS_LOC_ID": "ID",
           "CRS_WIDTH": "COURSE WIDTH", "COMPASS_LOCATOR_NAME": "NAME", "MKR_FAC_TYPE_CODE": "FACILITY TYPE"}
 SERVICE = re.compile(r"\b(ARTCC|CERAP|TRACON|CONTROL FACILITY|PROVIDES|PRVDS|PRVDD)\b")
+ATC_SUBJECTS = {("ATIS", "ATIS_PHONE_NO"): "ATIS PHONE NR", ("ATIS", "DESCRIPTION"): "ATIS DESCRIPTION",
+                ("APCH_DEP_CTL_PROV", "CTL_TYPE_CODE"): "APCH/DEP CTL TYPE"}
+MILITARY_ELEMENTS = {"AMCP_HRS": "TA41", "PMSV_HRS": "TA42", "MIL_OPS_CALL": "TA52",
+                     "MIL_OPS_OPER_CODE": "TA53", "MIL_OPS_HRS": "TA54"}
 SHAPES = {"E": "Elliptical"}
 CIRCLES = {"Y": "Y", "Y-L": "Y", "N": "N"}
 
@@ -114,6 +118,12 @@ def fuels(text):
     if long:
         raise ValueError(f"The app can't show fuel type {long[0]!r}")
     return "".join(f"{name:5}" for name in names).rstrip()
+
+
+def attendance(row):
+    """Keep a standalone status, or all three schedule positions including blanks."""
+    fields = row["MONTH"], row["DAY"], row["HOUR"]
+    return "/".join(fields) if sum(map(bool, fields)) > 1 else "".join(fields)
 
 
 def remark_code(text):
@@ -134,20 +144,9 @@ def remark_text(row):
     subject = column.replace("_", " ")
     if match := re.match(r"A110-RWY_(\w+)", code_):
         subject += f", RWY {match[1]}"
+    elif row["TAB_NAME"] == "RUNWAY" and row["ELEMENT"]:
+        subject += f", RWY {row['ELEMENT']}"
     return f"({subject}) {row['REMARK']}"
-
-
-def navaid_class(row):
-    """Puts together the class, such as H-VORTACW, which the CSV files only have for NDBs."""
-    kind = row["NAV_TYPE"]
-    if row["NDB_CLASS_CODE"] or kind not in ("VOR", "VOR/DME", "VORTAC", "TACAN", "DME", "VOT", "FAN MARKER"):
-        return row["NDB_CLASS_CODE"]
-    if kind == "FAN MARKER":
-        return "LFM"
-    if kind.startswith("VOR") and row["SIMUL_VOICE_FLAG"] != "Y":  # W is for no voice
-        kind = "VORTACW" if kind == "VORTAC" else kind.replace("VOR", "VORW")
-    volume = row["ALT_CODE"] or row["DME_SSV"]
-    return f"{volume[-1]}-{kind}" if volume else kind
 
 
 def distance_ft(a, b):
@@ -171,16 +170,28 @@ def course_width(system, antenna, threshold):
 # --- Source ----------------------------------------------------------------
 
 class Source:
-    """The CSV files of one cycle, in the FAA's zip file or a folder."""
+    """One downloaded subscription, an extracted subscription or loose CSV files."""
 
     def __init__(self, base):
         self.base = Path(base)
-        folder = self.base / "CSV_Data"
-        # The change report next to it is named after two dates.
-        archives = [file for file in folder.glob("*_CSV.zip") if re.fullmatch(r"\d\d_[A-Za-z]{3}_\d{4}_CSV\.zip", file.name)]
-        if len(archives) > 1:
-            raise ValueError(f"More than one CSV archive in {folder}")
-        self.archive = zipfile.ZipFile(archives[0]) if archives else None
+        # Read the current download itself. A reissue can omit the CSV archive
+        # while an older extraction for this cycle is still on disk.
+        if self.base.is_file():
+            with zipfile.ZipFile(self.base) as subscription:
+                member = self.csv_archive(subscription.namelist())
+                self.archive = zipfile.ZipFile(io.BytesIO(subscription.read(member)))
+        elif (self.base / "CSV_Data").is_dir():
+            files = (f"CSV_Data/{p.name}" for p in (self.base / "CSV_Data").iterdir())
+            self.archive = zipfile.ZipFile(self.base / self.csv_archive(files))
+        else:
+            self.archive = None
+
+    def csv_archive(self, names):
+        # The change report beside it has two dates in its name.
+        matches = [name for name in names if re.fullmatch(r"CSV_Data/\d\d_[A-Za-z]{3}_\d{4}_CSV\.zip", name)]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one dated CSV archive in {self.base}, found {len(matches)}")
+        return matches[0]
 
     def rows(self, name):
         file = f"{name}.csv"
@@ -202,13 +213,16 @@ def position(row, latitude="LAT_DECIMAL", longitude="LONG_DECIMAL"):
 
 def dms(row):
     """The published degrees, minutes and seconds, which are finer than the decimal columns."""
-    def degrees(axis, negative):
+    def degrees(axis, positive, negative):
         parts = [row[f"{axis}_{part}"] for part in ("DEG", "MIN", "SEC")]
         if not all(parts):
             return None
+        hemisphere = row[f"{axis}_HEMIS"]
+        if hemisphere not in (positive, negative):
+            raise ValueError(f"Invalid {axis}_HEMIS {hemisphere!r}")
         value = float(parts[0]) + float(parts[1]) / 60 + float(parts[2]) / 3600
-        return -value if row[f"{axis}_HEMIS"] == negative else value
-    exact = degrees("LAT", "S"), degrees("LONG", "W")
+        return -value if hemisphere == negative else value
+    exact = degrees("LAT", "N", "S"), degrees("LONG", "E", "W")
     return exact if None not in exact else position(row) or (None, None)
 
 
@@ -318,8 +332,7 @@ class Loader:
         self.db.execute(f"UPDATE airports SET {', '.join(f'{column} = ' + repr('') for column in empty)}")
 
         self.insert("attendance", (
-            {"SITE_NUMBER": site(row), "SEQUENCE_NUMBER": row["SKED_SEQ_NO"],
-             "ATTENDANCE_SCHEDULE": "/".join(filter(None, (row["MONTH"], row["DAY"], row["HOUR"])))}
+            {"SITE_NUMBER": site(row), "SEQUENCE_NUMBER": row["SKED_SEQ_NO"], "ATTENDANCE_SCHEDULE": attendance(row)}
             for row in self.source.rows("APT_ATT") if site(row) in self.sites))
 
     @staticmethod
@@ -350,10 +363,11 @@ class Loader:
                     row["SURFACE_TYPE_CODE"], code(CONDITIONS, row["COND"], "surface condition")))),
                 "SURFACE_TREATMENT": row["TREATMENT_CODE"], "EDGE_LIGHTS_INTENSITY": row["RWY_LGT_CODE"],
             }
-            by_id = {end["RWY_END_ID"]: end for end in ends[key, runway]}
+            records = ends[key, runway]
+            by_id = {end["RWY_END_ID"]: end for end in records}
             names = runway.split("/")
-            if set(by_id) - set(names):
-                raise ValueError(f"Runway {runway} at {key} has ends {', '.join(by_id)}")
+            if len(names) > 2 or not all(names) or len(records) != len(by_id) or sorted(names) != sorted(by_id):
+                raise ValueError(f"Runway {runway} at {key} has ends {[end['RWY_END_ID'] for end in records]}")
             for side, name in (("BASE", names[0]), ("RECIPROCAL", names[1] if len(names) > 1 else "")):
                 values |= self.runway_end(f"{side}_END", by_id.get(name), key)
             found.append(values)
@@ -420,18 +434,38 @@ class Loader:
              "CONTROL_TOWER_HOURS": row["TWR_HRS"]}
             for row in services if row["CTL_PRVDING_HRS"] or row["SECONDARY_CTL_PRVDING_HRS"] or row["TWR_HRS"]))
 
-        served, own, notes = [], [], {}
+        # The app shows tower6 remarks by local facility, ordered by element number.
+        notes = {}
+
+        def note(facility, element, text):
+            if text:
+                notes.setdefault((facility, text), element)
+
+        for row in self.source.rows("ATC_RMK"):
+            if row["FACILITY_TYPE"] in ("ARTCC", "CERAP"):
+                continue
+            subject = ATC_SUBJECTS.get((row["TAB_NAME"], row["REF_COL_NAME"]))
+            text = row["REMARK"]
+            if subject and text and not text.startswith(f"({subject})"):
+                text = f"({subject}) {text}"
+            note(row["FACILITY_ID"], row["LEGACY_ELEMENT_NUMBER"], text)
+
+        served, own = [], []
         for row in self.frequencies:
             use = row["FREQ_USE"]
             # Airports have the CTAF and UNICOM, and remarks with a frequency are in the airport's remarks.
             if (not row["FACILITY_TYPE"].startswith(("ATCT", "NON-ATCT", "TRACON")) or
                     use in ("CTAF", "UNICOM") or use.startswith("APT REMARK")):
                 continue
-            if row["REMARK"]:
-                notes[row["FACILITY"], row["REMARK"]] = None
             towers.setdefault(row["FACILITY"], airports.get(row["FACILITY"], ""))
-            frequency = row["FREQ"] + (f" ;{row['SECTORIZATION']}" if row["SECTORIZATION"] else "")
-            if row["FACILITY"] == row["SERVICED_FACILITY"]:
+            local = row["FACILITY"] == row["SERVICED_FACILITY"]
+            # On a satellite assignment the note belongs with this channel at the served airport.
+            # Android reads everything after the first semicolon as the channel's qualification.
+            parts = (row["SECTORIZATION"], "" if local else row["REMARK"])
+            detail = "; ".join(dict.fromkeys(filter(None, parts)))
+            frequency = row["FREQ"] + (f" ;{detail}" if detail else "")
+            if local:
+                note(row["FACILITY"], "TA13", row["REMARK"])
                 own.append({"FACILITY_ID": row["FACILITY"], "MASTER_AIRPORT_FREQ": frequency, "MASTER_AIRPORT_FREQ_USE": use})
             else:
                 served.append({
@@ -446,6 +480,8 @@ class Loader:
         radars = grouped(self.source.rows("RDR"), lambda row: row["FACILITY_ID"])
         found = []
         for facility, rows in radars.items():
+            for row in rows:
+                note(facility, "TA31", row["REMARK"])
             values = {"FACILITY_ID": facility} | {
                 f"{rank}_{service}_RADAR": "" for rank in ("PRIMARY", "SECONDARY") for service in ("APPROACH", "DEPARTURE")}
             rows.sort(key=lambda row: int(row["RADAR_NO"]))
@@ -454,16 +490,20 @@ class Loader:
                 values |= {f"TOWER_RADAR_TYPE_{number}": row["RADAR_TYPE"], f"TOWER_RADAR_HOURS_{number}": row["RADAR_HRS"]}
             found.append(values)
         self.insert("tower5", found)
-        remarks = [row for row in self.source.rows("ATC_RMK") if row["FACILITY_TYPE"] not in ("ARTCC", "CERAP")]
-        self.insert("tower6", ({"FACILITY_ID": row["FACILITY_ID"], "ELEMENT_NUMBER": row["LEGACY_ELEMENT_NUMBER"],
-                                "REMARK_TEXT": row["REMARK"]} for row in remarks))
-        known = {(row["FACILITY_ID"], row["REMARK"]) for row in remarks}
-        self.insert("tower6", ({"FACILITY_ID": facility, "ELEMENT_NUMBER": "TA13", "REMARK_TEXT": text}
-                               for facility, text in notes if (facility, text) not in known))
+        for row in self.source.rows("MIL_OPS"):
+            # A single cell can combine separate remarks on command post and weather service hours.
+            for text in re.split(r"; (?=\([A-Z_]+\) )", row["REMARK"]):
+                field = text.partition(")")[0].removeprefix("(")
+                note(row["ARPT_ID"], MILITARY_ELEMENTS.get(field, ""), text)
+        airspace = list(self.source.rows("CLS_ARSP"))
+        for row in airspace:
+            note(row["ARPT_ID"], "", row["REMARK"])
+        self.insert("tower6", ({"FACILITY_ID": facility, "ELEMENT_NUMBER": element, "REMARK_TEXT": text}
+                               for (facility, text), element in notes.items()))
         self.insert("tower8", (
             {"FACILITY_ID": row["ARPT_ID"],
              "AIRSPACE_TYPES": "".join(row[f"CLASS_{name}_AIRSPACE"] or "N" for name in "BCDE"),
-             "AIRSPACE_HOURS": row["AIRSPACE_HRS"]} for row in self.source.rows("CLS_ARSP")))
+             "AIRSPACE_HOURS": row["AIRSPACE_HRS"]} for row in airspace))
         self.insert("tower9", (
             {"FACILITY_ID": row["FACILITY_ID"], "ATIS_SERIAL_NO": row["ATIS_NO"], "ATIS_HOURS": row["ATIS_HRS"],
              "ATIS_PURPOSE": row["DESCRIPTION"], "ATIS_PHONE": row["ATIS_PHONE_NO"]}
@@ -473,10 +513,15 @@ class Loader:
         """ARTCCs and CERAPs, and their remote radio sites."""
         main = [row for row in self.source.rows("ATC_BASE") if row["FACILITY_TYPE"] in ("ARTCC", "CERAP")]
         names = {row["FACILITY_ID"]: title(row["FACILITY_NAME"]) for row in main}
+        # Some centers, including Albuquerque, have no frequency of their own in FRQ.
         located = {row["FACILITY"]: position(row) for row in self.frequencies if row["FACILITY_TYPE"] in ("ARTCC", "CERAP")}
+        for row in self.source.rows("ARB_BASE"):
+            coordinates = dms(row)
+            if None not in coordinates:
+                located[row["LOCATION_ID"]] = coordinates
 
         def facility(center, location, kind, where):
-            latitude, longitude = where or (0, 0)
+            latitude, longitude = where or (None, None)
             return {"ARTCC_ID": center, "ARTCC_NAME": names[center], "SITE_LOCATION": location, "FACILITY_TYPE": kind,
                     "ARTCC_LATTITUDE_DEGREES": latitude, "ARTCC_LONGITUDE_DEGREES": longitude}
 
@@ -571,7 +616,8 @@ class Loader:
             found.append({
                 "_id": len(found) + 1, "NAVAID_ID": row["NAV_ID"], "NAVAID_TYPE": row["NAV_TYPE"],
                 "NAVAID_NAME": title(row["NAME"]), "ASSOC_CITY": title(row["CITY"]), "ASSOC_STATE": row["STATE_CODE"],
-                "PUBLIC_USE": row["PUBLIC_USE_FLAG"], "NAVAID_CLASS": navaid_class(row),
+                # Only NDB classes are published. Voice flags and service volumes are separate facts.
+                "PUBLIC_USE": row["PUBLIC_USE_FLAG"], "NAVAID_CLASS": row["NDB_CLASS_CODE"],
                 "OPERATING_HOURS": row["OPER_HOURS"],
                 "REF_LATTITUDE_DEGREES": latitude, "REF_LONGITUDE_DEGREES": longitude, "ELEVATION_MSL": row["ELEV"],
                 "MAGNETIC_VARIATION_DEGREES": row["MAG_VARN"], "MAGNETIC_VARIATION_DIRECTION": row["MAG_VARN_HEMIS"],
@@ -657,7 +703,7 @@ class Loader:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("source", type=Path, help="extracted 28-day subscription, or a folder of CSV files")
+    parser.add_argument("source", type=Path, help="28-day subscription ZIP, extracted subscription or folder of CSV files")
     parser.add_argument("database", type=Path)
     args = parser.parse_args()
     args.database.unlink(missing_ok=True)

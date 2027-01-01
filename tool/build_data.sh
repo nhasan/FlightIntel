@@ -53,7 +53,7 @@ Builds and checks the data files for a cycle. Nothing is published without
                         dtpp, dcs or dof). Can be repeated
   -a, --accept-changes  Accept all differences flagged on this run after review
   -f, --format FORMAT   Airport builds use csv. Use txt only to make a local
-                        comparison from an already extracted subscription
+                        comparison from a downloaded subscription
   -p, --publish         Publish the cycle once it is built and checked
   -s, --serial          Build one data set at a time, with full output on the
                         console
@@ -139,6 +139,8 @@ LIBRARY_DIR=${DATA_DIR}/library
 LIBRARY_CONFIG=library_data.csv
 LOG_DIR=${DATA_DIR}/logs/${DATA_CYCLE}
 STAMP_DIR=${DATA_DIR}/stamps
+SUBSCRIPTION=28DaySubscription_Effective_${FADDS_CYCLE}.zip
+FADDS_DIR=${DATA_DIR}/FADDS/${DATA_CYCLE}
 
 # Keep legacy comparisons away from the archives read by publish_data.py,
 # the time zone cache and the build stamps. Use the same source as the CSV build.
@@ -148,13 +150,14 @@ if [[ ${FORMAT} == txt ]]; then
         exit 2
     fi
     set -e
-    src=${DATA_DIR}/FADDS/${DATA_CYCLE}
-    if [[ ! -d ${src}/Layout_Data ]]; then
-        error "No legacy layouts in ${src}. Build the CSV cycle first and check that it includes text files."
+    src=${DATA_DIR}/comparison/${DATA_CYCLE}
+    mkdir -p "${src}"
+    if ! unzip -o -q -d "${src}" "${FADDS_DIR}/${SUBSCRIPTION}" \
+            {APT,TWR,AWOS,NAV,ILS,AFF,WXL,COM}.txt Layout_Data/{apt,Twr,awos,nav,ils,aff,Wxl,com}_rf.txt; then
+        error "Legacy comparison requires a downloaded subscription with all text files and layouts."
         exit 1
     fi
     ./check_data.py --layouts "${src}"
-    mkdir -p "${DATA_DIR}/comparison"
     db=${DATA_DIR}/comparison/fadds_${DATA_CYCLE}.db
     part=$(mktemp "${db}.XXXXXXXX")
     trap 'rm -f -- "${part}" "${part}-journal"' EXIT
@@ -270,14 +273,12 @@ fingerprint() {
 # ---------------------------------------------------------------------------
 
 job_fadds() {
-    local src=${DATA_DIR}/FADDS/${DATA_CYCLE}
     local prev=${OUT_DIR}/fadds_prev.db
-    local name=28DaySubscription_Effective_${FADDS_CYCLE}.zip
-    download "https://nfdc.faa.gov/webContent/28DaySub/${name}" "${src}/${name}"
-    extract "${src}/${name}" "${src}"
+    local source=${FADDS_DIR}/${SUBSCRIPTION}
+    download "https://nfdc.faa.gov/webContent/28DaySub/${SUBSCRIPTION}" "${source}"
     begin_db "$(out_file fadds)"
-    run ./load_nasr.py "${src}" "${DB}"
-    run ./load_wx_stations.pl "${src}" "${DB}"
+    run ./load_nasr.py "${source}" "${DB}"
+    run ./load_wx_stations.pl "${FADDS_DIR}" "${DB}"
     run ./load_atc_phones.pl "${DB}"
     run ./cached_tz_lookup.pl "${DB}" "${prev}"
     # The loader tolerates lookup outages but propagates database failures.
