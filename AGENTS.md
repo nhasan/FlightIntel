@@ -141,6 +141,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Settings choices, Scratch Pad templates, E6B gradient units and GFA
   layers. Pass the selected value and options in display order. Keep
   selection, spacing, checkmarks and compact alternatives with each screen.
+- Share `wx/WeatherChoiceChip.kt` across Winds Aloft, GFA, SIGMETs,
+  Prog Charts and Icing. Use one `selectableGroup()` per selector, even
+  across wrapped rows. Give each chip a radio button role and use
+  `primaryContainer` and `onPrimaryContainer` for the selection. Keep
+  automatic scrolling in `PeriodChip` for Prog Charts and Icing.
 - Share `ui/FacilityPager.kt` and `ui/map/` across Airports, Weather and Navaids.
   Pin shared controls above the pager. Use `FacilityList` in
   `ui/FacilityLists.kt` with a small top gap on List and a matching spacer

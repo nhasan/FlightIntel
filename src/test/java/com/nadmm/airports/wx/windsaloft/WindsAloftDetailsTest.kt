@@ -80,6 +80,16 @@ class WindsAloftDetailsTest {
         assertEquals(listOf("—", "15 kt", "—", "33 kt"), partial.levels[2].readings.map { it.speed })
     }
 
+    @Test fun aMissingSelectedPeriodFallsBackToAnAvailableChipWithoutShiftingOffsets() {
+        val partial = WindsAloftDetails(forecast(offsets = listOf(24, 6)), hour, utc)
+        assertEquals(listOf(false, true, false, true), partial.periods.map { it.available })
+        val fallback = partial.periods[partial.selectedIndex(12)]
+        assertEquals("+6h", fallback.label)
+        assertTrue(fallback.available)
+        val complete = WindsAloftDetails(forecast(), hour + forecastHourMillis, utc)
+        assertEquals("+11h", complete.periods[complete.selectedIndex(12)].label)
+    }
+
     @Test fun onlyAltitudesWithAReadingOfferComparison() {
         val empty = WindsReading(WindsAloftRow(3000, hasWind = false))
         val missing = WindsReading(null)

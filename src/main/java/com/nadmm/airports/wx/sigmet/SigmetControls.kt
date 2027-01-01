@@ -19,18 +19,15 @@
 
 package com.nadmm.airports.wx.sigmet
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.wx.WeatherChoiceChip
 import com.nadmm.airports.wx.chart.ExitFullScreenButton
 
 @Composable
@@ -41,11 +38,7 @@ internal fun SigmetControls(category: SigmetCategory, select: (SigmetCategory) -
             modifier = Modifier.weight(1f).selectableGroup(),
             content = {
                 for (choice in SigmetCategory.entries) {
-                    FilterChip(
-                        selected = choice == category, onClick = { select(choice) },
-                        label = { Text(choice.label) }, contentPadding = PaddingValues(horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                    )
+                    WeatherChoiceChip(choice.label, choice == category, { select(choice) }, horizontalPadding = 6.dp)
                 }
             },
         ) { chips, constraints ->

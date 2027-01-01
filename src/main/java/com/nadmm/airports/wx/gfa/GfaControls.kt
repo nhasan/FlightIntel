@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.FlightIntelSegmentedButtons
+import com.nadmm.airports.wx.WeatherChoiceChip
 import com.nadmm.airports.wx.chart.ChartPicker
 import com.nadmm.airports.wx.chart.ChartPickerButton
 import com.nadmm.airports.wx.chart.ExitFullScreenButton
@@ -114,11 +114,9 @@ private fun ForecastHours(
         for (row in GfaForecast.hours.chunked(if (split) 3 else 6)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (hour in row) {
-                    FilterChip(
-                        selected = hour == forecast.hour, onClick = { select(forecast.copy(hour = hour)) },
-                        label = { Text("${hour}h") },
+                    WeatherChoiceChip(
+                        "${hour}h", hour == forecast.hour, { select(forecast.copy(hour = hour)) },
                         modifier = Modifier.weight(1f).semantics { contentDescription = "$hour hour forecast" },
-                        contentPadding = PaddingValues(horizontal = 2.dp), horizontalArrangement = Arrangement.Center,
                     )
                 }
             }
