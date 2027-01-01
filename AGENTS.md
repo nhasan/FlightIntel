@@ -146,10 +146,13 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Settings choices, Scratch Pad templates, E6B gradient units and GFA
   layers. Pass the selected value and options in display order. Keep
   selection, spacing, checkmarks and compact alternatives with each screen.
-- Share `wx/WeatherChoiceChip.kt` across Winds Aloft, GFA, SIGMETs,
-  Prog Charts and Icing. Use one `selectableGroup()` per selector, even
-  across wrapped rows. Give each chip a radio button role and use
-  `primaryContainer` and `onPrimaryContainer` for the selection. Keep
+- Share `ui/FlightIntelChoiceChip.kt` across Weather, NOTAM status,
+  NOTAM and TFR time previews and countdown presets. Use one
+  `selectableGroup()` per selector, even when rows wrap or share a
+  scroller. Use `primaryContainer` and `onPrimaryContainer` for the
+  selection. Give choices a radio button role. Use a labeled button
+  role when reselecting **All** resets NOTAM filters, **+2h** or **+6h**
+  recalculates the preview, or **Custom** reopens the picker. Keep
   automatic scrolling in `PeriodChip` for Prog Charts and Icing.
 - Share `ui/FacilityPager.kt` and `ui/map/` across Airports, Weather and Navaids.
   Pin shared controls above the pager. Use `FacilityList` in

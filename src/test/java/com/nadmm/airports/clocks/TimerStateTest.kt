@@ -69,6 +69,16 @@ class TimerStateTest {
         assertEquals(8_995_000L, stopwatch.elapsed(9_000_000))
     }
 
+    @Test fun choosingAPresetAfterAManualEditSetsTheDurationWithoutStarting() {
+        val preset = DurationInput.fromSeconds(90)
+        val manual = Countdown(preset).edit(DurationInput("1", "31"))
+        assertEquals(91, manual.input.totalSeconds)
+        val selected = manual.edit(preset)
+        assertEquals(CountdownPhase.SETTING, selected.phase(1_000))
+        assertEquals(90_000L, selected.remaining(120_000))
+        assertEquals(preset, selected.start(120_000).pause(121_000).reset().input)
+    }
+
     @Test fun countdownPausesPreciselyAndResumesOnlyRemainingTime() {
         val setting = Countdown(DurationInput("1", "30"))
         val running = setting.start(500)

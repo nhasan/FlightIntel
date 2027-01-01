@@ -27,7 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.nadmm.airports.wx.WeatherChoiceChip
+import com.nadmm.airports.ui.FlightIntelChoiceChip
 import com.nadmm.airports.wx.chart.ExitFullScreenButton
 
 @Composable
@@ -38,7 +38,7 @@ internal fun SigmetControls(category: SigmetCategory, select: (SigmetCategory) -
             modifier = Modifier.weight(1f).selectableGroup(),
             content = {
                 for (choice in SigmetCategory.entries) {
-                    WeatherChoiceChip(choice.label, choice == category, { select(choice) }, horizontalPadding = 6.dp)
+                    FlightIntelChoiceChip(choice.label, choice == category, horizontalPadding = 6.dp) { select(choice) }
                 }
             },
         ) { chips, constraints ->

@@ -36,7 +36,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
@@ -120,16 +119,20 @@ internal fun FlightTimeChips(
 ) {
     var picker by rememberSaveable { mutableStateOf(false) }
     layout {
-        FilterChip(preview == null, { select(null) }, { Text("Now") })
-        for (hours in listOf(2, 6)) {
-            FilterChip(preview?.presetHours == hours, { select(FlightPreview.after(hours)) }, {
-                Text("+${hours}h")
-            })
+        FlightIntelChoiceChipRow {
+            FlightIntelChoiceChip("Now", preview == null) { select(null) }
+            for (hours in listOf(2, 6)) {
+                FlightIntelChoiceChip(
+                    "+${hours}h", preview?.presetHours == hours,
+                    reselectLabel = "Preview $hours hours from now",
+                ) { select(FlightPreview.after(hours)) }
+            }
+            val custom = preview?.takeIf { it.presetHours == null }
+            FlightIntelChoiceChip(
+                custom?.instant?.let(customLabel) ?: "Custom", custom != null,
+                reselectLabel = "Edit preview date and time",
+            ) { picker = true }
         }
-        val custom = preview?.takeIf { it.presetHours == null }
-        FilterChip(custom != null, { picker = true }, {
-            Text(custom?.instant?.let(customLabel) ?: "Custom")
-        })
     }
     if (picker) FlightPicker(preview?.instant ?: Instant.now(), zone ?: ZoneId.of("UTC"), { picker = false }) {
         picker = false

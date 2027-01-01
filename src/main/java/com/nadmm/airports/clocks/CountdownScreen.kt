@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -40,7 +41,6 @@ import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -67,6 +67,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+import com.nadmm.airports.ui.ChoiceChipHorizontalPadding
+import com.nadmm.airports.ui.FlightIntelChoiceChip
 import com.nadmm.airports.ui.SelectAllOnFocus
 import java.time.Instant
 import java.time.ZoneId
@@ -152,20 +154,16 @@ private fun Presets(selected: Int, select: (Int) -> Unit) {
         val gap = 8.dp
         val measurer = rememberTextMeasurer()
         val label = measurer.measure("0:00", MaterialTheme.typography.labelLarge)
-        val chip = with(LocalDensity.current) { label.size.width.toDp() } + 32.dp
+        val chip = with(LocalDensity.current) { label.size.width.toDp() } + ChoiceChipHorizontalPadding * 2
         // Wrap three and two instead of leaving one preset by itself.
         val perRow = if ((chip + gap) * presets.size - gap <= maxWidth) presets.size else 3
         FlowRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
             maxItemsInEachRow = perRow,
             horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
         ) {
             for (seconds in presets) {
-                FilterChip(
-                    selected = selected == seconds,
-                    label = { Text(durationLabel(seconds)) },
-                    onClick = { select(seconds) },
-                )
+                FlightIntelChoiceChip(durationLabel(seconds), selected == seconds) { select(seconds) }
             }
         }
     }
