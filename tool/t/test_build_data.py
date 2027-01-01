@@ -16,7 +16,7 @@ class BuildTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        for name in ("build_data.sh", "data_cycle.py"):
+        for name in ("build_data.sh", "data_cycle.py", "nasr_aixm.py"):
             shutil.copy(Path(__file__).resolve().parents[1] / name, self.root)
         for name in ("library_data.csv", "atc_phones.csv"):
             (self.root / name).touch()
@@ -47,7 +47,7 @@ class BuildTest(unittest.TestCase):
             if csv:
                 data = io.BytesIO()
                 with zipfile.ZipFile(data, "w") as inner:
-                    inner.writestr("APT_BASE.csv", f"ARPT_NAME\n{content}\n")
+                    inner.writestr("APT_BASE.csv", f"ARPT_NAME,EFF_DATE\n{content},2027/01/21\n")
                 archive.writestr("CSV_Data/21_Jan_2027_CSV.zip", data.getvalue())
             if legacy:
                 for name in ("apt", "Twr", "awos", "nav", "ils", "aff", "Wxl", "com"):
@@ -135,8 +135,18 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(b"csv", gzip.decompress(db.read_bytes()))
         self.assertTrue((self.root / "publish-args").exists())
 
+    def test_aixm_reader_change_invalidates_only_the_airport_build(self):
+        self.source("current")
+        self.build()
+        (self.root / "nasr_aixm.py").write_text("# updated")
+        (self.root / "fail-csv").touch()
+        self.build("--preview", expected=1)
+        self.assertFalse((self.root / "data/stamps/fadds_270121").exists())
+        self.assertTrue(self.stamp.exists())
+        self.assertFalse((self.root / "publish-args").exists())
+
     def test_refresh_cannot_load_an_old_extracted_csv_archive(self):
-        # Exercise the real archive selection with only a single airport column.
+        # Exercise the real archive selection with a minimal airport record.
         shutil.copy(Path(__file__).resolve().parents[1] / "load_nasr.py", self.root / "nasr.py")
         (self.root / "load_nasr.py").write_text("""#!/usr/bin/env python3
 import sys

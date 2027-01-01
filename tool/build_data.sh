@@ -266,8 +266,8 @@ stamp_file() { printf '%s/%s_%s' "${STAMP_DIR}" "$1" "${DATA_CYCLE}"; }
 fingerprint() {
     local -a files
     case $1 in
-        fadds)   files=(load_nasr.py nasr_schema.sql load_wx_stations.pl load_atc_phones.pl
-                        atc_phones.csv cached_tz_lookup.pl geonames_tz_lookup.pl) ;;
+        fadds)   files=(load_nasr.py nasr_aixm.py data_cycle.py nasr_schema.sql load_wx_stations.pl
+                        load_atc_phones.pl atc_phones.csv cached_tz_lookup.pl geonames_tz_lookup.pl) ;;
         dtpp)    files=(load_dtpp_metadata.pl) ;;
         dcs)     files=(load_dafd_metadata.pl) ;;
         dof)     files=(load_dof.pl) ;;

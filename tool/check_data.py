@@ -171,6 +171,28 @@ def check_fadds(db, cycle, report):
         text = f"fadds: {len(missing):,} airports have no time zone: {', '.join(missing[:10])}"
         (report.changes if len(missing) > MAX_MISSING_ZONES else report.notes).append(text)
 
+    # Older catalogs have only the boundary columns and no AIXM supplement.
+    if "RESPONSIBLE_ARTCC_ID" in tables(db)["airports"]:
+        check_supplements(db, report)
+
+
+def check_supplements(db, report):
+    """Flag incomplete center or navaid data even when it affects only one facility."""
+    def flag(label, missing):
+        if missing:
+            examples = ", ".join(" ".join(str(field) for field in row if field) for row in missing[:10])
+            report.changes.append(f"fadds: missing {label} ({len(missing):,}): {examples}")
+
+    for role in ("boundary", "responsible"):
+        flag(f"{role} ARTCC", rows(db, f"""
+            SELECT FAA_CODE FROM airports
+            WHERE coalesce({role}_ARTCC_ID, '') = '' OR coalesce({role}_ARTCC_NAME, '') = ''
+            ORDER BY FAA_CODE"""))
+    flag("navaid class", rows(db, """
+        SELECT NAVAID_ID, NAVAID_TYPE, NAVAID_NAME, ASSOC_CITY FROM nav1
+        WHERE coalesce(NAVAID_CLASS, '') = ''
+        ORDER BY NAVAID_ID, NAVAID_TYPE, NAVAID_NAME, ASSOC_CITY"""))
+
 
 def check_edition(name, db, start, label, report):
     """Checks a publication's own cycle record, such as 0901Z  12/24/26."""

@@ -26,20 +26,50 @@ import com.nadmm.airports.afd.communications.facilityName
 import com.nadmm.airports.data.DatabaseManager.Airports
 import com.nadmm.airports.utils.DataUtils
 
+internal class AirportCenters(text: (String) -> String?) {
+    private val boundaryId = text(Airports.BOUNDARY_ARTCC_ID).orEmpty()
+    private val boundaryName = text(Airports.BOUNDARY_ARTCC_NAME).orEmpty()
+    private val responsibleId = text(Airports.RESPONSIBLE_ARTCC_ID)
+    private val responsibleName = text(Airports.RESPONSIBLE_ARTCC_NAME)
+
+    // Only older catalogs with no responsible center columns use the boundary for contacts.
+    val contactId = if (responsibleId == null && responsibleName == null) boundaryId else responsibleId.orEmpty()
+
+    fun facts(): List<AirportFact> {
+        val id = responsibleId.orEmpty()
+        val name = responsibleName.orEmpty()
+        val responsible = facilityName(id, name)
+        val boundary = facilityName(boundaryId, boundaryName)
+        if (responsible.isBlank() && boundary.isBlank()) return emptyList()
+        val sameCenter = when {
+            id.isNotBlank() && boundaryId.isNotBlank() -> id == boundaryId
+            else -> name.isNotBlank() && name == boundaryName
+        }
+        if (sameCenter) {
+            val center = facilityName(id.ifBlank { boundaryId }, name.ifBlank { boundaryName })
+            return listOf(AirportFact("ARTCC", center))
+        }
+        if (responsible.isBlank() || boundary.isBlank()) {
+            return listOf(AirportFact("ARTCC", responsible.ifBlank { boundary }))
+        }
+        return listOf(AirportFact("Responsible ARTCC", responsible), AirportFact("Boundary ARTCC", boundary))
+    }
+}
+
 internal class AirportServices(
     val facilities: List<AirportFact>,
     val additional: List<String>,
     val region: String,
-    val center: String,
+    val centers: List<AirportFact>,
     val notamFacility: String,
     val notamD: String,
     val station: String,
     val phones: List<Contact>,
 ) {
-    val hasFaa = region.isNotBlank() || center.isNotBlank() || notamFacility.isNotBlank() || notamD.isNotBlank()
+    val hasFaa = region.isNotBlank() || centers.isNotEmpty() || notamFacility.isNotBlank() || notamD.isNotBlank()
 }
 
-internal fun AirportListDataModel.services(text: (String) -> String): AirportServices {
+internal fun AirportListDataModel.services(centers: AirportCenters, text: (String) -> String): AirportServices {
     val region = text(Airports.REGION_CODE)
     val contacts = Contacts().apply {
         flightServicePhones(text(Airports.FSS_LOCAL_PHONE), text(Airports.FSS_TOLLFREE_PHONE))
@@ -48,7 +78,7 @@ internal fun AirportListDataModel.services(text: (String) -> String): AirportSer
         facilities = serviceFacts(text),
         additional = DataUtils.decodeServices(text(Airports.OTHER_SERVICES)).filter(String::isNotBlank).distinct(),
         region = DataUtils.decodeFaaRegion(region).ifBlank { region },
-        center = facilityName(text(Airports.BOUNDARY_ARTCC_ID), text(Airports.BOUNDARY_ARTCC_NAME)),
+        centers = centers.facts(),
         notamFacility = text(Airports.NOTAM_FACILITY_ID),
         notamD = when (text(Airports.NOTAM_D_AVAILABLE)) {
             "Y" -> "Yes"

@@ -19,7 +19,7 @@
 # * along with this program.  If not, see <http://www.gnu.org/licenses/>.
 # */
 
-"""Builds the airport database from the FAA's NASR CSV files.
+"""Builds the airport database from NASR CSV with navaid classes and boundary centers from AIXM.
 
 Replaces load_fadds.pl, whose fixed-width text files end with the February 2027
 cycle. Columns are read by name, so a missing or renamed one stops the load. The
@@ -34,11 +34,15 @@ import re
 import sqlite3
 import sys
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing
+from datetime import date as Date
 from functools import lru_cache
 from itertools import takewhile
 from pathlib import Path
+
+import nasr_aixm
+from data_cycle import MONTHS
 
 HERE = Path(__file__).resolve().parent
 
@@ -189,6 +193,7 @@ class Source:
 
     def __init__(self, base):
         self.base = Path(base)
+        self.effective = None
         # Read the current download itself. A reissue can omit the CSV archive
         # while an older extraction for this cycle is still on disk.
         if self.base.is_file():
@@ -206,7 +211,14 @@ class Source:
         matches = [name for name in names if re.fullmatch(r"CSV_Data/\d\d_[A-Za-z]{3}_\d{4}_CSV\.zip", name)]
         if len(matches) != 1:
             raise ValueError(f"Expected one dated CSV archive in {self.base}, found {len(matches)}")
+        day, month, year, _ = Path(matches[0]).name.split("_")
+        self.effective = Date(int(year), MONTHS.index(month.upper()) + 1, int(day))
         return matches[0]
+
+    def aixm(self, product):
+        if self.effective is None:  # Loose CSV files have no associated subscription.
+            return ()
+        return nasr_aixm.members(self.base, product, self.effective.isoformat())
 
     def rows(self, name):
         file = f"{name}.csv"
@@ -215,7 +227,11 @@ class Source:
             for row in csv.DictReader(text, strict=True):
                 if None in row or None in row.values():
                     raise ValueError(f"{file} has a row with the wrong number of fields")
-                yield {column: value.strip() for column, value in row.items()}
+                clean = {column: value.strip() for column, value in row.items()}
+                if self.effective and name in ("APT_BASE", "NAV_BASE"):
+                    if clean["EFF_DATE"] != f"{self.effective:%Y/%m/%d}":
+                        raise ValueError(f"{file} is not effective {self.effective} like the CSV archive")
+                yield clean
 
 
 def site(row):
@@ -279,6 +295,7 @@ class Loader:
     # Airports
 
     def airports(self):
+        boundaries = nasr_aixm.boundary_centers(self.source.aixm("APT"))
         contacts = {(site(row), row["TITLE"]): row for row in self.source.rows("APT_CON")
                     if row["TITLE"] in ("OWNER", "MANAGER")}
         radios = defaultdict(dict)
@@ -291,6 +308,7 @@ class Loader:
                 continue  # Private use
             key, faa = site(row), row["ARPT_ID"]
             self.sites.add(key)
+            center, center_name = boundaries.get(key) or ("", "")
             latitude, longitude = dms(row)
             values = {
                 "SITE_NUMBER": key, "FAA_CODE": faa, "EFFECTIVE_DATE": date(row["EFF_DATE"]),
@@ -309,8 +327,8 @@ class Loader:
                 "MAGNETIC_VARIATION_YEAR": row["MAG_VARN_YEAR"], "PATTERN_ALTITUDE_AGL": row["TPA"],
                 "SECTIONAL_CHART": title(row["CHART_NAME"]), "DISTANCE_FROM_CITY_NM": row["DIST_CITY_TO_AIRPORT"],
                 "DIRECTION_FROM_CITY": row["DIRECTION_CODE"],
-                # The CSV files only have the responsible center, not the boundary one.
-                "BOUNDARY_ARTCC_ID": row["RESP_ARTCC_ID"], "BOUNDARY_ARTCC_NAME": title(row["ARTCC_NAME"]),
+                "BOUNDARY_ARTCC_ID": center, "BOUNDARY_ARTCC_NAME": title(center_name),
+                "RESPONSIBLE_ARTCC_ID": row["RESP_ARTCC_ID"], "RESPONSIBLE_ARTCC_NAME": title(row["ARTCC_NAME"]),
                 "FSS_ON_SITE": row["FSS_ON_ARPT_FLAG"], "FSS_ID": row["FSS_ID"], "FSS_NAME": title(row["FSS_NAME"]),
                 "FSS_LOCAL_PHONE": row["PHONE_NO"], "FSS_TOLLFREE_PHONE": row["TOLL_FREE_NO"],
                 "NOTAM_FACILITY_ID": row["NOTAM_ID"], "NOTAM_D_AVAILABLE": row["NOTAM_FLAG"],
@@ -626,17 +644,26 @@ class Loader:
         def key(row):
             return tuple(row[name] for name in ("NAV_ID", "NAV_TYPE", "STATE_CODE", "CITY", "COUNTRY_CODE"))
 
+        def class_key(row):
+            return row["NAV_ID"], row["NAV_TYPE"], row["NAME"]
+
+        classes = nasr_aixm.navaid_classes(self.source.aixm("NAV"))
+        aids = list(self.source.rows("NAV_BASE"))
+        counts = Counter(map(class_key, aids))
         found, ids = [], {}
-        for row in self.source.rows("NAV_BASE"):
+        for row in aids:
             latitude, longitude = dms(row)
             if key(row) in ids:
                 raise ValueError(f"Navaid {key(row)} is listed twice")
             ids[key(row)] = len(found) + 1
+            designation = class_key(row)
+            published = row["NDB_CLASS_CODE"]
+            if not published and counts[designation] == 1:
+                published = classes.get(designation) or ""
             found.append({
                 "_id": len(found) + 1, "NAVAID_ID": row["NAV_ID"], "NAVAID_TYPE": row["NAV_TYPE"],
                 "NAVAID_NAME": title(row["NAME"]), "ASSOC_CITY": title(row["CITY"]), "ASSOC_STATE": row["STATE_CODE"],
-                # Only NDB classes are published. Voice flags and service volumes are separate facts.
-                "PUBLIC_USE": row["PUBLIC_USE_FLAG"], "NAVAID_CLASS": row["NDB_CLASS_CODE"],
+                "PUBLIC_USE": row["PUBLIC_USE_FLAG"], "NAVAID_CLASS": published,
                 "OPERATING_HOURS": row["OPER_HOURS"],
                 "REF_LATTITUDE_DEGREES": latitude, "REF_LONGITUDE_DEGREES": longitude, "ELEVATION_MSL": row["ELEV"],
                 "MAGNETIC_VARIATION_DEGREES": row["MAG_VARN"], "MAGNETIC_VARIATION_DIRECTION": row["MAG_VARN_HEMIS"],
