@@ -728,9 +728,21 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   symbols in both themes. Blend 28% sectional ink into towered map labels
   and 14% into non-towered labels. For unknown tower status use `onSurface`
   for identifiers, dark gray for symbols and sectional ink for labels.
-  Show the longest runway's published true orientation as a white bar
-  when available, **H** for heliports and **×** for closed facilities.
-  Key by site number.
+  Follow the FAA Chart User's Guide airport symbols (pages 14 and 23–24).
+  For a hard runway of at least 1,500 ft, draw a schematic pattern from
+  published true headings only. Never infer them from runway numbers.
+  Omit grass and turf strips when a field also has paved runways.
+  Use outlined runways at 8,070 ft or for parallel or complex layouts.
+  Otherwise use a solid disk, leaving it blank if headings are missing.
+  Keep the longest runway on the card and label independent of the pattern.
+  Use an open ring for other land fields and a double ring for military
+  or joint use. Distinguish seaplane bases, mixed land and water fields,
+  heliports, ultralight parks, private fields and closed facilities.
+  Use a gray ring for foreign fields served by a non-US center. Check the
+  state and compare the responsible center with the FAA center directory.
+  Show fuel ticks only on eligible public-use circles with listed fuel.
+  Use the beacon's own sunset-to-sunrise schedule for the hollow star.
+  Key by site number and load all symbol data with the map rows.
   Fit Nearby to the origin and dashed radius ring and Favorites to all
   matching locations, even when a filter changes the set but keeps the
   count. Preserve a manual pan or zoom until the user recenters. Use
@@ -762,7 +774,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and Instrument Procedures. On list and map cards, replace the use
   label with the badge when present. Keep the location, facility type
   and any subtitle elevation. Let the badge wrap. Read ownership and
-  joint use with the airport rows. Keep map symbols and labels unchanged.
+  joint use with the airport rows. Keep the badges on cards and out of map labels.
 - Place field elevation at the right of the distance and initial course
   line. When there is no distance line, keep elevation in the subtitle.
   Keep the value and ft MSL together when the line wraps.

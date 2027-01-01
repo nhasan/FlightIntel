@@ -202,7 +202,35 @@ class AirportResultsTest {
         }
     }
 
-    @Test fun mapHeadingAlwaysBelongsToTheRunwayOnTheCard() {
+    @Test fun mapRetainsAllValidRunwaySurfacesAndAxesIndependentlyOfTheCard() {
+        val runways = AirportRunways(includeMapData = true).apply {
+            add(" 01W/19W ", 8000, 200, 12, 192, null, null, null, " WATER ")
+            add("09/27", 5200, 75, 0, 268, null, null, null, " ASPH-CONC-G ")
+            add("12/30", 1800, 50, 361, 0, null, null, null, "TURF")
+            add(" H1 ", 100, 100, 0, 0, null, null, null, "CONC")
+            add(" ", 7500, 100, 11, 191, null, null, null, "ASPH")
+            add("06/24", 0, 100, 65, 245, null, null, null, "ASPH")
+        }
+        assertEquals(
+            listOf(
+                AirportRunway("01W/19W", 8000, 12, "WATER"),
+                AirportRunway("09/27", 5200, 268, "ASPH-CONC-G"),
+                AirportRunway("12/30", 1800, null, "TURF"),
+            ),
+            runways.mapRunways,
+        )
+        assertEquals(AirportRunway("01W/19W", 8000, 12), runways.runway)
+        assertEquals(AirportHelipad("H1", 100, 100), runways.helipad)
+    }
+
+    @Test fun cardOnlyQueriesDoNotCollectMapRunways() {
+        val runways = AirportRunways()
+        runways.add("09/27", 4000, 75, 91, 271, null, null, null, "ASPH")
+        assertTrue(runways.mapRunways.isEmpty())
+        assertEquals(AirportRunway("09/27", 4000, 91), runways.runway)
+    }
+
+    @Test fun longestRunwayKeepsItsOwnHeading() {
         val first = longestRunway(null, "12/30", 4100, 133, 313)
         assertEquals(AirportRunway("12/30", 4100, 133), first)
         assertEquals(first, longestRunway(first, "05/23", 3900, 57, 237))

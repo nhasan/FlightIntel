@@ -47,6 +47,8 @@ object AirportsCursorHelper {
             Airports.CIVIL_MILITARY_JOINT_USE,
             Airports.TOWER_ON_SITE,
             Airports.LIGHTING_SCHEDULE,
+            Airports.BEACON_LIGHTING_SCHEDULE,
+            Airports.BOUNDARY_ARTCC_ID,
             Airports.REF_LATTITUDE_DEGREES,
             Airports.REF_LONGITUDE_DEGREES,
             States.STATE_NAME

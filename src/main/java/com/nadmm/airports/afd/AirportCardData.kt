@@ -21,13 +21,16 @@ package com.nadmm.airports.afd
 
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import com.nadmm.airports.data.DatabaseManager.Aff1
 import com.nadmm.airports.data.DatabaseManager.Awos1
 import com.nadmm.airports.data.DatabaseManager.Runways
 import com.nadmm.airports.data.DatabaseManager.Tower2
 import com.nadmm.airports.data.DatabaseManager.Tower3
 import com.nadmm.airports.utils.FormatUtils
 
-internal data class AirportRunway(val id: String, val lengthFeet: Int, val trueHeading: Int? = null) {
+internal data class AirportRunway(
+    val id: String, val lengthFeet: Int, val trueHeading: Int? = null, val surface: String = "",
+) {
     val label: String
         get() = "Rwy\u00a0$id · " + FormatUtils.formatFeet(lengthFeet.toFloat()).replace(' ', '\u00a0')
 }
@@ -53,6 +56,10 @@ internal fun largestHelipad(
     } else current
 }
 
+// Use the published true axis on a north-up map. Either end gives the same orientation.
+private fun runwayAxis(heading: Int?, reciprocal: Int?) =
+    heading?.takeIf { it in 1..360 } ?: reciprocal?.takeIf { it in 1..360 }
+
 /** Match Airport Details' helipad rule and break ties by published ID, independent of row order. */
 internal fun longestRunway(
     current: AirportRunway?, publishedId: String, lengthFeet: Int, heading: Int? = null, reciprocal: Int? = null,
@@ -62,9 +69,7 @@ internal fun longestRunway(
     if (current == null || lengthFeet > current.lengthFeet ||
         (lengthFeet == current.lengthFeet && id < current.id)
     ) {
-        // Use the published true axis on a north-up map. Either end gives the same orientation.
-        val axis = heading?.takeIf { it in 1..360 } ?: reciprocal?.takeIf { it in 1..360 }
-        return AirportRunway(id, lengthFeet, axis)
+        return AirportRunway(id, lengthFeet, runwayAxis(heading, reciprocal))
     }
     return current
 }
@@ -72,7 +77,9 @@ internal fun longestRunway(
 internal data class AirportWeatherChannel(val sensor: String, val frequency: String)
 
 /** The field's lights and right patterns can belong to a shorter runway. */
-internal class AirportRunways {
+internal class AirportRunways(includeMapData: Boolean = false) {
+    private val mapped = if (includeMapData) mutableListOf<AirportRunway>() else null
+    val mapRunways: List<AirportRunway> get() = mapped.orEmpty()
     var runway: AirportRunway? = null
         private set
     var helipad: AirportHelipad? = null
@@ -82,15 +89,17 @@ internal class AirportRunways {
     val rightTraffic = sortedSetOf<String>()
 
     fun add(
-        id: String, length: Int, width: Int, heading: Int, reciprocal: Int, edgeLights: String?,
-        baseRight: String?, reciprocalRight: String?,
+        publishedId: String, length: Int, width: Int, heading: Int, reciprocal: Int, edgeLights: String?,
+        baseRight: String?, reciprocalRight: String?, surface: String = "",
     ) {
+        val id = publishedId.trim()
         if (id.startsWith('H', ignoreCase = true)) {
             helipad = largestHelipad(helipad, id, length, width)
             return
         }
-        if (id.isBlank() || length <= 0) return
+        if (id.isEmpty() || length <= 0) return
         runway = longestRunway(runway, id, length, heading, reciprocal)
+        mapped?.add(AirportRunway(id, length, runwayAxis(heading, reciprocal), surface.trim()))
         when (edgeLights) {
             "LOW", "MED", "HIGH", "NSTD" -> hasEdgeLights = true
         }
@@ -148,38 +157,53 @@ internal fun List<AirportListDataModel>.withCardDetails(
     }
 
     val runways = mutableMapOf<String, AirportRunways>()
+    val runwayColumns = arrayOf(
+        Runways.SITE_NUMBER, Runways.RUNWAY_ID, Runways.RUNWAY_LENGTH, Runways.RUNWAY_WIDTH,
+        Runways.BASE_END_HEADING, Runways.RECIPROCAL_END_HEADING, Runways.EDGE_LIGHTS_INTENSITY,
+        Runways.BASE_END_ID, Runways.BASE_END_RIGHT_TRAFFIC,
+        Runways.RECIPROCAL_END_ID, Runways.RECIPROCAL_END_RIGHT_TRAFFIC,
+    )
     db.readCardRows(
         Runways.TABLE_NAME,
-        arrayOf(
-            Runways.SITE_NUMBER, Runways.RUNWAY_ID, Runways.RUNWAY_LENGTH, Runways.RUNWAY_WIDTH,
-            Runways.BASE_END_HEADING, Runways.RECIPROCAL_END_HEADING, Runways.EDGE_LIGHTS_INTENSITY,
-            Runways.BASE_END_ID, Runways.BASE_END_RIGHT_TRAFFIC,
-            Runways.RECIPROCAL_END_ID, Runways.RECIPROCAL_END_RIGHT_TRAFFIC,
-        ),
+        if (includeMapData) runwayColumns + Runways.SURFACE_TYPE else runwayColumns,
         sites,
     ) { cursor ->
         val site = cursor.getString(0)
         fun rightEnd(index: Int) =
             if (cursor.getString(index + 1) == "Y") cursor.getString(index)?.trim() else null
-        runways.getOrPut(site) { AirportRunways() }.add(
-            cursor.getString(1).orEmpty().trim(), cursor.getInt(2), cursor.getInt(3),
+        runways.getOrPut(site) { AirportRunways(includeMapData) }.add(
+            cursor.getString(1).orEmpty(), cursor.getInt(2), cursor.getInt(3),
             cursor.getInt(4), cursor.getInt(5), cursor.getString(6), rightEnd(7), rightEnd(9),
+            surface = if (includeMapData) cursor.getString(11).orEmpty() else "",
         )
     }
 
+    val centers = if (includeMapData && airports.any { it.state.isBlank() }) {
+        db.rawQuery("SELECT DISTINCT ${Aff1.ARTCC_ID} FROM ${Aff1.TABLE_NAME}", null).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) cursor.getString(0)?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
+            }
+        }
+    } else emptySet()
     return map { airport ->
         if (!airport.operational) return@map airport
         val channels = frequencies[airport.faa]?.channels()
         val field = runways[airport.siteNumber]
         airport.copy(
-            channels = channels, longestRunway = field?.runway,
+            channels = channels, longestRunway = field?.runway, mapRunways = field?.mapRunways.orEmpty(),
             largestHelipad = field?.helipad?.takeIf { airport.siteNumber.endsWith('H') },
             hasRunwayLights = field?.hasEdgeLights == true,
             rightTraffic = field?.rightTraffic?.toList().orEmpty(),
             towerHours = hours[airport.faa].orEmpty(), weatherChannel = weather[airport.siteNumber],
+            foreignMapSymbol = airport.useForeignSymbol(centers),
         )
     }
 }
+
+// The NASR CSV stores the responsible center in BOUNDARY_ARTCC_ID. A foreign center can
+// serve US airports, and a US center can serve foreign airports.
+internal fun AirportListDataModel.useForeignSymbol(usCenters: Set<String>) =
+    state.isBlank() && responsibleCenter.isNotBlank() && usCenters.isNotEmpty() && responsibleCenter !in usCenters
 
 /** The first column is the indexed airport key. Stay below SQLite's bound parameter limit. */
 private inline fun SQLiteDatabase.readCardRows(

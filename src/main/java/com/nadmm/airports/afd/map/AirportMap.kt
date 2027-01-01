@@ -67,10 +67,10 @@ internal fun AirportMap(
 @Composable
 private fun AirportLegend() {
     @Composable
-    fun Symbol(label: String, tower: String, heading: Int? = null, helipad: Boolean = false, closed: Boolean = false) {
+    fun Symbol(label: String, icon: AirportSymbol, tower: String = "N") {
         LegendSymbol(label) {
             translate(center.x, center.y) {
-                scale(density, Offset.Zero) { AirportSymbolRenderer.draw(this, tower, heading, helipad, closed) }
+                scale(density, Offset.Zero) { AirportSymbolRenderer.draw(this, tower, icon) }
             }
         }
     }
@@ -83,11 +83,32 @@ private fun AirportLegend() {
         }
     }
 
-    Symbol("Towered airport", "Y", 135)
-    Symbol("Non-towered airport", "N", 35)
-    Symbol("Heliport", "N", helipad = true)
-    Symbol("Closed facility", "N", closed = true)
-    Text("The white bar follows the longest runway’s true heading when known.")
+    val paved = AirportSymbol(AirportShape.HARD, listOf(RunwayStroke(135, 0f, 5.8f, 1.65f)))
+    val open = AirportSymbol(AirportShape.OPEN)
+    Symbol("Towered airport", paved, "Y")
+    Symbol("Non-towered airport", paved)
+    Symbol("Tower status unknown", paved, "")
+    Symbol("Foreign airport served by a non-U.S. center", AirportSymbol(AirportShape.FOREIGN))
+    Text("Runways and facilities", style = MaterialTheme.typography.titleSmall)
+    Symbol(
+        "Hard runway of 8,070 ft or more, or a complex layout",
+        AirportSymbol(AirportShape.DIAGRAM, listOf(RunwayStroke(0, 0f, 8.5f, 4.2f), RunwayStroke(65, 0f, 7f, 4.2f))),
+        "Y",
+    )
+    Symbol("Hard runway of 1,500–8,069 ft", paved.copy(runways = paved.runways + RunwayStroke(30, 0f, 5f, 1.65f)))
+    Text("White lines show published true headings in a schematic pattern. A plain disk means headings are missing. " +
+        "Grass strips are omitted at paved fields.")
+    Symbol("Soft, short or unknown runway", open)
+    Symbol("Military or joint use with soft or short runways", AirportSymbol(AirportShape.MILITARY))
+    Symbol("Fuel listed. Check availability even when ticks are absent.", paved.copy(fuel = true))
+    Symbol("Beacon from sunset to sunrise", paved.copy(beacon = true), "Y")
+    Symbol("Seaplane base", AirportSymbol(AirportShape.SEAPLANE))
+    Symbol("Seaplane base with fuel listed", AirportSymbol(AirportShape.SEAPLANE, fuel = true))
+    Symbol("Land and water runways", open.copy(waterway = true))
+    Symbol("Heliport", AirportSymbol(AirportShape.HELIPORT))
+    Symbol("Ultralight flight park", AirportSymbol(AirportShape.ULTRALIGHT))
+    Symbol("Private use with soft or short runways", AirportSymbol(AirportShape.PRIVATE))
+    Symbol("Closed facility", AirportSymbol(AirportShape.CLOSED))
     Text("Reading a field label", style = MaterialTheme.typography.titleSmall)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("285  *L  72", style = MaterialTheme.typography.titleMedium)
