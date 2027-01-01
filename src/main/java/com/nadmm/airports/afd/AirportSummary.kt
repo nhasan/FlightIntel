@@ -20,6 +20,7 @@
 package com.nadmm.airports.afd
 
 import android.database.Cursor
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -73,20 +74,26 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 }
 
 @Composable
-internal fun AirportSubscreenHeader(overview: AirportOverview, badge: String? = null) {
+internal fun AirportSubscreenHeader(overview: AirportOverview, militaryAirport: Boolean = false) {
     val warning = overview.headerWarning(liveTimeMillis())
     Column(
         Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)
-            .padding(screenContentPadding(top = 4.dp, bottom = if (badge == null) 8.dp else 4.dp)),
+            .padding(screenContentPadding(top = 4.dp, bottom = if (militaryAirport) 4.dp else 8.dp)),
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             AirportName(overview.airport, compact = true)
-            if (badge != null) {
+            if (militaryAirport) {
                 val colors = MaterialTheme.colorScheme
-                TextBadge(badge, colors.primaryContainer, colors.onPrimaryContainer, verticalInset = 0.dp)
+                val dark = isSystemInDarkTheme()
+                TextBadge(
+                    "Military",
+                    containerColor = if (dark) colors.errorContainer else colors.error,
+                    contentColor = if (dark) colors.onErrorContainer else colors.onError,
+                    verticalInset = 0.dp,
+                )
             }
         }
         if (warning.isNotEmpty()) {
