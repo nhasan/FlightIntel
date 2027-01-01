@@ -27,6 +27,7 @@ import com.nadmm.airports.afd.AirportOptions
 import com.nadmm.airports.afd.AirportOrder
 import com.nadmm.airports.afd.AirportResults
 import com.nadmm.airports.afd.AirportRunway
+import com.nadmm.airports.afd.RunwayEnds
 import com.nadmm.airports.afd.useForeignSymbol
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.layoutSectionalLabels
@@ -108,8 +109,8 @@ class AirportMarkerTest {
         val icon = AirportMarker(field.copy(longestRunway = water, mapRunways = listOf(water, paved, cross))).icon
         assertEquals(AirportShape.HARD, icon.shape)
         assertTrue(icon.waterway)
-        assertEquals(listOf(52, 142), icon.runways.map { it.heading }.sorted())
-        assertTrue(icon.runways.all { it.offset == 0f })
+        assertEquals(listOf(runwayDirection(52), runwayDirection(142)), icon.runways.map { it.direction })
+        assertTrue(icon.runways.all { it.center == Offset.Zero })
     }
 
     @Test fun grassStripsDoNotChangeThePavedPatternOrStandInForMissingHeadings() {
@@ -134,8 +135,48 @@ class AirportMarkerTest {
         val icon = AirportMarker(field.copy(mapRunways = listOf(left, right))).icon
         assertEquals(AirportShape.DIAGRAM, icon.shape)
         assertFalse(icon.fuel)
-        assertEquals(2, icon.runways.map { it.offset }.distinct().size)
+        assertEquals(2, icon.runways.map { it.center }.distinct().size)
         assertEquals(icon.runways, AirportMarker(field.copy(mapRunways = listOf(right, left))).icon.runways)
+    }
+
+    @Test fun shortRunwaysRetainTheirActualLengthRatioEvenInOlderCatalogs() {
+        val long = AirportRunway("18/36", 10000, 180, "CONC")
+        val short = AirportRunway("09/27", 1600, 90, "ASPH")
+        val [east, south] = runwayPattern(listOf(long, short), 10000).lines
+        assertEquals(.16f, east.halfLength / south.halfLength, .0001f)
+    }
+
+    @Test fun newarkKeepsStaggeredParallelsAndCrossingNearTheNorthEnd() {
+        val left = AirportRunway("04L/22R", 11000, 26, "ASPH",
+            RunwayEnds(40.67538141, -74.17944877, 40.70255994, -74.16217175))
+        val right = AirportRunway("04R/22L", 9999, 26, "ASPH",
+            RunwayEnds(40.67758408, -74.17424513, 40.70228891, -74.15853766))
+        val cross = AirportRunway("11/29", 6725, 95, "ASPH",
+            RunwayEnds(40.70280436, -74.18070741, 40.70119941, -74.15654350))
+        val pattern = runwayPattern(listOf(right, cross, left), 11000)
+        assertEquals(pattern, runwayPattern(listOf(left, right, cross), 11000))
+        val [west, east, crossing] = pattern.lines
+        assertEquals(6725f / 11000f, crossing.halfLength / west.halfLength, .0001f)
+        assertTrue(west.center.x < east.center.x)
+        assertTrue(west.center.y > east.center.y)
+        assertTrue(crossing.center.y < west.center.y - west.halfLength * .75f)
+        assertTrue(east.direction.x > 0 && east.direction.y < 0)
+        for (line in pattern.lines) {
+            val half = line.direction * line.halfLength
+            assertTrue((line.center + half).getDistance() <= 9.001f)
+            assertTrue((line.center - half).getDistance() <= 9.001f)
+        }
+    }
+
+    @Test fun physicalEndsGiveTheTrueAxisAcrossTheDateLineEvenWithoutNumericHeadings() {
+        val east = paved.copy(trueHeading = null, ends = RunwayEnds(53.0, 179.994, 53.0, -179.995))
+        val north = AirportRunway("18/36", 1800, surface = "ASPH",
+            ends = RunwayEnds(52.997, -179.999, 53.002, -179.999))
+        val [across, up] = runwayPattern(listOf(east, north), 2441).lines
+        assertTrue(across.direction.x > .99f)
+        assertTrue(up.direction.y < -.99f)
+        assertTrue(up.center.x > across.center.x)
+        assertTrue(across.halfLength > 5f)
     }
 
     @Test fun softFieldRingsAndFuelReflectMilitaryJointAndPrivateUse() {
@@ -170,10 +211,10 @@ class AirportMarkerTest {
 
     @Test fun foreignRingRequiresAForeignFieldAndAnOutsideCenter() {
         val centers = setOf("ZMA", "ZSE")
-        val foreign = field.copy(state = "", responsibleCenter = "ZVR")
+        val foreign = field.copy(state = "", boundaryCenter = "ZVR")
         assertFalse(foreign.copy(state = "WA").useForeignSymbol(centers))
-        assertFalse(foreign.copy(responsibleCenter = "ZMA").useForeignSymbol(centers))
-        assertFalse(foreign.copy(responsibleCenter = "").useForeignSymbol(centers))
+        assertFalse(foreign.copy(boundaryCenter = "ZMA").useForeignSymbol(centers))
+        assertFalse(foreign.copy(boundaryCenter = "").useForeignSymbol(centers))
         assertFalse(foreign.useForeignSymbol(emptySet()))
         val icon = AirportMarker(foreign.copy(foreignMapSymbol = foreign.useForeignSymbol(centers))).icon
         assertEquals(AirportShape.FOREIGN, icon.shape)

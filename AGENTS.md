@@ -729,8 +729,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   and 14% into non-towered labels. For unknown tower status use `onSurface`
   for identifiers, dark gray for symbols and sectional ink for labels.
   Follow the FAA Chart User's Guide airport symbols (pages 14 and 23–24).
-  For a hard runway of at least 1,500 ft, draw a schematic pattern from
-  published true headings only. Never infer them from runway numbers.
+  For a hard runway of at least 1,500 ft, fit the north-up pattern to
+  the symbol. Use one scale for published lengths and the relative
+  locations of physical runway ends. Preserve stagger and intersections.
+  When coordinates are missing, use published true headings with schematic
+  spacing. Never infer headings from runway numbers.
   Omit grass and turf strips when a field also has paved runways.
   Use outlined runways at 8,070 ft or for parallel or complex layouts.
   Otherwise use a solid disk, leaving it blank if headings are missing.
@@ -738,8 +741,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Use an open ring for other land fields and a double ring for military
   or joint use. Distinguish seaplane bases, mixed land and water fields,
   heliports, ultralight parks, private fields and closed facilities.
-  Use a gray ring for foreign fields served by a non-US center. Check the
-  state and compare the responsible center with the FAA center directory.
+  Use a gray ring for foreign fields outside US flight information regions.
+  Check the state and compare the boundary center with the FAA center directory.
   Show fuel ticks only on eligible public-use circles with listed fuel.
   Use the beacon's own sunset-to-sunrise schedule for the hollow star.
   Key by site number and load all symbol data with the map rows.
@@ -2381,6 +2384,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   frequency suffixes as supplied.
   Validate each DMS hemisphere and require exactly one record per named
   runway end. Preserve attendance field positions and remark subjects.
+  Keep both physical runway-end positions in degrees for map patterns.
+  Leave missing positions null and keep displaced thresholds separate.
   Include radar, military operations and airspace notes in tower remarks.
   Keep satellite frequency restrictions on the served airport's channel.
 - Preserve aviation abbreviations when formatting NASR CSV names. In

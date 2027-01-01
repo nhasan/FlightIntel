@@ -83,21 +83,26 @@ private fun AirportLegend() {
         }
     }
 
-    val paved = AirportSymbol(AirportShape.HARD, listOf(RunwayStroke(135, 0f, 5.8f, 1.65f)))
+    fun bar(heading: Int, halfLength: Float, width: Float = 1.65f) =
+        RunwayStroke(runwayDirection(heading), Offset.Zero, halfLength, width)
+
+    val paved = AirportSymbol(AirportShape.HARD, listOf(bar(135, 5.8f)))
     val open = AirportSymbol(AirportShape.OPEN)
     Symbol("Towered airport", paved, "Y")
     Symbol("Non-towered airport", paved)
     Symbol("Tower status unknown", paved, "")
-    Symbol("Foreign airport served by a non-U.S. center", AirportSymbol(AirportShape.FOREIGN))
+    Symbol("Foreign airport outside a U.S. flight information region", AirportSymbol(AirportShape.FOREIGN))
     Text("Runways and facilities", style = MaterialTheme.typography.titleSmall)
     Symbol(
         "Hard runway of 8,070 ft or more, or a complex layout",
-        AirportSymbol(AirportShape.DIAGRAM, listOf(RunwayStroke(0, 0f, 8.5f, 4.2f), RunwayStroke(65, 0f, 7f, 4.2f))),
+        AirportSymbol(AirportShape.DIAGRAM, listOf(bar(0, 8.5f, 4.2f), bar(65, 7f, 4.2f))),
         "Y",
     )
-    Symbol("Hard runway of 1,500–8,069 ft", paved.copy(runways = paved.runways + RunwayStroke(30, 0f, 5f, 1.65f)))
-    Text("White lines show published true headings in a schematic pattern. A plain disk means headings are missing. " +
-        "Grass strips are omitted at paved fields.")
+    Symbol("Hard runway of 1,500–8,069 ft", paved.copy(runways = paved.runways + bar(30, 5f)))
+    Text(
+        "White lines show relative runway lengths and true directions. Spacing is schematic without runway coordinates. " +
+            "Grass strips are omitted at paved fields.",
+    )
     Symbol("Soft, short or unknown runway", open)
     Symbol("Military or joint use with soft or short runways", AirportSymbol(AirportShape.MILITARY))
     Symbol("Fuel listed. Check availability even when ticks are absent.", paved.copy(fuel = true))

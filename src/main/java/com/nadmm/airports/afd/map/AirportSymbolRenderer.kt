@@ -53,7 +53,9 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
                 // Paint each pass across all runways so the white centers meet at intersections.
                 for (line in icon.runways) runway(line, Color.White, line.width + 2f, 1f)
                 for (line in icon.runways) runway(line, color, line.width)
-                for (line in icon.runways) runway(line, Color.White, line.width * .4f, -line.width * .3f)
+                for (line in icon.runways) {
+                    runway(line, Color.White, line.width * .4f, -minOf(line.width * .3f, line.halfLength * .3f))
+                }
             }
             AirportShape.SEAPLANE -> {
                 if (icon.fuel) circle(color, icon)
@@ -72,10 +74,8 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
     }
 
     private fun DrawScope.runway(line: RunwayStroke, color: Color, width: Float, extension: Float = 0f) {
-        val end = line.halfLength + extension
-        rotate(line.heading.toFloat(), Offset.Zero) {
-            drawLine(color, Offset(line.offset, -end), Offset(line.offset, end), width)
-        }
+        val end = line.direction * (line.halfLength + extension)
+        drawLine(color, line.center - end, line.center + end, width)
     }
 
     private fun DrawScope.circle(color: Color, icon: AirportSymbol) {

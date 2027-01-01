@@ -57,7 +57,7 @@ internal data class AirportListDataModel(
     val jointUseCode: String = "",
     val mapRunways: List<AirportRunway> = emptyList(),
     val beaconSchedule: String = "",
-    val responsibleCenter: String = "",
+    val boundaryCenter: String = "",
     val foreignMapSymbol: Boolean = false,
 ) {
     val code = icao?.takeIf { it.isNotBlank() } ?: faa
@@ -176,7 +176,7 @@ internal class AirportRowReader(private val cursor: Cursor) {
             ctaf = text(ctaf), unicom = text(unicom), fuel = cursor.getString(fuel).orEmpty(),
             distance = position?.distance, bearing = position?.bearing,
             latitude = lat, longitude = lon, lightingSchedule = text(lighting), beaconSchedule = text(beacon),
-            responsibleCenter = text(center),
+            boundaryCenter = text(center),
         )
     }
 }

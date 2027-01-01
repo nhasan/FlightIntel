@@ -229,10 +229,10 @@ internal fun List<AirportListDataModel>.withCardDetails(
     }
 }
 
-// The NASR CSV stores the responsible center in BOUNDARY_ARTCC_ID. A foreign center can
+// Older catalogs store the responsible center here. A foreign center can
 // serve US airports, and a US center can serve foreign airports.
 internal fun AirportListDataModel.useForeignSymbol(usCenters: Set<String>) =
-    state.isBlank() && responsibleCenter.isNotBlank() && usCenters.isNotEmpty() && responsibleCenter !in usCenters
+    state.isBlank() && boundaryCenter.isNotBlank() && usCenters.isNotEmpty() && boundaryCenter !in usCenters
 
 /** The first column is the indexed airport key. Stay below SQLite's bound parameter limit. */
 private inline fun SQLiteDatabase.readCardRows(
