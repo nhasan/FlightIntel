@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.FlightIntelToggleChip
 import com.nadmm.airports.ui.NoticeChangeBadge
 import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.ui.TextBadge
@@ -144,12 +144,18 @@ internal fun NotamContent(
             }
             val qLine = NotamDisplay.qLineDetails(item)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(options.raw, { cards[item.key] = options.copy(raw = !options.raw) }, { Text("Raw") })
+                FlightIntelToggleChip("Raw", options.raw) {
+                    cards[item.key] = options.copy(raw = !options.raw)
+                }
                 if (item.icaoText != null) {
-                    FilterChip(options.icao, { cards[item.key] = options.copy(icao = !options.icao) }, { Text("ICAO") })
+                    FlightIntelToggleChip("ICAO", options.icao) {
+                        cards[item.key] = options.copy(icao = !options.icao)
+                    }
                 }
                 if (qLine != null) {
-                    FilterChip(options.qLine, { cards[item.key] = options.copy(qLine = !options.qLine) }, { Text("Q-line") })
+                    FlightIntelToggleChip("Q-line", options.qLine) {
+                        cards[item.key] = options.copy(qLine = !options.qLine)
+                    }
                 }
                 if (onShowMap != null) {
                     AssistChip(

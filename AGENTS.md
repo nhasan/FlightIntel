@@ -100,6 +100,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   only that filter. Show counts and check the selected option. Keep one
   dropdown arrow on the chip and omit individual clear buttons. Let each
   feature handle counts, saved selections and responsive grouping.
+- Share `FlightIntelToggleChip` in `ui/FilterControls.kt` for independent
+  Airport filters, NOTAM and TFR changes, NOTAM closures and outages,
+  and report options in NOTAMs and D-ATIS. Keep checkbox semantics and use
+  `primaryContainer` and `onPrimaryContainer` when checked. Only Airport
+  filters show a checkmark. Keep their widths stable as they toggle.
 - Use `ui/TextBadge.kt` for non-interactive Material 3 status labels.
   Keep the feature's colors and let longer labels wrap. Retain filter
   chips for actions and announce running timers on the tab itself.

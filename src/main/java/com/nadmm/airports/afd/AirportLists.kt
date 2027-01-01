@@ -22,8 +22,6 @@ package com.nadmm.airports.afd
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,7 +32,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +60,7 @@ import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityListControls
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySort
+import com.nadmm.airports.ui.FlightIntelToggleChip
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.rememberFavoriteFeedback
@@ -199,26 +197,10 @@ private fun AirportFilters(
     val options = results.options
     FacilityListControls(screenLayout.isWide, filters = {
         for (filter in AirportFilter.entries) {
-            val selected = filter in options.filters
-            FilterChip(
-                selected = selected,
-                onClick = {
-                    page.toggle(filter)
-                    scroll.requestScrollToItem(0)
-                },
-                label = {
-                    // Keep the same width in both states, including while neighboring filters change.
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (selected) Icon(painterResource(R.drawable.ic_outline_check_24), null, Modifier.size(18.dp))
-                        Text(filter.label)
-                    }
-                },
-                horizontalArrangement = Arrangement.Center,
-                contentPadding = PaddingValues(horizontal = if (selected) 10.dp else 22.dp),
-            )
+            FlightIntelToggleChip(filter.label, filter in options.filters, showCheckmark = true) {
+                page.toggle(filter)
+                scroll.requestScrollToItem(0)
+            }
         }
     }, sort = if (!showSort) null else {
         { modifier ->
