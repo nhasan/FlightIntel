@@ -19,21 +19,17 @@
 
 package com.nadmm.airports.afd
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,9 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadmm.airports.R
@@ -56,12 +50,16 @@ import com.nadmm.airports.permissions.LocationHost
 import com.nadmm.airports.permissions.LocationPermissionContent
 import com.nadmm.airports.permissions.LocationPermissionState
 import com.nadmm.airports.permissions.NearbyContent
+import com.nadmm.airports.ui.EmptyResultActions
+import com.nadmm.airports.ui.EmptyStatePage
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityListControls
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySort
+import com.nadmm.airports.ui.FlightIntelEmptyState
 import com.nadmm.airports.ui.FlightIntelToggleChip
 import com.nadmm.airports.ui.InlineFeedback
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.rememberFavoriteFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
@@ -137,9 +135,7 @@ internal fun AirportLists(
             location != null -> LocationPermissionContent(location, NearbyContent.AIRPORTS, locationHost.onAction, search)
             results == null || results.total == 0 ->
                 AirportEmptyState(state, page::retry, nearby, search)
-            results.visible.isEmpty() -> Box(
-                Modifier.fillMaxSize().windowInsetsPadding(screenInsets), contentAlignment = Alignment.Center,
-            ) { NoMatchingAirports(page, scroll) }
+            results.visible.isEmpty() -> EmptyStatePage { NoMatchingAirports(page, scroll) }
             list -> Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
                 AirportList(results, scroll, ids, open, model::setFavorite)
             }
@@ -156,37 +152,34 @@ internal fun AirportLists(
 
 @Composable
 private fun AirportEmptyState(state: AirportPageState, retry: () -> Unit, nearby: Boolean, search: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        when {
-            state.message != null -> InlineFeedback(state.message, onAction = retry)
-            state.results == null -> CircularProgressIndicator()
-            nearby -> Text("No airports found nearby.")
-            else -> {
-                Icon(painterResource(R.drawable.ic_outline_favorite_border_24), null,
-                    Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("No favorite airports yet", Modifier.padding(vertical = 8.dp),
-                    style = MaterialTheme.typography.titleMedium)
-                Text("Tap the heart on an airport to add it here.", textAlign = TextAlign.Center)
-            }
-        }
-        if (state.results != null || state.message != null) {
+    EmptyStatePage {
+        val searchAction = @Composable {
             TextButton(onClick = search) { Text(stringResource(R.string.search_hint)) }
+        }
+        when {
+            state.message != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                InlineFeedback(state.message, onAction = retry)
+                searchAction()
+            }
+            state.results == null -> CircularProgressIndicator()
+            nearby -> FlightIntelEmptyState("No airports found nearby.", actions = searchAction)
+            else -> FlightIntelEmptyState(
+                message = "Tap the heart on an airport to add it here.",
+                title = "No favorite airports yet",
+                icon = R.drawable.ic_outline_favorite_border_24,
+                actions = searchAction,
+            )
         }
     }
 }
 
 @Composable
-private fun NoMatchingAirports(page: AirportPage, scroll: LazyListState) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("No airports match these filters.")
-        TextButton(onClick = {
+private fun NoMatchingAirports(page: AirportPage, scroll: LazyListState, modifier: Modifier = Modifier) {
+    FlightIntelEmptyState("No airports match these filters.", modifier) {
+        EmptyResultActions(clearFilters = {
             page.clearFilters()
             scroll.requestScrollToItem(0)
-        }) { Text("Clear filters") }
+        })
     }
 }
 
@@ -228,7 +221,7 @@ internal fun AirportList(
         { AirportFilters(results, search, scroll, showSort = true) }
     }) {
         if (search != null && results.visible.isEmpty()) {
-            item { NoMatchingAirports(search, scroll) }
+            item { NoMatchingAirports(search, scroll, Modifier.fillMaxWidth().padding(ScreenPadding)) }
         }
         items(results.visible, key = { it.siteNumber }) { airport ->
             Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) {

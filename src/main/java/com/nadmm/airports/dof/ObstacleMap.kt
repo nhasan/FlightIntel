@@ -105,7 +105,7 @@ internal fun ObstacleMap(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
-                    ObstacleStatus(status, clearFilters)
+                    ObstacleStatus(status, clearFilters, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
             }
         }

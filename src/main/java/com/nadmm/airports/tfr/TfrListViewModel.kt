@@ -111,6 +111,18 @@ internal class TfrListState(data: TfrListData, val preview: FlightPreview?, live
     /** A preview moves the restriction clock only. Feed age always uses real elapsed time. */
     fun age(live: Long): String? = updatedAt?.let { NotamDisplay.age(it, Instant.ofEpochMilli(live)) }
 
+    fun emptyMessage(airport: String?, searching: Boolean, searchMatched: Boolean): String = when {
+        !rows.isNullOrEmpty() -> when {
+            !searching -> "No TFRs match the filters"
+            !searchMatched -> "No TFRs match your search"
+            else -> "No TFRs match your search and filters"
+        }
+        failed -> "No matching TFRs in the saved data"
+        preview != null -> "No matching TFRs in this preview. New notices may be published later."
+        airport != null -> "No TFRs within $TFR_RADIUS_NM NM of $airport"
+        else -> "No TFRs found"
+    }
+
     fun subtitle(nearby: Boolean, visible: Int, mapped: Int?): String {
         val total = rows?.size ?: return if (failed) "Couldn't load TFRs" else "Loading…"
         if (total == 0 && failed) return "Saved data only"
