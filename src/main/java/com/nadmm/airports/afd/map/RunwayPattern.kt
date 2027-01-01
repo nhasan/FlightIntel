@@ -31,7 +31,7 @@ private const val FEET_PER_DEGREE = 365_221.0
 private val parallelThreshold = cos(Math.toRadians(3.0)).toFloat()
 
 internal const val RUNWAY_WIDTH = 1.5f
-internal const val RUNWAY_BORDER = 1.9f
+internal const val RUNWAY_BORDER = 2.5f
 private const val PARALLEL_GAP = 1.5f
 private const val RUNWAY_FEET_PER_DP = 600f
 private const val MIN_LONGEST_BAR = 4f

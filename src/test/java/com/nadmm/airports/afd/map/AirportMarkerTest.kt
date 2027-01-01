@@ -74,6 +74,19 @@ class AirportMarkerTest {
         assertEquals(-122.11, plotted.point.longitude, 0.00001)
     }
 
+    @Test fun referenceReplacesTheDotAndGetsFirstTapAtASharedLocation() {
+        val neighbor = field.copy(siteNumber = "001A", faa = "AAA")
+        val results = AirportResults(listOf(neighbor, field), AirportOptions(AirportOrder.NAME), field.siteNumber)
+        val markers = airportMarkers(results.mapRows).map { it.marker }
+        val [reference, other] = markers
+        assertEquals(field.siteNumber, reference.id)
+        assertTrue(reference.replacesOriginDot)
+        assertFalse(other.replacesOriginDot)
+        assertEquals(field.mapRunways, reference.airport.mapRunways)
+        assertEquals(field.siteNumber, pickFacility(markers, Offset.Zero, null))
+        assertEquals(neighbor.siteNumber, pickFacility(markers, Offset.Zero, field.siteNumber))
+    }
+
     @Test fun favoritesFitFollowsMatchingLocationsEvenWhenTheCountStaysTheSame() {
         val coast = field.copy(siteNumber = "853A", icao = "KHAF", latitude = 37.51, longitude = -122.50, tower = "N")
         val fields = listOf(field.copy(fuel = ""), coast)
@@ -239,7 +252,7 @@ class AirportMarkerTest {
         val lines = disk.lines + single.lines + parallel.lines + schematic.lines
         assertEquals(6, lines.size)
         assertEquals(1.5f, RUNWAY_WIDTH, 0f)
-        assertEquals(1.9f, RUNWAY_BORDER, 0f)
+        assertEquals(2.5f, RUNWAY_BORDER, 0f)
         val edge = Offset(0f, RUNWAY_WIDTH / 2)
         for (line in lines) {
             assertEquals(-RUNWAY_BORDER, line.diagramClearance(line.center + edge), .0001f)
@@ -287,6 +300,7 @@ class AirportMarkerTest {
         val runways = listOf("03L/21R" to 8501, "03R/21L" to 10001, "04L/22R" to 10000, "04R/22L" to 12003)
             .map { [id, length] -> AirportRunway(id, length, 29, "CONC") }
         val marker = AirportMarker(field.copy(mapRunways = runways))
+        assertEquals(4, marker.icon.runways.size)
         val border = RUNWAY_BORDER + 1f
         for (line in marker.icon.runways) {
             val end = line.direction * (line.halfLength + border)

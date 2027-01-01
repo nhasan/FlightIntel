@@ -35,7 +35,7 @@ internal abstract class SectionalMarker(
     var symbol = Rect.Zero
 
     fun symbolBounds(selected: Boolean = false): Rect {
-        val radius = if (selected) SELECTED_RADIUS else symbolRadius
+        val radius = if (selected) maxOf(symbolRadius, SELECTED_RADIUS) else symbolRadius
         return Rect(center.x - radius, center.y - maxOf(symbolAscent, radius), center.x + radius, center.y + radius)
     }
 }

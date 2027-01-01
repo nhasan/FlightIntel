@@ -29,6 +29,7 @@ import org.osmdroid.util.GeoPoint
 internal interface FacilityMarker {
     val id: String
     val isSearchOrigin: Boolean get() = false
+    val replacesOriginDot: Boolean get() = false
     var center: Offset
     val bounds: Rect
 }

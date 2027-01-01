@@ -716,8 +716,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   empty so the **Search** action stays in place.
 - Open **Nearby Airports** from Airport Details with the same filters
   and tabs, without a source selector. Include the reference airport
-  and radius beside the count. Measure from that airport and exclude
-  only its site number. Keep other facilities at the same coordinates.
+  and radius beside the count. Exclude only the reference site from
+  the list and count. Keep other facilities at the same coordinates.
+  On Map, replace the center dot with the reference airport's symbol
+  and FAA label, even when no neighbors match. Give it first priority
+  on overlapping taps. Show its usual card without distance or course.
+  Opening its details and pressing Back restores the map and card.
   Use the published coordinates and convert field elevation to meters
   for magnetic variation. If the reference is missing or invalid, offer
   Back and Search. Never fall back to the device or ask for permissions.
@@ -738,7 +742,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   filled circles and on outlined diagrams. Keep exactly 1.5 dp between
   adjacent white edges of parallel runways. Align each parallel group
   with its longest runway and preserve order and stagger by shifting
-  only sideways. On diagrams add a 1.9 dp colored border outside each bar.
+  only sideways. On diagrams add a 2.5 dp colored border outside each bar.
   Leave the map visible through enclosed spaces between runway outlines.
   Scale only runway length with the published dimensions.
   When coordinates are missing, use published true headings with schematic

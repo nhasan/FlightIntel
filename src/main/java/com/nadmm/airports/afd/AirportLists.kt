@@ -103,10 +103,10 @@ internal fun AirportLists(
     // A filter can change while the map is offscreen. Do not resurrect a hidden selection later.
     LaunchedEffect(page, results) {
         val site = page.map.selectedId ?: return@LaunchedEffect
-        if (results != null && results.visible.none { it.siteNumber == site }) page.map.selectedId = null
+        if (results != null && results.mapRows.none { it.siteNumber == site }) page.map.selectedId = null
     }
 
-    val selected = page.map.selectedId?.let { id -> results?.visible?.firstOrNull { it.siteNumber == id } }
+    val selected = page.map.selectedId?.let { id -> results?.mapRows?.firstOrNull { it.siteNumber == id } }
     FacilityPager(
         nearby, choose, scroll, rememberFavoriteFeedback(model.actions),
         sheet = selected?.let { airport ->
@@ -142,14 +142,14 @@ internal fun AirportLists(
     ) { list, _, sheetSize ->
         when {
             location != null -> LocationPermissionContent(location, NearbyContent.AIRPORTS, locationHost.onAction, search)
+            !list && results != null && results.mapRows.isNotEmpty() -> key(page) {
+                AirportMap(page.map, state.origin, originId, results.mapRows, sheetSize)
+            }
             results == null || results.total == 0 ->
                 AirportEmptyState(state, page::retry, nearby, search)
             results.visible.isEmpty() -> EmptyStatePage { NoMatchingAirports(page, scroll) }
-            list -> Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
+            else -> Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
                 AirportList(results, scroll, ids, open, model::setFavorite)
-            }
-            else -> key(page) {
-                AirportMap(page.map, state.origin, originId, results.visible, sheetSize)
             }
         }
     }

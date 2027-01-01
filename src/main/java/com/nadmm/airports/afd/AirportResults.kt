@@ -58,11 +58,24 @@ internal data class AirportOptions(
         copy(filters = if (filter in filters) filters - filter else filters + filter)
 }
 
-internal class AirportResults(airports: List<AirportListDataModel>, val options: AirportOptions) {
-    val total = airports.size
-    val visible = options.order.arrange(airports.filter { row ->
-        options.filters.all { it.matches(row) }
-    })
+internal class AirportResults(
+    airports: List<AirportListDataModel>, val options: AirportOptions, referenceSite: String? = null,
+) {
+    val total: Int
+    val visible: List<AirportListDataModel>
+    val mapRows: List<AirportListDataModel>
+
+    init {
+        // Only the exact site is the reference. A neighbor can share its coordinates or identifier.
+        val reference = referenceSite?.let { site -> airports.firstOrNull { it.siteNumber == site } }
+        val neighbors = if (reference == null) airports else airports.filterNot { it.siteNumber == referenceSite }
+        total = neighbors.size
+        visible = options.order.arrange(neighbors.filter { row -> options.filters.all { it.matches(row) } })
+        mapRows = if (reference == null) visible else visible + reference.copy(
+            distance = null, bearing = null, isSearchOrigin = true,
+        )
+    }
+
     val countLabel: String
         get() {
             val count = if (visible.size == total) "$total" else "${visible.size} of $total"

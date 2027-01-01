@@ -58,7 +58,7 @@ internal data class AirportSymbol(
         else -> upperRight
     }
     val symbolRadius = when {
-        shape == AirportShape.DIAGRAM -> 15f
+        shape == AirportShape.DIAGRAM -> 16f
         largeDisk -> 13.5f
         else -> 12.5f
     }

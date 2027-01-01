@@ -28,6 +28,8 @@ import com.nadmm.airports.ui.map.mapPoint
 internal class AirportMarker(
     val airport: AirportListDataModel, val icon: AirportSymbol = airportSymbol(airport),
 ) : SectionalMarker(airport.siteNumber, airport.faa, icon.symbolRadius, icon.symbolAscent) {
+    override val isSearchOrigin get() = airport.isSearchOrigin
+    override val replacesOriginDot get() = isSearchOrigin
     private val label = AirportLabel(airport)
     // Near a map edge the name may be too wide even when all the other information fits.
     override val details = buildList {
@@ -43,4 +45,7 @@ internal class AirportMarker(
 internal fun airportMarkers(rows: List<AirportListDataModel>) = rows.mapNotNull { airport ->
     val point = mapPoint(airport.latitude, airport.longitude) ?: return@mapNotNull null
     MappedFacility(point, AirportMarker(airport))
-}.sortedWith(compareBy<MappedFacility<AirportMarker>> { it.marker.airport.faa }.thenBy { it.marker.id })
+}.sortedWith(
+    compareByDescending<MappedFacility<AirportMarker>> { it.marker.isSearchOrigin }
+        .thenBy { it.marker.airport.faa }.thenBy { it.marker.id }
+)

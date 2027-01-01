@@ -145,10 +145,12 @@ private class FacilityOverlay<M : FacilityMarker>(
         val viewport = map.viewport
         val pixelsPerDp = viewport.pixelsPerDp
         visible.clear()
+        var showOriginDot = true
         for (facility in markers) {
             projection.toPixels(facility.point, pixel)
             if (pixel.x !in 0 until map.width || pixel.y !in 0 until map.height) continue
             val marker = facility.marker
+            if (marker.replacesOriginDot) showOriginDot = false
             marker.center = Offset(pixel.x / pixelsPerDp, pixel.y / pixelsPerDp)
             if (marker.id == selected) {
                 visible.add(0, marker)
@@ -160,8 +162,10 @@ private class FacilityOverlay<M : FacilityMarker>(
             projection.toPixels(it.center, pixel)
             Offset(pixel.x / pixelsPerDp, pixel.y / pixelsPerDp)
         }
+        // The radius ring still needs the projected center when a symbol replaces the dot.
+        val dot = originPoint.takeIf { showOriginDot }
         val card = cardBounds?.let(viewport::cardOnMap) ?: viewport.sheetBounds(sheetSize)
-        painter.layout(visible, viewport.safeDp, projection.zoomLevel, originPoint, selected, card)
+        painter.layout(visible, viewport.safeDp, projection.zoomLevel, dot, selected, card)
         // Draw on osmdroid's current projection, including intermediate pan and zoom frames.
         val accelerated = canvas.isHardwareAccelerated
         holder.drawInto(canvas) {
@@ -170,7 +174,7 @@ private class FacilityOverlay<M : FacilityMarker>(
                     if (search != null && originPoint != null) {
                         radius.draw(this, projection, search.ring, originPoint.x, pixelsPerDp)
                     }
-                    drawMarkers(originPoint, accelerated)
+                    drawMarkers(dot, accelerated)
                 }
             }
         }
