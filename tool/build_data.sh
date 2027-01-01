@@ -51,14 +51,14 @@ Builds and checks the data files for a cycle. Nothing is published without
   -c, --cycle CYCLE     next (default), current or the start date as YYMMDD
   -r, --refresh NAME    Download NAME's source again and rebuild it (fadds,
                         dtpp, dcs or dof). Can be repeated
-  -a, --accept-changes  Accept the differences from the previous cycle that
-                        the last run listed
+  -a, --accept-changes  Accept all differences flagged on this run after review
   -p, --publish         Publish the cycle once it is built and checked
   -s, --serial          Build one data set at a time, with full output on the
                         console
   -h, --help            Show this help
 
 FLIGHTINTEL_DATA overrides the data directory.
+See tool/PUBLISHING.md for setup, a read-only preview and the publishing steps.
 EOF
 }
 
