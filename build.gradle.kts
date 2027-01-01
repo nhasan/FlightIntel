@@ -117,5 +117,11 @@ kotlin {
     jvmToolchain(25)
 }
 
+// Display assertions use US number formatting regardless of the build machine's locale.
+tasks.withType<Test>().configureEach {
+    systemProperty("user.language.format", "en")
+    systemProperty("user.country.format", "US")
+}
+
 // In AGP 9.0 applicationVariants is removed. A simpler way to rename outputs is to change the archivesName
 base.archivesName.set("flightintel-${android.defaultConfig.versionName}")

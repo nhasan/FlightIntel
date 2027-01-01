@@ -24,6 +24,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class E6bWorkTest {
     private val calculators = E6bMenus.groups.flatMap { it.entries }.filterIsInstance<E6bCalculator>()
@@ -137,6 +138,19 @@ class E6bWorkTest {
         assertEquals("0", Conversion().select("Temperature").swap().enter("32").result)
         assertEquals("-40", Conversion().select("Temperature").enter("-40").result)
         assertEquals("0.000001", Conversion().select("Length").selectFrom(7).selectTo(5).enter("1").result)
+    }
+
+    @Test
+    fun conversionAcceptsAndDisplaysDecimalCommas() {
+        val previous = Locale.getDefault(Locale.Category.FORMAT)
+        try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.GERMANY)
+            val conversion = Conversion().selectTo(2).enter("100,5")
+            assertEquals("186,126", conversion.result)
+            assertEquals("100,5", conversion.swap().result)
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, previous)
+        }
     }
 
     @Test
