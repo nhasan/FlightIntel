@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,12 +38,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,7 +65,10 @@ import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.tfr.TfrList.Tfr
+import com.nadmm.airports.ui.EmptyResultActions
+import com.nadmm.airports.ui.EmptyStatePage
 import com.nadmm.airports.ui.FilterBarScroll
+import com.nadmm.airports.ui.FlightIntelEmptyState
 import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.FlightPreview
@@ -79,6 +78,7 @@ import com.nadmm.airports.ui.NoticeActions
 import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.RefreshProgressBar
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.filterBarOffset
 import com.nadmm.airports.ui.liveTimeMillis
@@ -183,30 +183,20 @@ internal fun TfrListScreen(
         changes = emptySet()
         resetResults()
     }
-    val range = "within $TFR_RADIUS_NM NM"
-    val emptyMessage = when {
-        rows.isNullOrEmpty() && state.failed -> "No matching TFRs in the saved data"
-        !rows.isNullOrEmpty() -> when {
-            appliedTerm.isEmpty() -> "No TFRs match the filters"
-            searched.isEmpty() -> "No TFRs match your search"
-            else -> "No TFRs match your search and filters"
-        }
-        preview != null -> "No matching TFRs in this preview. New notices may be published later."
-        airport != null -> "No TFRs $range of $airport"
-        else -> "No TFRs found"
-    }
-    val emptyContent = @Composable {
-        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(emptyMessage)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!rows.isNullOrEmpty()) {
-                    if (appliedTerm.isNotEmpty()) TextButton(onClick = { setSearchOpen(false) }) { Text("Clear search") }
-                    if (filters.filterCount > 0) TextButton(onClick = ::clearFilters) { Text("Clear filters") }
-                }
-                if (preview != null) TextButton(onClick = { selectTime(null) }) { Text("Return to Now") }
-            }
+    @Composable
+    fun EmptyResults(modifier: Modifier = Modifier) {
+        val searching = appliedTerm.isNotEmpty()
+        val hasRows = !rows.isNullOrEmpty()
+        val message = state.emptyMessage(airport, searching, searchMatched = searched.isNotEmpty())
+        FlightIntelEmptyState(message, modifier) {
+            EmptyResultActions(
+                clearSearch = { setSearchOpen(false) }.takeIf { hasRows && searching },
+                clearFilters = ::clearFilters.takeIf { hasRows && filters.filterCount > 0 },
+                returnToNow = { selectTime(null) }.takeIf { preview != null },
+            )
         }
     }
+
     Surface {
         Column(Modifier.fillMaxSize()) {
             TfrListHeader(
@@ -249,9 +239,7 @@ internal fun TfrListScreen(
                         Modifier.fillMaxSize().padding(top = inset), contentAlignment = Alignment.Center,
                     ) {
                         when {
-                            visible.isEmpty() -> Box(
-                                Modifier.windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()),
-                            ) { emptyContent() }
+                            visible.isEmpty() -> EmptyStatePage { EmptyResults() }
                             mapped.isEmpty() -> TfrMessage("No TFRs with mapped areas", "View list") {
                                 scope.launch { pager.animateScrollToPage(0) }
                             }
@@ -272,7 +260,7 @@ internal fun TfrListScreen(
                             // Anchor the top to the filters when a new fix reorders the notices.
                             item(key = "controls", contentType = "controls") { Spacer(Modifier.height(inset)) }
                             if (visible.isEmpty()) item("empty") {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { emptyContent() }
+                                EmptyResults(Modifier.fillMaxWidth().padding(ScreenPadding))
                             }
                             items(visible, key = { requireNotNull(it.tfr.notamId) }) { row ->
                                 TfrCard(activity, row, now, highlighted == row.tfr.notamId) { open(row.tfr) }
@@ -337,13 +325,10 @@ private fun TfrListHeader(
 
 @Composable
 private fun TfrMessage(message: String, action: String, onClick: () -> Unit) {
-    Column(
-        Modifier.windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(message)
-        Button(onClick = onClick) { Text(action) }
+    EmptyStatePage {
+        FlightIntelEmptyState(message) {
+            Button(onClick = onClick) { Text(action) }
+        }
     }
 }
 

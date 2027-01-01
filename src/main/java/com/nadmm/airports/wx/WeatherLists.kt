@@ -19,23 +19,16 @@
 
 package com.nadmm.airports.wx
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,11 +44,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -68,9 +59,11 @@ import com.nadmm.airports.permissions.LocationHost
 import com.nadmm.airports.permissions.LocationPermissionContent
 import com.nadmm.airports.permissions.LocationPermissionState
 import com.nadmm.airports.permissions.NearbyContent
+import com.nadmm.airports.ui.EmptyStatePage
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
+import com.nadmm.airports.ui.FlightIntelEmptyState
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
@@ -333,31 +326,29 @@ private fun WeatherEmptyState(
     val waiting = state.results == null && state.message == null
     val initial = rememberInitialLoad(waiting, page.nearby)
     if (active && waiting && !initial) RefreshProgressBar()
-    Column(
-        Modifier.fillMaxSize().windowInsetsPadding(screenInsets).verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-    ) {
+    EmptyStatePage {
+        val actions = @Composable {
+            if (search != null && state.results != null) {
+                TextButton(onClick = search) { Text(stringResource(R.string.search_weather_stations)) }
+            }
+            if (switchAirport != null && state.results != null) {
+                TextButton(onClick = switchAirport) { Text("Switch airport") }
+            }
+        }
         when {
-            state.message != null -> {
-                Text(state.message, textAlign = TextAlign.Center)
+            state.message != null -> FlightIntelEmptyState(state.message) {
                 if (state.retry) Button(onClick = page::retry) { Text("Retry") }
+                actions()
             }
             initial -> CircularProgressIndicator()
             waiting -> Text("Loading weather stations…")
-            page.nearby -> Text("No weather stations found nearby.")
-            else -> {
-                Icon(painterResource(R.drawable.ic_outline_favorite_border_24), null,
-                    Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("No favorite stations yet", style = MaterialTheme.typography.titleMedium)
-                Text("Tap the heart on a station to add it here.", textAlign = TextAlign.Center)
-            }
-        }
-        if (search != null && state.results != null) {
-            TextButton(onClick = search) { Text(stringResource(R.string.search_weather_stations)) }
-        }
-        if (switchAirport != null && state.results != null) {
-            TextButton(onClick = switchAirport) { Text("Switch airport") }
+            page.nearby -> FlightIntelEmptyState("No weather stations found nearby.", actions = actions)
+            else -> FlightIntelEmptyState(
+                message = "Tap the heart on a station to add it here.",
+                title = "No favorite stations yet",
+                icon = R.drawable.ic_outline_favorite_border_24,
+                actions = actions,
+            )
         }
     }
 }

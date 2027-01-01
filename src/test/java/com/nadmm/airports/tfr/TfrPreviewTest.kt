@@ -165,6 +165,36 @@ class TfrPreviewTest {
         assertNull(success.cachedAt)
     }
 
+    @Test fun emptyMessagesDistinguishSavedDataAndPreviewFromLiveNearbyAndNationwideResults() {
+        val data = TfrListData(TfrResults(emptyList()), updatedAt = at(0))
+        val live = TfrListState(data, null, at(1))
+        assertEquals("No TFRs found", live.emptyMessage(null, searching = false, searchMatched = false))
+        assertEquals(
+            "No TFRs within 50 NM of KSFO", live.emptyMessage("KSFO", searching = false, searchMatched = false),
+        )
+        val preview = FlightPreview.after(2, start)
+        val future = TfrListState(data, preview, at(1))
+        assertEquals(
+            "No matching TFRs in this preview. New notices may be published later.",
+            future.emptyMessage("KSFO", searching = true, searchMatched = false),
+        )
+        val saved = TfrListState(data.copy(failed = true), preview, at(1))
+        assertEquals(
+            "No matching TFRs in the saved data", saved.emptyMessage("KSFO", searching = true, searchMatched = false),
+        )
+    }
+
+    @Test fun emptyMessagesExplainWhichSelectionsHidAvailableNotices() {
+        val tfr = Tfr().apply { shapes += area(0, 6) }
+        val data = TfrListData(TfrResults(listOf(tfr)), failed = true, updatedAt = at(0))
+        val state = TfrListState(data, FlightPreview.after(2, start), at(1))
+        assertEquals("No TFRs match the filters", state.emptyMessage(null, searching = false, searchMatched = true))
+        assertEquals("No TFRs match your search", state.emptyMessage(null, searching = true, searchMatched = false))
+        assertEquals(
+            "No TFRs match your search and filters", state.emptyMessage(null, searching = true, searchMatched = true),
+        )
+    }
+
     @Test fun toolbarDistinguishesAnEmptyResultFromNoFeed() {
         val loading = TfrListState(TfrListData(loading = true), null, at(0))
         val failed = TfrListState(TfrListData(failed = true), null, at(0))

@@ -31,7 +31,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +47,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,10 +57,13 @@ import com.nadmm.airports.permissions.LocationHost
 import com.nadmm.airports.permissions.LocationPermissionContent
 import com.nadmm.airports.permissions.LocationPermissionState
 import com.nadmm.airports.permissions.NearbyContent
+import com.nadmm.airports.ui.EmptyResultActions
+import com.nadmm.airports.ui.EmptyStatePage
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FilterChipRow
 import com.nadmm.airports.ui.FilterChoice
 import com.nadmm.airports.ui.FilterMenuChip
+import com.nadmm.airports.ui.FlightIntelEmptyState
 import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
@@ -170,10 +171,7 @@ internal fun ObstaclesScreen(
                         sheetHeight, model::onViewportChanged,
                     )
                 } else if (status != null) {
-                    Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(16.dp),
-                        contentAlignment = Alignment.Center) {
-                        ObstacleStatus(status, clearFilters)
-                    }
+                    EmptyStatePage { ObstacleStatus(status, clearFilters) }
                 } else if (nearby != null) {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets).padding(horizontal = 12.dp)) {
                         FacilityList(scroll) {
@@ -200,10 +198,9 @@ internal fun ObstaclesScreen(
 }
 
 @Composable
-internal fun ObstacleStatus(message: String, clearFilters: (() -> Unit)?) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        if (clearFilters != null) TextButton(onClick = clearFilters) { Text("Clear filters") }
+internal fun ObstacleStatus(message: String, clearFilters: (() -> Unit)?, modifier: Modifier = Modifier) {
+    FlightIntelEmptyState(message, modifier) {
+        EmptyResultActions(clearFilters = clearFilters)
     }
 }
 

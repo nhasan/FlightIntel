@@ -22,10 +22,8 @@ package com.nadmm.airports.notams
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,7 +38,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,8 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.EmptyResultActions
 import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelEmptyState
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
@@ -206,10 +205,17 @@ private fun NotamList(
             }
             if (results.groups.isEmpty()) {
                 item(key = "none") {
-                    EmptyNotams(
-                        state.target, index.current.isEmpty(), state.savedAt != null, query.isNotBlank(),
-                        filters.applied, preview != null, clearSearch, { select(NotamFilters()) }, { onPreview(null) },
+                    val searching = query.isNotBlank()
+                    val message = state.target.emptyMessage(
+                        index.current.isEmpty(), state.savedAt != null, searching, filters.applied, preview != null,
                     )
+                    FlightIntelEmptyState(message, Modifier.fillMaxWidth().padding(ScreenPadding)) {
+                        EmptyResultActions(
+                            clearSearch = clearSearch.takeIf { searching },
+                            clearFilters = { select(NotamFilters()) }.takeIf { filters.applied },
+                            returnToNow = { onPreview(null) }.takeIf { preview != null },
+                        )
+                    }
                 }
             }
             results.groups.forEach { [subject, items] ->
@@ -242,21 +248,6 @@ private fun NotamList(
             }
         }
         FeedbackHost(feedback, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(screenInsets))
-    }
-}
-
-@Composable
-private fun EmptyNotams(
-    target: NotamTarget, empty: Boolean, saved: Boolean, searching: Boolean, filtered: Boolean, preview: Boolean,
-    clearSearch: () -> Unit, clearFilters: () -> Unit, returnToNow: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(target.emptyMessage(empty, saved, searching, filtered, preview))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (searching) TextButton(onClick = clearSearch) { Text("Clear search") }
-            if (filtered) TextButton(onClick = clearFilters) { Text("Clear filters") }
-            if (preview) TextButton(onClick = returnToNow) { Text("Return to Now") }
-        }
     }
 }
 

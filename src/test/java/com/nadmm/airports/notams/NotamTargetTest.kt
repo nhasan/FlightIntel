@@ -36,6 +36,7 @@ class NotamTargetTest {
         assertEquals("No NOTAMs in this preview", kennedy.emptyMessage(true, false, false, false, true))
         assertEquals("No NOTAMs match your search", kennedy.emptyMessage(false, false, true, false, false))
         assertEquals("No NOTAMs match the filters", kennedy.emptyMessage(false, false, false, true, false))
+        assertEquals("No NOTAMs match your search and filters", kennedy.emptyMessage(false, false, true, true, true))
     }
 
     private fun notice(body: String, code: String? = null, ident: String = "JFK") = Notam().apply {
