@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,10 +33,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -74,6 +73,7 @@ import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
+import com.nadmm.airports.wx.WeatherChoiceChip
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.weatherCardColors
 import java.time.ZoneId
@@ -145,13 +145,11 @@ private fun ForecastTable(id: String, details: WindsAloftDetails, wide: Boolean,
     val selected = details.selectedIndex(offset)
     val comparing = details.levels.firstOrNull { it.altitude == highlighted && it.hasValues }
     if (!wide) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             details.periods.forEachIndexed { index, period ->
-                FilterChip(
-                    selected = selected == index, onClick = { offset = period.offset },
-                    label = { Text(period.label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                    enabled = period.available, modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 2.dp), horizontalArrangement = Arrangement.Center,
+                WeatherChoiceChip(
+                    period.label, selected == index, { offset = period.offset },
+                    modifier = Modifier.weight(1f), enabled = period.available,
                 )
             }
         }

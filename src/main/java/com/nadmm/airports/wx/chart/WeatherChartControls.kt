@@ -21,7 +21,6 @@ package com.nadmm.airports.wx.chart
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,8 +28,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -48,6 +45,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.TooltipIconButton
+import com.nadmm.airports.wx.WeatherChoiceChip
 
 @Composable
 internal fun ChartPeriods(
@@ -87,10 +85,9 @@ internal fun PeriodChip(label: String, selected: Boolean, modifier: Modifier = M
     LaunchedEffect(selected, label) {
         if (selected) requester.bringIntoView()
     }
-    FilterChip(
-        selected = selected, onClick = onClick, label = { Text(label) },
-        modifier = modifier.bringIntoViewRequester(requester),
-        contentPadding = PaddingValues(horizontal = 4.dp),
+    WeatherChoiceChip(
+        label, selected, onClick, modifier.bringIntoViewRequester(requester),
+        horizontalPadding = 12.dp,
     )
 }
 

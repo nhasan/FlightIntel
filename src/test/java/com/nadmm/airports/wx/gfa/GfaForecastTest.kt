@@ -42,6 +42,7 @@ class GfaForecastTest {
         val regions = listOf("us", "nw", "nc", "ne", "w", "c", "e", "sw", "sc", "se")
         assertEquals(regions, GfaRegion.entries.map { it.code })
         assertEquals(listOf("Clouds", "Surface"), GfaLayer.entries.map { it.label })
+        assertEquals(listOf(3, 6, 9, 12, 15, 18), GfaForecast.hours)
         val names = buildSet {
             for (region in GfaRegion.entries) {
                 for (layer in GfaLayer.entries) {

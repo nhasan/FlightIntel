@@ -48,6 +48,9 @@ class IcingForecastTest {
         )
         val levels = listOf("max", "010", "030", "060", "090", "120", "150", "180", "210", "240", "270")
         assertEquals(periods.map { it.first }, IcingForecast.hours)
+        assertEquals("Analysis", IcingForecast.periodLabel(0))
+        assertEquals("1 hour forecast", IcingForecast.periodLabel(1))
+        assertEquals("18 hour forecast", IcingForecast.periodLabel(18))
         assertEquals(levels, IcingAltitude.entries.map { it.code })
         val keys = mutableSetOf<String>()
         for ([hour, prefix] in periods) {
