@@ -868,10 +868,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   name, location, facility type for non-airports, use, tower status and
   operational status. Keep favorite and map actions together.
   Show a red **Military** badge beside the status in the Airport Details
-  header for Air Force, Navy, Army or Coast Guard ownership (FADDS
-  `OWNERSHIP_TYPE` codes `MA`, `MN`, `MR` or `CG`). Use the same rule in
-  Instrument Procedures. Keep public access, joint use, landing rights
-  and procedure availability independent of ownership.
+  header only for private use (`FACILITY_USE=PR`) with Air Force, Navy,
+  Army or Coast Guard ownership (`OWNERSHIP_TYPE` codes `MA`, `MN`, `MR`
+  or `CG`). Omit it for public use, including KCHS, or unknown use.
+  Keep joint use, landing rights and procedure availability separate.
   Use the shared `AirportToolbar` and derive its subtitle from the visible list.
   Keep **Airport Details** as the toolbar title. When the header scrolls
   away, show the identifier and airport name in the subtitle. Clear it
@@ -1127,9 +1127,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   airport heading and a single scrolling list. Shorten the title to
   **Procedures** when space is limited. Keep **Switch airport** separate
   from **Find a procedure**. Pin Find as the cycle card scrolls away.
-  Share the red **Military** badge and airport ownership from Airport
-  Details. Show it once in the pinned airport heading, including during
-  Find. Keep it independent of d-TPP, chart badges and search results.
+  Use the same private-use and ownership rule as Airport Details for
+  the red **Military** badge. Show it once in the pinned airport heading,
+  including during Find. Keep it independent of d-TPP and chart badges.
   Use the shared side-by-side search layout above a landscape keyboard
   when space is short. Show the cycle, volume and validity dates in the
   preferred zone. Put the saved and total file counts in the label only.

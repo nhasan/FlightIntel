@@ -59,14 +59,21 @@ class AirportOverviewTest {
         assertFalse(published.estimated)
     }
 
-    @Test fun militaryBadgeUsesOwnershipIndependentlyOfPublicOrPrivateUse() {
-        for (use in listOf("PU", "PR")) {
+    @Test fun militaryBadgeRequiresBothPrivateUseAndMilitaryOwnership() {
+        val privateField = overview(field.copy(use = "PR"))
+        for (owner in listOf("MA", "MN", "MR", "CG")) {
+            assertTrue(owner, privateField.copy(ownershipType = owner).showMilitaryBadge)
+        }
+        for (owner in listOf("PU", "PR", "", "M", "XX")) {
+            assertFalse(owner, privateField.copy(ownershipType = owner).showMilitaryBadge)
+        }
+    }
+
+    @Test fun publicAndUnknownUseHideTheBadgeEvenWithMilitaryOwnership() {
+        for (use in listOf("PU", "", "XX")) {
             val details = overview(field.copy(use = use))
             for (owner in listOf("MA", "MN", "MR", "CG")) {
-                assertTrue(owner, details.copy(ownershipType = owner).militaryOwned)
-            }
-            for (owner in listOf("PU", "PR", "", "M", "XX")) {
-                assertFalse(owner, details.copy(ownershipType = owner).militaryOwned)
+                assertFalse(owner, details.copy(ownershipType = owner).showMilitaryBadge)
             }
         }
     }

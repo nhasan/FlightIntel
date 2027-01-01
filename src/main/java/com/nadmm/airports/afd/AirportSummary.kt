@@ -74,18 +74,18 @@ internal fun AirportSubscreen(overview: AirportOverview?, content: @Composable C
 }
 
 @Composable
-internal fun AirportSubscreenHeader(overview: AirportOverview, militaryAirport: Boolean = false) {
+internal fun AirportSubscreenHeader(overview: AirportOverview, showMilitaryBadge: Boolean = false) {
     val warning = overview.headerWarning(liveTimeMillis())
     Column(
         Modifier.fillMaxWidth().windowInsetsPadding(screenSideInsets)
-            .padding(screenContentPadding(top = 4.dp, bottom = if (militaryAirport) 4.dp else 8.dp)),
+            .padding(screenContentPadding(top = 4.dp, bottom = if (showMilitaryBadge) 4.dp else 8.dp)),
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             AirportName(overview.airport, compact = true)
-            if (militaryAirport) MilitaryBadge()
+            if (showMilitaryBadge) MilitaryBadge()
         }
         if (warning.isNotEmpty()) {
             Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)

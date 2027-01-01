@@ -70,6 +70,8 @@ internal fun airportCycleEnd(effectiveDate: String): Long? = try {
     null
 }
 
+private val militaryOwnershipTypes = setOf("MA", "MN", "MR", "CG")
+
 internal data class AirportOverview(
     val airport: AirportListDataModel,
     val patternAgl: Int?,
@@ -78,10 +80,7 @@ internal data class AirportOverview(
     val helipads: List<LandingArea>,
     val ownershipType: String = "",
 ) {
-    val militaryOwned = when (ownershipType) {
-        "MA", "MN", "MR", "CG" -> true
-        else -> false
-    }
+    val showMilitaryBadge = airport.use == "PR" && ownershipType in militaryOwnershipTypes
     val cycleStart = cycleEnd?.minus(cycleLength)
     val toolbarSubtitle = listOf(airport.code, airport.name).filter(String::isNotBlank).joinToString(" · ")
     val location = listOf(airport.location, DataUtils.decodeLandingFacilityType(airport.siteNumber))
