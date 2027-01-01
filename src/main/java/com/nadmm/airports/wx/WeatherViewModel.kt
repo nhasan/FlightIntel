@@ -61,7 +61,9 @@ internal data class WeatherPageState(
     val retry: Boolean = false,
     val refreshing: Boolean = false,
     val cacheOnly: Boolean = false,
-)
+) {
+    val waitingForStations get() = results == null && message == null
+}
 
 internal data class StationQuery(
     val stations: List<WeatherStation>? = null,

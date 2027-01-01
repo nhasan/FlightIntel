@@ -50,6 +50,18 @@ class WeatherResultsTest {
     private fun sortedBy(order: WeatherOrder) =
         WeatherResults(stations, reports, order).rows.map { it.station }
 
+    @Test fun stationLoadingEndsOnAnErrorOrEmptyResultAndStaysOffDuringReportRefresh() {
+        val loading = WeatherPageState()
+        assertTrue(loading.waitingForStations)
+        val failure = loading.copy(message = "Station data unavailable", retry = true)
+        assertFalse(failure.waitingForStations)
+        assertTrue(failure.copy(message = null).waitingForStations)
+        val empty = WeatherResults(emptyList(), emptyMap(), WeatherOrder.NAME)
+        assertFalse(loading.copy(results = empty).waitingForStations)
+        val loaded = WeatherResults(stations, reports, WeatherOrder.NAME)
+        assertFalse(loading.copy(results = loaded, refreshing = true).waitingForStations)
+    }
+
     @Test fun toolbarCountDistinguishesLoadingFromAnEmptySourceAndIncludesMissingReports() {
         assertEquals("", weatherSubtitle(null, null, null))
         assertEquals("0 stations", weatherSubtitle(0, null, null))

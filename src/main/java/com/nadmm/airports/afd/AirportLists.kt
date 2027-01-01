@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +53,7 @@ import com.nadmm.airports.ui.EmptyResultActions
 import com.nadmm.airports.ui.EmptyStatePage
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityListControls
+import com.nadmm.airports.ui.FacilityLoading
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySort
 import com.nadmm.airports.ui.FlightIntelEmptyState
@@ -80,7 +80,7 @@ internal fun AirportLists(
     val favoriteIds by model.favoriteIds.collectAsStateWithLifecycle()
     val ids = favoriteIds
     if (ids == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        FacilityLoading("Loading airports…")
         return
     }
     val home = originId == null
@@ -161,7 +161,9 @@ private fun AirportEmptyState(state: AirportPageState, retry: () -> Unit, nearby
                 InlineFeedback(state.message, onAction = retry)
                 searchAction()
             }
-            state.results == null -> CircularProgressIndicator()
+            state.results == null -> FacilityLoading(
+                if (nearby) "Loading nearby airports…" else "Loading favorite airports…",
+            )
             nearby -> FlightIntelEmptyState("No airports found nearby.", actions = searchAction)
             else -> FlightIntelEmptyState(
                 message = "Tap the heart on an airport to add it here.",

@@ -114,6 +114,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   lists and map overlays place the message themselves. Supply only applicable
   callbacks to `EmptyResultActions`. Clearing a search, clearing filters and
   returning to Now each preserve the other selections.
+- Use `FacilityLoading` in `ui/FacilityLists.kt` for initial Airport and
+  Weather list loads, both searches and the airport picker. Name the
+  operation for accessibility and center the indicator in the available
+  pane. Keep Weather retries on the shared refresh bar.
 - Use `FacilitySearchEmptyState` in `ui/FacilitySearch.kt` for search hints,
   no matches and retryable errors in Airport Search, the airport picker
   and Weather station search. Scroll only the results pane. Keep empty
