@@ -46,17 +46,30 @@ HERE = Path(__file__).resolve().parent
 
 LOWER = set("""a an at as and are but by ere for from in into is of on onto or over per
     the to that than until unto upon via with while whilst within without""".split())
-UPPER = ("Ak|Al|Ar|As|Az|Ca|Co|Cq|Ct|Dc|De|Fl|Ga|Gu|Hi|Ia|Id|Il|In|Ks|Ky|La|Ma|Md|Me|Mi|Mn|Mo|Mq|Ms|Mt|Nc|Nd"
-         "|Ne|Nh|Nj|Nm|Nv|Ny|Oh|Ok|Or|Pa|Pr|Ri|Sc|Sd|Tn|Tx|Ut|Va|Vi|Vt|Wa|Wi|Wv|Wy|Artcc|Llc|Norcal|Socal|Ifr"
-         "|Vfr|Dot|Us|Usaf|Jb")
+STATES = ("Ak|Al|Ar|As|Az|Ca|Co|Cq|Ct|Dc|De|Fl|Ga|Gu|Hi|Ia|Id|Il|In|Ks|Ky|La|Ma|Md|Me|Mi|Mn|Mo|Mq|Ms|Mt|Nc|Nd"
+          "|Ne|Nh|Nj|Nm|Nv|Ny|Oh|Ok|Or|Pa|Pr|Ri|Sc|Sd|Tn|Tx|Ut|Va|Vi|Vt|Wa|Wi|Wv|Wy")
+ABBREVIATIONS = set("""
+    US USA USAF USN USMC USCG USSF USAR USARC USACE USAG USAAF USAASA USAFA USMA USNA
+    AAF AAP AASF AF AFB AFRC AFS AHP ANG ANGB ARB ARNG ARW CG CGAS CGS EAF
+    HQ HQS JB JNGB JRB KMR LRRS LZ MCAF MCALF MCAS MCB MCOLF
+    NAF NALF NAS NAWS NOLF NS NSF NWS PMRF SFB SFS
+    BLM BOAC DMLW DNR DOD DOT DOTPF FAA ITD NASA NOAA NPS PF USDA USFS USFWS VA WSDOT
+    ARTCC ASO ASOS ATC ATCA ATCT ATIS AWOS CERAP CTAF FSS GCA IFR NORCAL RCO SOCAL TRACON VFR
+    DME GPS ILS NDB NOTAM RNAV TACAN TFR UHF VHF VOR VORTAC
+    CBD EMS FBO LLC LLP PO RLA SPB STOL
+""".split())
 WORD = r"[^\W\d_](?:[^\W\d_]|')*"
 
 
 @lru_cache(maxsize=None)
 def title(text):
-    """Capitalizes a name the way Text::Autoformat's highlight style does."""
+    """Title-case names, keeping aviation abbreviations intact even beside punctuation."""
     def first(match):
         return match[1] + match[2].capitalize() + match[3]
+
+    def abbreviation(match):
+        upper = match[0].upper()
+        return upper if upper in ABBREVIATIONS else match[0]
 
     text = " ".join(text.split())
     text = re.sub(WORD, lambda m: m[0].lower() if m[0].lower() in LOWER else m[0].capitalize(), text)
@@ -64,7 +77,9 @@ def title(text):
                     rf"([:;]\s+)({WORD})()"):
         text = re.sub(pattern, first, text, count=1)
     text = re.sub(r"\b([A-Za-z])[.]", lambda m: m[0].upper(), text)
-    return re.sub(rf"\s+({UPPER})(?:\s+|$)", lambda m: f" {m[1].upper()} ", text).rstrip()
+    # Keep the text loader's separate state-code rule for words like La, In and Or.
+    text = re.sub(rf"\s+({STATES})(?:\s+|$)", lambda m: f" {m[1].upper()} ", text).rstrip()
+    return re.sub(r"\b[A-Za-z]{2,}\b", abbreviation, text)
 
 
 def date(text):
@@ -413,6 +428,10 @@ class Loader:
     # Air traffic control
 
     def towers(self):
+        def radio_call(text):
+            # Released apps look up these two ATC offices by exact, case-sensitive name.
+            return text.capitalize() if text in {"NORCAL", "SOCAL"} else title(text)
+
         services = [row for row in self.source.rows("ATC_BASE") if row["FACILITY_TYPE"] not in ("ARTCC", "CERAP")]
         towers = {row["FACILITY_ID"]: site(row) for row in services}
         airports = {row["ARPT_ID"]: site(row) for row in self.source.rows("APT_BASE")}
@@ -423,10 +442,10 @@ class Loader:
         self.insert("tower1", (
             {"FACILITY_ID": row["FACILITY_ID"], "SITE_NUMBER": site(row), "FACILITY_TYPE": row["FACILITY_TYPE"],
              "RADIO_CALL_TOWER": title(row["TWR_CALL"]),
-             "RADIO_CALL_APCH_PRIMARY": title(row["PRIMARY_APCH_RADIO_CALL"]),
-             "RADIO_CALL_APCH_SECONDARY": title(row["SECONDARY_APCH_RADIO_CALL"]),
-             "RADIO_CALL_DEP_PRIMARY": title(row["PRIMARY_DEP_RADIO_CALL"]),
-             "RADIO_CALL_DEP_SECONDARY": title(row["SECONDARY_DEP_RADIO_CALL"])} for row in services))
+             "RADIO_CALL_APCH_PRIMARY": radio_call(row["PRIMARY_APCH_RADIO_CALL"]),
+             "RADIO_CALL_APCH_SECONDARY": radio_call(row["SECONDARY_APCH_RADIO_CALL"]),
+             "RADIO_CALL_DEP_PRIMARY": radio_call(row["PRIMARY_DEP_RADIO_CALL"]),
+             "RADIO_CALL_DEP_SECONDARY": radio_call(row["SECONDARY_DEP_RADIO_CALL"])} for row in services))
         self.insert("tower2", (
             {"FACILITY_ID": row["FACILITY_ID"],
              "PRIMARY_APPROACH_HOURS": row["CTL_PRVDING_HRS"], "SECONDARY_APPROACH_HOURS": row["SECONDARY_CTL_PRVDING_HRS"],

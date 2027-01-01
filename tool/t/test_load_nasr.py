@@ -51,6 +51,26 @@ class ValuesTest(unittest.TestCase):
         contact = Loader.contact("OWNER", Row(TITLE_CITY="KOROR REP OF PALAU", ZIP_CODE="96940"))
         self.assertEqual(contact["OWNER_CITY_STATE_ZIP"], "Koror Rep of Palau 96940")
 
+    def test_aviation_abbreviations_are_whole_words(self):
+        for text, expected in {
+            "USAF ACADEMY DAVIS AIRFIELD": "USAF Academy Davis Airfield",
+            "FORT WORTH NAS JRB (CARSWELL FLD)": "Fort Worth NAS JRB (Carswell Fld)",
+            "CHARLESTON AFB/INTL": "Charleston AFB/Intl",
+            "BUCHOLZ AAF(KWAJALEIN KMR)(ATOLL)": "Bucholz AAF(Kwajalein KMR)(Atoll)",
+            "US NAVY (USN) / USMC-USCG": "US Navy (USN) / USMC-USCG",
+            "BRISTOW US LLC": "Bristow US LLC",
+            "ALASKA DOT&PF": "Alaska DOT&PF",
+            "NAS/JRB": "NAS/JRB",
+            "USFS": "USFS",
+            "ROBERT GRAY AAF": "Robert Gray AAF",
+            "LA MESA": "La Mesa",
+            "LAKE IN THE HILLS": "Lake in the Hills",
+            "TRUTH OR CONSEQUENCES": "Truth or Consequences",
+            "NASHVILLE AND SALINAS": "Nashville and Salinas",
+        }.items():
+            with self.subTest(text=text):
+                self.assertEqual(title(text), expected)
+
     def test_dates(self):
         self.assertEqual([date(text) for text in ("2027/01/21", "1943/03", "")], ["01/21/2027", "03/1943", ""])
 
@@ -130,6 +150,12 @@ class LoaderTest(unittest.TestCase):
                          [("AAA", None, "Y"), ("CCC", None, "Y")])
         self.assertEqual(query("SELECT REMARK_TEXT FROM remarks"), [("1.",), ("3.",)])
 
+    def test_airport_names_keep_military_designations(self):
+        airport = self.AIRPORT | dict(ARPT_NAME="YOAKUM-DEFRENN AHP", CITY="FORT HOOD (KILLEEN)")
+        query = self.load(APT_BASE=[airport])
+        self.assertEqual([("Yoakum-Defrenn AHP", "Fort Hood (Killeen)")],
+                         query("SELECT FACILITY_NAME, ASSOC_CITY FROM airports"))
+
     def test_lighted_segmented_circles_are_present(self):
         for flag, expected in (("Y-L", "Y"), ("Y", "Y"), ("N", "N"), ("", "")):
             with self.subTest(flag=flag):
@@ -161,6 +187,16 @@ class LoaderTest(unittest.TestCase):
         pad = key | dict(RWY_ID="H1")
         query = self.load(APT_BASE=[self.AIRPORT], APT_RWY=[pad], APT_RWY_END=[pad | dict(RWY_END_ID="H1")])
         self.assertEqual(query("SELECT BASE_END_ID, RECIPROCAL_END_ID FROM runways"), [("H1", "")])
+
+    def test_radio_calls_preserve_atc_office_lookup_names(self):
+        query = self.load(ATC_BASE=[dict(
+            FACILITY_ID="AAA", FACILITY_TYPE="ATCT", SITE_NO="1.", SITE_TYPE_CODE="A",
+            TWR_CALL="SHELL AHP", PRIMARY_APCH_RADIO_CALL="NORCAL", SECONDARY_APCH_RADIO_CALL="SOCAL",
+            PRIMARY_DEP_RADIO_CALL="LIBBY AAF GCA",
+        )])
+        self.assertEqual([("Shell AHP", "Norcal", "Socal", "Libby AAF GCA")],
+                         query("SELECT RADIO_CALL_TOWER, RADIO_CALL_APCH_PRIMARY, RADIO_CALL_APCH_SECONDARY, "
+                               "RADIO_CALL_DEP_PRIMARY FROM tower1"))
 
     def test_frequencies_go_to_their_tables(self):
         own = dict(FACILITY="AAA", SERVICED_FACILITY="AAA", FACILITY_TYPE="ATCT", SERVICED_SITE_TYPE="AIRPORT")
