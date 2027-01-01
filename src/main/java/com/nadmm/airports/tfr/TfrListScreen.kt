@@ -42,9 +42,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +70,7 @@ import com.nadmm.airports.notams.NotamChange
 import com.nadmm.airports.settings.flightPreferences
 import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.ui.FilterBarScroll
+import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
@@ -356,7 +355,6 @@ private fun TfrPages(
     controls: @Composable () -> Unit,
     content: @Composable (page: Int, inset: Dp, filterScroll: FilterBarScroll, indicator: Modifier) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val filterScroll = rememberFilterBarScroll(scroll)
     var filterHeight by remember { mutableIntStateOf(0) }
     val height = if (showControls) filterHeight else 0
@@ -368,19 +366,11 @@ private fun TfrPages(
 
     Box(Modifier.fillMaxSize().clipToBounds()) {
         Column {
-            PrimaryTabRow(
-                selectedTabIndex = pager.currentPage,
+            FlightIntelPagerTabs(
+                pager, listOf("List", "Map"),
                 modifier = Modifier.windowInsetsPadding(screenSideInsets)
                     .zIndex(1f).graphicsLayer { translationY = height + offset() },
-            ) {
-                listOf("List", "Map").forEachIndexed { index, title ->
-                    Tab(
-                        selected = pager.currentPage == index,
-                        onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                        text = { Text(title) },
-                    )
-                }
-            }
+            )
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),

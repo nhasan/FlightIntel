@@ -40,8 +40,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -76,6 +74,7 @@ import com.nadmm.airports.tfr.TfrList.Tfr
 import com.nadmm.airports.tfr.TfrList.TfrArea
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.LoadingPlaceholder
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.RefreshProgressBar
@@ -189,15 +188,7 @@ private fun DetailPages(
             }
         }
         if (hasMap) {
-            PrimaryTabRow(selectedTabIndex = pager.currentPage, modifier = Modifier.windowInsetsPadding(screenSideInsets)) {
-                listOf("Text", "Map").forEachIndexed { index, title ->
-                    Tab(
-                        selected = pager.currentPage == index,
-                        onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                        text = { Text(title) },
-                    )
-                }
-            }
+            FlightIntelPagerTabs(pager, listOf("Text", "Map"), Modifier.windowInsetsPadding(screenSideInsets))
         }
         if (feed.preview != null) TfrPreviewBanner(activity, now)
         feed.cachedAt?.let { TfrCacheWarning(activity, it, feed.loading, retry) }
