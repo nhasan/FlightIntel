@@ -39,7 +39,9 @@ internal fun AirportListDataModel.notamTarget(zone: ZoneId?): NotamTarget? {
 internal fun AirportDestination.Navaid.notamTarget(): NotamTarget? =
     if (ident.isBlank() || type.isBlank()) null else NotamTarget(ident, name, type)
 
-internal data class KeyNotam(val text: String, val timing: String, val key: String? = null)
+internal data class KeyNotam(val text: String, val timing: String, val key: String? = null) {
+    val isUppercase = text.any(Char::isUpperCase) && text.none(Char::isLowerCase)
+}
 
 internal data class KeyNotams(
     val rows: List<KeyNotam>,

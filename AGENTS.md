@@ -889,8 +889,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - After runways and helipads, show **Key NOTAMs** before **Weather stations**.
   Use `NotamDisplay.keyNotams` for active notices followed by those applying
   within 24 hours. Show decoded text or the runway condition summary and
-  timing in the preferred time zone. Apply the [time remaining](#time-remaining)
-  rule to active notices and their scheduled windows. Tap a key notice to
+  timing in the preferred time zone. Use `bodyMedium` for all-uppercase
+  Key NOTAM text and `bodyLarge` for other previews. Apply the
+  [time remaining](#time-remaining) rule to active notices and their
+  scheduled windows. Tap a key notice to
   open the full list at that notice, expand its group and highlight it
   briefly. Jump once per launch. If it has expired or disappeared, explain
   and keep the list available. The regular **NOTAMs** action, Services and

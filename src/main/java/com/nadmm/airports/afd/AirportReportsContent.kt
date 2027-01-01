@@ -91,7 +91,11 @@ internal fun KeyNotamCard(notams: KeyNotams, refreshing: Boolean, actions: Airpo
                     )
                 },
             ) {
-                Text(notice.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                val typography = MaterialTheme.typography
+                Text(
+                    notice.text, style = if (notice.isUppercase) typography.bodyMedium else typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
     }
