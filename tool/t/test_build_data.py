@@ -37,7 +37,7 @@ class BuildTest(unittest.TestCase):
             script(name, "exit 0")
         script("check_data.py", 'if [[ $1 == --layouts ]]; then touch checked-layouts; fi')
         script("load_dof.pl", 'cat "$1/DOF.DAT" > "$2"\ntest ! -e fail')
-        script("publish_data.py", 'printf "%s\\n" "$@" > publish-args')
+        script("publish_data.py", 'printf "%s\\n" "$@" > publish-args\ntest ! -e fail-plan')
         self.db = self.root / "data/database/dof_270121.db.gz"
         self.stamp = self.root / "data/stamps/dof_270121"
 
@@ -65,6 +65,41 @@ class BuildTest(unittest.TestCase):
                                 cwd=caller, env=env, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=20)
         self.assertEqual(expected, result.returncode, result.stdout)
+        return result.stdout
+
+    def test_preview_refreshes_requested_source_and_prints_the_resolved_cycle(self):
+        self.source("old")
+        self.build()
+        self.assertFalse((self.root / "publish-args").exists())
+        self.source("new")
+        output = self.build("--refresh", "dof", "--preview")
+        self.assertEqual(b"new", gzip.decompress(self.db.read_bytes()))
+        self.assertEqual(["270121", "--data", "data", "--dry-run"],
+                         (self.root / "publish-args").read_text().splitlines())
+        self.assertIn("./tool/build_data.sh --cycle 270121 --publish", output)
+
+    def test_preview_passes_overrides_and_stops_on_plan_failure(self):
+        self.source("current")
+        output = self.build("--preview", data="shared data")
+        self.assertIn(r"FLIGHTINTEL_DATA=shared\ data ./tool/build_data.sh --cycle 270121 --publish", output)
+        (self.root / "fail-plan").touch()
+        output = self.build("--preview", "--accept-changes", data="shared data", expected=1)
+        self.assertEqual(["270121", "--data", "shared data", "--accept-changes", "--dry-run"],
+                         (self.root / "publish-args").read_text().splitlines())
+        self.assertNotIn("--publish", output)
+
+    def test_next_cycle_preview_pins_the_date_for_publication(self):
+        self.source("current")
+        output = self.build("--preview", cycle="next")
+        cycle = (self.root / "publish-args").read_text().splitlines()[0]
+        self.assertRegex(cycle, r"^\d{6}$")
+        self.assertIn(f"./tool/build_data.sh --cycle {cycle} --publish", output)
+
+    def test_preview_cannot_publish_or_use_a_text_comparison(self):
+        self.build("--preview", "--publish", expected=2)
+        self.build("-p", "--preview", expected=2)
+        self.build("--preview", "--format", "txt", expected=2)
+        self.assertFalse((self.root / "publish-args").exists())
 
     def test_csv_is_the_default_even_when_rebuilding_an_older_cycle(self):
         self.source("old")

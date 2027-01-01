@@ -1920,7 +1920,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   a start date as YYMMDD for another one. `tool/data_cycle.py` derives the
   FADDS, d-TPP and Chart Supplement names, so no cycle is configured by hand.
 - Follow [Publish a FlightIntel data cycle](tool/PUBLISHING.md) for setup,
-  checks, the dry run, publication and recovery. Keep it in sync with the tools.
+  preview, publication and recovery. Keep the guide and `tool/README.md`
+  focused on the NASR CSV workflow. Use `tool/build_data.sh --refresh dof --preview`
+  to build and check the next cycle and read the production plan
+  without changing the bucket. Use the printed YYMMDD for publication.
+  Keep the reviewed archives unchanged for publication and retries.
 - Publishing needs `--publish` and the user's explicit approval for the exact
   cycle. Run one publisher at a time. `tool/publish_data.py` checks the exact
   databases it will upload, including when run directly. `--yes` only skips
