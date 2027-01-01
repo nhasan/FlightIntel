@@ -38,6 +38,10 @@ CSV determines which records enter the database. The [AIXM reader](nasr_aixm.py)
 streams two XML files from the same NASR subscription automatically.
 No separate download or build option is needed.
 
+- Include publicly owned, private-use airports such as Moffett Federal
+  Airfield (NUQ). In `APT_BASE.csv` these have `SITE_TYPE_CODE=A`,
+  `OWNERSHIP_TYPE_CODE=PU` and `FACILITY_USE_CODE=PR`. Keep their private
+  use designation so the **Public** filter still excludes them.
 - `NAV_AIXM.zip` supplies missing navaid classes. The loader keeps the
   CSV class when present and matches by identifier, facility type and
   original name. Voice and service volumes remain separate facts.

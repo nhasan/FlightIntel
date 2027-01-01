@@ -304,8 +304,9 @@ class Loader:
                 radios[row["FACILITY"]].setdefault(row["FREQ_USE"], row["FREQ"])
         found = []
         for row in self.source.rows("APT_BASE"):
-            if row["FACILITY_USE_CODE"] == "PR" and row["OWNERSHIP_TYPE_CODE"] in ("PR", "PU"):
-                continue  # Private use
+            owner, use = row["OWNERSHIP_TYPE_CODE"], row["FACILITY_USE_CODE"]
+            if use == "PR" and (owner == "PR" or (owner == "PU" and row["SITE_TYPE_CODE"] != "A")):
+                continue
             key, faa = site(row), row["ARPT_ID"]
             self.sites.add(key)
             center, center_name = boundaries.get(key) or ("", "")
@@ -315,7 +316,7 @@ class Loader:
                 "REGION_CODE": row["REGION_CODE"], "DISTRICT_CODE": row["ADO_CODE"] or "NONE", "ASSOC_STATE": row["STATE_CODE"],
                 "ASSOC_COUNTY": title(row["COUNTY_NAME"]), "ASSOC_CITY": title(row["CITY"]),
                 "FACILITY_NAME": title(row["ARPT_NAME"]),
-                "OWNERSHIP_TYPE": row["OWNERSHIP_TYPE_CODE"], "FACILITY_USE": row["FACILITY_USE_CODE"],
+                "OWNERSHIP_TYPE": owner, "FACILITY_USE": use,
             }
             for role in ("OWNER", "MANAGER"):
                 values |= self.contact(role, contacts.get((key, role)))
