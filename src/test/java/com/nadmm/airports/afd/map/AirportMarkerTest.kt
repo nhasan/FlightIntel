@@ -283,6 +283,21 @@ class AirportMarkerTest {
         assertEquals(-lines.last().center.y, lines.first().center.y, .0001f)
     }
 
+    @Test fun detroitParallelRunwaysKeepTheirOutlineAndHaloInsideTheMarkerWithoutCoordinates() {
+        val runways = listOf("03L/21R" to 8501, "03R/21L" to 10001, "04L/22R" to 10000, "04R/22L" to 12003)
+            .map { [id, length] -> AirportRunway(id, length, 29, "CONC") }
+        val marker = AirportMarker(field.copy(mapRunways = runways))
+        val border = RUNWAY_BORDER + 1f
+        for (line in marker.icon.runways) {
+            val end = line.direction * (line.halfLength + border)
+            val side = Offset(-line.direction.y, line.direction.x) * (RUNWAY_WIDTH / 2 + border)
+            for (corner in listOf(end + side, end - side, -end + side, -end - side)) {
+                assertTrue(marker.symbolBounds().contains(line.center + corner))
+                assertTrue(marker.symbolBounds(selected = true).contains(line.center + corner))
+            }
+        }
+    }
+
     @Test fun beaconClearanceIncludesTheOutlineAtTheSidesAndEnds() {
         val center = Offset(2f, -3f)
         val line = RunwayStroke(runwayDirection(35), center, 7f)
