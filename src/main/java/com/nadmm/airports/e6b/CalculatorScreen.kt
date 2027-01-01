@@ -31,9 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +51,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.DropdownField
+import com.nadmm.airports.ui.FlightIntelSegmentedButtons
 import com.nadmm.airports.ui.NumberField
 import com.nadmm.airports.ui.screenLayout
 
@@ -122,18 +120,15 @@ private fun Inputs(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Inputs", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         if (onGradientUnit != null) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(R.string.ftpnm, R.string.pct).forEachIndexed { index, label ->
-                    SegmentedButton(
-                        selected = (calculator === E6bMenus.climbPercent) == (index == 1),
-                        onClick = {
-                            focus.clearFocus()
-                            onGradientUnit(index == 1)
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(index, 2),
-                    ) { Text(stringResource(label)) }
-                }
-            }
+            FlightIntelSegmentedButtons(
+                options = listOf(false, true),
+                selected = calculator === E6bMenus.climbPercent,
+                onSelect = { percent ->
+                    focus.clearFocus()
+                    onGradientUnit(percent)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { percent -> Text(stringResource(if (percent) R.string.pct else R.string.ftpnm)) }
         }
         val count = if (paired) 2 else 1
         for (start in calculator.inputs.indices step count) {

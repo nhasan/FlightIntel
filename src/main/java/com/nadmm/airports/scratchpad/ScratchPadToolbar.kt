@@ -47,9 +47,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ActionMenuGroups
 import com.nadmm.airports.ui.ActionTooltip
+import com.nadmm.airports.ui.FlightIntelSegmentedButtons
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.SingleChoiceMenuItems
 import com.nadmm.airports.ui.ToolbarNavigationIcon
@@ -177,17 +175,11 @@ private fun TemplateButton(current: ScratchPadTemplate, modifier: Modifier, open
 private fun PadSegments(
     current: ScratchPadTemplate, select: (ScratchPadTemplate) -> Unit, style: TextStyle, modifier: Modifier,
 ) {
-    val templates = ScratchPadTemplate.entries
-    SingleChoiceSegmentedButtonRow(modifier) {
-        for ([index, template] in templates.withIndex()) {
-            SegmentedButton(
-                selected = template == current, onClick = { select(template) },
-                shape = SegmentedButtonDefaults.itemShape(index, templates.size),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                icon = {},
-            ) { Text(template.title, style = style) }
-        }
-    }
+    FlightIntelSegmentedButtons(
+        ScratchPadTemplate.entries, current, select, modifier,
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+        icon = {},
+    ) { Text(it.title, style = style) }
 }
 
 @Composable
