@@ -344,13 +344,13 @@ class AirportMarkerTest {
             layoutSectionalLabels(markers, viewport, null, null, zoom, measure)
             return marker.block.lines
         }
-        assertEquals(listOf("KZZZ"), lines(6.0))
-        assertEquals(listOf("KZZZ", "321 – 24"), lines(8.0))
-        assertEquals(listOf("KZZZ", "122.9 Ⓒ", "321 – 24"), lines(9.0))
-        assertEquals(listOf("ALPINE (KZZZ)", "321 – 24", "122.9 Ⓒ", "RP 31"), lines(11.0))
+        assertEquals(listOf("ZZZ"), lines(6.0))
+        assertEquals(listOf("ZZZ", "321 – 24"), lines(8.0))
+        assertEquals(listOf("ZZZ", "122.9 Ⓒ", "321 – 24"), lines(9.0))
+        assertEquals(listOf("ALPINE (ZZZ)", "321 – 24", "122.9 Ⓒ", "RP 31"), lines(11.0))
         val lastLine = Offset(marker.bounds.center.x, marker.bounds.bottom - 7f)
         assertEquals(marker.id, pickFacility(markers, lastLine, null))
-        assertEquals(listOf("KZZZ"), lines(6.0))
+        assertEquals(listOf("ZZZ"), lines(6.0))
         assertNull(pickFacility(markers, lastLine, null))
     }
 
@@ -360,7 +360,7 @@ class AirportMarkerTest {
         )
         val marker = AirportMarker(airport).apply { center = Offset(65f, 125f) }
         layoutSectionalLabels(listOf(marker), Rect(0f, 0f, 150f, 260f), null, null, 11.0, measure)
-        assertEquals(listOf("KZZZ", "321 – 24", "RP 13"), marker.block.lines)
+        assertEquals(listOf("ZZZ", "321 – 24", "RP 13"), marker.block.lines)
     }
 
     @Test fun crowdedLabelsStayClearOfSymbolsLocationScaleAndButtons() {

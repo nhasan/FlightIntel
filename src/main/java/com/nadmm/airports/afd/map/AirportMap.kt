@@ -117,6 +117,7 @@ private fun AirportLegend() {
     Symbol("Private use with soft or short runways", AirportSymbol(AirportShape.PRIVATE))
     Symbol("Closed facility", AirportSymbol(AirportShape.CLOSED))
     Text("Reading a field label", style = MaterialTheme.typography.titleSmall)
+    Text("Map labels use the FAA identifier. The airport card shows the ICAO identifier when available.")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("285  *L  72", style = MaterialTheme.typography.titleMedium)
         Key("285", "Field elevation in feet MSL")

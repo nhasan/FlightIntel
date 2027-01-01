@@ -24,16 +24,15 @@ import kotlin.math.roundToInt
 
 /** A sectional-style field data block, prepared once per airport, outside the map's draw loop. */
 internal class AirportLabel(airport: AirportListDataModel) {
-    val identifier = listOf(airport.code)
     val compact: List<String>
     val radio: List<String>
     val full: List<String>
 
     init {
         val privateUse = if (airport.use == "PR") " Pvt" else ""
-        val code = airport.code + privateUse
+        val code = airport.faa + privateUse
         val name = airport.name.trim().uppercase()
-        val heading = if (name.isEmpty()) code else "$name (${airport.code})$privateUse"
+        val heading = if (name.isEmpty()) code else "$name (${airport.faa})$privateUse"
         val facts = airport.fieldData()
         compact = listOfNotNull(code, facts)
         if (airport.operational) {

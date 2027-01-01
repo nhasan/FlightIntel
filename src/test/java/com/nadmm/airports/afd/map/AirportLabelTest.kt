@@ -40,20 +40,32 @@ class AirportLabelTest {
         rightTraffic = listOf("31"), towerHours = "0700-2100",
     )
 
+    @Test fun mapUsesThePublishedFaaIdentifierWhileTheCardKeepsIcao() {
+        val airport = field.copy(icao = "PASY", faa = "SYA", name = "Eareckson A S")
+        val marker = AirportMarker(airport)
+        val label = AirportLabel(airport)
+        assertEquals(listOf("SYA"), marker.identifier.lines)
+        assertEquals("SYA", label.compact.first())
+        assertEquals("SYA", label.radio.first())
+        assertEquals("EARECKSON A S (SYA)", label.full.first())
+        assertEquals("PASY", marker.airport.code)
+        assertEquals(airport.siteNumber, marker.id)
+    }
+
     @Test fun fieldLineUsesSeventyFeetAsTheBreakpointAndPreservesPublishedLength() {
         assertEquals(58, runwayHundreds(5869))
         assertEquals(59, runwayHundreds(5870))
         assertEquals(59, runwayHundreds(5900))
         assertEquals(119, runwayHundreds(11870))
-        assertEquals(listOf("KPAO", "6 *L 24"), AirportLabel(field).compact)
+        assertEquals(listOf("PAO", "6 *L 24"), AirportLabel(field).compact)
         assertEquals(2441, field.longestRunway?.lengthFeet)
     }
 
     @Test fun fullLabelShowsCommonTowerFrequencyOnceWithHoursAndPreservesAtisPrecision() {
         val airport = field.copy(weatherChannel = AirportWeatherChannel("AWOS-3", "125.125"))
         val label = AirportLabel(airport)
-        assertEquals(listOf("KPAO", "CT 118.6★ Ⓒ", "6 *L 24"), label.radio)
-        assertEquals(listOf("PALO ALTO (KPAO)", "CT 118.6★ Ⓒ", "ATIS 135.275", "6 *L 24  122.95", "RP 31"), label.full)
+        assertEquals(listOf("PAO", "CT 118.6★ Ⓒ", "6 *L 24"), label.radio)
+        assertEquals(listOf("PALO ALTO (PAO)", "CT 118.6★ Ⓒ", "ATIS 135.275", "6 *L 24  122.95", "RP 31"), label.full)
         val fullTime = AirportLabel(field.copy(towerHours = "24", channels = AirportChannels("Multiple", null, null)))
         assertTrue("CT Multiple" in fullTime.full)
         assertTrue("118.6 Ⓒ" in fullTime.full)
@@ -79,7 +91,7 @@ class AirportLabelTest {
             elevation = null, hasRunwayLights = false, longestRunway = null, towerHours = "SEE RMRKS",
             weatherChannel = AirportWeatherChannel("ASOS", "395"), channels = null,
         )
-        assertEquals(listOf("PALO ALTO (KPAO)", "UNICOM 122.95", "118.6 Ⓒ"), AirportLabel(airport).full)
+        assertEquals(listOf("PALO ALTO (PAO)", "UNICOM 122.95", "118.6 Ⓒ"), AirportLabel(airport).full)
         val tower = AirportLabel(airport.copy(channels = field.channels))
         assertEquals("CT 118.6 Ⓒ", tower.full[1])
     }
@@ -90,20 +102,20 @@ class AirportLabelTest {
         assertEquals("MINUS 14 *L 24", data(field.copy(elevation = -14f, lightingSchedule = "")))
         assertEquals("– *L 24", data(field.copy(elevation = null)))
         assertEquals("6 – –", data(field.copy(longestRunway = null, hasRunwayLights = false)))
-        assertEquals(listOf("KPAO"), AirportLabel(field.copy(
+        assertEquals(listOf("PAO"), AirportLabel(field.copy(
             elevation = null, longestRunway = null, hasRunwayLights = false,
         )).compact)
     }
 
     @Test fun privateHeliportsAndClosedFieldsDoNotGetMisleadingRunwayData() {
         val privateAirport = field.copy(use = "PR")
-        assertEquals(listOf("KPAO Pvt", "6 – 24"), AirportLabel(privateAirport).compact)
+        assertEquals(listOf("PAO Pvt", "6 – 24"), AirportLabel(privateAirport).compact)
         val heliport = AirportLabel(privateAirport.copy(siteNumber = "123H"))
-        assertEquals(listOf("KPAO Pvt", "6"), heliport.compact)
+        assertEquals(listOf("PAO Pvt", "6"), heliport.compact)
         assertFalse(heliport.full.any { it.startsWith("RP") })
         val closed = AirportLabel(field.copy(status = "CI"))
-        assertEquals(listOf("KPAO", "CLOSED"), closed.compact)
-        assertEquals(listOf("PALO ALTO (KPAO)", "CLOSED"), closed.full)
+        assertEquals(listOf("PAO", "CLOSED"), closed.compact)
+        assertEquals(listOf("PALO ALTO (PAO)", "CLOSED"), closed.full)
     }
 
     @Test fun shorterRunwayContributesLightingAndBothRightTrafficEndsButPadsDoNot() {

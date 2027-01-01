@@ -759,9 +759,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   matching locations, even when a filter changes the set but keeps the
   count. Preserve a manual pan or zoom until the user recenters. Use
   the same legend and recenter controls as Weather.
-- Use sectional-style airport labels from the offline catalog. Reserve
-  space for symbols and identifiers. Then add field elevation in feet
-  MSL, lighting and the longest runway in hundreds
+- Use sectional-style airport labels from the offline catalog. Show the
+  FAA identifier at every zoom, including beside the full airport name.
+  Keep site numbers for selection. Reserve space for symbols and
+  identifiers. Then add field elevation in feet MSL, lighting and
+  the longest runway in hundreds
   of feet. Round up at 70 ft. Keep exact lengths on the cards. Use **L** for confirmed
   sunset-to-sunrise lighting and **\*L** for other listed edge lights
   that need verification. Use a dash for missing data and private-field
