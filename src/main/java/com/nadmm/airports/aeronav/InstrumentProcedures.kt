@@ -163,7 +163,7 @@ internal fun InstrumentProcedures(
                 controls = {
                     Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                         state.page.airport?.let { overview ->
-                            AirportSubscreenHeader(overview, militaryAirport = catalog?.militaryAirport == true)
+                            AirportSubscreenHeader(overview, militaryAirport = overview.militaryOwned)
                         }
                         if (finding) {
                             ProcedureSearch(

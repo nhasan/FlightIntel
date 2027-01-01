@@ -85,16 +85,7 @@ internal fun AirportSubscreenHeader(overview: AirportOverview, militaryAirport: 
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             AirportName(overview.airport, compact = true)
-            if (militaryAirport) {
-                val colors = MaterialTheme.colorScheme
-                val dark = isSystemInDarkTheme()
-                TextBadge(
-                    "Military",
-                    containerColor = if (dark) colors.errorContainer else colors.error,
-                    contentColor = if (dark) colors.onErrorContainer else colors.onError,
-                    verticalInset = 0.dp,
-                )
-            }
+            if (militaryAirport) MilitaryBadge()
         }
         if (warning.isNotEmpty()) {
             Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
@@ -102,16 +93,32 @@ internal fun AirportSubscreenHeader(overview: AirportOverview, militaryAirport: 
     }
 }
 
+@Composable
+internal fun MilitaryBadge() {
+    val colors = MaterialTheme.colorScheme
+    val dark = isSystemInDarkTheme()
+    TextBadge(
+        "Military",
+        containerColor = if (dark) colors.errorContainer else colors.error,
+        contentColor = if (dark) colors.onErrorContainer else colors.onError,
+        verticalInset = 0.dp,
+    )
+}
+
 internal fun AirportOverview.headerWarning(now: Long): String = buildList {
     if (!airport.operational) add(DataUtils.decodeStatus(airport.status))
     if (cycleEnd != null && now >= cycleEnd) add("Airport data expired")
 }.joinToString(" · ")
 
-/** Read just the airport record without loading the parent screen's runways or weather stations. */
-internal fun Cursor.airportSummary(): AirportOverview {
+/** Restored child screens read the same airport identity without loading the parent's landing areas. */
+internal fun Cursor.airportSummary(
+    airport: AirportListDataModel = AirportRowReader(this).read(),
+    runways: List<LandingArea> = emptyList(),
+    helipads: List<LandingArea> = emptyList(),
+): AirportOverview {
     fun text(column: String) = getString(getColumnIndexOrThrow(column)).orEmpty().trim()
     return AirportOverview(
-        AirportRowReader(this).read(), text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
-        airportCycleEnd(text(Airports.EFFECTIVE_DATE)), emptyList(), emptyList(),
+        airport, text(Airports.PATTERN_ALTITUDE_AGL).toIntOrNull(),
+        airportCycleEnd(text(Airports.EFFECTIVE_DATE)), runways, helipads, text(Airports.OWNERSHIP_TYPE),
     )
 }

@@ -214,7 +214,14 @@ private fun AirportIdentity(
                 }
             }
         }
-        Text(overview.description, Modifier.padding(top = 2.dp), style = type.bodyMedium, color = secondary)
+        FlowRow(
+            Modifier.padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(overview.description, style = type.bodyMedium, color = secondary)
+            if (overview.militaryOwned) MilitaryBadge()
+        }
     }
 }
 

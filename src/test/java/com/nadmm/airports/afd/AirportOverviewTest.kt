@@ -59,6 +59,18 @@ class AirportOverviewTest {
         assertFalse(published.estimated)
     }
 
+    @Test fun militaryBadgeUsesOwnershipIndependentlyOfPublicOrPrivateUse() {
+        for (use in listOf("PU", "PR")) {
+            val details = overview(field.copy(use = use))
+            for (owner in listOf("MA", "MN", "MR", "CG")) {
+                assertTrue(owner, details.copy(ownershipType = owner).militaryOwned)
+            }
+            for (owner in listOf("PU", "PR", "", "M", "XX")) {
+                assertFalse(owner, details.copy(ownershipType = owner).militaryOwned)
+            }
+        }
+    }
+
     @Test fun scrolledToolbarShowsIdentifierAndNameWithFaaFallback() {
         assertEquals("KPAO · Palo Alto", overview().toolbarSubtitle)
         assertEquals("4CA3 · Hospital", overview(field.copy(icao = null, faa = "4CA3", name = "Hospital")).toolbarSubtitle)

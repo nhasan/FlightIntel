@@ -98,13 +98,6 @@ class ProcedureCatalogTest {
     }
 
     @Test
-    fun onlyTheMilitaryAirportCodeMarksTheProcedureHeading() {
-        assertTrue(isMilitaryAirport("M"))
-        assertTrue(isMilitaryAirport(" m "))
-        for (code in listOf("N", "Y", "MIL", "", " ", null)) assertFalse(isMilitaryAirport(code))
-    }
-
-    @Test
     fun helicopterMarkingRequiresAWholeWordInThePublishedTitle() {
         val chart = ProcedureChart(1, "IAP", "COPTER RNAV (GPS) 210", "210.PDF")
         assertTrue(chart.helicopter)

@@ -161,12 +161,8 @@ internal fun groupProcedures(charts: List<ProcedureChart>): List<ProcedureGroup>
 internal fun List<ProcedureGroup>.publishedFiles() = flatMap { it.charts }
     .filterNot { it.deleted }.map { it.pdfName }.distinct()
 
-// d-TPP repeats the airport_name military attribute on each chart in the local index.
-internal fun isMilitaryAirport(militaryUse: String?) = militaryUse?.trim().equals("M", ignoreCase = true)
-
 internal data class ProcedureCatalog(
     val airport: AirportOverview, val cycle: ProcedureCycle, val volume: String, val groups: List<ProcedureGroup>,
-    val militaryAirport: Boolean,
 ) {
     // A diagram, minimums and other entries can share a page. Only file operations are deduplicated.
     val files = groups.publishedFiles()
@@ -207,15 +203,13 @@ internal fun DatabaseManager.procedures(airport: AirportOverview): ProcedurePage
     // The heading can show ICAO, but the FAA code is the key in d-TPP. Preserve source order for ties.
     val charts = mutableListOf<ProcedureChart>()
     var volume = ""
-    var militaryAirport = false
     db.query(
         Dtpp.TABLE_NAME, arrayOf("_id", Dtpp.CHART_CODE, Dtpp.CHART_NAME, Dtpp.PDF_NAME, Dtpp.FAANFD18_CODE,
-            Dtpp.USER_ACTION, Dtpp.TPP_VOLUME, Dtpp.MILITARY_USE),
+            Dtpp.USER_ACTION, Dtpp.TPP_VOLUME),
         "${Dtpp.FAA_CODE} = ?", arrayOf(airport.airport.faa), null, null, "CAST(${Dtpp.CHART_SEQ} AS INTEGER), _id",
     ).use { cursor ->
         cursor.forEach {
             if (volume.isEmpty()) volume = cursor.getString(6).orEmpty().trim()
-            if (cursor.isFirst) militaryAirport = isMilitaryAirport(cursor.getString(7))
             charts += ProcedureChart(
                 cursor.getLong(0), cursor.getString(1).orEmpty(), cursor.getString(2).orEmpty(),
                 cursor.getString(3).orEmpty(), cursor.getString(4).orEmpty(), cursor.getString(5).orEmpty(),
@@ -227,5 +221,5 @@ internal fun DatabaseManager.procedures(airport: AirportOverview): ProcedurePage
     if (groups.isEmpty() || !volume.isFileName() || charts.any { !it.deleted && !it.pdfName.isFileName() }) {
         return ProcedurePage.Unavailable("The chart catalog is incomplete.", airport)
     }
-    return ProcedurePage.Ready(ProcedureCatalog(airport, cycle, volume, groups, militaryAirport))
+    return ProcedurePage.Ready(ProcedureCatalog(airport, cycle, volume, groups))
 }

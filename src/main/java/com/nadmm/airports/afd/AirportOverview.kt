@@ -76,7 +76,12 @@ internal data class AirportOverview(
     val cycleEnd: Long?,
     val runways: List<LandingArea>,
     val helipads: List<LandingArea>,
+    val ownershipType: String = "",
 ) {
+    val militaryOwned = when (ownershipType) {
+        "MA", "MN", "MR", "CG" -> true
+        else -> false
+    }
     val cycleStart = cycleEnd?.minus(cycleLength)
     val toolbarSubtitle = listOf(airport.code, airport.name).filter(String::isNotBlank).joinToString(" · ")
     val location = listOf(airport.location, DataUtils.decodeLandingFacilityType(airport.siteNumber))
