@@ -35,9 +35,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -120,13 +117,10 @@ internal fun FacilityPager(
 
 @Composable
 private fun FacilitySources(nearby: Boolean, choose: (Boolean) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-        for ([index, title] in listOf(R.string.nearby, R.string.favorites).withIndex()) {
-            SegmentedButton(
-                selected = nearby == (index == 0), onClick = { choose(index == 0) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2), icon = {},
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-            ) { Text(stringResource(title)) }
-        }
-    }
+    FlightIntelSegmentedButtons(
+        options = listOf(true, false), selected = nearby, onSelect = choose,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+        icon = {},
+    ) { isNearby -> Text(stringResource(if (isNearby) R.string.nearby else R.string.favorites)) }
 }

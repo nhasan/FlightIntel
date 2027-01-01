@@ -96,6 +96,16 @@ class E6bWorkTest {
     }
 
     @Test
+    fun selectingTheCurrentGradientUnitKeepsTheEntryUntilTheUnitChanges() {
+        val rate = E6bMenus.climbRate
+        val feet = E6bWork().enter(rate, 0, "200").enter(rate, 1, "120")
+        assertEquals(feet, feet.usePercent(false))
+        val percent = feet.usePercent(true).enter(rate, 0, "5")
+        assertEquals(percent, percent.usePercent(true))
+        assertEquals(feet.enter(rate, 0, ""), percent.usePercent(false))
+    }
+
+    @Test
     fun pairwiseConversionsAreReversibleAcrossAllCategories() {
         for ([name, units] in measureUnits) {
             for (from in units.indices) {

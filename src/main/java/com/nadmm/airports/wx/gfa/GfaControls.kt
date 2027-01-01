@@ -29,9 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +41,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.FlightIntelSegmentedButtons
 import com.nadmm.airports.wx.chart.ChartPicker
 import com.nadmm.airports.wx.chart.ChartPickerButton
 import com.nadmm.airports.wx.chart.ExitFullScreenButton
@@ -60,15 +58,13 @@ internal fun GfaControls(
         }
     }
     val layers = @Composable { modifier: Modifier ->
-        SingleChoiceSegmentedButtonRow(modifier) {
-            GfaLayer.entries.forEachIndexed { index, layer ->
-                SegmentedButton(
-                    selected = layer == forecast.layer, onClick = { select(forecast.copy(layer = layer)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, GfaLayer.entries.size),
-                    icon = {}, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                ) { Text(layer.label) }
-            }
-        }
+        FlightIntelSegmentedButtons(
+            options = GfaLayer.entries, selected = forecast.layer,
+            onSelect = { select(forecast.copy(layer = it)) },
+            modifier = modifier,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+            icon = {},
+        ) { Text(it.label) }
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
