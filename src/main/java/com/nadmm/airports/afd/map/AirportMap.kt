@@ -83,8 +83,7 @@ private fun AirportLegend() {
         }
     }
 
-    fun bar(heading: Int, halfLength: Float, width: Float = 1.65f) =
-        RunwayStroke(runwayDirection(heading), Offset.Zero, halfLength, width)
+    fun bar(heading: Int, halfLength: Float) = RunwayStroke(runwayDirection(heading), Offset.Zero, halfLength)
 
     val paved = AirportSymbol(AirportShape.HARD, listOf(bar(135, 5.8f)))
     val open = AirportSymbol(AirportShape.OPEN)
@@ -95,7 +94,7 @@ private fun AirportLegend() {
     Text("Runways and facilities", style = MaterialTheme.typography.titleSmall)
     Symbol(
         "Hard runway of 8,070 ft or more, or a complex layout",
-        AirportSymbol(AirportShape.DIAGRAM, listOf(bar(0, 8.5f, 4.2f), bar(65, 7f, 4.2f))),
+        AirportSymbol(AirportShape.DIAGRAM, listOf(bar(0, 8.5f), bar(65, 7f))),
         "Y",
     )
     Symbol("Hard runway of 1,500–8,069 ft", paved.copy(runways = paved.runways + bar(30, 5f)))

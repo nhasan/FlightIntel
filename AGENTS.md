@@ -732,6 +732,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   For a hard runway of at least 1,500 ft, fit the north-up pattern to
   the symbol. Use one scale for published lengths and the relative
   locations of physical runway ends. Preserve stagger and intersections.
+  Keep all runway strokes at the same 2 dp width on the map and in the legend.
   When coordinates are missing, use published true headings with schematic
   spacing. Never infer headings from runway numbers.
   Omit grass and turf strips when a field also has paved runways.

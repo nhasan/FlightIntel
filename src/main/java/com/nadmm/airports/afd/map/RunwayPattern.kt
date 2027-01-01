@@ -30,13 +30,15 @@ import kotlin.math.sin
 private const val FEET_PER_DEGREE = 365_221.0
 private val parallelThreshold = cos(Math.toRadians(3.0)).toFloat()
 
+internal const val RUNWAY_WIDTH = 2f
+
 /** A north-up line in marker dp. All strokes at a field use the same length scale. */
 internal data class RunwayStroke(
-    val direction: Offset, val center: Offset, val halfLength: Float, val width: Float,
+    val direction: Offset, val center: Offset, val halfLength: Float,
 ) {
     fun clearance(point: Offset): Float {
         val delta = point - center
-        return maxOf(abs(delta.dot(direction.right)) - width / 2, abs(delta.dot(direction)) - halfLength)
+        return maxOf(abs(delta.dot(direction.right)) - RUNWAY_WIDTH / 2, abs(delta.dot(direction)) - halfLength)
     }
 }
 
@@ -104,16 +106,7 @@ private fun positioned(axes: List<Axis>, diagram: Boolean): List<RunwayStroke> {
     )
     val scale = (if (diagram) 9f else 5.9f) / ends.maxOf { (it - center).getDistance() }
     return axes.map { axis ->
-        // Keep separate white centerlines where two closely spaced outlines meet.
-        val gap = axes.filter { it !== axis && axis.parallel(it) }.minOfOrNull {
-            abs((it.midpoint - axis.midpoint).dot(axis.direction.right)) * scale
-        }
-        val width = when {
-            !diagram -> 1.65f
-            gap == null -> 3.6f
-            else -> (gap * 1.2f).coerceIn(1.55f, 3.6f)
-        }
-        RunwayStroke(axis.direction, (axis.midpoint - center) * scale, axis.feet * scale / 2, width)
+        RunwayStroke(axis.direction, (axis.midpoint - center) * scale, axis.feet * scale / 2)
     }
 }
 
@@ -123,11 +116,10 @@ private fun schematic(groups: List<List<Axis>>, diagram: Boolean): List<RunwaySt
     val scale = (if (diagram) 8.5f else 5.8f) / longest
     return groups.flatMap { group ->
         val spacing = minOf(6f, 10f / (group.size - 1).coerceAtLeast(1))
-        val width = if (diagram) minOf(4.2f, spacing * .8f) else 1.65f
         group.mapIndexed { index, runway ->
             val lane = (index - (group.size - 1) / 2f) * spacing
             val midpoint = if (lane == 0f) Offset.Zero else group.first().direction.right * lane
-            RunwayStroke(runway.direction, midpoint, runway.feet * scale, width)
+            RunwayStroke(runway.direction, midpoint, runway.feet * scale)
         }
     }
 }
