@@ -1941,7 +1941,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   obstacles with `--refresh dof` close to the cycle start, before publishing.
   Check the full 28-day d-TPP and 56-day Chart Supplement intervals.
 - Run `python3 -m unittest discover tool/t` and `prove tool/t` after changes
-  under `tool/`. In a worktree, point `FLIGHTINTEL_DATA` at a data directory.
+  under `tool/`. Build, check and publish use `tool/data` beside the scripts.
+  Set `FLIGHTINTEL_DATA` only to use another directory.
 
 ## Reliability and Android vitals
 

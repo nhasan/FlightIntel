@@ -28,6 +28,7 @@ someone has looked at them and runs again with --accept-changes.
 import argparse
 import gzip
 import hashlib
+import os
 import re
 import shutil
 import sqlite3
@@ -296,10 +297,17 @@ def validate(data, cycle, accept_changes):
     print("  ✔ All checks passed" + (", differences accepted" if report.changes else ""))
 
 
+def add_data_argument(parser):
+    # build_data.sh changes to this directory before resolving a relative override.
+    default = HERE / (os.environ.get("FLIGHTINTEL_DATA") or "data")
+    parser.add_argument("--data", default=default, type=Path,
+                        help="data directory (defaults to FLIGHTINTEL_DATA or data beside the script)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cycle", nargs="?", help="YYMMDD")
-    parser.add_argument("--data", default=HERE / "data", type=Path)
+    add_data_argument(parser)
     parser.add_argument("--accept-changes", action="store_true", help="the listed differences have been reviewed")
     parser.add_argument("--layouts", type=Path, metavar="DIR", help="only compare the FADDS record layouts in DIR")
     parser.add_argument("--update-layouts", type=Path, metavar="DIR",

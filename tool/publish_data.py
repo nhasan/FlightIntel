@@ -47,10 +47,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from check_data import NAMES, previous, unpack, validate
+from check_data import NAMES, add_data_argument, previous, unpack, validate
 from data_cycle import Cycle
 
-HERE = Path(__file__).resolve().parent
 BUCKET = "flightintel"
 MANIFEST = "database/manifest.xml"
 # When each library PDF was first found missing from every published edition, as {name: date}.
@@ -349,7 +348,7 @@ def stage(data, cycle, folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cycle", help="YYMMDD")
-    parser.add_argument("--data", default=HERE / "data", type=Path)
+    add_data_argument(parser)
     parser.add_argument("--dry-run", action="store_true", help="only show what would change")
     parser.add_argument("--yes", action="store_true", help="don't ask before publishing")
     parser.add_argument("--accept-changes", action="store_true", help="the listed differences have been reviewed")

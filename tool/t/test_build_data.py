@@ -41,12 +41,23 @@ class BuildTest(unittest.TestCase):
         with zipfile.ZipFile(self.root / "source.zip", "w") as archive:
             archive.writestr("DOF.DAT", content)
 
-    def build(self, *flags, success=True):
-        result = subprocess.run(["./build_data.sh", "--serial", "--cycle", "270121", *flags], cwd=self.root,
-                                env={**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}",
-                                     "FLIGHTINTEL_DATA": "data"}, text=True, stdout=subprocess.PIPE,
+    def build(self, *flags, success=True, data=None):
+        caller = self.root / "caller"
+        caller.mkdir(exist_ok=True)
+        env = {**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}"}
+        env.pop("FLIGHTINTEL_DATA", None)
+        if data is not None:
+            env["FLIGHTINTEL_DATA"] = data
+        result = subprocess.run([self.root / "build_data.sh", "--serial", "--cycle", "270121", *flags],
+                                cwd=caller, env=env, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=20)
         self.assertEqual(0 if success else 1, result.returncode, result.stdout)
+
+    def test_relative_data_override_is_beside_the_script(self):
+        self.source("custom")
+        self.build(data="other data")
+        self.assertTrue((self.root / "other data/database/dof_270121.db.gz").is_file())
+        self.assertFalse(self.db.exists())
 
     def test_failed_refresh_cannot_reuse_the_old_database(self):
         self.source("old")

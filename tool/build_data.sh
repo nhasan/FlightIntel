@@ -57,7 +57,8 @@ Builds and checks the data files for a cycle. Nothing is published without
                         console
   -h, --help            Show this help
 
-FLIGHTINTEL_DATA overrides the data directory.
+Data defaults to the data directory beside this script (tool/data).
+Set FLIGHTINTEL_DATA only to use a different directory.
 See tool/PUBLISHING.md for setup, a read-only preview and the publishing steps.
 EOF
 }

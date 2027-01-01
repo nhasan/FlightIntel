@@ -19,7 +19,6 @@ at 09:01 UTC cannot move a later command to another edition.
 
 ```bash
 cycle=270121
-export FLIGHTINTEL_DATA="${FLIGHTINTEL_DATA:-$PWD/tool/data}"
 ./tool/data_cycle.py "$cycle"
 ```
 
@@ -29,7 +28,7 @@ For this example, expect `FADDS_CYCLE=2027-01-21`, `DTPP_CYCLE=2701` and
 ## 2. Build locally
 
 If the Library changed, update [library_data.csv](library_data.csv) and put
-each new PDF in `$FLIGHTINTEL_DATA/library/<category>/`. Use a new filename
+each new PDF in `tool/data/library/<category>/`. Use a new filename
 for a revised book. The build compresses PDFs in place. Keep the original
 `.pdf.gz` bytes for unchanged books because live editions still use them.
 
@@ -37,7 +36,7 @@ for a revised book. The build compresses PDFs in place. Keep the original
 ./tool/build_data.sh --cycle "$cycle"
 ```
 
-The build produces five files under `$FLIGHTINTEL_DATA/database/`, each named
+The build produces five files under `tool/data/database/`, each named
 `<name>_<cycle>.db.gz`. It reuses completed builds. A loader or configuration
 change rebuilds the affected database. New PDFs also rebuild the Library index.
 
@@ -81,7 +80,7 @@ a cycle pass.
 ## 4. Preview the production changes
 
 ```bash
-./tool/publish_data.py "$cycle" --data "$FLIGHTINTEL_DATA" --dry-run
+./tool/publish_data.py "$cycle" --dry-run
 ```
 
 Keep `--dry-run` on this command. It validates a private copy of the databases
@@ -127,9 +126,9 @@ and check again.
 
 | Symptom | Recovery |
 | --- | --- |
-| Build or refresh failed | Read `$FLIGHTINTEL_DATA/logs/$cycle/<name>.log`. Fix the cause and rerun the build. A failed refresh forces a rebuild. Repeat `--refresh` if the download itself failed. Add `--serial` for full output. |
+| Build or refresh failed | Read `tool/data/logs/$cycle/<name>.log`. Fix the cause and rerun the build. A failed refresh forces a rebuild. Repeat `--refresh` if the download itself failed. Add `--serial` for full output. |
 | FAA reissued a source | Rebuild with `--refresh fadds`, `--refresh dtpp`, `--refresh dcs` or `--refresh dof`. Repeat the option for multiple sources. Review the checks again. |
-| FADDS layout changed | Compare `FADDS/<cycle>/Layout_Data/` with the previous source. Check the offsets in [load_fadds.pl](load_fadds.pl) and fix them if necessary. Only then run `./tool/check_data.py --update-layouts "$FLIGHTINTEL_DATA/FADDS/$cycle"`, review [the layout hashes](fadds_layouts.sha256) and rebuild. |
+| FADDS layout changed | Compare `FADDS/<cycle>/Layout_Data/` with the previous source. Check the offsets in [load_fadds.pl](load_fadds.pl) and fix them if necessary. Only then run `./tool/check_data.py --update-layouts "tool/data/FADDS/$cycle"`, review [the layout hashes](fadds_layouts.sha256) and rebuild. |
 | A live file differs or a retained PDF is missing | Stop and investigate. Restore the original local bytes or use a new book filename for a revision. The publisher refuses to replace live files. Escalate missing bucket objects to the maintainer. |
 | Bucket changed or an upload failed before the manifest write | Resolve the failure, preview again and review the new plan. Matching uploads can be reused. |
 | Failure at or after **Publishing the manifest** | The cycle may already be live. Verify in Downloads and preview again before retrying with the same files. A cleanup failure does not roll back the manifest. |
@@ -144,9 +143,14 @@ sudo apt install python3 curl unzip libdbi-perl libdbd-sqlite3-perl \
     libtext-autoformat-perl libtext-csv-perl libjson-perl libxml-twig-perl libwww-perl
 ```
 
-The default data directory is `tool/data` and is excluded from Git. For a
-worktree, set `FLIGHTINTEL_DATA` to the absolute path of an existing data
-directory before step 1. A fresh checkout needs these local inputs.
+All three scripts use `tool/data` beside the scripts, regardless of the
+working directory. Git ignores this directory. No export is needed.
+
+To reuse data from a different checkout, optionally set `FLIGHTINTEL_DATA`
+to its absolute data directory before step 1. Relative overrides resolve
+from `tool/`. The Python commands also accept `--data` for a single invocation.
+
+A fresh checkout needs these local inputs in the chosen directory.
 
 - `database/fadds_prev.db` supplies cached airport time zones. If missing,
   decompress a known-good earlier `fadds_YYMMDD.db.gz` into that file.
