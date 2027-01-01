@@ -741,8 +741,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   When coordinates are missing, use published true headings with schematic
   spacing. Never infer headings from runway numbers.
   Omit grass and turf strips when a field also has paved runways.
-  Use outlined runways at 8,070 ft or for parallel or complex layouts.
-  Otherwise use a solid disk, leaving it blank if headings are missing.
+  Use outlines at 8,070 ft or for at least three plotted runways.
+  Below that threshold keep two runways, including parallel pairs like
+  KHWD, in a 17 dp solid disk. Use a 15.2 dp disk for one runway or
+  leave it blank if headings are missing.
   Keep the longest runway on the card and label independent of the pattern.
   Use an open ring for other land fields and a double ring for military
   or joint use. Distinguish seaplane bases, mixed land and water fields,

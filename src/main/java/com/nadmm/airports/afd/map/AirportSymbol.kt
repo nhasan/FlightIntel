@@ -34,15 +34,21 @@ internal data class AirportSymbol(
     val beacon: Boolean = false,
     val waterway: Boolean = false,
 ) {
+    val largeDisk = shape == AirportShape.HARD && runways.size == 2
+    val symbolRadius = when {
+        shape == AirportShape.DIAGRAM -> 14.5f
+        largeDisk -> 13.5f
+        else -> 12.5f
+    }
+
     // Put the beacon in the upper corner with more room beside an outlined pattern.
-    val beaconX = if (beacon && shape == AirportShape.DIAGRAM &&
-        clearance(-BEACON_OFFSET) > clearance(BEACON_OFFSET)
-    ) -BEACON_OFFSET else BEACON_OFFSET
+    private val beaconOffset = if (largeDisk) 9f else 8.1f
+    val beaconCenter = if (beacon && shape == AirportShape.DIAGRAM &&
+        clearance(-beaconOffset) > clearance(beaconOffset)
+    ) Offset(-beaconOffset, -beaconOffset) else Offset(beaconOffset, -beaconOffset)
 
-    private fun clearance(x: Float) = runways.minOf { it.diagramClearance(Offset(x, -BEACON_OFFSET)) }
+    private fun clearance(x: Float) = runways.minOf { it.diagramClearance(Offset(x, -beaconOffset)) }
 }
-
-internal const val BEACON_OFFSET = 8.1f
 
 // FAA Aeronautical Chart User's Guide, VFR symbols, pp. 14 and 23–24.
 internal fun airportSymbol(airport: AirportListDataModel): AirportSymbol {

@@ -129,14 +129,43 @@ class AirportMarkerTest {
         assertFalse(icon.waterway)
     }
 
-    @Test fun shorterParallelRunwaysStayDistinctRegardlessOfRowOrder() {
+    @Test fun shorterParallelRunwaysShareADiskRegardlessOfRowOrder() {
         val left = AirportRunway("01L/19R", 6800, 28, "CONC")
         val right = AirportRunway("01R/19L", 5900, 28, "ASPH")
         val icon = AirportMarker(field.copy(mapRunways = listOf(left, right))).icon
-        assertEquals(AirportShape.DIAGRAM, icon.shape)
-        assertFalse(icon.fuel)
+        assertEquals(AirportShape.HARD, icon.shape)
+        assertTrue(icon.largeDisk)
+        assertTrue(icon.fuel)
         assertEquals(2, icon.runways.map { it.center }.distinct().size)
         assertEquals(icon.runways, AirportMarker(field.copy(mapRunways = listOf(right, left))).icon.runways)
+        assertTrue(runwayPattern(listOf(left, right, paved), 6800).diagram)
+        assertTrue(runwayPattern(listOf(left.copy(lengthFeet = 8070), right), 8070).diagram)
+    }
+
+    @Test fun haywardKeepsBothProportionalRunwaysInsideOneCircleWithOrWithoutCoordinates() {
+        val left = AirportRunway("10L/28R", 3108, 120, "ASPH-G",
+            RunwayEnds(37.66247844, -122.12726369, 37.65822867, -122.11795214))
+        val right = AirportRunway("10R/28L", 5694, 120, "ASPH-E",
+            RunwayEnds(37.66204722, -122.1297935, 37.654263, -122.11273617))
+        val runways = listOf(left, right)
+        for (pair in listOf(runways, runways.map { it.copy(ends = null) })) {
+            val icon = airportSymbol(field.copy(icao = "KHWD", faa = "HWD", mapRunways = pair))
+            assertEquals(AirportShape.HARD, icon.shape)
+            assertTrue(icon.largeDisk)
+            val [short, long] = icon.runways
+            assertEquals(3108f / 5694f, short.halfLength / long.halfLength, .0001f)
+            val delta = long.center - short.center
+            val across = delta.y * short.direction.x - delta.x * short.direction.y
+            assertTrue(across >= RUNWAY_WIDTH + 1f - .0001f)
+            for (line in icon.runways) {
+                val end = line.direction * line.halfLength
+                val side = Offset(-line.direction.y, line.direction.x) * (RUNWAY_WIDTH / 2)
+                for (tip in listOf(line.center - end, line.center + end)) {
+                    assertTrue((tip + side).getDistance() < 8.5f)
+                    assertTrue((tip - side).getDistance() < 8.5f)
+                }
+            }
+        }
     }
 
     @Test fun shortRunwaysRetainTheirActualLengthRatioEvenInOlderCatalogs() {
@@ -268,8 +297,8 @@ class AirportMarkerTest {
         fun icon(heading: Int) = AirportMarker(
             field.copy(beaconSchedule = "SS-SR", mapRunways = listOf(paved.copy(lengthFeet = 9700, trueHeading = heading))),
         ).icon
-        assertTrue(icon(45).beaconX < 0)
-        assertTrue(icon(135).beaconX > 0)
+        assertTrue(icon(45).beaconCenter.x < 0)
+        assertTrue(icon(135).beaconCenter.x > 0)
     }
 
     @Test fun foreignRingRequiresAForeignFieldAndAnOutsideCenter() {

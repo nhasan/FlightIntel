@@ -65,7 +65,7 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
         if (icon.waterway) translate(8f, 6f) {
             rotate(-35f, Offset.Zero) { scale(.63f, Offset.Zero) { anchor(color) } }
         }
-        if (icon.beacon) translate(icon.beaconX, -BEACON_OFFSET) {
+        if (icon.beacon) translate(icon.beaconCenter.x, icon.beaconCenter.y) {
             drawPath(star, Color.White, style = Stroke(1.5f, join = StrokeJoin.Round))
             drawPath(star, color)
             scale(.43f, Offset.Zero) { drawPath(star, Color.White) }
@@ -79,7 +79,11 @@ internal object AirportSymbolRenderer : SectionalSymbols<AirportMarker> {
 
     private fun DrawScope.circle(color: Color, icon: AirportSymbol) {
         val solid = icon.shape == AirportShape.HARD
-        val radius = if (solid) 7.6f else 6.8f
+        val radius = when {
+            icon.largeDisk -> 8.5f
+            solid -> 7.6f
+            else -> 6.8f
+        }
         if (icon.fuel) ticks(radius, Color.White, 4.5f, 1.2f)
         drawCircle(Color.White, radius + 1.2f, Offset.Zero)
         if (icon.fuel) ticks(radius, color, 2.25f, 0f)

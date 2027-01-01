@@ -27,9 +27,7 @@ import com.nadmm.airports.ui.map.mapPoint
 
 internal class AirportMarker(
     val airport: AirportListDataModel, val icon: AirportSymbol = airportSymbol(airport),
-) : SectionalMarker(
-    airport.siteNumber, airport.code, symbolRadius = if (icon.shape == AirportShape.DIAGRAM) 14.5f else 12.5f,
-) {
+) : SectionalMarker(airport.siteNumber, airport.code, icon.symbolRadius) {
     private val label = AirportLabel(airport)
     // Near a map edge the name may be too wide even when all the other information fits.
     override val details = buildList {

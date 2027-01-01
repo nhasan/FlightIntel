@@ -93,11 +93,14 @@ private fun AirportLegend() {
     Symbol("Foreign airport outside a U.S. flight information region", AirportSymbol(AirportShape.FOREIGN))
     Text("Runways and facilities", style = MaterialTheme.typography.titleSmall)
     Symbol(
-        "Hard runway of 8,070 ft or more, or a complex layout",
+        "Hard runway of 8,070 ft or more, or at least three plotted runways",
         AirportSymbol(AirportShape.DIAGRAM, listOf(bar(0, 8.5f), bar(65, 7f))),
         "Y",
     )
-    Symbol("Hard runway of 1,500–8,069 ft", paved.copy(runways = paved.runways + bar(30, 5f)))
+    Symbol(
+        "Hard runway of 1,500–8,069 ft with up to two plotted runways",
+        paved.copy(runways = paved.runways + bar(30, 5f)),
+    )
     Text(
         "White lines show relative runway lengths and true directions. Close parallels are spread apart for clarity. " +
             "Spacing is schematic without runway coordinates. Grass strips are omitted at paved fields.",

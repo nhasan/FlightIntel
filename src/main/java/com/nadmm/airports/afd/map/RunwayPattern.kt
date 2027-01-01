@@ -33,6 +33,7 @@ private val parallelThreshold = cos(Math.toRadians(3.0)).toFloat()
 internal const val RUNWAY_WIDTH = 1.5f
 internal const val RUNWAY_BORDER = 1.75f
 private const val MIN_RUNWAY_GAP = 1f
+private const val PAIR_HALF_LENGTH = 6.5f
 
 /** A north-up line in marker dp. All strokes at a field use the same length scale. */
 internal data class RunwayStroke(
@@ -75,13 +76,18 @@ internal fun runwayPattern(land: List<AirportRunway>, longestHard: Int): RunwayP
         if (group == null) groups.add(mutableListOf(axis)) else group.add(axis)
     }
     if (groups.isEmpty()) return RunwayPattern()
-    // The catalog has no chart depiction flag. Expand short patterns that would merge in a disk.
-    val diagram = longestHard >= 8070 || groups.size >= 3 || groups.any { it.size > 1 }
-    val multiple = groups.size > 1 || groups.first().size > 1
-    val lines = if (multiple && groups.all { group -> group.all { it.midpoint.isSpecified } }) {
+    // The catalog has no chart depiction flag. A disk fits two runways, including parallels.
+    val count = groups.sumOf { it.size }
+    val diagram = longestHard >= 8070 || count >= 3
+    val lines = if (count > 1 && groups.all { group -> group.all { it.midpoint.isSpecified } }) {
         positioned(groups, diagram)
     } else {
-        schematic(groups, diagram)
+        val halfLength = when {
+            diagram -> 8.5f
+            count == 2 -> PAIR_HALF_LENGTH
+            else -> 5.8f
+        }
+        schematic(groups, halfLength)
     }
     return RunwayPattern(lines.flatMap(::separateParallels), diagram)
 }
@@ -109,7 +115,7 @@ private fun positioned(groups: List<List<Axis>>, diagram: Boolean): List<List<Ru
         (ends.minOf { it.x } + ends.maxOf { it.x }) / 2,
         (ends.minOf { it.y } + ends.maxOf { it.y }) / 2,
     )
-    val scale = (if (diagram) 9f else 5.9f) / ends.maxOf { (it - center).getDistance() }
+    val scale = (if (diagram) 9f else PAIR_HALF_LENGTH) / ends.maxOf { (it - center).getDistance() }
     return groups.map { group ->
         group.map { axis ->
             RunwayStroke(axis.direction, (axis.midpoint - center) * scale, axis.feet * scale / 2)
@@ -118,9 +124,9 @@ private fun positioned(groups: List<List<Axis>>, diagram: Boolean): List<List<Ru
 }
 
 /** Older catalogs supply bearings but no coordinates. Separate parallel axes in runway ID order. */
-private fun schematic(groups: List<List<Axis>>, diagram: Boolean): List<List<RunwayStroke>> {
+private fun schematic(groups: List<List<Axis>>, halfLength: Float): List<List<RunwayStroke>> {
     val longest = groups.maxOf { group -> group.maxOf { it.feet } }
-    val scale = (if (diagram) 8.5f else 5.8f) / longest
+    val scale = halfLength / longest
     return groups.map { group ->
         val spacing = minOf(6f, 10f / (group.size - 1).coerceAtLeast(1))
         group.mapIndexed { index, runway ->
