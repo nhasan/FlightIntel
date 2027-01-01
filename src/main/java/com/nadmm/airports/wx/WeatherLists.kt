@@ -41,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +71,7 @@ import com.nadmm.airports.permissions.NearbyContent
 import com.nadmm.airports.ui.FacilityList
 import com.nadmm.airports.ui.FacilityPager
 import com.nadmm.airports.ui.FacilitySortMenu
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.NoticeToolbar
 import com.nadmm.airports.ui.ToolbarNavigationIcon
@@ -311,7 +311,7 @@ private fun WeatherList(
     results: WeatherResults, scroll: LazyListState,
     refreshing: Boolean, refresh: () -> Unit, card: @Composable (WeatherRow) -> Unit,
 ) {
-    PullToRefreshBox(refreshing, refresh, Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
+    FlightIntelPullToRefreshBox(scroll, refreshing, refresh, Modifier.windowInsetsPadding(screenInsets)) {
         FacilityList(scroll) {
             items(results.rows, key = { it.station.id }) { row ->
                 Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) { card(row) }
