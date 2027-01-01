@@ -59,6 +59,7 @@ internal data class AirportListDataModel(
     val beaconSchedule: String = "",
     val boundaryCenter: String = "",
     val foreignMapSymbol: Boolean = false,
+    val isSearchOrigin: Boolean = false,
 ) {
     val code = icao?.takeIf { it.isNotBlank() } ?: faa
     val location = listOf(city, state).filter(String::isNotBlank).joinToString(", ")

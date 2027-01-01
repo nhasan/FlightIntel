@@ -716,8 +716,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   empty so the **Search** action stays in place.
 - Open **Nearby Airports** from Airport Details with the same filters
   and tabs, without a source selector. Include the reference airport
-  and radius beside the count. Measure from that airport and exclude
-  only its site number. Keep other facilities at the same coordinates.
+  and radius beside the count. Exclude only the reference site from
+  the list and count. Keep other facilities at the same coordinates.
+  On Map, replace the center dot with the reference airport's symbol
+  and FAA label, even when no neighbors match. Give it first priority
+  on overlapping taps. Show its usual card without distance or course.
+  Opening its details and pressing Back restores the map and card.
   Use the published coordinates and convert field elevation to meters
   for magnetic variation. If the reference is missing or invalid, offer
   Back and Search. Never fall back to the device or ask for permissions.
@@ -730,7 +734,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   for identifiers, dark gray for symbols and sectional ink for labels.
   Follow the FAA Chart User's Guide airport symbols (pages 14 and 23–24).
   For a hard runway of at least 1,500 ft, draw the north-up pattern at
-  650 ft per dp across airports. Enlarge very short patterns so the longest
+  600 ft per dp across airports. Enlarge very short patterns so the longest
   white bar reaches 4 dp and shrink oversized patterns to fit the symbol.
   Apply one scale to all lengths and physical offsets at each airport.
   Preserve stagger and intersections.
@@ -738,7 +742,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   filled circles and on outlined diagrams. Keep exactly 1.5 dp between
   adjacent white edges of parallel runways. Align each parallel group
   with its longest runway and preserve order and stagger by shifting
-  only sideways. On diagrams add a 1.75 dp colored border outside each bar.
+  only sideways. On diagrams add a 2.5 dp colored border outside each bar.
   Leave the map visible through enclosed spaces between runway outlines.
   Scale only runway length with the published dimensions.
   When coordinates are missing, use published true headings with schematic
@@ -776,8 +780,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   lighting. Omit runway figures for heliports and closed facilities.
 - As zoom and spacing allow, add name, tower, CTAF, UNICOM, ATIS or
   on-field weather frequency and published right-traffic ends. Mark
-  part-time towers with **★** and CTAF with **Ⓒ**. Show a frequency
-  shared with CTAF just once. Keep the legend in sync. Read additional
+  part-time towers with **★** and CTAF with a white **C** on a solid
+  disk in the label color. Show a frequency shared with CTAF just once.
+  List distinct ATIS and D-ATIS channels in frequency order on the
+  detailed map label. Keep the legend in sync. Read additional
   data with the airport results, never while drawing or moving the map.
 - Swipe from List to Map and reserve map gestures for panning and zooming.
   Tapping a symbol or any line of its label opens the airport card in a bottom sheet.

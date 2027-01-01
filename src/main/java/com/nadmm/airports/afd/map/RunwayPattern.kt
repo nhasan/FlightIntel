@@ -31,9 +31,9 @@ private const val FEET_PER_DEGREE = 365_221.0
 private val parallelThreshold = cos(Math.toRadians(3.0)).toFloat()
 
 internal const val RUNWAY_WIDTH = 1.5f
-internal const val RUNWAY_BORDER = 1.75f
+internal const val RUNWAY_BORDER = 2.5f
 private const val PARALLEL_GAP = 1.5f
-private const val RUNWAY_FEET_PER_DP = 650f
+private const val RUNWAY_FEET_PER_DP = 600f
 private const val MIN_LONGEST_BAR = 4f
 
 /** A north-up line in marker dp. All strokes at a field use the same length scale. */
@@ -89,11 +89,8 @@ internal fun runwayPattern(land: List<AirportRunway>, longestHard: Int): RunwayP
     ) else Offset.Zero
 
     // Use the same scale across airports unless a whole pattern needs help fitting or staying legible.
-    val radius = when {
-        diagram -> if (positioned) 9f else 8.5f
-        axes.size == 2 -> 6.5f
-        else -> 6.25f
-    }
+    // Fit the full disk range and 11,000 ft diagrams at the same scale, even without coordinates.
+    val radius = if (diagram) 9.5f else 6.75f
     val reach = ends.maxOfOrNull { (it - center).getDistance() } ?: (longest / 2f)
     val scale = minOf(radius / reach, maxOf(1f / RUNWAY_FEET_PER_DP, MIN_LONGEST_BAR / longest))
     val lines = groups.flatMap { group ->

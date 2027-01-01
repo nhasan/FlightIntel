@@ -57,10 +57,9 @@ internal data class AirportPageState(
     val origin: MapOrigin? = null,
 )
 
-/** Exclude only the reference site. Other facilities can share its coordinates or identifier. */
-internal data class AirportArea(val origin: MapOrigin, val excludeSite: String? = null) {
-    fun includes(airport: AirportListDataModel) = airport.siteNumber != excludeSite &&
-        airport.distance != null && airport.distance <= origin.radiusNm
+/** Load the reference with its neighbors so it has the same runway, frequency and label data. */
+internal data class AirportArea(val origin: MapOrigin, val referenceSite: String? = null) {
+    fun includes(airport: AirportListDataModel) = airport.distance != null && airport.distance <= origin.radiusNm
 }
 
 internal enum class AirportSource(val initialOrder: AirportOrder) {
@@ -77,7 +76,7 @@ internal class AirportPage(
         val request: AirportSearch? = null,
         val rows: List<AirportListDataModel>? = null,
         val message: String? = null,
-        val origin: MapOrigin? = null,
+        val area: AirportArea? = null,
     )
 
     @OptIn(SavedStateHandleSaveableApi::class)
@@ -98,7 +97,8 @@ internal class AirportPage(
 
     val state = combine(data, options) { loaded, selection ->
         AirportPageState(
-            loaded.rows?.let { AirportResults(it, selection) }, loaded.message, loaded.request, loaded.origin,
+            loaded.rows?.let { AirportResults(it, selection, loaded.area?.referenceSite) },
+            loaded.message, loaded.request, loaded.area?.origin,
         )
     }.flowOn(Dispatchers.Default).stateIn(
         // A hidden page may have lost its position while it had no subscribers.
@@ -151,7 +151,7 @@ internal class AirportPage(
             if (saved.get<String>("submitted") != term) options.value = initial
             saved["submitted"] = term
         }
-        if (request != data.value.request || data.value.rows == null) data.value = Data(request, origin = area?.origin)
+        if (request != data.value.request || data.value.rows == null) data.value = Data(request, area = area)
         job = scope.launch {
             val airports = withContext(Dispatchers.IO) {
                 try {
@@ -162,8 +162,8 @@ internal class AirportPage(
             }
             data.value = if (airports == null) {
                 retryLoad = { load(request, area, revision, read) }
-                Data(request, message = "Airport data is unavailable.", origin = area?.origin)
-            } else Data(request, airports, origin = area?.origin)
+                Data(request, message = "Airport data is unavailable.", area = area)
+            } else Data(request, airports, area = area)
         }
     }
 }
@@ -192,7 +192,7 @@ internal class AirportsViewModel(application: Application, saved: SavedStateHand
     fun locate(position: Location, radius: Int) {
         val location = Location(position)
         if (!device.update(location, radius)) return
-        loadNearby(location, radius, excludeSite = null)
+        loadNearby(location, radius, referenceSite = null)
     }
 
     fun locationUnavailable() {
@@ -214,8 +214,8 @@ internal class AirportsViewModel(application: Application, saved: SavedStateHand
         }.withCardDetails(database, includeMapData = true)
     }
 
-    private fun loadNearby(location: Location, radius: Int, excludeSite: String?) {
-        val area = AirportArea(MapOrigin(location.latitude, location.longitude, radius), excludeSite)
+    private fun loadNearby(location: Location, radius: Int, referenceSite: String?) {
+        val area = AirportArea(MapOrigin(location.latitude, location.longitude, radius), referenceSite)
         nearby.load(area = area, revision = db.airportRevision) {
             val database = db.getDatabase(DatabaseManager.DB_FADDS) ?: return@load null
             // As for nearby Navaids, allow for ellipsoidal distances at the edge of the spherical box.

@@ -305,7 +305,7 @@ class AirportResultsTest {
         assertEquals(listOf("TWR 119.000", "GND 118.025", "ATIS 128.250"), towered.frequencies)
         assertEquals(listOf("CTAF 118.600", "ATIS 128.250"), towered.copy(tower = "N").frequencies)
         assertTrue(towered.copy(status = "CI").frequencies.isEmpty())
-        val groundOnly = channels.copy(tower = null, atis = null)
+        val groundOnly = channels.copy(tower = null, atisFrequencies = emptyList())
         assertEquals(listOf("GND 118.025"), field.copy(channels = groundOnly).frequencies)
     }
 

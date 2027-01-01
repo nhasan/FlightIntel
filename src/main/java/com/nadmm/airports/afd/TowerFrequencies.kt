@@ -30,11 +30,19 @@ internal fun frequencyTitle(service: String) = when (service) {
 internal data class AirportChannels(
     val tower: String?,
     val ground: String?,
-    val atis: String?,
+    val atisFrequencies: List<String>,
     val assignments: Map<String, List<RadioAssignment>> = emptyMap(),
-)
+) {
+    val atis = atisFrequencies.summary()
+}
 
-/** Airport lists need only a summary. Details also retains the published uses of each distinct channel. */
+private fun Collection<String>.summary(): String? = when (size) {
+    0 -> null
+    1 -> first()
+    else -> "Multiple"
+}
+
+/** Keep ATIS channels for map labels. Only Details needs each channel's published uses. */
 internal class TowerFrequencies(private val includeAssignments: Boolean = false) {
     private val services = mutableMapOf<String, MutableMap<String, Set<String>>>()
 
@@ -60,10 +68,6 @@ internal class TowerFrequencies(private val includeAssignments: Boolean = false)
     }
 
     fun channels(): AirportChannels {
-        fun summary(service: String): String? {
-            val frequencies = services[service]?.keys ?: return null
-            return frequencies.singleOrNull() ?: "Multiple"
-        }
         val assignments = if (includeAssignments) {
             services.filterValues { it.size > 1 }.mapValues { [_, frequencies] ->
                 frequencies.toSortedMap().map { [frequency, purposes] ->
@@ -71,7 +75,12 @@ internal class TowerFrequencies(private val includeAssignments: Boolean = false)
                 }
             }
         } else emptyMap()
-        return AirportChannels(summary("TWR"), summary("GND"), summary("ATIS"), assignments)
+        return AirportChannels(
+            tower = services["TWR"]?.keys?.summary(),
+            ground = services["GND"]?.keys?.summary(),
+            atisFrequencies = services["ATIS"]?.keys?.sorted().orEmpty(),
+            assignments = assignments,
+        )
     }
 
     private fun String.channel(allowNav: Boolean): String? {

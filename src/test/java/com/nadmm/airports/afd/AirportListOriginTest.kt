@@ -170,14 +170,41 @@ class AirportListOriginTest {
         assertNull(fixedAirportOrigin("123A", null, " ", 37.36, -121.93, 0.0))
     }
 
-    @Test fun fixedAreaExcludesOnlyItsOwnSiteAndUsesUnroundedDistance() {
+    @Test fun fixedAreaLoadsTheReferenceAndUsesUnroundedDistance() {
         val neighbor = field.copy(siteNumber = "777H")
-        assertFalse(area.includes(field))
+        assertTrue(area.includes(field))
         assertTrue(area.includes(neighbor))
         assertTrue(area.includes(neighbor.copy(distance = 30f)))
         assertFalse(area.includes(neighbor.copy(distance = 30.001f)))
         assertFalse(area.includes(neighbor.copy(distance = null)))
-        assertTrue(area.copy(excludeSite = null).includes(field))
+        assertTrue(area.copy(referenceSite = null).includes(field))
+    }
+
+    @Test fun onlyTheReferenceIsExemptFromFiltersAndExcludedFromTheCount() = withPage {
+        val reference = field.copy(bearing = 180f, mapRunways = listOf(AirportRunway("12L/30R", 11000, 139, "CONC")))
+        val neighbor = field.copy(siteNumber = "777H")
+        load(area = area) { listOf(reference, neighbor) }
+        val results = checkNotNull(state.first { it.results != null }.results)
+        assertEquals(listOf(neighbor), results.visible)
+        assertEquals("1 airport", results.countLabel)
+        val plotted = reference.copy(distance = null, bearing = null, isSearchOrigin = true)
+        assertEquals(listOf(neighbor, plotted), results.mapRows)
+        assertNull(plotted.position)
+        toggle(AirportFilter.FUEL)
+        val filtered = checkNotNull(state.first { it.results?.visible?.isEmpty() == true }.results)
+        assertEquals("0 of 1 airport", filtered.countLabel)
+        assertEquals(listOf(plotted), filtered.mapRows)
+    }
+
+    @Test fun referenceCanBeTheOnlyMarkerButDeviceResultsHaveNoReference() {
+        val options = AirportOptions(AirportOrder.DISTANCE)
+        val fixed = AirportResults(listOf(field), options, field.siteNumber)
+        assertEquals(0, fixed.total)
+        assertTrue(fixed.visible.isEmpty())
+        assertTrue(fixed.mapRows.single().isSearchOrigin)
+        val device = AirportResults(listOf(field), options)
+        assertEquals(1, device.total)
+        assertEquals(listOf(field), device.mapRows)
     }
 
     @Test fun returningToTheSameAreaReusesItsQueryAndChangingTheRadiusKeepsTheControls() = withPage {
@@ -205,7 +232,8 @@ class AirportListOriginTest {
         load(area = area, revision = 1) { listOf(old) }
         state.first { it.results != null }
         load(area = area, revision = 2) { listOf(field) }
-        val updated = state.first { it.results?.visible == listOf(field) }
+        val updated = state.first { it.results?.mapRows?.singleOrNull()?.name == field.name }
+        assertEquals(0, updated.results?.total)
         assertEquals(AirportOptions(AirportOrder.CODE, setOf(AirportFilter.PUBLIC)), updated.results?.options)
         assertEquals(field.siteNumber, map.selectedId)
     }
@@ -213,7 +241,7 @@ class AirportListOriginTest {
     @Test fun aDifferentReferenceAtTheSamePointMustRunItsOwnQuery() = withPage {
         load(area = area) { emptyList() }
         state.first { it.results != null }
-        load(area = area.copy(excludeSite = "777H")) { listOf(field) }
+        load(area = area.copy(referenceSite = "777H")) { listOf(field) }
         assertEquals(listOf(field), state.first { it.results?.total == 1 }.results?.visible)
     }
 
@@ -228,7 +256,7 @@ class AirportListOriginTest {
     }
 
     @Test fun losingLocationDiscardsTheFailedLookupBeforeTheNextFix() = withPage {
-        val device = area.copy(excludeSite = null)
+        val device = area.copy(referenceSite = null)
         load(area = device) { null }
         state.first { it.message != null }
         reset()
@@ -239,7 +267,7 @@ class AirportListOriginTest {
 
     @Test fun retryReusesTheFailedAreaAndClearingLocationForgetsIt() = withPage {
         var attempts = 0
-        val device = area.copy(excludeSite = null)
+        val device = area.copy(referenceSite = null)
         load(area = device) { if (++attempts == 1) null else listOf(field) }
         assertEquals(area.origin, state.first { it.message != null }.origin)
         retry()

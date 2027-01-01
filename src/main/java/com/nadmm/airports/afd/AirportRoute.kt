@@ -131,7 +131,7 @@ internal fun MutableList<AirportRoute>.openFrom(from: AirportRoute, next: Airpor
             (next.origin == null || next.origin.siteNumber == from.site)
         is AirportRoute.Details -> next.site.isNotBlank() &&
             (from == AirportRoute.Home || from == AirportRoute.Search ||
-                from is AirportRoute.Nearby && from.origin != null && from.origin.siteNumber != next.site)
+                from is AirportRoute.Nearby && from.origin != null)
         is AirportRoute.Notams -> (from is AirportRoute.Details || from is AirportRoute.Ils) &&
             (next.initialKey == null || from is AirportRoute.Details && next.initialKey.isNotBlank()) &&
             next.previewMillis == null && next.presetHours == null

@@ -19,11 +19,13 @@
 
 package com.nadmm.airports.afd.map
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
@@ -33,15 +35,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.afd.AirportListDataModel
+import com.nadmm.airports.ui.map.CTAF_MARK
 import com.nadmm.airports.ui.map.FacilityMap
 import com.nadmm.airports.ui.map.FacilityMapState
 import com.nadmm.airports.ui.map.LegendSymbol
 import com.nadmm.airports.ui.map.MapOrigin
+import com.nadmm.airports.ui.map.drawCtafMarker
 import com.nadmm.airports.ui.map.rememberSectionalPainter
 import com.nadmm.airports.ui.screenInsets
 
@@ -79,7 +84,14 @@ private fun AirportLegend() {
     @Composable
     fun Key(mark: String, meaning: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(mark, Modifier.width(40.dp), style = MaterialTheme.typography.titleSmall)
+            if (mark == CTAF_MARK) {
+                Canvas(Modifier.size(40.dp, 20.dp)) {
+                    val center = Offset(size.height / 2, size.height / 2)
+                    drawCtafMarker(Rect(center, 8.dp.toPx()), AirportSymbolRenderer.labelColors.nonTowered)
+                }
+            } else {
+                Text(mark, Modifier.width(40.dp), style = MaterialTheme.typography.titleSmall)
+            }
             Text(meaning)
         }
     }
@@ -135,7 +147,8 @@ private fun AirportLegend() {
     Text("Zoom in for more detail", style = MaterialTheme.typography.titleSmall)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Key("CT", "Tower frequency. ★ indicates a part-time tower.")
-        Key("Ⓒ", "CTAF. An unmarked advisory frequency is UNICOM.")
+        Key(CTAF_MARK, "CTAF. An unmarked advisory frequency is UNICOM.")
+        Key("ATIS", "ATIS and D-ATIS frequencies in MHz.")
         Key("RP", "Right-traffic runway ends")
         Key("Pvt", "Private use")
     }

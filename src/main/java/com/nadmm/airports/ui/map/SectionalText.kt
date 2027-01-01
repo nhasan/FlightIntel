@@ -22,11 +22,15 @@ package com.nadmm.airports.ui.map
 import androidx.collection.LruCache
 import androidx.collection.lruCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -38,6 +42,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+
+internal const val CTAF_MARK = "🅒"
+
+/** Reserve the disk in the measured line without relying on a font's negative circled C glyph. */
+internal fun ctafPlaceholder(line: String): List<AnnotatedString.Range<Placeholder>> {
+    if (!line.endsWith(CTAF_MARK)) return emptyList()
+    val disk = Placeholder(12.sp, 12.sp, PlaceholderVerticalAlign.TextCenter)
+    return listOf(AnnotatedString.Range(disk, line.length - CTAF_MARK.length, line.length))
+}
+
+internal fun DrawScope.drawCtafMarker(bounds: Rect, color: Color) {
+    val radius = bounds.width / 2
+    drawCircle(Color.White, radius * 1.24f, bounds.center)
+    drawCircle(color, radius, bounds.center)
+    val letter = bounds.deflate(radius * .45f)
+    drawArc(Color.White, 40f, 280f, false, letter.topLeft, letter.size, style = Stroke(radius * .28f))
+}
 
 /** Measure and draw the same lines in map units. Pixel rounding at display density can displace a neighbor. */
 internal class SectionalText(private val measurer: TextMeasurer) {
@@ -57,7 +78,8 @@ internal class SectionalText(private val measurer: TextMeasurer) {
         val style = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = size.sp)
         return lruCache(capacity, create = { value ->
             measurer.measure(
-                value, style, softWrap = false, overflow = TextOverflow.Visible,
+                AnnotatedString(value), style, placeholders = ctafPlaceholder(value),
+                softWrap = false, overflow = TextOverflow.Visible,
                 density = FacilityMapDensity, layoutDirection = LayoutDirection.Ltr,
             )
         })
@@ -74,6 +96,7 @@ internal class SectionalText(private val measurer: TextMeasurer) {
             val topLeft = Offset(center.x - layout.getLineRight(0) / 2, y)
             drawText(layout, Color.White, topLeft, drawStyle = halo)
             drawText(layout, color, topLeft, drawStyle = Fill)
+            layout.placeholderRects.firstOrNull()?.let { drawCtafMarker(it.translate(topLeft), color) }
         }
     }
 }

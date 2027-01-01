@@ -24,6 +24,7 @@ import com.nadmm.airports.afd.AirportListDataModel
 import com.nadmm.airports.afd.AirportRunway
 import com.nadmm.airports.afd.AirportRunways
 import com.nadmm.airports.afd.AirportWeatherChannel
+import com.nadmm.airports.afd.TowerFrequencies
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,7 +35,7 @@ class AirportLabelTest {
         siteNumber = "123A", icao = "KPAO", faa = "PAO", name = "Palo Alto", city = "Palo Alto",
         state = "CA", use = "PU", tower = "Y", status = "O", elevation = 6f,
         ctaf = "118.600", unicom = "122.950", fuel = "100LL",
-        channels = AirportChannels("118.600", "125.000", "135.275"),
+        channels = AirportChannels("118.600", "125.000", listOf("135.275")),
         longestRunway = AirportRunway("13/31", 2441, 142),
         lightingSchedule = "SEE RMK", hasRunwayLights = true,
         rightTraffic = listOf("31"), towerHours = "0700-2100",
@@ -64,12 +65,31 @@ class AirportLabelTest {
     @Test fun fullLabelShowsCommonTowerFrequencyOnceWithHoursAndPreservesAtisPrecision() {
         val airport = field.copy(weatherChannel = AirportWeatherChannel("AWOS-3", "125.125"))
         val label = AirportLabel(airport)
-        assertEquals(listOf("PAO", "CT 118.6★ Ⓒ", "6 *L 24"), label.radio)
-        assertEquals(listOf("PALO ALTO (PAO)", "CT 118.6★ Ⓒ", "ATIS 135.275", "6 *L 24  122.95", "RP 31"), label.full)
-        val fullTime = AirportLabel(field.copy(towerHours = "24", channels = AirportChannels("Multiple", null, null)))
+        assertEquals(listOf("PAO", "CT 118.6★ 🅒", "6 *L 24"), label.radio)
+        assertEquals(listOf("PALO ALTO (PAO)", "CT 118.6★ 🅒", "ATIS 135.275", "6 *L 24  122.95", "RP 31"), label.full)
+        val fullTime = AirportLabel(field.copy(towerHours = "24", channels = AirportChannels("Multiple", null, emptyList())))
         assertTrue("CT Multiple" in fullTime.full)
-        assertTrue("118.6 Ⓒ" in fullTime.full)
+        assertTrue("118.6 🅒" in fullTime.full)
         assertFalse(fullTime.full.any { it.startsWith("RP") })
+    }
+
+    @Test fun sfoListsEveryDistinctAtisChannelOnTheMapButKeepsTheCardCompact() {
+        val channels = TowerFrequencies().apply {
+            add("D-ATIS", "118.85")
+            add("D-ATIS", "113.7")
+            add("D-ATIS", "115.8")
+            add("ATIS", "113.700T")
+            add("ATIS", "273.5")
+        }.channels()
+        val airport = field.copy(
+            faa = "SFO", icao = "KSFO", name = "San Francisco Intl", channels = channels,
+            weatherChannel = AirportWeatherChannel("ASOS", "125.125"),
+        )
+        val lines = AirportLabel(airport).full
+        assertEquals(listOf("ATIS 113.7  115.8  118.85"), lines.filter { it.startsWith("ATIS ") })
+        assertFalse(lines.any { it.contains("Multiple") || it.startsWith("ASOS ") })
+        assertTrue("ATIS Multiple" in airport.frequencies)
+        assertTrue(channels.assignments.isEmpty())
     }
 
     @Test fun nonToweredFieldSeparatesAdvisoryFrequenciesAndShowsOnFieldWeather() {
@@ -78,11 +98,11 @@ class AirportLabelTest {
             weatherChannel = AirportWeatherChannel("AWOS-3", "127.275"),
             lightingSchedule = "SS-SR", rightTraffic = listOf("13", "31"),
         )
-        assertEquals(listOf("PALO ALTO (PAO)", "AWOS-3 127.275", "6 L 24  122.8 Ⓒ", "RP 13,31"),
+        assertEquals(listOf("PALO ALTO (PAO)", "AWOS-3 127.275", "6 L 24  122.8 🅒", "RP 13,31"),
             AirportLabel(airport).full)
         val different = AirportLabel(airport.copy(ctaf = "123.000"))
         assertTrue("6 L 24  122.8" in different.full)
-        assertTrue("123.0 Ⓒ" in different.full)
+        assertTrue("123.0 🅒" in different.full)
         assertEquals("UNICOM 122.8", AirportLabel(airport.copy(ctaf = "")).radio[1])
     }
 
@@ -91,9 +111,9 @@ class AirportLabelTest {
             elevation = null, hasRunwayLights = false, longestRunway = null, towerHours = "SEE RMRKS",
             weatherChannel = AirportWeatherChannel("ASOS", "395"), channels = null,
         )
-        assertEquals(listOf("PALO ALTO (PAO)", "UNICOM 122.95", "118.6 Ⓒ"), AirportLabel(airport).full)
+        assertEquals(listOf("PALO ALTO (PAO)", "UNICOM 122.95", "118.6 🅒"), AirportLabel(airport).full)
         val tower = AirportLabel(airport.copy(channels = field.channels))
-        assertEquals("CT 118.6 Ⓒ", tower.full[1])
+        assertEquals("CT 118.6 🅒", tower.full[1])
     }
 
     @Test fun lightsRequireRunwayEvidenceAndMissingValuesStayDistinctFromSeaLevel() {

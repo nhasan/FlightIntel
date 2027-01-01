@@ -20,6 +20,7 @@
 package com.nadmm.airports.afd.map
 
 import com.nadmm.airports.afd.AirportListDataModel
+import com.nadmm.airports.ui.map.CTAF_MARK
 import kotlin.math.roundToInt
 
 /** A sectional-style field data block, prepared once per airport, outside the map's draw loop. */
@@ -39,14 +40,15 @@ internal class AirportLabel(airport: AirportListDataModel) {
             val towered = airport.tower == "Y"
             val tower = airport.channels?.tower?.takeIf { towered }?.chartFrequency()
             val ctaf = airport.ctaf.chartFrequency()
+            val markedCtaf = ctaf?.let { "$it $CTAF_MARK" }
             val unicom = airport.unicom.chartFrequency()
             val primary = when {
                 tower != null -> {
                     val star = if (airport.partTimeTower) "★" else ""
-                    val common = if (ctaf != null && ctaf == tower) " Ⓒ" else ""
+                    val common = if (ctaf == tower) " $CTAF_MARK" else ""
                     "CT $tower$star$common"
                 }
-                ctaf != null -> "$ctaf Ⓒ"
+                markedCtaf != null -> markedCtaf
                 unicom != null -> "UNICOM $unicom"
                 else -> null
             }
@@ -54,20 +56,20 @@ internal class AirportLabel(airport: AirportListDataModel) {
             full = buildList {
                 add(heading)
                 if (tower != null && primary != null) add(primary)
-                val atis = airport.channels?.atis?.chartFrequency()
-                if (atis != null) add("ATIS $atis")
+                val atis = airport.channels?.atisFrequencies.orEmpty().mapNotNull { it.chartFrequency() }
+                if (atis.isNotEmpty()) add(atis.joinToString("  ", prefix = "ATIS "))
                 else airport.weatherChannel?.let { channel ->
                     channel.frequency.chartFrequency()?.let { add("${channel.sensor} $it") }
                 }
                 val advisory = when {
                     unicom == null || unicom == tower -> null
-                    unicom == ctaf -> "$unicom Ⓒ"
+                    unicom == ctaf -> markedCtaf
                     facts == null -> "UNICOM $unicom"
                     else -> unicom
                 }
                 val data = listOfNotNull(facts, advisory).joinToString("  ")
                 if (data.isNotBlank()) add(data)
-                if (ctaf != null && ctaf != tower && ctaf != unicom) add("$ctaf Ⓒ")
+                if (markedCtaf != null && ctaf != tower && ctaf != unicom) add(markedCtaf)
                 airport.rightTrafficLabel?.let(::add)
             }
         } else {
