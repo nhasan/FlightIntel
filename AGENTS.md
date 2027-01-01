@@ -2460,6 +2460,10 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - When a required database cannot be opened, cancel the query with
   `DatabaseUnavailableException`. Only the resumed entry can request
   recovery through `ActivityBase.showDatabaseUnavailable`.
+- Use HTTPS for all downloads. Keep Android's default certificate and
+  hostname checks and block cleartext traffic app-wide. Never retry a
+  failed TLS connection over HTTP. Keep a failed refresh distinct from
+  an HTTP 204 response, which can mean an empty set of PIREPs.
 - Write weather caches atomically and treat unreadable copies as missing
   so they are downloaded again. See `wx/utils/WxCache.kt`.
 

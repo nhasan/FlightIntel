@@ -42,6 +42,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlin.time.Duration.Companion.minutes
 
 class WeatherChartRepositoryTest {
@@ -133,6 +135,8 @@ class WeatherChartRepositoryTest {
         seed()
         val failures: List<suspend (File) -> Boolean> = listOf(
             { false }, { throw IOException("offline") }, { true }, { it.writeText("incomplete"); true },
+            { throw SSLHandshakeException("Untrusted certificate") },
+            { throw SSLPeerUnverifiedException("Hostname mismatch") },
         )
         for (failure in failures) {
             var saved: ChartState<String>? = null
