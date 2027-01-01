@@ -107,6 +107,16 @@ internal fun BookState.after(result: LibraryService.Result): BookState {
 }
 
 object LibraryList {
+    /** Resolve the saved key against the current catalog, including its edition for grouped issues. */
+    internal fun deletionTarget(groups: List<BookGroup>, key: String): Pair<Book, String>? {
+        for (group in groups) {
+            val book = group.books.firstOrNull { it.key == key } ?: continue
+            val name = if (group.single || book.edition == book.title) book.title else "${book.title}, ${book.edition}"
+            return book to name
+        }
+        return null
+    }
+
     /** Groups books in order, those one after another with the same title together */
     fun groups(books: List<Book>): List<BookGroup> {
         val groups = ArrayList<BookGroup>()
