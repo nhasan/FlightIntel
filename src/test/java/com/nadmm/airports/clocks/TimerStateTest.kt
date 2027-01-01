@@ -114,6 +114,23 @@ class TimerStateTest {
         }
     }
 
+    @Test fun exitMessageReflectsWhichTimersWillBeLostAsTheCountdownExpires() {
+        val pausedWatch = Stopwatch().start(100).mark(200).pause(300)
+        val countdown = Countdown(DurationInput(seconds = "3")).start(1_000)
+        assertEquals(
+            "The countdown will stop. Your set duration will be kept.",
+            clockExitMessage(Stopwatch(), countdown.pause(2_000).phase(4_000)),
+        )
+        assertEquals(
+            "Both timers will stop and the stopwatch history will be cleared.",
+            clockExitMessage(pausedWatch, countdown.phase(3_999)),
+        )
+        assertEquals(
+            "The stopwatch time and any recorded legs will be cleared.",
+            clockExitMessage(pausedWatch, countdown.phase(4_000)),
+        )
+    }
+
     @Test fun numericInputDoesNotWrapOrStartWhenEmptyOrInvalid() {
         for (bad in listOf("-1", "60", "99", "100", "000", "0a", "5.0")) {
             assertFalse(DurationInput(minutes = bad).valid)

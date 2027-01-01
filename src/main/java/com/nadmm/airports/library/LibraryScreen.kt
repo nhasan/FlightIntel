@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,7 +46,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +69,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.CatalogUnavailable
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.PdfViewer
 import com.nadmm.airports.ui.TextBadge
@@ -156,6 +155,8 @@ internal fun LibraryScreen(
 @Composable
 private fun CategoryPage(model: LibraryViewModel, books: List<Book>, onSettings: () -> Unit) {
     val groups = remember(books) { LibraryList.groups(books) }
+    // A shorter viewport can dispose the row while its confirmation is still open.
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize()) {
         if (model.network != DownloadNetwork.OK) {
             item(key = "network") {
@@ -171,7 +172,11 @@ private fun CategoryPage(model: LibraryViewModel, books: List<Book>, onSettings:
         groups.forEach { group ->
             if (group.single) {
                 val book = group.books.single()
-                item(key = book.key) { BookRow(model, book, book.title, "${book.author} · ${book.edition}", onSettings) }
+                item(key = book.key) {
+                    BookRow(model, book, book.title, "${book.author} · ${book.edition}", onSettings) {
+                        deleting = book.key
+                    }
+                }
             } else {
                 item(key = "group-${group.books.first().key}") {
                     Text(
@@ -181,10 +186,27 @@ private fun CategoryPage(model: LibraryViewModel, books: List<Book>, onSettings:
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
-                items(group.books, key = { it.key }) { book -> BookRow(model, book, book.edition, book.author, onSettings) }
+                items(group.books, key = { it.key }) { book ->
+                    BookRow(model, book, book.edition, book.author, onSettings) { deleting = book.key }
+                }
             }
         }
         item(key = "footer") { DownloadedSummary(model, books) }
+    }
+
+    val [book, name] = LibraryList.deletionTarget(groups, deleting ?: return) ?: return
+    if (model.state(book) is BookState.Downloaded) {
+        FlightIntelConfirmationDialog(
+            title = "Delete $name?",
+            message = "It will be deleted from this device. You can download it again.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = {
+                deleting = null
+                model.delete(book)
+            },
+            onDismiss = { deleting = null },
+        )
     }
 }
 
@@ -195,11 +217,10 @@ private fun CategoryPage(model: LibraryViewModel, books: List<Book>, onSettings:
  */
 @Composable
 private fun BookRow(
-    model: LibraryViewModel, book: Book, title: String, detail: String, onSettings: () -> Unit,
+    model: LibraryViewModel, book: Book, title: String, detail: String, onSettings: () -> Unit, onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
     val state = model.state(book)
-    var confirming by rememberSaveable(book.key) { mutableStateOf(false) }
     val problem = when (state) {
         is BookState.Failed -> state.problem
         is BookState.Downloaded -> state.deletionError
@@ -247,7 +268,7 @@ private fun BookRow(
                         contentDescription = "On this device",
                         tint = MaterialTheme.colorScheme.primary,
                     )
-                    TooltipIconButton(R.drawable.ic_outline_delete_24, "Delete from this device") { confirming = true }
+                    TooltipIconButton(R.drawable.ic_outline_delete_24, "Delete from this device", onClick = onDelete)
                 }
             }
         },
@@ -271,24 +292,10 @@ private fun BookRow(
         ) {
             when {
                 settings -> onSettings()
-                state is BookState.Downloaded -> confirming = true
+                state is BookState.Downloaded -> onDelete()
                 else -> model.open(book)
             }
         }
-    }
-    if (confirming && state is BookState.Downloaded) {
-        val name = if (title == book.title) title else "${book.title}, $title"
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("Delete $name?") },
-            text = { Text("It will be deleted from this device. You can download it again.") },
-            confirmButton = {
-                TextButton(onClick = { confirming = false; model.delete(book) }) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text("Cancel") }
-            },
-        )
     }
 }
 

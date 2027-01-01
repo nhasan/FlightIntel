@@ -215,6 +215,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Messages and error feedback
 
+- Use `ui/FlightIntelConfirmationDialog.kt` for action confirmations in
+  Downloads, Charts, Instrument Procedures, Library, Checklists and Clocks.
+  Scroll the title and message together above the actions. Use the error
+  color for Delete, Reset all and Discard. Keep the pending choice and
+  callback order with the caller. Back and outside taps dismiss only.
 - Use `rememberFeedback` and `FeedbackHost` in `ui/Feedback.kt` for brief
   Material 3 snackbars. Scope each host to its screen or open sheet, above
   the keyboard and system bars and clear of map controls. Keep short
@@ -343,7 +348,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Recheck the mobile data preference before each queued transfer.
   Only the latest request on the resumed Library page can launch a PDF.
   Clear it on departure and recheck the opened book on return. Keep
-  existing PDFs readable offline and confirm every deletion.
+  existing PDFs readable offline and confirm every deletion. Save the
+  pending book key on the category page so the confirmation stays visible
+  if a resize moves its row offscreen.
 
 ## About and Disclaimer
 

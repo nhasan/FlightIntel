@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +75,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.checklists.ChecklistSummary
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.ToolbarNavigationIcon
@@ -236,19 +236,17 @@ internal fun ChecklistListScreen(
     }
 
     checklists?.firstOrNull { it.id == deleting }?.let { checklist ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete checklist") },
-            text = { Text("Delete \"${checklist.name}\"? This can't be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = null
-                    model.delete(checklist)
-                }) { Text(stringResource(R.string.delete)) }
+        FlightIntelConfirmationDialog(
+            title = "Delete checklist",
+            message = "Delete \"${checklist.name}\"? This can't be undone.",
+            confirmLabel = stringResource(R.string.delete),
+            dismissLabel = stringResource(android.R.string.cancel),
+            destructive = true,
+            onConfirm = {
+                deleting = null
+                model.delete(checklist)
             },
-            dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text(stringResource(android.R.string.cancel)) }
-            },
+            onDismiss = { deleting = null },
         )
     }
 }

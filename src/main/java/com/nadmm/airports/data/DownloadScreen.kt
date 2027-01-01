@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -68,6 +67,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.DownloadNetwork
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.MenuAction
 import com.nadmm.airports.ui.ToolbarNavigationIcon
@@ -175,31 +175,40 @@ internal fun DownloadScreen(
     if (state.confirmMetered.isNotEmpty()) {
         val size = formatBytes(state.confirmMetered.sumOf { it.size })
         val subject = state.confirmMetered.singleOrNull()?.type?.title ?: databaseCount(state.confirmMetered.size)
-        DownloadConfirmation(
-            "Use metered data?", "Downloading $subject will use about $size on this connection.",
-            "Download", model::dismissMetered, confirm = model::approveMetered,
+        FlightIntelConfirmationDialog(
+            title = "Use metered data?",
+            message = "Downloading $subject will use about $size on this connection.",
+            confirmLabel = "Download",
+            onConfirm = model::approveMetered,
+            onDismiss = model::dismissMetered,
         )
     }
     if (delete) {
-        DownloadConfirmation(
-            "Delete all data?",
-            "Remove all downloaded databases from this device? You’ll need to download them again. " +
+        FlightIntelConfirmationDialog(
+            title = "Delete all data?",
+            message = "Remove all downloaded databases from this device? You’ll need to download them again. " +
                 "Favorites, checklists, settings and saved PDFs will be kept.",
-            "Delete all", { delete = false }, destructive = true,
-        ) {
-            delete = false
-            model.deleteAll()
-        }
+            confirmLabel = "Delete all",
+            destructive = true,
+            onConfirm = {
+                delete = false
+                model.deleteAll()
+            },
+            onDismiss = { delete = false },
+        )
     }
     if (leave) {
-        DownloadConfirmation(
-            "Stop downloading?", "Completed databases will be kept. You can download the remaining files later.",
-            "Stop and leave", { leave = false },
-        ) {
-            leave = false
-            leaving = true
-            model.stop()
-        }
+        FlightIntelConfirmationDialog(
+            title = "Stop downloading?",
+            message = "Completed databases will be kept. You can download the remaining files later.",
+            confirmLabel = "Stop and leave",
+            onConfirm = {
+                leave = false
+                leaving = true
+                model.stop()
+            },
+            onDismiss = { leave = false },
+        )
     }
 }
 
@@ -270,24 +279,6 @@ private fun DownloadNotice(view: DownloadDisplay, retry: () -> Unit, retryTransf
             }
         }
     }
-}
-
-@Composable
-private fun DownloadConfirmation(
-    title: String, message: String, action: String, dismiss: () -> Unit,
-    destructive: Boolean = false, confirm: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            TextButton(onClick = confirm) {
-                Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-            }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
-    )
 }
 
 @Composable

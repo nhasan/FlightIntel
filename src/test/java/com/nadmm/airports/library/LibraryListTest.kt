@@ -21,6 +21,7 @@ package com.nadmm.airports.library
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,6 +42,19 @@ class LibraryListTest {
         assertFalse(groups[0].single)
         assertTrue(groups[1].single)
         assertTrue(LibraryList.groups(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun pendingDeletionFollowsTheBookKeyAcrossReorderingAndRegrouping() {
+        val selected = book("Callback", "Issue 561")
+        val other = book("Callback", "Issue 562")
+        for (order in listOf(listOf(selected, other), listOf(other, selected))) {
+            val groups = LibraryList.groups(order)
+            assertEquals(selected to "Callback, Issue 561", LibraryList.deletionTarget(groups, selected.key))
+        }
+        val single = LibraryList.groups(listOf(selected))
+        assertEquals(selected to "Callback", LibraryList.deletionTarget(single, selected.key))
+        assertNull(LibraryList.deletionTarget(single, other.key))
     }
 
     @Test

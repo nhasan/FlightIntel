@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +68,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.navigation.DrawerDestination
@@ -158,25 +158,23 @@ internal fun ClocksScreen(model: ClocksViewModel, openDrawer: () -> Unit, leave:
     }
 
     if (destination != null) {
-        AlertDialog(
-            onDismissRequest = model::cancelExit,
-            title = { Text("Leave Clocks?") },
-            text = {
-                Text(when {
-                    watch.active && phase.needsConfirmation ->
-                        "Both timers will stop and the stopwatch history will be cleared."
-                    watch.active -> "The stopwatch time and any recorded legs will be cleared."
-                    else -> "The countdown will stop. Your set duration will be kept."
-                })
+        FlightIntelConfirmationDialog(
+            title = "Leave Clocks?",
+            message = clockExitMessage(watch, phase),
+            confirmLabel = "Stop and leave",
+            dismissLabel = "Stay",
+            onConfirm = {
+                if (resumed) model.takeExit()?.let { leave(it.destination) }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (resumed) model.takeExit()?.let { leave(it.destination) }
-                }) { Text("Stop and leave") }
-            },
-            dismissButton = { TextButton(onClick = model::cancelExit) { Text("Stay") } },
+            onDismiss = model::cancelExit,
         )
     }
+}
+
+internal fun clockExitMessage(watch: Stopwatch, phase: CountdownPhase): String = when {
+    watch.active && phase.needsConfirmation -> "Both timers will stop and the stopwatch history will be cleared."
+    watch.active -> "The stopwatch time and any recorded legs will be cleared."
+    else -> "The countdown will stop. Your set duration will be kept."
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

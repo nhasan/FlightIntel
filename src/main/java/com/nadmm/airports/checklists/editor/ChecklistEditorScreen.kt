@@ -36,7 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -80,6 +79,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.checklists.ChecklistError
 import com.nadmm.airports.checklists.viewer.ChecklistReader
 import com.nadmm.airports.ui.ExpandableHeader
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.screenInsets
@@ -194,19 +194,17 @@ internal fun ChecklistEditorScreen(
         }
     }
     if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            text = { Text("Discard your changes to this checklist?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDiscard = false
-                    model.discard()
-                    onLeave()
-                }) { Text("Discard") }
+        FlightIntelConfirmationDialog(
+            message = "Discard your changes to this checklist?",
+            confirmLabel = "Discard",
+            dismissLabel = "Keep editing",
+            destructive = true,
+            onConfirm = {
+                confirmDiscard = false
+                model.discard()
+                onLeave()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") }
-            },
+            onDismiss = { confirmDiscard = false },
         )
     }
 }
