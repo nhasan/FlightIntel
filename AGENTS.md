@@ -234,11 +234,14 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 ## Messages and error feedback
 
-- Use `ui/FlightIntelConfirmationDialog.kt` for action confirmations in
-  Downloads, Charts, Instrument Procedures, Library, Checklists and Clocks.
-  Scroll the title and message together above the actions. Use the error
-  color for Delete, Reset all and Discard. Keep the pending choice and
-  callback order with the caller. Back and outside taps dismiss only.
+- Use `ui/FlightIntelConfirmationDialog.kt` for action confirmations,
+  chart and Chart Supplement validity warnings, PDF errors, startup
+  storage recovery and the notification prompt. Scroll the optional
+  icon, heading and message together above the actions. Omit the second
+  button for Close-only errors. Use the error color for Delete, Reset all
+  and Discard. Keep the pending choice and callback order with the caller.
+  Back and outside taps use the same dismissal as the secondary action,
+  including exiting storage recovery and skipping the notification prompt.
 - Use `rememberFeedback` and `FeedbackHost` in `ui/Feedback.kt` for brief
   Material 3 snackbars. Scope each host to its screen or open sheet, above
   the keyboard and system bars and clear of map controls. Keep short

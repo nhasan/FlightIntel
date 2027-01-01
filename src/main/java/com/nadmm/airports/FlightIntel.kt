@@ -21,9 +21,6 @@ package com.nadmm.airports
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -37,6 +34,7 @@ import androidx.lifecycle.withResumed
 import com.google.firebase.messaging.FirebaseMessaging
 import com.nadmm.airports.about.DisclaimerScreen
 import com.nadmm.airports.data.DownloadScreen
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.FlightIntelTheme
 import com.nadmm.airports.ui.navigation.AppNavDisplay
 import com.nadmm.airports.ui.navigation.MainDestination
@@ -103,16 +101,13 @@ class FlightIntel : ActivityBase() {
                     appNavigation.retry(page)
                 }
             }
-            AppRoute.STORAGE -> AlertDialog(
-                onDismissRequest = ::exit,
-                title = { Text(stringResource(R.string.database_storage_unavailable)) },
-                text = { Text(stringResource(R.string.database_storage_retry)) },
-                confirmButton = {
-                    TextButton(onClick = ::retry) { Text(stringResource(R.string.try_again)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = ::exit) { Text(stringResource(android.R.string.cancel)) }
-                },
+            AppRoute.STORAGE -> FlightIntelConfirmationDialog(
+                title = stringResource(R.string.database_storage_unavailable),
+                message = stringResource(R.string.database_storage_retry),
+                confirmLabel = stringResource(R.string.try_again),
+                dismissLabel = stringResource(android.R.string.cancel),
+                onConfirm = ::retry,
+                onDismiss = ::exit,
             )
             AppRoute.SETUP -> DownloadScreen(
                 model = viewModel(), setup = true, localTime = prefShowLocalTime,

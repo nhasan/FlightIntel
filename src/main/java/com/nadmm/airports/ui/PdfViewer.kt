@@ -21,12 +21,10 @@ package com.nadmm.airports.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,18 +44,22 @@ internal enum class PdfIssue(val title: String, val detail: String) {
     STORE("App store unavailable", "Install a PDF viewer from your preferred app store, then try again."),
     STORAGE("Storage unavailable", "Reconnect storage and open the file again."),
     FILE("PDF unavailable", "The saved file is missing or unreadable. Download it again."),
-    OPEN("Unable to open PDF", "Check that your PDF viewer can open this file and try again."),
+    OPEN("Unable to open PDF", "Check that your PDF viewer can open this file and try again.");
+
+    val confirmLabel get() = if (this == VIEWER) "Find a viewer" else "Close"
+    val dismissLabel get() = if (this == VIEWER) "Cancel" else null
+
+    fun confirm(launch: (String) -> Boolean): PdfIssue? {
+        if (this != VIEWER) return null
+        val query = "search?q=pdf%20viewer&c=apps"
+        return if (launch("market://$query") || launch("https://play.google.com/store/$query")) null else STORE
+    }
 }
 
 internal fun pdfIssue(root: File?, file: File): PdfIssue? = when {
     root == null || !root.isDirectory || !root.canRead() -> PdfIssue.STORAGE
     !file.isFile || !file.canRead() || !completePdf(file) -> PdfIssue.FILE
     else -> null
-}
-
-internal fun findPdfViewer(launch: (String) -> Boolean): PdfIssue? {
-    val query = "search?q=pdf%20viewer&c=apps"
-    return if (launch("market://$query") || launch("https://play.google.com/store/$query")) null else PdfIssue.STORE
 }
 
 /** Keep the prompt outside the requesting row, even if it scrolls away while a file is downloading. */
@@ -107,22 +109,18 @@ internal fun PdfViewer(
             }
         }
     }
-    problem?.let { issue ->
-        val close = { problem = null }
-        AlertDialog(
-            onDismissRequest = close,
-            title = { Text(issue.title) },
-            text = { Text(issue.detail) },
-            confirmButton = {
-                if (issue == PdfIssue.VIEWER) {
-                    TextButton(onClick = {
-                        problem = findPdfViewer { context.tryStart(Intent(Intent.ACTION_VIEW, it.toUri())) }
-                    }) { Text("Find a viewer") }
-                } else TextButton(onClick = close) { Text("Close") }
+    val issue = problem ?: return
+    // A failed viewer search replaces the prompt. Start the new message at its heading.
+    key(issue) {
+        FlightIntelConfirmationDialog(
+            title = issue.title,
+            message = issue.detail,
+            confirmLabel = issue.confirmLabel,
+            dismissLabel = issue.dismissLabel,
+            onConfirm = {
+                problem = issue.confirm { context.tryStart(Intent(Intent.ACTION_VIEW, it.toUri())) }
             },
-            dismissButton = {
-                if (issue == PdfIssue.VIEWER) TextButton(onClick = close) { Text("Cancel") }
-            },
+            onDismiss = { problem = null },
         )
     }
 }

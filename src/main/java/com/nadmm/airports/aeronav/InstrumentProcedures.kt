@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -249,17 +248,16 @@ private fun ProcedureViewer(
     )
     if (chart == null || allowed) return
     val expired = validity == ProcedureValidity.EXPIRED
-    AlertDialog(
-        onDismissRequest = model::dismissViewer,
-        title = { Text(if (expired) "This chart has expired" else "This chart is not yet effective") },
-        text = {
-            Text(
-                if (expired) "Cycle ${cycle.code} ended ${dates.at(cycle.expires)}. Install the new cycle from Downloads."
-                else "Cycle ${cycle.code} takes effect ${dates.at(cycle.starts)}.",
-            )
+    FlightIntelConfirmationDialog(
+        title = if (expired) "This chart has expired" else "This chart is not yet effective",
+        message = if (expired) {
+            "Cycle ${cycle.code} ended ${dates.at(cycle.expires)}. Install the new cycle from Downloads."
+        } else {
+            "Cycle ${cycle.code} takes effect ${dates.at(cycle.starts)}."
         },
-        confirmButton = { TextButton(onClick = { confirmed = true }) { Text("Open anyway") } },
-        dismissButton = { TextButton(onClick = model::dismissViewer) { Text("Cancel") } },
+        confirmLabel = "Open anyway",
+        onConfirm = { confirmed = true },
+        onDismiss = model::dismissViewer,
     )
 }
 

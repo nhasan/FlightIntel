@@ -24,10 +24,6 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,13 +32,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.settings.flightPreferences
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 
 private const val KEY_ASKED = "notification_permission_asked"
@@ -79,17 +75,14 @@ internal fun NotificationPermission(coordinator: PermissionCoordinator, nearby: 
 
 @Composable
 private fun NotificationPermissionDialog(onChoice: (Boolean) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onChoice(false) },
-        icon = { Icon(painterResource(R.drawable.ic_outline_notifications_24), null) },
-        title = { Text("Get FlightIntel updates?") },
-        text = {
-            Text(
-                "Receive occasional notifications about FlightIntel and new data releases. " +
-                    "You can change this later in Android’s notification settings."
-            )
-        },
-        confirmButton = { TextButton(onClick = { onChoice(true) }) { Text("Continue") } },
-        dismissButton = { TextButton(onClick = { onChoice(false) }) { Text("Not now") } },
+    FlightIntelConfirmationDialog(
+        icon = R.drawable.ic_outline_notifications_24,
+        title = "Get FlightIntel updates?",
+        message = "Receive occasional notifications about FlightIntel and new data releases. " +
+            "You can change this later in Android’s notification settings.",
+        confirmLabel = "Continue",
+        dismissLabel = "Not now",
+        onConfirm = { onChoice(true) },
+        onDismiss = { onChoice(false) },
     )
 }

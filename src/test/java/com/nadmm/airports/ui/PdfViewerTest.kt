@@ -38,17 +38,27 @@ class PdfViewerTest {
         assertNull(pdfIssue(folder.root, pdf))
     }
 
+    @Test fun onlyAMissingViewerOffersAnExternalAction() {
+        assertEquals("Find a viewer", PdfIssue.VIEWER.confirmLabel)
+        assertEquals("Cancel", PdfIssue.VIEWER.dismissLabel)
+        for (issue in PdfIssue.entries - PdfIssue.VIEWER) {
+            assertEquals("Close", issue.confirmLabel)
+            assertNull(issue.dismissLabel)
+            assertNull(issue.confirm { error("Closing $issue must not launch $it") })
+        }
+    }
+
     @Test fun findingAViewerStopsAtTheFirstSuccessfulLaunch() {
         val launches = mutableListOf<String>()
         val market = "market://search?q=pdf%20viewer&c=apps"
         val web = "https://play.google.com/store/search?q=pdf%20viewer&c=apps"
-        assertNull(findPdfViewer { launches.add(it) })
+        assertNull(PdfIssue.VIEWER.confirm { launches.add(it) })
         assertEquals(listOf(market), launches)
         launches.clear()
-        assertNull(findPdfViewer { launches.add(it) && it == web })
+        assertNull(PdfIssue.VIEWER.confirm { launches.add(it) && it == web })
         assertEquals(listOf(market, web), launches)
         launches.clear()
-        assertEquals(PdfIssue.STORE, findPdfViewer { !launches.add(it) })
+        assertEquals(PdfIssue.STORE, PdfIssue.VIEWER.confirm { !launches.add(it) })
         assertEquals(listOf(market, web), launches)
     }
 }

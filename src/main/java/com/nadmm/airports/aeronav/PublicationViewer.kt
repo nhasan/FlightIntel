@@ -19,9 +19,6 @@
 
 package com.nadmm.airports.aeronav
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.nadmm.airports.data.DownloadDates
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.rememberPdfViewer
 import java.time.Instant
 
@@ -48,15 +46,16 @@ internal fun PublicationViewer(model: PublicationViewModel, localTime: Boolean) 
     var confirmed by rememberSaveable(document.name) { mutableStateOf(false) }
     if (!confirmed && cycle != null && cycle.validity(dates.now) != ProcedureValidity.CURRENT) {
         val expired = dates.now >= cycle.expires
-        AlertDialog(
-            onDismissRequest = model::dismiss,
-            title = { Text(if (expired) "Chart Supplement expired" else "Chart Supplement not yet effective") },
-            text = {
-                Text(if (expired) "This edition expired ${dates.at(cycle.expires)}. Check Downloads for an update."
-                    else "This edition takes effect ${dates.at(cycle.starts)}.")
+        FlightIntelConfirmationDialog(
+            title = if (expired) "Chart Supplement expired" else "Chart Supplement not yet effective",
+            message = if (expired) {
+                "This edition expired ${dates.at(cycle.expires)}. Check Downloads for an update."
+            } else {
+                "This edition takes effect ${dates.at(cycle.starts)}."
             },
-            confirmButton = { TextButton(onClick = { confirmed = true }) { Text("Open anyway") } },
-            dismissButton = { TextButton(onClick = model::dismiss) { Text("Cancel") } },
+            confirmLabel = "Open anyway",
+            onConfirm = { confirmed = true },
+            onDismiss = model::dismiss,
         )
         return
     }
