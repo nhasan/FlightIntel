@@ -98,6 +98,33 @@ class ProcedureCatalogTest {
     }
 
     @Test
+    fun helicopterMarkingRequiresAWholeWordInThePublishedTitle() {
+        val chart = ProcedureChart(1, "IAP", "COPTER RNAV (GPS) 210", "210.PDF")
+        assertTrue(chart.helicopter)
+        assertTrue(chart.copy(name = "HUDSN ONE (Copter) (RNAV)").helicopter)
+        assertTrue(chart.copy(name = "Helicopter VOR RWY 36").helicopter)
+        assertFalse(chart.copy(name = "RNAV (GPS) 210", pdfName = "COPTER.PDF", code = "COPTER").helicopter)
+        assertFalse(chart.copy(name = "COPTERFIELD ONE").helicopter)
+        assertFalse(chart.copy(name = "QUADCOPTER TWO").helicopter)
+    }
+
+    @Test
+    fun findCombinesHelicopterWithProcedureTypeAndChartTextWithoutChangingFiles() {
+        val ordinary = ProcedureChart(10, "IAP", "RNAV (GPS) Y RWY 30L", "RNAV.PDF")
+        val approach = ProcedureChart(11, "IAP", "COPTER ILS OR LOC/DME RWY 13", "ILS.PDF", action = "C")
+        val departure = ProcedureChart(12, "DP", "HUDSN ONE (COPTER) (RNAV)", "HUDSN.PDF")
+        val deleted = ProcedureChart(13, "IAP", "COPTER NDB RWY 34", "DELETED_JOB.PDF", action = "D")
+        val catalog = groupProcedures(listOf(ordinary, approach, departure, deleted))
+        fun search(query: String) = catalog.findProcedures(procedureTerms(query)).flatMap { it.charts }
+        assertEquals(listOf(approach, deleted, departure), search("helicopter"))
+        assertEquals(search("COPTER"), search("Heli"))
+        assertEquals(listOf(approach), search("13 HELICOPTER approach"))
+        assertEquals(listOf(departure), search("sid helicopter rnav"))
+        assertTrue(search("helicopter 30L").isEmpty())
+        assertEquals(listOf("RNAV.PDF", "ILS.PDF", "HUDSN.PDF", LEGENDS), catalog.publishedFiles())
+    }
+
+    @Test
     fun duplicateEntriesShareOneFileAndDeletedRowsStayVisibleWithoutDownloading() {
         val files = groups.publishedFiles()
         assertEquals(2, ids("minimums").size)
