@@ -68,6 +68,7 @@ import com.nadmm.airports.checklists.StoredSection
 import com.nadmm.airports.ui.ActionMenu
 import com.nadmm.airports.ui.Feedback
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.MenuAction
@@ -245,18 +246,17 @@ private fun ViewerBar(
         )
     }
     if (confirmReset && onReset != null) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text("Reset entire checklist?") },
-            text = { Text("This will uncheck every item in every section of this checklist.") },
-            confirmButton = {
-                TextButton(onClick = { confirmReset = false; onReset() }) {
-                    Text(stringResource(R.string.checklist_reset_all))
-                }
+        FlightIntelConfirmationDialog(
+            title = "Reset entire checklist?",
+            message = "This will uncheck every item in every section of this checklist.",
+            confirmLabel = stringResource(R.string.checklist_reset_all),
+            dismissLabel = stringResource(android.R.string.cancel),
+            destructive = true,
+            onConfirm = {
+                confirmReset = false
+                onReset()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmReset = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
+            onDismiss = { confirmReset = false },
         )
     }
 }

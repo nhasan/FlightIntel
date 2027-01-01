@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,7 +46,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +69,7 @@ import com.nadmm.airports.R
 import com.nadmm.airports.ui.CatalogUnavailable
 import com.nadmm.airports.ui.DownloadNetwork
 import com.nadmm.airports.ui.DownloadNetworkNote
+import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.PdfViewer
 import com.nadmm.airports.ui.TextBadge
@@ -278,16 +277,16 @@ private fun BookRow(
     }
     if (confirming && state is BookState.Downloaded) {
         val name = if (title == book.title) title else "${book.title}, $title"
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("Delete $name?") },
-            text = { Text("It will be deleted from this device. You can download it again.") },
-            confirmButton = {
-                TextButton(onClick = { confirming = false; model.delete(book) }) { Text("Delete") }
+        FlightIntelConfirmationDialog(
+            title = "Delete $name?",
+            message = "It will be deleted from this device. You can download it again.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = {
+                confirming = false
+                model.delete(book)
             },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text("Cancel") }
-            },
+            onDismiss = { confirming = false },
         )
     }
 }
