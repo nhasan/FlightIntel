@@ -27,7 +27,7 @@ import org.junit.Test
 
 class RefreshGestureTest {
     private val scroll = ScrollState(0)
-    private val gesture = RefreshGesture(scroll)
+    private val gesture = RefreshGesture()
     private var refreshes = 0
 
     private fun release(enabled: Boolean = true) {
@@ -37,14 +37,14 @@ class RefreshGestureTest {
     @Test
     fun returningToTheTopRequiresANewPull() {
         scroll.dispatchRawDelta(120f)
-        gesture.begin(enabled = true)
+        gesture.begin(scroll, enabled = true)
         scroll.dispatchRawDelta(-120f)
         assertFalse(scroll.canScrollBackward)
         assertFalse(gesture.eligible)
         release()
         assertEquals(0, refreshes)
 
-        gesture.begin(enabled = true)
+        gesture.begin(scroll, enabled = true)
         assertTrue(gesture.eligible)
         release()
         release()
@@ -53,28 +53,51 @@ class RefreshGestureTest {
 
     @Test
     fun aNewGestureReplacesAnUnfinishedPull() {
-        gesture.begin(enabled = true)
+        gesture.begin(scroll, enabled = true)
         scroll.dispatchRawDelta(1f)
-        gesture.begin(enabled = true)
+        gesture.begin(scroll, enabled = true)
         release()
         assertEquals(0, refreshes)
     }
 
     @Test
-    fun aPullMustBeEnabledAtBothStartAndRelease() {
-        gesture.begin(enabled = false)
+    fun onlyTheTouchedRegionDeterminesWhetherThePullCanRefresh() {
+        val other = ScrollState(100)
+        gesture.begin(scroll, enabled = true)
         release()
-        gesture.begin(enabled = true)
+        assertEquals(1, refreshes)
+
+        gesture.begin(other, enabled = true)
+        other.dispatchRawDelta(-100f)
+        release()
+        assertEquals(1, refreshes)
+
+        scroll.dispatchRawDelta(120f)
+        gesture.begin(other, enabled = true)
+        release()
+        assertEquals(2, refreshes)
+    }
+
+    @Test
+    fun aPullMustBeEnabledAtBothStartAndRelease() {
+        gesture.begin(scroll, enabled = false)
+        release()
+        gesture.begin(scroll, enabled = true)
         release(enabled = false)
         release()
         assertEquals(0, refreshes)
     }
 
     @Test
-    fun aReplacementScrollStateCannotRefreshFromThePreviousPull() {
-        gesture.begin(enabled = true)
-        val replacement = RefreshGesture(ScrollState(0))
-        replacement.release(enabled = true) { refreshes++ }
+    fun replacingTheLayoutCancelsThePullUntilAnotherDown() {
+        gesture.begin(scroll, enabled = true)
+        gesture.cancel()
+        assertFalse(gesture.eligible)
+        release()
         assertEquals(0, refreshes)
+
+        gesture.begin(ScrollState(0), enabled = true)
+        release()
+        assertEquals(1, refreshes)
     }
 }
