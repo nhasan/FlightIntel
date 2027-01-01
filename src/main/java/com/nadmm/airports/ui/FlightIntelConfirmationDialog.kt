@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -26,13 +27,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /** The caller owns the pending action. Dismissing it before confirmation can lose the selection. */
@@ -43,23 +48,34 @@ internal fun FlightIntelConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     title: String? = null,
-    dismissLabel: String = "Cancel",
+    dismissLabel: String? = "Cancel",
     destructive: Boolean = false,
+    @DrawableRes icon: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         text = {
-            // Scroll long titles with the message so both actions stay reachable in landscape.
+            // Scroll the entire prompt together to keep the actions reachable in landscape.
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                if (icon != null) {
+                    Icon(
+                        painterResource(icon), contentDescription = null,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                        tint = AlertDialogDefaults.iconContentColor,
+                    )
+                }
                 if (title != null) {
                     Text(
-                        title, Modifier.semantics { heading() },
+                        title,
+                        Modifier.align(if (icon == null) Alignment.Start else Alignment.CenterHorizontally)
+                            .semantics { heading() },
                         color = AlertDialogDefaults.titleContentColor,
                         style = MaterialTheme.typography.headlineSmall,
+                        textAlign = if (icon == null) TextAlign.Start else TextAlign.Center,
                     )
                 }
                 Text(message)
@@ -73,6 +89,8 @@ internal fun FlightIntelConfirmationDialog(
                 ),
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(dismissLabel) } },
+        dismissButton = {
+            if (dismissLabel != null) TextButton(onClick = onDismiss) { Text(dismissLabel) }
+        },
     )
 }
