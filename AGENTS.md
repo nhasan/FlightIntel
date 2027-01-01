@@ -2303,6 +2303,38 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Run `.venv/bin/mkdocs build --strict` from the root after guide changes.
   The guide publishes automatically on relevant pushes to `master`.
 
+## Data cycle updates
+
+- Build the downloadable databases with `tool/build_data.sh`. It defaults to
+  the next 28-day cycle and only builds and checks. Use `--cycle current` or
+  a start date as YYMMDD for another one. `tool/data_cycle.py` derives the
+  FADDS, d-TPP and Chart Supplement names, so no cycle is configured by hand.
+- Follow [Publish a FlightIntel data cycle](tool/PUBLISHING.md) for setup,
+  checks, the dry run, publication and recovery. Keep it in sync with the tools.
+- Publishing needs `--publish` and the user's explicit approval for the exact
+  cycle. Run one publisher at a time. `tool/publish_data.py` checks the exact
+  databases it will upload, including when run directly. `--yes` only skips
+  the prompt. Never replace a database or PDF used by a live edition.
+  Verify all referenced files, including PDFs from retained editions, before
+  replacing the manifest. Delete ended editions only after verifying the
+  published manifest. Keep unlisted PDFs for six months from the date
+  recorded in `database/unlisted.json`. Never upload to
+  the bucket by other means. It uses the bucket-only service account key at
+  `~/.config/flightintel/data-key.json` when present, without changing the
+  gcloud login. Never print, copy or commit the key.
+- Look into each difference that `tool/check_data.py` marks with `!` in the FAA
+  source before using `--accept-changes`. Never loosen a check to get a
+  cycle through. For a changed record layout, check the offsets in
+  `load_fadds.pl` before running `--update-layouts`.
+- A loader change or failed refresh requires a rebuild. Invalidate the build
+  stamp before changing inputs and stop on SQLite errors. Keep the source date
+  and active record count in the obstacle database and validate both. Refresh
+  obstacles with `--refresh dof` close to the cycle start, before publishing.
+  Check the full 28-day d-TPP and 56-day Chart Supplement intervals.
+- Run `python3 -m unittest discover tool/t` and `prove tool/t` after changes
+  under `tool/`. Build, check and publish use `tool/data` beside the scripts.
+  Set `FLIGHTINTEL_DATA` only to use another directory.
+
 ## Reliability and Android vitals
 
 - For crash and ANR reviews, use the designated read-only reporting account.

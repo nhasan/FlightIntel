@@ -21,7 +21,8 @@
 
 use strict;
 use DBI;
-use Text::Autoformat;
+use IO::Handle;
+use Time::Piece;
 
 my $reTrim = qr/^\s+|\s+$/;
 
@@ -38,10 +39,20 @@ my $dbfile = shift @ARGV;
 
 my $DOF_FILE = "${BASE_DIR}/DOF.DAT";
 
-my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+open my $source, "<", $DOF_FILE or die "Could not open $DOF_FILE: $!\n";
+my $header = <$source>;
+my ( $stamp ) = $header =~ /CURRENCY DATE\s*=\s*(\d\d\/\d\d\/\d\d)\s*$/;
+die "Missing currency date in $DOF_FILE\n" unless $stamp;
+my $date = Time::Piece->strptime( $stamp, "%m/%d/%y" );
+die "Invalid currency date in $DOF_FILE\n" unless $date->strftime( "%m/%d/%y" ) eq $stamp;
+for ( 1 .. 3 ) {
+    defined <$source> or die "Incomplete header in $DOF_FILE\n";
+}
+
+my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "", { RaiseError => 1, PrintError => 0 } );
 
 $dbh->do( "PRAGMA page_size=4096" );
-$dbh->do( "PRAGMA synchronous=OFF" );
+$dbh->begin_work;
 
 my $create_metadata_table = "CREATE TABLE android_metadata ( locale TEXT );";
 my $insert_metadata_record = "INSERT INTO android_metadata VALUES ( 'en_US' );";
@@ -98,29 +109,15 @@ select $ofh;
 
 print( "Loading ${DOF_FILE}\n" );
 
-open( DOF_FILE, "<${DOF_FILE}" ) or die "Could not open data file\n";
-
 my $i = 0;
-
-while ( $i < 4 )
+while ( my $line = <$source> )
 {
-    # Skip the 4 header lines
-    ++$i;
-    my $header = <DOF_FILE>
-}
-
-$i = 0;
-while ( my $line = <DOF_FILE> )
-{
+    $line =~ s/\r?\n$//;
+    die "Truncated obstacle at $DOF_FILE line $.\n" if length( $line ) < 127;
     my $action_code = substrim( $line, 118, 1 );
     next if ( $action_code eq "D" );
 
     ++$i;
-
-    if ( ($i % 1000) == 0 )
-    {
-        $dbh->do( "PRAGMA synchronous=ON" );
-    }
 
     #OAS_CODE
     $sth_dof->bind_param( 1, substrim( $line, 0, 9 ) );
@@ -163,24 +160,25 @@ while ( my $line = <DOF_FILE> )
     #MARKING_TYPE
     $sth_dof->bind_param( 12, substrim( $line, 101, 1 ) );
     #ACTION_CODE
-    $sth_dof->bind_param( 13, substrim( $line, 118, 1 ) );
+    $sth_dof->bind_param( 13, $action_code );
     #ACTION_DATE
     $sth_dof->bind_param( 14, substrim( $line, 120, 7 ) );
 
     $sth_dof->execute();
 
-    if ( ($i % 1000) == 0 )
-    {
-        print( "\rProcessed $i records..." );
-        $| = 1;
-        $dbh->do( "PRAGMA synchronous=OFF" );
-    }
-
+    print "\rProcessed $i records..." if $i % 1000 == 0;
 }
+die "Could not read $DOF_FILE: $!\n" if $source->error;
+close $source or die "Could not close $DOF_FILE: $!\n";
 
+die "No active obstacles in $DOF_FILE\n" unless $i;
+my ( $stored ) = $dbh->selectrow_array( "SELECT count(*) FROM dof" );
+die "Loaded $stored of $i obstacles from $DOF_FILE\n" unless $stored == $i;
+# Keep the currency and expected count with the rows, even after the next download.
+$dbh->do( "DROP TABLE IF EXISTS dof_source" );
+$dbh->do( "CREATE TABLE dof_source (currency_date TEXT NOT NULL, records INTEGER NOT NULL)" );
+$dbh->do( "INSERT INTO dof_source VALUES (?, ?)", undef, $date->ymd, $i );
 print( "\rFinished processing $i records.\n" );
-
-close DOF_FILE;
 
 # The app finds the obstacles in an area around its map's view by position:
 # within a range of latitude, then of longitude. Built once the rows are in,
@@ -188,6 +186,7 @@ close DOF_FILE;
 print( "Indexing positions...\n" );
 $dbh->do( "CREATE INDEX idx_dof_position on dof ( LATITUDE_DEGREES, LONGITUDE_DEGREES );" );
 
+$dbh->commit;
 $dbh->disconnect();
 
 exit;
