@@ -53,6 +53,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -170,6 +171,10 @@ private fun FlightPicker(at: Instant, zone: ZoneId, dismiss: () -> Unit, select:
     val chosen = if (time.isInputValid) day?.atTime(time.hour, time.minute) else null
     val valid = chosen != null && FlightPreview.custom(chosen, zone, now) != null
     val wide = LocalWindowInfo.current.containerDpSize.width >= 640.dp
+    // Material keeps incomplete dates in the field itself. Move that field with its saved edits.
+    val calendar = remember(date) {
+        movableContentOf<Modifier> { modifier -> FlightCalendar(date, modifier) }
+    }
 
     BasicAlertDialog(
         onDismissRequest = dismiss,
@@ -195,7 +200,7 @@ private fun FlightPicker(at: Instant, zone: ZoneId, dismiss: () -> Unit, select:
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (wide && (!short || typedDate)) {
-                        FlightCalendar(date, if (short) Modifier.weight(1f) else Modifier.width(360.dp))
+                        calendar(if (short) Modifier.weight(1f) else Modifier.width(360.dp))
                     }
                     Column(
                         if (short && typedDate) Modifier.width(224.dp) else Modifier.weight(1f),
@@ -203,7 +208,7 @@ private fun FlightPicker(at: Instant, zone: ZoneId, dismiss: () -> Unit, select:
                     ) {
                         if (!short) {
                             PreviewHeading(date, summary)
-                            if (!wide) FlightCalendar(date, Modifier.weight(1f, fill = false))
+                            if (!wide) calendar(Modifier.weight(1f, fill = false))
                             // Match the Material calendar grid's horizontal padding.
                             HorizontalDivider(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
                         }
