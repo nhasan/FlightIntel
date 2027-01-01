@@ -147,6 +147,16 @@ class DownloadDataTest {
         assertTrue(view.files.size > view.retry.size)
     }
 
+    @Test fun meteredApprovalSkipsInstalledAndChangedFilesWithoutAddingNewEditions() {
+        val [installed, resized, pending] = files
+        val selection = listOf(installed, resized, pending)
+        val updated = manifest.copy(files = manifest.files - resized + resized.copy(size = resized.size + 1))
+        val waiting = DownloadState(
+            installed = listOf(installed), manifest = updated, confirmMetered = selection,
+        )
+        assertEquals(listOf(pending), waiting.inventory(start).outstanding(waiting.confirmMetered))
+    }
+
     @Test fun oneOutstandingTargetHasOnlyOneActionAndPreloadingKeepsItsOwnAction() {
         val type = DatabaseType.PROCEDURES
         val required = files.single { it.type == type }
