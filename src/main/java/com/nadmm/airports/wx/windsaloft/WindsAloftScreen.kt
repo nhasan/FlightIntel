@@ -92,11 +92,12 @@ internal fun WindsAloftScreen(
         else -> null
     }
     val scroll = key(winds != null) { rememberScrollState() }
-    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = winds != null) {
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = state.report != null) {
         if (winds == null) {
             ScreenColumn(scrollState = scroll) {
                 WindsStation(id, station)
                 if (warning != null) RetryMessage(warning, refresh)
+                else if (state.report != null) Text("Loading winds aloft…")
                 else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
             }
             return@FlightIntelPullToRefreshBox

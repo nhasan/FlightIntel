@@ -67,6 +67,7 @@ import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.rememberFilterBarScroll
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
 import com.nadmm.airports.ui.rememberSearchField
 import com.nadmm.airports.ui.screenInsets
@@ -86,6 +87,7 @@ internal fun NotamScreen(
     val live = Instant.ofEpochMilli(liveTimeMillis())
     val zone = state.target?.displayZone(localTime)
     val list = rememberLazyListState()
+    val initial = rememberInitialLoad(state is NotamState.Loading)
     val search = rememberSearchField()
     search.OnQueryChange { list.requestScrollToItem(0) }
     fun selectTime(value: FlightPreview?) {
@@ -103,7 +105,7 @@ internal fun NotamScreen(
             onNow = { selectTime(null) }, retry = onRefresh, refreshing = refreshing,
         )
         when (state) {
-            is NotamState.Loading -> NotamLoading()
+            is NotamState.Loading -> NotamLoading(initial)
             is NotamState.Failed -> NotamUnavailable("Couldn’t load NOTAMs. ${state.error}", retry = onRefresh)
             is NotamState.Loaded -> FlightIntelPullToRefreshBox(list, refreshing, onRefresh) {
                 NotamList(

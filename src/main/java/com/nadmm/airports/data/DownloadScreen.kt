@@ -74,6 +74,7 @@ import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.keepScreenOnIf
 import com.nadmm.airports.ui.liveTimeMillis
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.screenLayout
 import java.time.Instant
 
@@ -102,6 +103,7 @@ internal fun DownloadScreen(
     var leave by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    val initial = rememberInitialLoad(state.installed == null && state.problem == null)
     var previousTransfer by rememberSaveable { mutableStateOf(view.transferring) }
     LaunchedEffect(view.transferring) {
         if (!view.transferring) leave = false
@@ -136,10 +138,11 @@ internal fun DownloadScreen(
         FlightIntelPullToRefreshBox(
             scroll, isRefreshing = view.checking, onRefresh = model::refresh,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-            enabled = !state.busy, hasContent = state.installed != null,
+            enabled = !state.busy, hasContent = !initial,
         ) {
             if (state.installed == null && view.checking) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center))
+                if (initial) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                else Text(view.subtitle, Modifier.align(Alignment.Center))
             } else BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = screenLayout.fitsTwoColumns(maxWidth)
                 Column(

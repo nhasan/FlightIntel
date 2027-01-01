@@ -23,6 +23,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,19 +43,18 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -72,8 +72,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.ChartWindow
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
+import com.nadmm.airports.ui.RefreshGesture
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.TooltipIconButton
+import com.nadmm.airports.ui.refreshSource
+import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.RetryMessage
@@ -93,12 +98,13 @@ import java.time.ZoneId
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WeatherChartScreen(
-    state: ChartState<ImageBitmap>, viewport: MutableState<ChartViewport>, localTime: Boolean,
+    state: ChartState<ImageBitmap>, viewport: MutableState<ChartViewport>, localTime: Boolean, selected: Boolean,
     select: (WeatherChart) -> Unit, refresh: () -> Unit,
 ) {
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     val preview = rememberSaveableStateHolder()
     val zoom = rememberChartZoom(state, viewport)
+    val initial = rememberInitialLoad(state.waitingForImage, state.chart.cacheName)
     val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
     val fetched = state.image?.let { reportTime.format(Instant.ofEpochMilli(state.fetched).atZone(zone)) }
     if (fullScreen) {
@@ -110,7 +116,7 @@ internal fun WeatherChartScreen(
             ChartWindow(immersive = false)
             Surface {
                 ChartLayout(
-                    state, zone, fetched, select, refresh, zoom, toggle = close,
+                    state, zone, fetched, select, refresh, initial, zoom, toggle = close,
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                 )
             }
@@ -118,15 +124,39 @@ internal fun WeatherChartScreen(
     } else {
         // Keep the tab's scroll positions without rendering a second chart behind the dialog.
         preview.SaveableStateProvider("inline") {
-            PullToRefreshBox(
-                // Let the pull indicator retract on release. The progress line stays next to the selectors.
-                isRefreshing = false, enabled = !state.loading,
-                onRefresh = refresh, modifier = Modifier.fillMaxSize(),
-            ) {
-                ChartLayout(
-                    state, zone, fetched, select, refresh, zoom = null, toggle = { fullScreen = true },
-                    modifier = Modifier.fillMaxSize(),
-                )
+            ChartLayout(
+                state, zone, fetched, select, refresh, initial, zoom = null, toggle = { fullScreen = true },
+                modifier = Modifier.fillMaxSize(), selected = selected,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChartFrame(
+    state: ChartState<ImageBitmap>, selected: Boolean, fullScreen: Boolean, refreshing: Boolean,
+    refresh: () -> Unit, modifier: Modifier,
+    content: @Composable BoxWithConstraintsScope.(wide: Boolean, controls: Modifier, preview: Modifier) -> Unit,
+) {
+    val controls = rememberScrollState()
+    BoxWithConstraints(modifier) {
+        val wide = maxWidth >= 560.dp && maxWidth > maxHeight * 1.2f
+        if (fullScreen) {
+            content(wide, Modifier.verticalScroll(controls), Modifier)
+            if (refreshing) RefreshProgressBar()
+        } else {
+            val image = rememberScrollState()
+            val enabled = selected && !state.loading
+            // Replacing a scrollable mid-drag can skip Material's release. Discard the accumulated
+            // pull distance with the old layout, keeping both scroll positions above the key.
+            key(wide) {
+                val gesture = remember(state.chart, enabled) { RefreshGesture() }
+                FlightIntelPullToRefreshBox(gesture, refreshing && selected, refresh, enabled = enabled) {
+                    this@BoxWithConstraints.content(
+                        wide, Modifier.refreshSource(gesture, controls, enabled).verticalScroll(controls),
+                        Modifier.refreshSource(gesture, image, enabled).verticalScroll(image),
+                    )
+                }
             }
         }
     }
@@ -135,23 +165,22 @@ internal fun WeatherChartScreen(
 @Composable
 private fun ChartLayout(
     state: ChartState<ImageBitmap>, zone: ZoneId, fetched: String?, select: (WeatherChart) -> Unit, refresh: () -> Unit,
-    zoom: ChartZoom?, toggle: () -> Unit, modifier: Modifier,
+    initial: Boolean, zoom: ChartZoom?, toggle: () -> Unit, modifier: Modifier, selected: Boolean = false,
 ) {
     val close = toggle.takeIf { zoom != null }
-    BoxWithConstraints(modifier) {
+    ChartFrame(state, selected, zoom != null, state.loading && !initial, refresh, modifier) { wide, controls, preview ->
         val height = maxHeight
-        val wide = maxWidth >= 560.dp && maxWidth > height * 1.2f
         if (wide) {
             // Beside a landscape chart, the selectors leave its full height available for zooming.
             val em = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.fontSize.toDp() }
             // Use the space beside the fitted chart for the selectors on longer phones.
             val spare = (maxWidth - height * state.chart.product.aspectRatio).coerceAtMost(400.dp)
             // Leave room for four forecast hours and the valid time between both arrows.
-            val controls = if (state.chart is ProgChart) em * 12 + 128.dp else em * 11 + 96.dp
-            val panel = minOf(maxWidth * .46f, maxOf(controls, spare))
+            val controlsWidth = if (state.chart is ProgChart) em * 12 + 128.dp else em * 11 + 96.dp
+            val panel = minOf(maxWidth * .46f, maxOf(controlsWidth, spare))
             Row(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.width(panel).verticalScroll(rememberScrollState())
+                    Modifier.width(panel).fillMaxHeight().then(controls)
                         .padding(horizontal = ScreenPadding, vertical = 4.dp),
                 ) {
                     ChartControls(state.chart, zone, select, close)
@@ -170,12 +199,12 @@ private fun ChartLayout(
                     }
                 }
                 if (zoom != null) {
-                    ChartImage(state, zoom, Modifier.weight(1f).fillMaxHeight())
+                    ChartImage(state, zoom, initial, Modifier.weight(1f).fillMaxHeight())
                 } else {
                     // Keep the toolbar scrollable even if the fitted image fills the viewport.
-                    Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Box(Modifier.weight(1f).then(preview)) {
                         WideChartPreview(
-                            state, toggle, Modifier.fillMaxWidth().height(height)
+                            state, toggle, initial, Modifier.fillMaxWidth().height(height)
                                 .padding(end = ScreenPadding, top = 4.dp, bottom = 4.dp),
                         )
                     }
@@ -185,14 +214,14 @@ private fun ChartLayout(
             Column(Modifier.fillMaxSize()) {
                 // Keep the chart reachable with enlarged selectors in a short window.
                 Column(
-                    Modifier.heightIn(max = height * .5f).verticalScroll(rememberScrollState())
+                    Modifier.heightIn(max = height * .5f).then(controls)
                         .padding(horizontal = ScreenPadding, vertical = 4.dp),
                 ) {
                     ChartControls(state.chart, zone, select, close)
                     if (zoom != null) ChartStatus(state, refresh)
                 }
                 if (zoom != null) {
-                    ChartImage(state, zoom, Modifier.weight(1f).fillMaxWidth())
+                    ChartImage(state, zoom, initial, Modifier.weight(1f).fillMaxWidth())
                     if (fetched != null || state.loading) {
                         ChartFooter(
                             zoom, fetched, state.chart.product.source,
@@ -201,11 +230,11 @@ private fun ChartLayout(
                     }
                 } else {
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        Modifier.fillMaxSize().then(preview)
                             .padding(screenContentPadding()),
                     ) {
                         ChartStatus(state, refresh)
-                        ChartPreviewCard(state, fetched, toggle)
+                        ChartPreviewCard(state, fetched, toggle, initial)
                     }
                 }
             }
@@ -231,10 +260,6 @@ internal fun ExitFullScreenButton(close: () -> Unit) {
 
 @Composable
 private fun ChartStatus(state: ChartState<ImageBitmap>, refresh: () -> Unit) {
-    // Reserve the same space during a refresh to keep a zoomed chart still.
-    Box(Modifier.fillMaxWidth().height(4.dp)) {
-        if (state.loading && state.image != null) LinearProgressIndicator(Modifier.fillMaxWidth())
-    }
     val failure = state.status.failure
     val message = when {
         failure != null -> if (state.image == null) failure else "$failure Showing saved chart."
@@ -300,7 +325,12 @@ private fun Modifier.fullScreenAction() = semantics {
 }
 
 @Composable
-private fun ChartPreviewCard(state: ChartState<ImageBitmap>, fetched: String?, expand: () -> Unit) {
+private fun ChartLoading(initial: Boolean) {
+    if (initial) CircularProgressIndicator() else Text("Loading chart…")
+}
+
+@Composable
+private fun ChartPreviewCard(state: ChartState<ImageBitmap>, fetched: String?, expand: () -> Unit, initial: Boolean) {
     val image = state.image
     val preview = Modifier.fillMaxWidth().padding(8.dp)
     if (image != null) {
@@ -311,30 +341,30 @@ private fun ChartPreviewCard(state: ChartState<ImageBitmap>, fetched: String?, e
     } else if (state.loading) {
         Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
             Box(preview.aspectRatio(state.chart.product.aspectRatio), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                ChartLoading(initial)
             }
         }
     }
 }
 
 @Composable
-private fun WideChartPreview(state: ChartState<ImageBitmap>, expand: () -> Unit, modifier: Modifier) {
+private fun WideChartPreview(state: ChartState<ImageBitmap>, expand: () -> Unit, initial: Boolean, modifier: Modifier) {
     if (state.image != null) {
         Surface(onClick = expand, modifier = modifier.fullScreenAction(), color = Color.Transparent) {
             Image(state.image, state.chart.description, Modifier.fillMaxSize())
         }
     } else if (state.loading) {
-        Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Box(modifier, contentAlignment = Alignment.Center) { ChartLoading(initial) }
     }
 }
 
 @Composable
-private fun ChartImage(state: ChartState<ImageBitmap>, zoom: ChartZoom, modifier: Modifier) {
+private fun ChartImage(state: ChartState<ImageBitmap>, zoom: ChartZoom, initial: Boolean, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         if (state.image != null) {
             key(zoom) { ZoomableChart(state.image, state.chart.description, zoom, Modifier.fillMaxSize()) }
         } else if (state.loading) {
-            CircularProgressIndicator()
+            ChartLoading(initial)
         }
     }
 }

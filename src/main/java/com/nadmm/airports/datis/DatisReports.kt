@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.copy
@@ -62,7 +63,8 @@ import com.nadmm.airports.utils.TimeUtils
 @Composable
 internal fun DatisReports(
     code: String, state: DatisState, localTime: Boolean, wide: Boolean,
-    rawReports: Set<DatisType>, feedback: Feedback, toggleRaw: (DatisType) -> Unit, refresh: () -> Unit,
+    rawReports: Set<DatisType>, feedback: Feedback, toggleRaw: (DatisType) -> Unit,
+    airportRefreshing: Boolean, refresh: () -> Unit,
 ) {
     val context = LocalContext.current
     fun timestamp(time: Long) = if (localTime) TimeUtils.formatDateTimeLocal(context, time)
@@ -77,21 +79,29 @@ internal fun DatisReports(
         state.loading -> "Loading $code D-ATIS…"
         else -> "Couldn’t load D-ATIS for $code."
     }
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            status, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        when {
-            state.loading -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+    // A whole-airport refresh already has a progress bar above the list.
+    val showProgress = state.loading && !airportRefreshing
+    val initial = feed == null && !state.failed
+    Box {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                status, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            when {
+                showProgress && initial -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                }
+                state.failed -> TextButton(onClick = refresh, enabled = !state.loading) { Text("Retry") }
+                else -> TooltipIconButton(
+                    R.drawable.ic_outline_refresh_24, "Refresh D-ATIS", enabled = !state.loading, onClick = refresh,
+                )
             }
-            state.failed -> TextButton(onClick = refresh) { Text("Retry") }
-            else -> TooltipIconButton(R.drawable.ic_outline_refresh_24, "Refresh D-ATIS", onClick = refresh)
         }
+        if (showProgress && !initial) RefreshProgressBar()
     }
     if (feed == null) return
     if (state.failed) {

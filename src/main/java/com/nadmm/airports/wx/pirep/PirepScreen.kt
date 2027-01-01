@@ -74,7 +74,8 @@ internal fun PirepScreen(
     val failure = state.status.failure.takeUnless { state.refreshing }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val scroll = key(reports != null) { rememberLazyListState() }
-    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = reports != null) {
+    val initial = reports == null && state.status.failure == null
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = !initial) {
         LazyColumn(
             Modifier.fillMaxSize(), state = scroll,
             contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(ScreenPadding),
@@ -82,6 +83,7 @@ internal fun PirepScreen(
             if (reports == null) {
                 item {
                     if (failure != null) RetryMessage("$failure No pilot reports loaded for $id.", refresh)
+                    else if (!initial) Text("Loading pilot reports…")
                     else Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
                         CircularProgressIndicator()
                     }

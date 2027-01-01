@@ -108,10 +108,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   shared page padding and spacing at 16 dp. For custom lists, preserve
   nested scrolling with the host app bar and respect safe drawing insets.
 - Share `ui/FlightIntelPullToRefreshBox.kt` across Weather station lists,
-  METAR, TAF, PIREPs, Winds Aloft, Airport Details, Downloads, NOTAMs
-  and TFRs. Pass the active content's scroll state. Only refresh once
-  for an enabled pull that starts at the top. Scrolling back to the
-  top requires a new gesture to refresh.
+  METAR, TAF, PIREPs, Winds Aloft, Weather charts, Airport Details,
+  Downloads, NOTAMs and TFRs. Only refresh once for an enabled pull
+  that starts at the top of the touched scrollable region. Scrolling
+  back to the top requires a new gesture to refresh.
+  Show the Material 3 pull arrow during the drag. Use one indeterminate
+  `RefreshProgressBar` at the top of the content during refresh, including
+  map and inline refresh actions. Use the bar for retries after an empty
+  result or error too. Keep the content still and preserve initial loading
+  indicators and transfer progress.
   Omit the app bar **Refresh** button where pull-to-refresh is available.
   Keep refresh actions on maps without the gesture and preserve inline retries.
 - Use Material 3 text fields with `TextFieldState` for editable text.
@@ -1535,9 +1540,14 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   tab's zoom and relative center across rotation, reopening full screen
   and comparisons of the same region and image dimensions. Fit a new
   region or image size. Keep the inline preview fitted.
-- During refresh show a progress line with the matching chart. For a
-  different selection, clear the previous image and center the loading
-  indicator until the matching chart arrives.
+- Share one pull gesture across each inline chart's selectors and preview.
+  Check their scroll positions independently. Allow pulls on the selected
+  tab only, including after a failed Prog Charts schedule request. Cancel
+  a pull when the chart or pane arrangement changes. Block pulls during
+  loading and in full screen. Keep the matching chart visible
+  under the same refresh bar in both viewers. For a different selection,
+  clear the previous image and center the loading indicator until the
+  matching chart arrives.
 - Fetch only the selected chart when opening the tab. Pull down to
   refresh it right away. Share the cache across stations. On all four
   chart tabs, fetch a new copy on the next visit once the saved image

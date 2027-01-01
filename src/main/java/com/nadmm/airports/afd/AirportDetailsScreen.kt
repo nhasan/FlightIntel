@@ -130,7 +130,8 @@ internal fun AirportDetailsScreen(
                             AirportCommunications(overview, actions, radio, selectRadio) {
                                 overview.datis?.let { code ->
                                     DatisSection(
-                                        code, datis, localTime, wide, list.canScrollBackward, actions, feedback, rawReports,
+                                        code, datis, localTime, wide, list.canScrollBackward, refreshing,
+                                        actions, feedback, rawReports,
                                     ) { type ->
                                         rawReports = if (type in rawReports) rawReports - type else rawReports + type
                                     }
@@ -195,7 +196,7 @@ internal fun AirportDataFooter(overview: AirportOverview, localTime: Boolean) {
 
 @Composable
 private fun DatisSection(
-    code: String, state: DatisState, localTime: Boolean, wide: Boolean, scrolled: Boolean,
+    code: String, state: DatisState, localTime: Boolean, wide: Boolean, scrolled: Boolean, refreshing: Boolean,
     actions: AirportOverviewActions, feedback: Feedback, raw: Set<DatisType>, toggleRaw: (DatisType) -> Unit,
 ) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -205,7 +206,7 @@ private fun DatisSection(
         revealOnExpand = scrolled,
     ) {
         DatisReports(
-            code, state, localTime, wide, raw, feedback, toggleRaw,
+            code, state, localTime, wide, raw, feedback, toggleRaw, airportRefreshing = refreshing,
             refresh = { actions.retry(AirportFeed.DATIS) },
         )
     }
