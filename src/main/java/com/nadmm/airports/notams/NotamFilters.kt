@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.FilterChipRow
 import com.nadmm.airports.ui.FilterChoice
 import com.nadmm.airports.ui.FilterMenuChip
+import com.nadmm.airports.ui.FlightIntelToggleChip
 import com.nadmm.airports.ui.NoticeChangeChips
 import java.time.Instant
 import kotlinx.serialization.Serializable
@@ -144,10 +145,9 @@ internal fun NotamFilterBar(
             }
             FilterChipRow(clear = clear.takeIf { wide }, scroll = choices) {
                 if (wide && results.showChanges) changes()
-                FilterChip(
-                    filters.serious, { select(filters.copy(serious = !filters.serious)) },
-                    { Text("Closures & outages ${results.seriousCount}") },
-                )
+                FlightIntelToggleChip("Closures & outages ${results.seriousCount}", filters.serious) {
+                    select(filters.copy(serious = !filters.serious))
+                }
                 if (results.subjects.size > 1 || filters.subject != null) {
                     FilterMenuChip(
                         title = "Subject", value = filters.subject, label = NotamSubject::title,

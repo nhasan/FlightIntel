@@ -19,9 +19,7 @@
 
 package com.nadmm.airports.ui
 
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.notams.NotamChange
@@ -45,10 +43,8 @@ internal fun NoticeChangeChips(
 ) {
     for (change in NotamChange.entries) {
         val checked = change in selected
-        FilterChip(
-            selected = checked,
-            onClick = { onSelect(if (checked) selected - change else selected + change) },
-            label = { Text("${change.label} ${counts[change] ?: 0}") },
-        )
+        FlightIntelToggleChip("${change.label} ${counts[change] ?: 0}", checked) {
+            onSelect(if (checked) selected - change else selected + change)
+        }
     }
 }

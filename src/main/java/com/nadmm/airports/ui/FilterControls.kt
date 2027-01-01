@@ -23,8 +23,10 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,7 +34,9 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +51,37 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
+
+/** An independent toggle. FilterChip supplies the checkbox role and the only tap action. */
+@Composable
+internal fun FlightIntelToggleChip(
+    label: String,
+    checked: Boolean,
+    showCheckmark: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    FilterChip(
+        selected = checked,
+        onClick = onClick,
+        label = {
+            if (showCheckmark) {
+                // Measure the same 24 dp slot in both states so pixel rounding can't move adjacent chips.
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (checked) Icon(painterResource(R.drawable.ic_outline_check_24), null, Modifier.size(18.dp))
+                    val shift = if (checked) 0.dp else (-12).dp
+                    Text(label, Modifier.padding(start = 24.dp).offset(x = shift))
+                }
+            } else Text(label)
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = scheme.primaryContainer,
+            selectedLabelColor = scheme.onPrimaryContainer,
+        ),
+        horizontalArrangement = Arrangement.Center,
+        contentPadding = PaddingValues(horizontal = if (showCheckmark) 10.dp else 16.dp),
+    )
+}
 
 /** Keep Clear filters reachable even when long selections push chips offscreen. */
 @Composable

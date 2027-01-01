@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.Feedback
+import com.nadmm.airports.ui.FlightIntelToggleChip
 import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.ui.TooltipIconButton
@@ -197,7 +197,7 @@ private fun Report(report: Datis, issued: String?, showRaw: Boolean, feedback: F
 private fun DatisActions(title: String, text: String, showRaw: Boolean, feedback: Feedback, toggleRaw: () -> Unit) {
     val type = stringResource(R.string.datis)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(showRaw, toggleRaw, { Text("Raw") })
+        FlightIntelToggleChip("Raw", showRaw, onClick = toggleRaw)
         ReportActions(
             "Copy $title", "Share $title",
             onCopy = { feedback.copy(type, text) }, onShare = { feedback.share(type, text) },

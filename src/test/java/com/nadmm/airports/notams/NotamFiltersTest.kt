@@ -85,6 +85,26 @@ class NotamFiltersTest {
         assertEquals(3, results().seriousCount)
     }
 
+    @Test fun closuresAndChangesCanBeClearedIndependentlyAfterAnEmptyIntersection() {
+        val selected = NotamFilters(
+            status = NotamFilter.UPCOMING, serious = true, changes = setOf(NotamChange.MODIFIED),
+        )
+        val empty = results(selected)
+        assertTrue(empty.groups.isEmpty())
+        assertTrue(empty.showChanges)
+        assertEquals(0, empty.seriousCount)
+        assertEquals(0, empty.changeCounts[NotamChange.MODIFIED] ?: 0)
+
+        val modified = results(selected.copy(serious = false))
+        assertEquals(listOf(notices[1]), modified.groups.values.flatten())
+        assertEquals(1, modified.changeCounts[NotamChange.MODIFIED])
+
+        val outages = results(selected.copy(changes = emptySet()))
+        assertEquals(listOf(notices[3]), outages.groups.values.flatten())
+        assertEquals(1, outages.seriousCount)
+        assertFalse(outages.showChanges)
+    }
+
     @Test fun subjectMenuCountsAllMatchesAndKeepsAnEmptySelectionAvailableToClear() {
         val selected = NotamFilters(status = NotamFilter.ACTIVE, subject = NotamSubject.AERODROME)
         val choices = results(selected, query = "CLSD").subjectChoices()
