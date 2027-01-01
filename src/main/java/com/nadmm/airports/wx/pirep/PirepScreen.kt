@@ -35,7 +35,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -48,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenLayout
@@ -73,12 +73,10 @@ internal fun PirepScreen(
     val reports = state.reports
     val failure = state.status.failure.takeUnless { state.refreshing }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    PullToRefreshBox(
-        isRefreshing = state.refreshing && reports != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),
-    ) {
+    val scroll = key(reports != null) { rememberLazyListState() }
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = reports != null) {
         LazyColumn(
-            Modifier.fillMaxSize(),
-            state = key(reports != null) { rememberLazyListState() },
+            Modifier.fillMaxSize(), state = scroll,
             contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         ) {
             if (reports == null) {

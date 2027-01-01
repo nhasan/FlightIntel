@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +34,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.ExpandableHeader
+import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.ScreenColumn
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.screenLayout
@@ -83,9 +82,7 @@ internal fun TafScreen(
     val taf = report?.taf
     val scroll = key(taf != null) { rememberScrollState() }
     val positions = remember(taf) { ForecastPositions() }
-    PullToRefreshBox(
-        isRefreshing = state.refreshing && taf != null, onRefresh = refresh, modifier = Modifier.fillMaxSize(),
-    ) {
+    FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = taf != null) {
         ScreenColumn(scrollState = scroll) {
             // Include the issuer's full header height in jumps from the timeline.
             if (station != null) {
