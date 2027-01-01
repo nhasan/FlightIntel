@@ -137,6 +137,13 @@ class AirportNotamsTest {
             feed(notice().apply { estimatedEnd = "Y" }).preview(now, null).rows.single().timing)
     }
 
+    @Test fun uppercasePreviewIgnoresRunwayNumbersAndPunctuationButRequiresUppercaseLetters() {
+        val closure = feed(notice()).preview(now, null).rows.single()
+        assertTrue(closure.isUppercase)
+        assertFalse(closure.copy(text = "RWY 27: 5/5/5, 100% wet").isUppercase)
+        assertFalse(closure.copy(text = "06/24").isUppercase)
+    }
+
     @Test fun runwayConditionsKeepTheirSummaryAndObservationAge() {
         val item = notice("RWY 27 FICON 5/5/5 100 PCT WET OBS AT 2612120400.")
         val row = feed(item).preview(now, local).rows.single()
