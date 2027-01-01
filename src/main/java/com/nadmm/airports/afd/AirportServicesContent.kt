@@ -83,7 +83,7 @@ private fun AgencyServices(services: AirportServices, actions: AirportOverviewAc
         Column(Modifier.padding(bottom = 6.dp)) {
             AirportInfoHeading("FAA services")
             FactRow("FAA region", services.region)
-            FactRow("ARTCC", services.center)
+            for (center in services.centers) FactRow(center.label, center.value)
             if (services.notamFacility.isNotBlank()) {
                 ListItem(
                     onClick = actions.notams,

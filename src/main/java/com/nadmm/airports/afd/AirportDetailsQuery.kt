@@ -123,9 +123,13 @@ internal fun SQLiteDatabase.airportDetails(row: Cursor, radius: Int, home: Strin
             airspace(faa), towerRadar(faa), declination.takeIf { location != null }, row::text,
         ),
         attendance = airportAttendance(siteNumber, remarks.attendance),
-        services = airport.services(row::text),
+        services = airport.services(row.airportCenters(), row::text),
         ownership = airportOwnership(remarks.ownership, row::text),
     )
+}
+
+internal fun Cursor.airportCenters() = AirportCenters { field ->
+    getColumnIndex(field).takeIf { it >= 0 }?.let { getString(it).orEmpty().trim() }
 }
 
 private fun SQLiteDatabase.airspace(faa: String) = query(
