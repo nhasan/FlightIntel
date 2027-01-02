@@ -54,6 +54,25 @@ class ProcedureCatalogTest {
     }
 
     @Test
+    fun indexCountsVisibleChartRowsAndKeepsSpaceForWarningsAndOfflineStatus() {
+        val approaches = groups.single { it.type == "IAP" }
+        val folded = listOf("STR", "IAP")
+        // Cycle, Find, three headings, one diagram and two Minimums sharing a file.
+        assertEquals(8, groups.headingIndex(approaches, folded, finding = false, showWarning = false, showStorage = false))
+        assertEquals(10, groups.headingIndex(approaches, folded, finding = false, showWarning = true, showStorage = true))
+        assertEquals(2, groups.headingIndex(groups.first(), folded, finding = false, showWarning = false, showStorage = false))
+    }
+
+    @Test
+    fun indexDuringFindUsesOnlyMatchingEntriesAndIgnoresFoldedGroups() {
+        val matches = find("RNAV")
+        assertEquals(listOf("IAP", "DP"), matches.map { it.type })
+        val folded = listOf("IAP", "DP")
+        assertEquals(3, matches.headingIndex(matches.last(), folded, finding = true, showWarning = false, showStorage = false))
+        assertEquals(4, matches.headingIndex(matches.last(), folded, finding = true, showWarning = true, showStorage = false))
+    }
+
+    @Test
     fun findsShortRunwaysProceduresAndCodesInAnyOrderWithoutCaseOrPunctuation() {
         assertEquals(listOf(7), ids("12r"))
         assertEquals(listOf(5, 6), ids("30L"))

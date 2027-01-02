@@ -57,6 +57,17 @@ class ScreenLayoutTest {
         }
     }
 
+    @Test fun sectionIndexUsesTabletPaneWidthAndReservesRoomForEnlargedText() {
+        assertEquals(0.dp, ScreenLayout(411, ORIENTATION_LANDSCAPE, 1f).sectionIndexWidth(900.dp))
+        val portrait = ScreenLayout(720, ORIENTATION_PORTRAIT, 1f)
+        assertEquals(0.dp, portrait.sectionIndexWidth(719.dp))
+        assertEquals(320.dp, portrait.sectionIndexWidth(720.dp))
+        val largeText = ScreenLayout(800, ORIENTATION_LANDSCAPE, 1.5f)
+        assertEquals(0.dp, largeText.sectionIndexWidth(1079.dp))
+        assertEquals(480.dp, largeText.sectionIndexWidth(1080.dp))
+        assertEquals(570.dp, largeText.sectionIndexWidth(2100.dp))
+    }
+
     @Test fun columnsRequireAWideLayoutAndEnoughSpaceInsideThePane() {
         assertFalse(ScreenLayout(599, ORIENTATION_PORTRAIT, 1f).fitsTwoColumns(599.dp, minWidth = 540.dp))
         val phone = ScreenLayout(411, ORIENTATION_LANDSCAPE, .85f)

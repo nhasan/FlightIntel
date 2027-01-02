@@ -19,6 +19,8 @@
 
 package com.nadmm.airports.checklists
 
+import androidx.compose.runtime.saveable.SaverScope
+import com.nadmm.airports.checklists.viewer.ChecklistTabState
 import com.nadmm.airports.checklists.viewer.Line
 import com.nadmm.airports.checklists.viewer.SectionReset
 import com.nadmm.airports.checklists.viewer.TabPosition
@@ -47,11 +49,11 @@ class ChecklistProgressTest {
     ))
 
     @Test fun tabsKeepNormalFirstAndPreserveSectionOrderWithinEachKind() {
-        val [one, two, alert] = previous.sections
-        val tabs = checklistTabs(listOf(alert, two, one))
+        val sections = previous.sections.reversed()
+        val tabs = checklistTabs(sections)
         assertEquals(listOf("Normal", "Emergency"), tabs.keys.map { it.title })
-        assertEquals(listOf(two, one), tabs.getValue(normal))
-        assertEquals(listOf(alert), tabs.getValue(emergency))
+        assertEquals(sections.drop(1), tabs.getValue(normal))
+        assertEquals(sections.take(1), tabs.getValue(emergency))
     }
 
     @Test fun onlyKindsWithSectionsGetPages() {
@@ -121,6 +123,51 @@ class ChecklistProgressTest {
         val checked = previous.applyChecks(mapOf(22L to true))
         assertEquals(11L, checked.sections.nextSection()?.id)
         assertNull(checked.applyChecks(mapOf(24L to true)).sections.nextSection())
+    }
+
+    @Test fun jumpingByIdOpensTheRightRepeatedNameAndPreservesTheNextNormalItem() {
+        val sections = checklistTabs(previous.sections).getValue(normal)
+        val state = ChecklistTabState(normal, sections)
+        assertTrue(state.followNext)
+        state.jumpTo(11, lines(sections, state.expanded))
+        assertFalse(state.followNext)
+        assertEquals(setOf(10L, 11L), state.expanded)
+        assertEquals(4, state.list.firstVisibleItemIndex)
+        assertEquals(10L, sections.nextSection()?.id)
+        assertEquals(listOf(2, 0), sections.map { it.checkedCount })
+
+        state.jumpTo(10, lines(sections, state.expanded))
+        assertEquals(0, state.list.firstVisibleItemIndex)
+        assertEquals(setOf(10L, 11L), state.expanded)
+        state.advance(previous.applyChecks(mapOf(22L to true)).sections.take(2), 22)
+        assertTrue(state.followNext)
+        assertEquals(setOf(11L), state.expanded)
+    }
+
+    @Test fun emergencyJumpsOpenOnlyRequestedSectionsAndKeepIndependentScrollPositions() {
+        val alert = previous.sections.last()
+        val sections = listOf(alert, alert.copy(id = 13, items = listOf(StoredItem(26, second, false))))
+        val state = ChecklistTabState(emergency, sections)
+        assertTrue(state.expanded.isEmpty())
+        state.jumpTo(13, lines(sections, state.expanded))
+        assertEquals(setOf(13L), state.expanded)
+        assertEquals(1, state.list.firstVisibleItemIndex)
+        state.sectionList.requestScrollToItem(0, 18)
+        val restored = with(ChecklistTabState.saver(emergency, sections)) {
+            val saved = checkNotNull(SaverScope { true }.save(state))
+            checkNotNull(restore(saved))
+        }
+        assertEquals(setOf(13L), restored.expanded)
+        assertEquals(1, restored.list.firstVisibleItemIndex)
+        assertEquals(0, restored.sectionList.firstVisibleItemIndex)
+        assertEquals(18, restored.sectionList.firstVisibleItemScrollOffset)
+        restored.jumpTo(12, lines(sections, restored.expanded))
+        assertEquals(setOf(12L, 13L), restored.expanded)
+        assertFalse(restored.followNext)
+        assertEquals(18, restored.sectionList.firstVisibleItemScrollOffset)
+        restored.reset(sections)
+        assertTrue(restored.expanded.isEmpty())
+        assertEquals(0, restored.sectionList.firstVisibleItemScrollOffset)
     }
 
     @Test fun resettingACompletedChecklistOpensTheFirstNormalSectionAgain() {

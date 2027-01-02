@@ -153,6 +153,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   `screenLayout.isTablet` requires a smallest width of at least 600 dp.
   Keep Material 3 typography in `FlightIntelTheme` with a `bodyMedium`
   size of 14 sp on phones and 17 sp on tablets in both orientations.
+- Share `sectionIndexWidth`, `SectionIndexHeading` and `SectionIndexRow`
+  in `ui/SectionIndex.kt` across Chart Downloads, Instrument Procedures
+  and the Checklist viewer. Use the width inside the insets. Keep the
+  index and content independently scrollable on tablets with room for
+  both. Fall back to the single list on phones and narrower panes.
 - Use `ui/FlightIntelPagerTabs.kt` for fixed two-page tabs in the facility
   pager, Obstacles, TFR lists and Details, Communications and Checklists.
   Pass labels in page order and the existing pager state. Let the screen
@@ -459,6 +464,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   its challenge when needed. Keep memory items bold and checked text
   readable without strikethrough. Offer Undo for section resets.
   Keep Checklist information and confirmed Reset all in the overflow.
+- On tablets with room, show **Jump to section** for the visible kind
+  with checked and total counts. Mark the first unfinished Normal section
+  as **Next**. A jump opens that section without changing any checks
+  or closing another section. Preserve the index position for each tab
+  and keep the editor preview free of the index.
 - Use the checked `SegmentedListItem` for each viewer item. Keep one
   checkbox action on the row and preserve the section corners when checked.
   Use the non-interactive overload in the editor preview.
@@ -1184,7 +1194,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Show **None available** only after a successful lookup. Offer **Downloads**
   for a missing catalog and **Retry** for unreadable data.
 - Keep the screen in `aeronav/` with the shared airport toolbar, pinned
-  airport heading and a single scrolling list. Shorten the title to
+  airport heading and a single ordered chart list. Shorten the title to
   **Procedures** when space is limited. Keep **Switch airport** separate
   from **Find a procedure**. Pin Find as the cycle card scrolls away.
   Share the **Military** and **Joint use** badges with Airport Details.
@@ -1196,6 +1206,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep counts off **Download all** and **Retry**. Put deletion in the overflow menu
   with confirmation. Show expired and upcoming warnings during search as
   well, and ask before opening charts outside their effective interval.
+- On tablets with room, put the cycle, saved file totals, Find action and
+  **Jump to type** index beside the charts. Count visible chart entries
+  per type, including charts that share a file. A jump opens that group
+  without closing other groups. During Find, index only matching groups
+  and leave the original list and index positions intact.
 - Group charts by type and keep FAA sequence order within each group.
   Preserve the published names in `bodyMedium`, procedure codes in
   `bodySmall` and Added, Changed and Deleted badges. Leave deleted entries
