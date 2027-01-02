@@ -91,6 +91,9 @@ data class Metar(
     var weatherPhenomena: MutableSet<WeatherPhenomenon> = mutableSetOf()
 ) : Parcelable
 
+internal val Metar.hasVariableWind: Boolean
+    get() = windSpeedKnots in 1 until Int.MAX_VALUE && (windDirDegrees == 0 || rawText?.contains(" VRB") == true)
+
 /** Null means no usable sky observation. Clear skies have no limiting ceiling. */
 internal sealed interface MetarCeiling {
     data object Clear : MetarCeiling

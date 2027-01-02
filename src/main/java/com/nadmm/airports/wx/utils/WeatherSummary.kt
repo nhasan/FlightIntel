@@ -21,6 +21,7 @@ package com.nadmm.airports.wx.utils
 
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.hasVariableWind
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -41,10 +42,9 @@ internal fun Metar.windSummary(): String? {
     if (windSpeedKnots !in 0 until Int.MAX_VALUE) return null
     if (windSpeedKnots == 0) return "Calm"
     return buildString {
-        when (windDirDegrees) {
-            0 -> append("VRB ")
-            in 1..360 -> append(FormatUtils.formatDegrees(windDirDegrees)).append(' ')
-            else -> if (rawText?.contains(" VRB") == true) append("VRB ")
+        when {
+            windDirDegrees in 1..360 -> append(FormatUtils.formatDegrees(windDirDegrees)).append(' ')
+            hasVariableWind -> append("VRB ")
         }
         append(windSpeedKnots)
         if (windGustKnots in 1 until Int.MAX_VALUE) append('G').append(windGustKnots)

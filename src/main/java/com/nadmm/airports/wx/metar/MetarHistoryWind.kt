@@ -44,13 +44,13 @@ internal class HistoryWindTrack(
     observations: List<Metar>, details: StationDetails?, val positions: List<Float>,
 ) {
     val symbols = observations.map { metar ->
-        val wind = metar.windReading(details) ?: return@map null
+        (val value, val barb) = metar.windReading(details) ?: return@map null
         val label = when {
-            wind.barb != null || metar.windSpeedKnots == 0 -> null
-            metar.windDirDegrees == 0 || metar.rawText?.contains(" VRB") == true -> "VRB"
+            barb != null || metar.windSpeedKnots == 0 -> null
+            metar.hasVariableWind -> "VRB"
             else -> "?"
         }
-        HistoryWindSymbol(wind.value, wind.barb, label)
+        HistoryWindSymbol(value, barb, label)
     }
 
     // The list retains every report. Keep the selected symbol and fit the others at their actual times.
@@ -95,13 +95,13 @@ internal fun HistoryWindBarbs(
             drawCircle(guide, radius, Offset(selectedX, center.y), style = Stroke(1.5.dp.toPx()))
         }
         for (i in wind.visible(selected, 2 * right / width)) {
-            val symbol = checkNotNull(wind.symbols[i])
+            (val barb, val label) = checkNotNull(wind.symbols[i])
             val point = Offset(x(i), center.y)
             val color = colors[i]
             when {
-                symbol.barb != null -> renderer.drawIcon(this, symbol.barb, color, point)
-                symbol.label != null -> {
-                    val text = labels.getValue(symbol.label)
+                barb != null -> renderer.drawIcon(this, barb, color, point)
+                label != null -> {
+                    val text = labels.getValue(label)
                     drawText(text, color, point - Offset(text.size.width / 2f, text.size.height / 2f))
                 }
                 else -> drawCircle(color, 5.dp.toPx(), point, style = Stroke(1.5.dp.toPx()))

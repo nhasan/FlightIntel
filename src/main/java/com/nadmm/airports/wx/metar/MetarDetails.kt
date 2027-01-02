@@ -75,7 +75,7 @@ private class Temperatures(metar: Metar) {
 
 internal fun Metar.windReading(details: StationDetails?) = windField(
     windDirDegrees, windSpeedKnots, windGustKnots, details?.station?.declination ?: 0f,
-    variable = rawText?.contains(" VRB") == true,
+    variable = hasVariableWind,
 )
 
 internal val Metar.visibilityAboveTen: Boolean

@@ -24,6 +24,7 @@ import com.nadmm.airports.wx.WeatherRow
 import com.nadmm.airports.wx.WxSymbol
 import com.nadmm.airports.wx.baseColor
 import com.nadmm.airports.wx.metar.Metar
+import com.nadmm.airports.wx.metar.hasVariableWind
 import com.nadmm.airports.wx.utils.WindBarb
 import com.nadmm.airports.wx.utils.WxUtils
 import com.nadmm.airports.wx.utils.isStaleObservation
@@ -55,8 +56,7 @@ internal class StationPlot(val row: WeatherRow, now: Long) {
     }
     val ceiling = metar?.ceilingHundreds()
     val calm = metar?.windSpeedKnots == 0
-    val variable = metar != null && metar.windSpeedKnots in 1 until Int.MAX_VALUE &&
-        (metar.windDirDegrees == 0 || metar.rawText?.contains(" VRB") == true)
+    val variable = metar?.hasVariableWind == true
     val barb = metar?.takeIf { !variable && WxUtils.isWindAvailable(it) }?.let {
         WindBarb(it.windDirDegrees, it.windSpeedKnots)
     }
