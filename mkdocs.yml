@@ -8,7 +8,7 @@ site_url: https://nhasan.github.io/FlightIntel/
 repo_url: https://github.com/nhasan/FlightIntel
 repo_name: nhasan/FlightIntel
 edit_uri: edit/master/docs/
-copyright: Copyright &copy; 2011-2026 Nadeem Hasan
+copyright: Copyright &copy; 2011-2027 Nadeem Hasan
 
 # docs/README.md explains the docs to contributors; it isn't a page
 exclude_docs: |
@@ -17,6 +17,7 @@ exclude_docs: |
 nav:
   - Home: index.md
   - Getting started: getting-started.md
+  - Downloads and offline use: downloads.md
   - Airports: airports.md
   - Weather: weather.md
   - Obstacles: obstacles.md

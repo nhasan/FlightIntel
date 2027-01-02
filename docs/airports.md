@@ -1,389 +1,644 @@
 # Airports
 
-The Airports screen is FlightIntel's version of the Chart Supplement (the old
-Airport/Facility Directory). It covers more than 5,000 US public airports,
-along with the private airports, heliports and seaplane bases in the FAA's
-data.
+Open **Airports** to find a field near you, look up a destination or
+compare airports on a map. The downloaded airport data covers public and
+private airports, heliports, seaplane bases and other landing facilities.
+You can search it offline. Weather reports, [NOTAMs](#notams),
+[TFRs](tfrs.md) and [D-ATIS](#d-atis) have their own update times.
 
 ## Nearby and Favorites
 
-![The Nearby tab](images/airports-nearby.webp#only-light){ .screenshot }
-![The Nearby tab](images/airports-nearby-dark.webp#only-dark){ .screenshot }
+![Airport cards and filters on the Nearby list](images/airports-nearby.webp#only-light){ .screenshot }
+![Airport cards and filters on the Nearby list](images/airports-nearby-dark.webp#only-dark){ .screenshot }
 
-The **Nearby** tab lists every airport within your nearby radius, closest
-first. Each row shows:
+The Airports screen opens on **List**. Choose **Nearby** or **Favorites**,
+then tap **Map** to see the same airports plotted. Nearby and Favorites
+each keep their own filters, sort order, list position and map view.
 
-- The airport's name, with its ICAO code at the right, or its FAA code if it
-  has no ICAO code
-- Its city, state, and whether it's public or private use
-- Its field elevation, its CTAF (or UNICOM if it has no CTAF), and the fuel it
-  sells. For an airport that isn't operational, its status shows here
-  instead, such as *Closed Indefinitely*.
-- The distance in nautical miles, the direction it lies in, and the magnetic
-  course to fly to it, such as *8.2 NM ESE, initial course 103° M*
+- **Nearby** lists airports around your device, closest first. Change
+  **Nearby radius** in [Settings](settings.md#location-settings). The
+  default is 30 nautical miles (NM). FlightIntel can start with the last
+  known position and [updates the list](getting-started.md#how-the-nearby-lists-update)
+  after about 500 meters of movement.
+- **Favorites** starts in airport name order and includes saved airports
+  at any distance. If FlightIntel already has location access, it can
+  show distances and courses here too. Favorites and
+  [Search](#airport-search) work without location.
 
-The list follows you as you move and is rebuilt every 500 meters or so; see
-[How the Nearby lists update](getting-started.md#how-the-nearby-lists-update).
-If there are no airports within the radius, it says *No airports found
-nearby.*
+Tap a card to open [Airport Details](#airport-details). Tap its heart to
+add or remove a favorite without opening the airport. If you remove one
+from the list or map by mistake, tap **Undo**. Once you have favorites,
+Airports starts there unless you turn on **Always show nearby** in
+[Settings](settings.md#startup-settings).
 
-The **Favorites** tab lists the airports you've marked as favorites, in
-alphabetical order, without distances. Until you have some, it says *No
-favorite airports selected.*
+### Filter and sort
 
-To find an airport anywhere, tap the search icon. See
-[Searching for an airport](getting-started.md#searching-for-an-airport).
+To compare runways at public airports with fuel listed, tap
+**Public** and **Fuel**, then on **List** open **Sort airports** and choose
+**Longest runway**. The longest published runway comes first. Helipads
+don't count toward runway length. Airports without runway lengths come last.
+
+Add **Towered** to require a tower on site. The count shows how many
+airports match out of the total. Tap a checked filter to remove it.
+Clearing filters keeps your sort order. You can also sort by **Airport
+name** or **Identifier**, or return to **Nearest first** on Nearby.
+
+### Read an airport card
+
+- The code is the ICAO identifier when available, otherwise the FAA
+  identifier. Blue means towered and magenta means non-towered. The
+  subtitle includes the city and state, facility type where applicable,
+  and use. Look for **Military** or **Joint use** badges.
+- *8.2 NM ESE · 103° M* gives distance, direction and initial magnetic
+  course from the reference point. Elevation is in feet above mean sea
+  level (MSL).
+- Look for Tower and Ground (sometimes **TWR** and **GND**) at towered
+  fields. Other cards show CTAF or, when absent, UNICOM. **ATIS** can
+  appear on either. **Multiple** means a service has several channels.
+  Open the airport and check [Communications](#communications) for the
+  assignments.
+- The bottom line gives the longest runway's ID and length in feet and
+  the fuel types listed. A heliport can show its largest pad and dimensions.
+  At a non-operational field, the status replaces these facts and the
+  frequencies.
+
+**RP** lists published right-traffic ends at public fields with no tower
+or a part-time tower. It can include shorter runways. For example, if the
+card shows *Rwy 09/27* and *RP 18*, the right-traffic entry refers to
+runway 18 on another strip at the same airport.
+
+## Airport map
+
+![Nearby airports with runway patterns and FAA labels](images/airports-map.webp#only-light){ .screenshot }
+![Nearby airports with runway patterns and FAA labels](images/airports-map-dark.webp#only-dark){ .screenshot }
+
+Tap **Map** or swipe left from the list. The dashed circle marks the
+nearby search radius. On Favorites the map fits the matching saved
+airports. Drag to pan, pinch or double-tap to zoom, and tap **List** to
+return. After moving the map, use the lower-right location or fit button
+to bring the search area or favorites back into view.
+
+Tap a symbol or any line of its label to see the airport card. Tap the
+card to open details. Back returns to the card. To see another airport
+under the same symbol, close the card and tap the spot again.
+
+Open **Airport symbols** at the lower right for illustrated examples.
+The airport data comes from your device. New background tiles need a
+connection.
+
+### Runway symbols
+
+The map shows runway patterns north up. Blue and magenta have the same
+tower meanings as on the cards. A dark gray symbol indicates unknown
+tower status. The legend also identifies foreign airports outside a US
+flight information region.
+
+- A **filled circle** normally represents a hard runway of 1,500 to 8,069 ft
+  with up to two plotted runways. White bars show the layout where
+  headings are available.
+- **Outlined runways** appear when a hard runway reaches 8,070 ft or
+  the pattern has at least three plotted runways.
+- An **open ring** can indicate a soft, short or unknown runway. A double
+  ring marks a military or joint-use field in this group. The legend
+  shows separate symbols for private fields, heliports, ultralight parks,
+  seaplane bases, mixed land and water runways and closed facilities.
+- **Ticks** on a circle indicate listed fuel. Some symbols omit the ticks,
+  so check the card for fuel types. A **hollow star** above the symbol
+  indicates a beacon scheduled from sunset to sunrise.
+
+The bars show relative lengths. FlightIntel resizes compact or large
+patterns, spaces parallels evenly and uses a schematic layout when runway
+coordinates are missing. Paved fields omit separate grass strips. Tap
+the card for published dimensions.
+
+### Read a map label
+
+Map labels use FAA identifiers. For example, **SJC** on the map can open
+a **KSJC** card. Zoom in for the name, frequencies and right-traffic ends
+as space allows.
+
+In `285  *L  72`, **285** is field elevation in feet MSL and **72** means
+a longest runway of about 7,200 ft. **L** indicates sunset-to-sunrise
+lighting. **\*L** means runway lights are listed and the hours or
+limitations need checking. A dash means the figure isn't shown.
+
+**CT** identifies the tower frequency. A star **beside that frequency**
+marks a part-time tower. A circled **C** marks CTAF, including when it
+shares a tower frequency. An unmarked advisory frequency is UNICOM.
+You may also see ATIS or an on-field weather frequency. **Pvt** marks
+private use.
+
+## Airport search
+
+1. Tap the magnifying glass on **List** or **Map** and enter at least three
+   characters. Try `SJC`, `KSJC` or `San Jose`. When available, tap the
+   microphone in an empty field for voice search.
+2. Choose from up to 50 suggestions. Exact FAA and ICAO matches come first,
+   then identifiers beginning with your entry, then name and city matches.
+   Tap the heart to change a favorite without leaving search.
+3. To compare all matches, use **View full results** or the keyboard's
+   **Search** key. You get full airport cards, initially in **Relevance**
+   order, with the same filters as the list. Swipe down to reveal the
+   controls again. Nationwide search results omit distance and course.
+
+Clear the field to see up to five recent searches and airport selections.
+Tap a search to run it again or an airport to open it directly. Remove
+one entry or tap **Clear all** to clear just the airport history.
 
 ## Airport details
 
-Tap an airport to open its details.
-
 ### The header
 
-![The top of an airport's details](images/airport-details.webp#only-light){ .screenshot }
-![The top of an airport's details](images/airport-details-dark.webp#only-dark){ .screenshot }
+![Airport Details with quick links and primary frequencies](images/airport-details.webp#only-light){ .screenshot }
+![Airport Details with quick links and primary frequencies](images/airport-details-dark.webp#only-dark){ .screenshot }
 
-The top of the screen shows:
+Tap an airport card or search suggestion. The header identifies the field,
+its use, tower and operating status. Tap the heart to change a favorite
+or the map icon to open the airport's coordinates in your maps app.
 
-- The airport's name and type, such as *Airport* or *Heliport*, and its code.
-  Both are in blue if the airport has a control tower and in magenta if it
-  doesn't, as on a sectional chart.
-- Its city and state
-- Its status, such as *Operational*, and how far it is from the city center
-- Its field elevation and traffic pattern altitude (TPA). When the FAA
-  doesn't publish a TPA, FlightIntel shows 1,000 ft above field elevation,
-  marked **(est.)**.
-- An expired warning, once the data is more than 28 days past its effective
-  date. See [Keeping the data current](getting-started.md#keeping-the-data-current).
+**Elevation** and traffic pattern altitude (**TPA**) are both in feet MSL.
+FlightIntel adds the published pattern height to field elevation. When
+that height is unavailable, **TPA (est.)** uses 1,000 ft above the field.
 
-At the right are two buttons. The heart adds the airport to your favorites,
-and the map opens the airport in your maps app, such as Google Maps.
+- **NOTAMs** opens the [full list](#notams) at the top.
+- **Charts** jumps down to [Charts & publications](#charts-publications).
+- **TFRs** appears with a count when there are
+  [restrictions within 50 NM](tfrs.md#nearby-tfrs).
 
-The details below are grouped into sections, which appear only when they have
-something to show; a heliport has no Runways section, for example. Rows such
-as **More...** open more detail.
+Pull down starting at the top to refresh weather, NOTAMs and nearby TFRs
+together. This includes D-ATIS while expanded. Check saved-data warnings
+and use **Retry** beside the affected section to check just that source.
 
-Pull down to fetch the latest weather for the
-[Weather Stations](#weather-stations) section.
+The **Airport data expired** warning refers to the downloaded airport
+database. Its 28-day cycle dates appear at the bottom. Use
+[Downloads](downloads.md#install-or-update-a-cycle) to update it.
+
+### Switch airports
+
+Tap the magnifying glass in Airport Details for **Switch airport**.
+Choose a different airport to replace the one you're viewing. Choosing
+the same airport or backing out leaves your page as it was.
+
+You can also switch while comparing frequencies, contacts, procedures,
+chart layers or nearby weather and obstacles. The picker shows which
+page will open at the new field. On airport NOTAMs and Nearby TFRs,
+tap the title and arrow to switch. The magnifying glass there searches
+the notices.
+
+To keep the first airport in your Back history, open **Nearby facilities**
+and choose **Airports**. Tap a neighbor or use regular search there.
 
 ### Communications
 
-![All of an airport's frequencies](images/airport-communications.webp#only-light){ .screenshot }
-![All of an airport's frequencies](images/airport-communications-dark.webp#only-dark){ .screenshot }
-![ATC hours and phone numbers](images/airport-atc.webp#only-light){ .screenshot }
-![ATC hours and phone numbers](images/airport-atc-dark.webp#only-dark){ .screenshot }
+![Frequencies grouped by service in Communications](images/airport-communications.webp#only-light){ .screenshot }
+![Frequencies grouped by service in Communications](images/airport-communications-dark.webp#only-dark){ .screenshot }
 
-The frequencies you're most likely to need: the CTAF (or *None*), UNICOM, and
-the ATIS, tower and ground frequencies when the airport has just one of each.
-Tap **More...** for everything:
+The **Communications** card in Airport Details shows Tower, Ground, ATIS,
+CTAF and UNICOM where published. A single frequency appears directly.
+When you see a count such as **2 freqs**, tap it for the channels and
+their published assignments. Tap another count to switch services or the
+same count to close the list.
 
-- **Airport Communications:** every frequency for the airport, grouped by use
-  and named with its radio call, such as *Palo Alto Tower*, *NorCal
-  Approach* or *Clearance Delivery*. At a busy airport, the departure
-  procedures and arrivals with frequencies of their own are listed by name,
-  such as *ALMDN DP* or *BRINY STAR*. Notes, such as the runways or sectors a
-  frequency serves, follow it. The air route traffic control center's
-  frequencies near the airport are listed with the altitudes they serve.
-- **ATC Hours:** when the tower, approach and departure control operate
-- **ATC Phone Numbers:** the tower, TRACON, air route traffic control center,
-  FAA region and command center
-- **Airport Phone Numbers:** the owner and manager
-- **FSS Services:** the Flight Service Station for the airport, with its
-  phone number
-- **Remarks:** remarks about the airport's communications
+Tap **All frequencies** to open **Frequencies**. At a busy airport, check
+each frequency's assigned runway, sector, arrival or departure. A shared
+channel may list several uses.
 
-### Runways and Helipads
+- **Local frequencies** includes airport channels and their uses. Look
+  for **ATC hours** by service and season.
+- **Approach and departure** and **Center frequencies** show the facilities
+  serving the airport and published assignments, including altitude
+  ranges where available.
+- Look for **Emergency** and **Remarks**. Expand **Airspace and radar**,
+  **Additional frequencies** or **UHF** for the remaining channels.
 
-![Runways with the wind on each, and the weather stations](images/airport-runways-weather.webp#only-light){ .screenshot }
-![Runways with the wind on each, and the weather stations](images/airport-runways-weather-dark.webp#only-dark){ .screenshot }
+### Contacts
 
-Each runway has a row with:
+![Airport and air traffic control phone numbers on Contacts](images/airport-atc.webp#only-light){ .screenshot }
+![Airport and air traffic control phone numbers on Contacts](images/airport-atc-dark.webp#only-dark){ .screenshot }
 
-- A runway icon drawn at the runway's heading, longer for longer runways
-- Its ends, such as *13/31*, with **(RP)** if both ends have right traffic,
-  or, for example, **(RP 31)** if only runway 31 has
-- Its length and width, and its surface and condition
+Tap **Contacts** or swipe from **Frequencies** when both tabs are
+available. At fields without primary frequencies the Communications
+shortcut can take you straight to **Contacts**. You can also use
+**Airport information** → **Services** → **All contacts**.
 
-When there's a current METAR from the airport's own weather station,
-FlightIntel adds the wind on each runway, using the end with a headwind, such
-as *Rwy 31: 6 knots left x-wind, 4 knots gust factor*.
+- **Airport contacts** lists the manager and owner. See **Ownership and
+  contact** in Airport Details for mailing addresses.
+- **Air traffic control** groups offices by facility and distinguishes
+  duty and business numbers where published.
+- **Clearance delivery** keeps any conditions with the applicable phone
+  number.
+- **Flight service** lists the assigned station's phone numbers. Expand
+  **Regional and national contacts** for additional numbers.
 
-Helipads are listed the same way, under Helipads.
+Tap a dialable row to open the phone app. An entry with no single number
+to dial stays readable. To compare numbers at another airport, tap
+**Switch airport** while on Contacts.
 
-Tap a runway for its details:
+### Runways and helipads
 
-![A runway's details](images/runway-details.webp#only-light){ .screenshot }
-![A runway's details](images/runway-details-dark.webp#only-dark){ .screenshot }
+![Runway dimensions and wind information in Airport Details](images/airport-runways-weather.webp#only-light){ .screenshot }
+![Runway dimensions and wind information in Airport Details](images/airport-runways-weather-dark.webp#only-dark){ .screenshot }
 
-- **The runway:** its dimensions, surface type and treatment, and edge lights
-- **Each end:** its magnetic heading, elevation, traffic pattern direction,
-  markings, approach lights, REIL, glideslope indicator, displaced threshold
-  and arresting devices. **ILS type...** opens the end's instrument landing
-  system: the localizer's frequency, identifier and course, the glideslope's
-  frequency and angle, and the marker beacons. Parts the FAA lists as
-  decommissioned, such as most marker beacons, aren't shown. The FAA no
-  longer publishes the localizer's course width, so FlightIntel estimates it,
-  marked *(est.)*: a localizer is set up to be 700 ft wide at the threshold,
-  within 3° to 6°, so the width follows from the antenna's distance to the
-  threshold. An LDA or SDF has no estimate.
-- **Obstructions:** what stands in each end's approach, how high it is and how
-  far it is from the end, and the slope needed to clear it
-- **Remarks:** remarks for the runway and for each end
+Runways and helipads have separate groups, each longest first.
+The runway icon follows the magnetic heading when available. Longer
+runways have longer icons. Read the row for both end identifiers,
+right-traffic ends (**RP**), dimensions, surface and condition.
 
-To also see the declared distances (TORA, TODA, ASDA and LDA), the touchdown
-zone elevation, the threshold crossing height, the LAHSO distance, and the
-centerline and touchdown zone lights, turn on **Show extra runway data** in
-[Settings](settings.md#airport-details).
+**Read the wind line.** FlightIntel uses a current directional wind from
+the airport's own METAR. The heading shows the station and observation
+age. A row such as *Rwy 31 · 6 kt left crosswind* identifies the end with
+a headwind component and which side the crosswind comes from. When gusts
+are reported, the displayed gust factor is half the difference between
+gust and sustained speeds, rounded to whole knots.
 
-### Weather Stations
+Saved reports, observations over three hours old and winds without a
+usable direction don't supply runway winds. A nearby station's report
+can't fill in for the airport's own. Helipads have no wind calculation.
 
-Up to five weather stations within your nearby radius, closest first. Each
-shows its code and name, its frequency, its type (such as ASOS or AWOS-3P), and
-either *On-site* or its distance and direction from the airport. Tap the
-phone number to dial the station and hear its current conditions.
+Tap a helipad for its surface, markings, lighting and applicable remarks.
+Tap a runway to compare both ends.
 
-Once FlightIntel has a station's latest METAR, it adds the flight category,
-any weather, the visibility, the wind and the ceiling or sky condition, such
-as *VFR, 10.1 SM, winds calm, Sky clear*. A symbol shows the sky cover and
-wind; see [Nearby and Favorites](weather.md#nearby-and-favorites) on the
-Weather page.
+### Runway details
 
-Tap a station for its full [weather](weather.md). If there are more than five
-stations, **More...** lists them all. If there are none, it says *No Wx
-stations found nearby.*
+![Runway details with values for each end](images/runway-details.webp#only-light){ .screenshot }
+![Runway details with values for each end](images/runway-details-dark.webp#only-dark){ .screenshot }
 
-### Airport Info
+- **Wind components** compares headwind or tailwind and crosswind for
+  each end when the on-field observation is usable.
+- **Runway ends** compares magnetic heading, elevation, traffic pattern,
+  gradient, displaced threshold, markings and arresting devices.
+- **Approach aids and lighting** includes visual glide slope, approach
+  lights, runway end identifier lights (REIL), RVR equipment, centerline
+  and touchdown lights.
+- **Declared distances** shows TORA, TODA, ASDA and LDA where published.
+  Look here too for threshold crossing height, touchdown zone elevation
+  and LAHSO distance. Tap the information icon for the definitions.
+  A dash means a value is missing for that end.
+- **Obstructions** lists the object, height, distance, offset, marking,
+  lighting and clearance slope when supplied. **Remarks** keeps notes
+  with the runway, individual end or airport lighting.
 
-![Key NOTAMs below Weather Stations](images/airport-info.webp#only-light){ .screenshot }
-![Key NOTAMs below Weather Stations](images/airport-info-dark.webp#only-dark){ .screenshot }
+**Landing system.** Under **Approach aids and lighting**, tap a linked
+system for the desired end. The summary can include the identifier,
+category, class, localizer frequency, magnetic course, glide slope angle
+and DME channel. Localizer course width marked *(est.)* is an estimate.
 
-Below **Weather Stations**, look for runway conditions and selected closures
-and outages affecting the airport, its runways or its navaids. FlightIntel
-lists those that apply now first, followed by those due within 24 hours.
-The second line shows the timing, such as *Active for 2 h*, or the age of a
-field condition report.
+The equipment sections show database status and effective dates for the
+localizer, glide slope, DME and marker beacons where available. Amber
+flags restrictions or VFR-only status and red flags shutdowns. These
+are database entries. Tap **View airport NOTAMs** for the airport's
+notice list.
 
-Tap a summary or **View NOTAMs** for the [full list](#notams). Check the list
-even if the overview shows no notices. At airports with digital ATIS, tap
-**View D-ATIS** for the [latest message](#d-atis).
+### Key NOTAMs
+
+Look near the runway and weather sections for **Key NOTAMs**. It summarizes
+runway field conditions and selected closures and outages affecting the
+runways, aerodrome or navaids. Active notices appear first, followed by
+those due to apply within 24 hours.
+{ #airport-info }
+
+For a field condition report, the summary can include the runway, condition
+codes, surface condition and reported braking action. **Observed** gives
+the age of the observation. For a scheduled notice, *Active for 2 h* means
+two hours **remain** in the current window.
+
+Tap a summary to jump to the notice in the full list. Its group opens
+and the notice is highlighted briefly. If the notice has expired or
+disappeared, the list stays available.
+
+The section disappears after a successful check with no key notices.
+Other notices can still be present. Tap **NOTAMs** in the header for
+[all subjects](#notams), including taxiways and procedures.
+
+### Weather stations
+
+Airport Details shows up to three of the closest stations within your
+nearby radius. **On-site** marks the airport's own station or one at the
+same position. Other distances and courses start at the airport.
+
+Look for the station ID, type, frequencies and, when a METAR is available,
+the [weather symbol and summary](weather.md#read-a-station-card).
+Tap the phone number to open the dialer, the heart to change a **Weather**
+favorite or the card to open the [station reports](weather.md#metar).
+
+Tap **Nearby weather** for the full list and map, even when the preview
+already fits all stations. To compare conditions around another airport,
+tap the title and arrow on Nearby Weather. To change only the reporting
+station, use **Switch station** on the station report.
+
+On a metered connection with **Use mobile data** off, the preview uses
+saved weather only. Opening a station can still fetch its reports.
+See [Using mobile data](weather.md#using-mobile-data).
 
 ### Remarks
 
-The airport's most important remarks, such as those about the traffic
-pattern or noise abatement. At an airport without a tower whose frequencies
-aren't listed, the remarks about its communications show here too. Every
-other remark is under **Additional remarks**, in Other Details.
+The main **Remarks** card includes operational notes, such as traffic
+pattern or noise abatement remarks. For more, expand **Additional remarks**
+under **Airport information**. Runway and lighting notes stay with the
+landing area. Attendance and contact notes appear with their own entries.
 
-### Home Airport
+### Charts & publications
 
-When you've set a [home airport](settings.md#home-airport): the distance from
-it in nautical miles, the direction, and the initial magnetic bearing to fly
-from it. When the bearing changes by 10° or more along the way, the final
-bearing is shown too. On your home airport itself, it says *This is your home
-airport*.
+![Charts, publications and nearby facilities in Airport Details](images/airport-info.webp#only-light){ .screenshot }
+![Charts, publications and nearby facilities in Airport Details](images/airport-info-dark.webp#only-dark){ .screenshot }
 
-If you haven't set one, tap **Tap here to set home airport** to open
-Settings. If the code you set doesn't match an airport, it says so.
+Tap **Charts** in the header to reach this section directly.
+{ #aeronav-digital-products }
 
-### Nearby Facilities
+- **Chart Supplement** opens the airport's [PDF page or pages](charts-library.md#chart-supplement-pages).
+- **Instrument procedures** lists available approaches, departures,
+  arrivals and diagrams. See [Terminal procedures](charts-library.md#terminal-procedures).
+- **VFR & IFR charts**{ #charts } opens
+  [Airport Charts](charts-library.md#airport-charts) centered on the airport.
+- Look for an airspace graphic for each Class B area with a listed
+  airport within 50 NM.
 
-![The navaids near an airport](images/nearby-navaids.webp#only-light){ .screenshot }
-![The navaids near an airport](images/nearby-navaids-dark.webp#only-dark){ .screenshot }
-![A navaid's details](images/navaid-details.webp#only-light){ .screenshot }
-![A navaid's details](images/navaid-details-dark.webp#only-dark){ .screenshot }
+A missing index can offer **Downloads**. **No page for this airport** or
+**None available** means the corresponding publication isn't listed.
 
-What's around this airport, within your nearby radius:
+### Nearby facilities
 
-- **Airports:** the other airports, closest first, as on the Nearby tab
-- **FSS outlets:** the Flight Service Station outlets, each with its distance
-  and direction, the name to call it by, such as *Oakland Radio*, and its
-  frequencies. When an outlet transmits on a VOR, the VOR's frequency is
-  listed with a T: listen on the VOR, and transmit on the outlet's frequency.
-- **Navaids:** VORs, with the radial and distance from each to the airport,
-  such as *r123/12.4NM*, and NDBs, with the magnetic course and distance to
-  each, such as *045°M/8.1NM*. Each shows its identifier in Morse code. Tap
-  one for its details: its class, frequency, TACAN channel, hours, power
-  output, service volume, voice features, the FSS outlets on it, remarks, and
-  **View NOTAMs**.
+![Nearby Navaids measured from the selected airport](images/nearby-navaids.webp#only-light){ .screenshot }
+![Nearby Navaids measured from the selected airport](images/nearby-navaids-dark.webp#only-dark){ .screenshot }
 
-- **Obstacles:** the [Obstacles](obstacles.md) map and list, centered on the
-  airport
+These searches use the selected airport's coordinates and work without
+device location. **Nearby radius** in Settings applies to airports,
+navaids and FSS outlets.
 
-### AeroNav Digital Products
+- **Airports** opens the usual filters and **List** and **Map** tabs.
+  The reference airport stays marked on the map and is excluded from
+  the list and count. Tap its symbol to bring up its card.
+- **Navaids** opens nearest first. Sort by **Identifier**, **Name** or
+  **Type**, or tap **Map**. The center dot marks the airport. Zoom in
+  for tuning, name and Morse code. Tap overlapping symbols again to
+  cycle through the stations.
+- **Obstacles** opens the [obstacle map and list](obstacles.md) centered
+  on the airport. The area visible on that map determines the list.
+- Expand **FSS outlets** for Flight Service Station outlets, closest first.
+  Each row gives the radio call, channels and location. Outlets less than
+  1 NM away are **On-site**. Look for receive (**R**) and transmit (**T**)
+  suffixes and any associated navaid frequency. A row with an arrow opens
+  that navaid directly.
 
-- **d-CS page:** downloads the airport's page of the Chart Supplement and
-  opens it in your PDF viewer. If the airport has no page, it says so.
-- **Instrument procedures:** the airport's approaches, departures, arrivals
-  and diagrams. See [Terminal procedures](charts-library.md#terminal-procedures).
-  If it has none, it says *No instrument procedures available*.
+### Navaid details
 
-### Charts
+![Navaid Details with tuning and facility information](images/navaid-details.webp#only-light){ .screenshot }
+![Navaid Details with tuning and facility information](images/navaid-details-dark.webp#only-dark){ .screenshot }
 
-- **Sectional VFR** (named after the sectional the airport is on),
-  **Low-altitude IFR** and **High-altitude IFR:** open that chart centered on
-  the airport, from VFRMap, inside the app
-- **Class B airspace:** for each Class B airport within 50 NM, downloads the
-  FAA's enhanced Class B airspace graphic and opens it in your PDF viewer
+Tap a navaid card on the list or map. Check the identifier, type and name,
+especially when stations share an identifier. The card can include Morse
+code, frequency in MHz or kHz, and a channel.
 
-### Airport Operations
+The **From** row gives the distance, direction and initial magnetic
+course from the airport to the station. **Radial to** runs the other way.
+For a VOR, VOR/DME, VORTAC or TACAN, a label such as *ABC R-123* gives
+the radial from the station toward the airport, using the station's
+published variation.
 
-How the airport is used and run:
+Look under **Facility information** for class, service volumes, hours,
+power and voice features. Review the communications, associated outlets,
+remarks and any limitations. Tap **View NOTAMs** for
+[notices about this equipment](#notams).
 
-- **Operation:** public or private use
-- **FAA code**, **Local time zone** and **Activation date**
-- **Airspace:** the class of airspace at the airport, and the hours of any
-  part-time airspace, such as *CLASS C SVC 0600-0000; OTHER TIMES CLASS E*
-- **Control tower**, and **Tower radar** where the tower has radar
-- **Wind indicator**, **Segmented circle**, and **Beacon** with its colors
-- **Airport lighting** and **Beacon lighting:** their schedules, such as
-  *SS-SR* for sunset to sunrise
-- **Landing fee**
-- **Magnetic variation:** as published, with its year. If the FAA doesn't
-  publish one, FlightIntel works out today's, marked *(actual)*.
-- **International entry**, **Customs landing rights**, **Civil/military joint
-  use**, **Military landing rights** and **Medical use**, when they apply
+## Airport information
 
-### Airport Services
+Expand each group separately in Airport Details. Back from a linked
+screen returns to your place with the same groups open.
 
-- **Fuel available**, **Airframe repair** and **Power plant repair**
-- **Other services:** bottled and bulk oxygen; the FAA region, air route
-  traffic control center and Flight Service Station; the NOTAM facility and
-  whether NOTAM D is available; and phone numbers for clearance delivery,
-  Lifeguard flights, TIBS and the DC SFRA
+### Airport operations
 
-### Other Details
+**Operations** includes the airport's use, distance from the city center,
+FAA code, time zone, activation date, airspace, tower and radar details.
+Look here for the wind indicator, segmented circle, beacon, lighting
+schedules and landing fee. Magnetic variation shows the published year
+when available. A calculated value is marked *(actual)*.
 
-![Sunrise and sunset at an airport](images/sunrise-sunset.webp#only-light){ .screenshot }
-![Sunrise and sunset at an airport](images/sunrise-sunset-dark.webp#only-dark){ .screenshot }
+Scroll to **Attendance** within Operations for seasons, days, hours and
+exceptions. **Not listed** means no schedule or remarks were provided.
+An explicit **Unattended** entry has a different meaning. These are
+published schedules, with no live staffing check.
 
-- **Ownership and contact:** the owner and manager, with their addresses and
-  phone numbers
-- **Aircraft operations:** the number of based aircraft by type (single
-  engine, multi engine, jet, helicopters, gliders, military and ultralights)
-  and annual operations (commercial, commuter, air taxi, general aviation and
-  military), with the date they were counted
-- **Additional remarks:** every remark the FAA lists for the airport
-- **Attendance:** the months, days and hours the airport is attended
-- **Sunrise and sunset:** today's morning civil twilight, sunrise, sunset and
-  evening civil twilight, in local time and UTC, and the current time in
-  each. It also says whether it's day or night right now, both under FAR 1.1
-  for logging flight time and under the rules for carrying passengers at
-  night. In the far north, it says when the sun doesn't rise or set.
+### Airport services
 
-The bottom of the screen shows the dates the airport's data is effective.
+Expand **Services** for fuel, airframe and powerplant repair, storage,
+oxygen and additional services. **None listed** means no entry was found
+for the service.
+
+The FAA and flight service entries include the region, air route traffic
+control center, NOTAM facility, NOTAM D availability and assigned flight
+service station when supplied. Tap the NOTAM facility to open this
+airport's notices, or **All contacts** for the phone directory.
+
+### Other details
+
+- Expand **Ownership and contact** to select a manager's or owner's
+  name and mailing address. Tap a dialable phone number to open the
+  phone app.
+- Expand **Additional remarks** to read the remaining notes. With ten
+  or more, tap **Find** and enter a phrase. The count is the number of
+  matching remarks. Closing Find or collapsing the group clears the search.
+
+### Sunrise and sunset
+
+![Sunrise, sunset and night windows in local time and UTC](images/sunrise-sunset.webp#only-light){ .screenshot }
+![Sunrise, sunset and night windows in local time and UTC](images/sunrise-sunset-dark.webp#only-dark){ .screenshot }
+
+Expand **Sunrise and sunset** to compare the current time, civil dawn,
+sunrise, sunset and civil dusk in airport local time and UTC. The
+preferred time zone comes first. **⁻¹** and **⁺¹** mark the previous
+and following day relative to the airport date above the table.
+
+FlightIntel calculates the times offline. If the airport time zone is
+unavailable, it shows UTC alone. At high latitudes you may see continuous
+daylight, the sun below the horizon all day or a missing twilight event.
+
+**Night flying** shows separate time windows. The app uses civil dusk to
+civil dawn for **Flight logging**. For **Passenger night currency** it
+uses one hour after sunset to one hour before the following sunrise.
+Look for the next change beside each window. The app calculates times
+only and can't determine pilot currency.
+
+### Home airport
+
+**Home airport** shows the distance, direction and initial magnetic
+bearing from your home airport to this field. A final bearing appears
+when it differs by at least 10°. At home you'll see **This is your home
+airport**.
+
+Tap **Set home airport** or **Change home** to open
+[Settings](settings.md#home-airport). Return to the airport to see the
+updated comparison.
 
 ## NOTAMs
 
-![An airport's NOTAMs](images/notams.webp#only-light){ .screenshot }
-![An airport's NOTAMs](images/notams-dark.webp#only-dark){ .screenshot }
+![Airport NOTAMs grouped by subject with time and filter controls](images/notams.webp#only-light){ .screenshot }
+![Airport NOTAMs grouped by subject with time and filter controls](images/notams-dark.webp#only-dark){ .screenshot }
 
-**View NOTAMs**, on an airport's or a navaid's details, opens its current
-NOTAMs. The title bar names the location and says how long ago the list was
-fetched, such as *Mineta San Jose Intl · just now*. FlightIntel keeps a list
-for 15 minutes before it fetches it again. Tap the refresh button, or pull
-down, to fetch the latest at any time. If a refresh fails, FlightIntel
-shows a warning and keeps the last readable list when available. Check its
-age in the title bar.
+Tap **NOTAMs** at the top of Airport Details, or tap a
+[key notice](#key-notams) to start there. On **Navaid Details**, use
+**View NOTAMs**. The navaid list matches the selected radio and its
+components. For example, a VOR/DME can show separate VOR and DME outages.
+For airport landing systems, use the airport list.
+
+The title identifies the airport or navaid. Below it, check how long ago
+FlightIntel fetched the notices. It reuses a download for 15 minutes.
+To check sooner, pull down starting at the top of the list.
+
+If a refresh fails, FlightIntel keeps the last readable notices on screen.
+It can also load a saved copy less than 24 hours old. Look for **Saved
+NOTAMs from** and the original time on the list and map. Tap **Retry**
+to make another request.
 
 ### Finding the ones that matter
 
-NOTAMs are grouped by what they're about: **Runways**, **Taxiways and
-aprons**, **Aerodrome**, **Procedures and charts**, **Navaids**,
-**Airspace**, **Communications**, **Obstacles**, **Services** and **Other**.
-FDC NOTAMs go in the group they're about too, such as an instrument
-procedure's in **Procedures and charts**. Tap a group's heading to fold it
-away, and again to open it. A navaid's screen shows its **Navaids** NOTAMs.
+Tap a subject heading to fold or reopen its notices. Within each group,
+active closures and outages come first. FDC notices appear with their
+subject, such as **Procedures and charts** for an approach amendment.
 
-Tap the search icon in the title bar to find a number, subject or phrase.
-Search checks the original, plain-language and ICAO text, so you can try
-either `RWY` or `runway`. Combine the results with the filters below.
+To check for runway closures two hours from now, combine a time preview
+with the status and subject filters.
 
-- Choose **Now**, **+2h** or **+6h**. For another time, tap **Custom**,
-  pick a date, tap **Next**, enter a future time in the zone shown and tap
-  **Preview**. The preview uses the notices already fetched.
-- Choose **Active** for notices that apply at the selected time or
-  **Upcoming** for those due to start or resume later. **All** includes both.
-- Tap **New** for notices with identifiers you didn’t see on your last
-  visit, or **Modified** for notices with the same identifier but changed
-  content. Select both to see either kind of change.
-- Combine these with **Closures & outages** or swipe the row sideways to
-  choose a subject. Tap a selected filter again to turn it off.
+1. Tap **+2h**, then **Active**.
+2. Tap **Closures & outages**. This keeps notices marked **Closure** or
+   **Out of service**.
+3. If there's more than one subject, open **Subject** and choose
+   **Runways**. Swipe the row sideways if needed.
+4. Tap **Search** to narrow the results further, for example to a runway
+   number. Search checks the identifier, subject, original text, expanded
+   wording and ICAO text. Both `RWY` and `runway` can find a runway notice.
 
-The filters scroll away with the notices. Swipe down anywhere in the list
-to bring them back without changing your selections.
+Each count reflects the other choices. **Upcoming** shows notices due
+to start or resume later. **All** in the status row removes the status
+limit. Swipe down anywhere in the list to bring hidden controls back.
 
-For example, to check runway restrictions two hours from now, choose **+2h**,
-**Active**, **Closures & outages** and **Runways**. The counts update as you
-choose. Tap **Now** to return to live time and keep your other filters.
+**To widen the results**, choose **All** in the Subject menu to remove
+only the subject. **Clear filters** keeps the search and preview.
+**Now** keeps the other choices. To start over, tap **All** in the
+status row while it's already selected. That clears the search and
+filters, returns to Now and opens folded groups.
 
-To start over, tap **All** while it's already selected. This clears the
-search and filters, returns to **Now** and opens any folded groups.
+### Preview a time
 
-The first visit to a location establishes a baseline. **Modified** can
-indicate a change to the text, effective dates, schedule or geographic
-limits. A new update timestamp alone doesn’t count. Refreshing keeps the
-comparison with your previous visit. FlightIntel keeps separate histories
-for airports and navaids and forgets each after 30 days without a visit.
+**+2h** and **+6h** capture a fixed instant. If you tap **+2h** at
+14:00 UTC, the preview stays at 16:00 UTC until you change it. Tap
+**+2h** again to move it to two hours from the current time.
+
+Tap **Custom** to choose or type a date and enter a future time in
+24-hour format. Check the zone shown, then tap **Preview**. Choose
+another time if a clock change skips or repeats that hour.
+
+The preview recalculates the downloaded notices. It can't include
+notices published later. The selected time follows you onto the map
+and stays fixed through refreshes. The fetch age still uses the live
+clock. Tap **Now** on the list to resume live timing.
+
+To compare another airport at the same instant, tap the airport NOTAM
+title and arrow to **Switch airport**. This opens the new list at the top
+with the same preview and clears the previous search and filters.
+
+### Changes since the last visit
+
+**New** means the previous list didn't include that identifier.
+**Modified** means the same identifier now has different content, such
+as changed text, dates, schedule or geographic limits. A new update
+timestamp alone doesn't count. Select both to see either kind of change.
+The buttons appear when there are matching changes or a selection to clear.
+
+The first successful visit establishes the comparison for next time.
+FlightIntel compares the whole list before applying your filters.
+Refreshing keeps the comparison with the previous visit. Reading the
+Key NOTAMs preview or opening a map leaves that history alone. Each
+airport and navaid has its own history, which expires after 30 days
+without a visit.
 
 ### Reading a notice
 
-The top of each card shows the identifier and, when available, the runway
-or taxiway and the ICAO number. Badges flag restrictions such as **Closure**
-and **Out of service**. Look for **Unverified** on reports that still need
-confirmation.
+The card identifies the notice and, where available, the runway or taxiway
+and ICAO number. **Unverified** flags information awaiting confirmation.
+Read the date range below the text for the full effective period and
+look for separate issue, update and observation times.
 
-Timing badges use the time you selected. When fewer than 30 days remain,
-**Ends in** or **Est. end in** shows the time until final expiration.
-A scheduled notice might also show the current or next window, such as
-*Active for 2 h* or *Next in 3 h*. If FlightIntel can't interpret the
-schedule, it shows **Check schedule** and the original schedule. Such a
-notice can appear under **Active** throughout its effective period. Read
-the schedule to check when it applies.
+- **Starts in** gives the time to the effective start. **Ends in** or
+  **Est. end in** counts down to final expiration. An estimated end also
+  carries *est.* beside the date.
+- **Active for** gives the time left in a scheduled window. **Next in**
+  counts down to the next one. A window can end well before the notice
+  expires. Countdown badges appear for intervals under 10 days.
+- **Check schedule** means FlightIntel couldn't interpret the schedule.
+  A notice with that warning can appear under **Active** throughout its
+  effective period. Read the original schedule for the applicable times.
 
-The dates below the text show the full effective period. *est.* marks an
-estimated end date. Times are in UTC unless you turn on **Show local time**
-in [Settings](settings.md#miscellaneous), which uses the airport's time zone
-for its NOTAMs.
+Choose **UTC** or **Local** under [Display time](settings.md#display-time).
+For an airport, Local uses its time zone when known. Navaid NOTAMs and
+airports without a known zone use the device's local time. The published
+schedule keeps its original UTC clock times.
 
 ### Plain language and the ICAO format
 
-![A NOTAM with ICAO text visible](images/notam-details.webp#only-light){ .screenshot }
-![A NOTAM with ICAO text visible](images/notam-details-dark.webp#only-dark){ .screenshot }
+![Runway closure NOTAM with Raw selected](images/notam-details.webp#only-light){ .screenshot }
+![Runway closure NOTAM with Raw selected](images/notam-details-dark.webp#only-dark){ .screenshot }
 
-FlightIntel writes out contractions by default. For example, *RWY 06 CLSD*
-reads *RUNWAY 06 CLOSED*. Each card shows the issue and update times,
-schedule and field condition observation time when available.
+FlightIntel expands familiar contractions by default. For example,
+*RWY 06 CLSD* reads *RUNWAY 06 CLOSED*. Use the buttons on each card to
+compare versions.
 
-- **Raw** shows the original wording on that card. Tap again for plain language.
-- **ICAO** shows the international message, including the Q-line and lettered
-  items, when available.
-- **Q-line** shows additional limits, such as altitudes, flight rules or
-  radius, when available.
+- **Raw** shows the original wording. Tap again for plain language.
+- **ICAO** adds the international message, including its Q-line and
+  lettered items, when supplied.
+- **Q-line** shows additional limits such as flight levels, flight rules
+  or radius when available.
 
-The copy and share icons at the top right use the original text even when
-you're reading it in plain language.
+These choices are independent for each notice. They follow the notice
+between the list and its map. Tap **Copy** or **Share** to use the
+original wording with the identifier and effective period, even while
+reading the expanded text.
 
 ### On the map
 
-![A NOTAM on the map](images/notam-map.webp#only-light){ .screenshot }
-![A NOTAM on the map](images/notam-map-dark.webp#only-dark){ .screenshot }
+![A single NOTAM with its location marked in red](images/notam-map.webp#only-light){ .screenshot }
+![A single NOTAM with its location marked in red](images/notam-map-dark.webp#only-dark){ .screenshot }
 
-Tap **Map** on a notice with location information to see its circle, area,
-route or points in red. An obstacle shows its height above sea level
-and, in parentheses, above the ground, as on the [Obstacles](obstacles.md)
-map.
+Tap **Map** on a notice to see its points, route, circle or area in red.
+The button appears when FlightIntel can identify the notice uniquely
+and draw its location. Notices with missing or duplicate identifiers
+remain readable without a map link or change badge.
 
-When it's near the airport, the airport is on the map too, with a dashed line
-to the NOTAM and its distance and direction from the airport, such as
-*8.6 NM N*. When the NOTAM gives its position from another place, such as
-*6.6NM NE PAO*, the line starts there instead.
+- Obstacle heights are in feet MSL, with height above ground (AGL) in
+  parentheses.
+- A blue dot marks an airport or navaid used as a reference. A dashed
+  line gives the distance and magnetic direction from that point, for
+  example *8.6 NM N*. The reference can differ from the airport whose
+  notices you opened.
+
+Tap **View notice**, a red symbol, height label, route or shaded area to
+read the notice over the map. Swipe the panel down to return to the
+same map view. The lower-right controls include the legend and **Fit
+NOTAM and references**. Back from the map returns to your place in the
+list and briefly highlights the notice.
 
 ## D-ATIS
 
-![An airport's D-ATIS](images/datis.webp#only-light){ .screenshot }
-![An airport's D-ATIS](images/datis-dark.webp#only-dark){ .screenshot }
+![An expanded D-ATIS report in Airport Details](images/datis.webp#only-light){ .screenshot }
+![An expanded D-ATIS report in Airport Details](images/datis-dark.webp#only-dark){ .screenshot }
 
-**View D-ATIS** shows the airport's digital ATIS: which information is
-current, such as *Information K is current*, when it was issued, and its text.
-Airports with separate arrival and departure ATIS show both. FlightIntel keeps
-it for 5 minutes; pull down to fetch the latest.
+At supported airports, expand **D-ATIS** below the frequencies in the
+**Communications** card. FlightIntel loads the digital ATIS when you open
+the section. Look for a combined report or separate arrival and departure
+reports. On a wide screen the two reports can appear side by side.
+
+Each report shows the information letter, its phonetic name and the
+**Issued** time when available. **Fetched** beside the airport code
+tells you when FlightIntel received the reports. The times follow
+[Display time](settings.md#display-time), with **Local** using the
+device's zone.
+
+The plain-language view expands contractions and decodes weather groups.
+Tap **Raw** on either report to see the original. The other report keeps
+its own setting. **Copy** and **Share** use the original report with its
+line breaks in either view.
+
+FlightIntel reuses D-ATIS for five minutes. Tap the refresh icon in the
+section to check just D-ATIS, or leave it expanded and pull down at the
+top of Airport Details to refresh all reports. If an update fails, check
+the **Saved** time and tap **Retry**. A successful check can also report
+that no D-ATIS messages are available.

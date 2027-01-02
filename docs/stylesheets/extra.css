@@ -9,7 +9,7 @@
    around it. No display here: it would undo Material hiding the screenshot
    for the other theme. */
 .md-typeset img.screenshot {
-  width: 400px;
+  width: 320px;
   max-width: 100%;
   margin-bottom: 1.2rem;
   border: 1px solid var(--md-default-fg-color--lightest);
@@ -17,8 +17,15 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
+@media screen and (max-width: 49.99em) {
+  .md-typeset p:has(img.screenshot) {
+    text-align: center;
+  }
+}
+
 @media screen and (min-width: 50em) {
   .md-typeset img.screenshot {
+    width: min(36%, 340px);
     float: right;
     /* Below the one before it, not beside it */
     clear: right;
@@ -28,7 +35,7 @@
   /* Each section starts below the screenshots of the one before, so each
      screenshot stays beside the text it belongs to */
   .md-typeset h2,
-  .md-typeset h3 {
+  .md-typeset h3:has(+ p img.screenshot) {
     clear: both;
   }
 }
@@ -44,14 +51,4 @@
 .md-typeset img.play-badge {
   height: 64px;
   width: auto;
-}
-
-/* A picture of the app's Google Play listing, framed as a web page */
-.md-typeset img.play-listing {
-  display: block;
-  width: 100%;
-  max-width: 800px;
-  border: 1px solid var(--md-default-fg-color--lightest);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }

@@ -1,119 +1,130 @@
 # Obstacles
 
-The Obstacles screen shows towers, buildings, wind turbines, power lines and
-other obstacles from the FAA's Digital Obstacle File, on a map and in a list.
-It works without a connection, since the obstacles are part of the data you
-download, although map areas you haven't seen before need a connection to
-draw.
+Use **Obstacles** to find towers, buildings, wind turbines and other entries
+in the FAA's Digital Obstacle File. Choose where to measure from when you
+open the screen.
 
-Opened from the menu, it shows the obstacles around you and follows you as
-you move. To see the obstacles around an airport instead, tap **Obstacles**
-under Nearby Facilities in the [airport's details](airports.md#nearby-facilities).
+- **Around you** — Open **Obstacles** under **Flight information** in the
+  menu. Tap **Use location** if prompted. FlightIntel can start with the
+  device's last known position while it waits for a new one.
+- **Around an airport** — Open the [airport's details](airports.md#nearby-facilities)
+  and tap **Obstacles** under **Nearby facilities**. The title includes the
+  airport ID. This works without device location. Use **Switch airport** to
+  move to another field and keep your tab, zoom, filters and list order.
 
-The title shows how many obstacles are in view, such as *682 in view*, or
-*39 of 682 in view* when filters hide some.
+The area visible on **Map** determines which entries appear on **List**.
+The **Nearby radius** setting has no effect here. Panning changes the area
+you see. Distances and magnetic bearings still start at your device or the
+selected airport.
 
 ## Map
 
-![The Map tab, opened for Palo Alto Airport](images/obstacles-map.webp#only-light){ .screenshot }
-![The Map tab, opened for Palo Alto Airport](images/obstacles-map-dark.webp#only-dark){ .screenshot }
+![Obstacle symbols and height labels around an airport](images/obstacles-map.webp#only-light){ .screenshot }
+![Obstacle symbols and height labels around an airport](images/obstacles-map-dark.webp#only-dark){ .screenshot }
 
-The **Map** tab opens about 5 NM around you, with your position as a blue dot.
-Each obstacle is drawn with the obstacle symbol from FAA charts:
+<span id="moving-around"></span>
 
-- An inverted V with a dot at its base, on the obstacle's position. It's
-  taller for an obstacle 1,000 ft AGL or more.
-- Rays at the tip when the obstacle is lighted
-- Two symbols side by side for an entry that stands for a group of obstacles
+The map opens wide enough to show a 5 NM radius around the blue dot. Drag
+to look around. Pinch, double-tap or use **+** and **−** to zoom. The scale
+at the lower right shows nautical miles, switching to feet at close range.
 
-The ten tallest obstacles over 100 ft AGL in view, and any 100 ft AGL or
-taller within 1 NM of you, stand out in red with their heights. As on a
-sectional chart, the height above sea level comes first, with the height above
-ground in parentheses, such as *370' (292')*. The tallest of all is drawn
-larger, with its heights on a label of their own.
+<span id="following-your-position"></span>
 
-### Moving around
+When the map follows your device, the dot moves with each new position.
+FlightIntel updates distances and bearings after about 50 meters of movement.
+Drag to stop following while the dot continues to move. Tap **Recenter on
+my location** at the lower right to resume following and restore the initial
+zoom. On an airport map, the fit button recenters on the named airport.
 
-- Pinch or double-tap to zoom, and drag to look around. The scale bar at the
-  bottom right is in nautical miles.
-- The map shows every obstacle in view. Where symbols would pile up, only the
-  tallest in each spot is drawn; zoom in to see the rest. Zoomed out, there
-  can be thousands, so a height filter helps pick out the ones that matter.
-- The map can zoom out to about 60 NM across.
+Tap the **ⓘ** button for the **Obstacle map legend**.
 
-### Following your position
+- The dot at the base of a symbol marks the obstacle's position. A taller
+  symbol means at least 1,000 ft above ground level (AGL).
+- Rays at the tip indicate lighting. Two symbols side by side represent a
+  group of obstacles in one entry.
+- **Red** marks obstacles at least 100 ft AGL within 1 NM of your device or
+  the selected airport. Their AGL heights also appear in red on **List**.
 
-While you move, your dot moves with you, and the map keeps it in the middle.
-Dragging the map stops it following, so you can look elsewhere; your dot
-still moves. Tap the location button at the top right to zoom back to 5 NM
-around you and follow you again.
-
-The distances and bearings to the obstacles update about every 50 meters you
-move.
-
-When the Obstacles screen is opened for an airport, it centers on the
-airport, marked with its name, and doesn't follow you. The distances are from
-the airport.
+A label of *370' (292')* means the top is **370 ft above mean sea level
+(MSL)** and the obstacle stands **292 ft above the ground**. The map labels
+the ten tallest entries over 100 ft AGL and all red obstacles. The tallest
+entry in view gets a larger symbol and label.
 
 ### Obstacle details
 
-![An obstacle's details](images/obstacle-details.webp#only-light){ .screenshot }
-![An obstacle's details](images/obstacle-details-dark.webp#only-dark){ .screenshot }
+![An obstacle selected on the map with its FAA accuracy information](images/obstacle-details.webp#only-light){ .screenshot }
+![An obstacle selected on the map with its FAA accuracy information](images/obstacle-details-dark.webp#only-dark){ .screenshot }
 
-Tap an obstacle to see its details in a panel over the map: its type, its
-heights above sea level and above ground, its lighting and marking, how
-accurate its position and height are (or that the FAA hasn't verified it),
-and the distance and bearing to it. The panel moves to the top of the map if
-it would cover the obstacle. A hint, *Tap an obstacle to see its details*,
-shows until you've tapped one, or for a little while.
+Tap a symbol or its height label to open the details at the bottom of the
+map. The selected symbol turns blue with a white outline. The map can shift
+temporarily to keep it above the panel.
 
-### Without a connection
+The panel shows the type, distance, magnetic bearing, AGL height, MSL
+elevation, lighting and marking. For a group, the type includes the number
+of obstacles in that entry.
 
-The map's background comes from OpenStreetMap. Without a connection, a strip
-at the top says *Offline: Map detail may be missing*. The map then shows the
-areas you've seen before, and areas you haven't seen at that zoom appear
-blurred. The obstacles are always there. When the connection comes back, the
-strip goes and the map fills in.
+Under **FAA accuracy**, position and height have separate values. For example,
+*Position ±100 ft · Height ±20 ft* gives the horizontal accuracy first, then
+the vertical accuracy. A value can be unknown. An *Unverified* entry means
+the FAA hasn't checked the position and height.
+
+Swipe the panel down, tap outside it or press Back to close it and restore
+your map view.
 
 ## List
 
-![The List tab](images/obstacles-list.webp#only-light){ .screenshot }
-![The List tab](images/obstacles-list-dark.webp#only-dark){ .screenshot }
+![Obstacle cards with distance, bearing, height, elevation and lighting](images/obstacles-list.webp#only-light){ .screenshot }
+![Obstacle cards with distance, bearing, height, elevation and lighting](images/obstacles-list-dark.webp#only-dark){ .screenshot }
 
-The **List** tab shows the same obstacles as the map, every one in the map's
-view, tallest first. Each one shows:
+Where symbols crowd together, the map favors the tallest in each spot.
+**List** includes every matching entry in the area, even those hidden
+behind another symbol. Here's how to pick out one of several nearby towers.
 
-- Its type, such as *Tower* or *Catenary*, with its height above ground and
-  above sea level at the right
-- Its marking, such as *Orange/White paint marker*, and its lighting, such as
-  *Red lighting* or *Not lighted*
-- The distance and magnetic heading to it, such as *5.4 NM NNW, heading 330°
-  M*
+1. Move or zoom the map to the area you want, then tap **List**.
+2. Open **Sort obstacles** in the toolbar and choose **Nearest first**.
+   Read *5.4 NM NNW · 330° M* as a distance of 5.4 nautical miles to the
+   north-northwest, on a magnetic bearing of 330°.
+3. Compare each tower's height, lighting and markings. Tap a card to return
+   to **Map** with that exact obstacle selected and its details open.
+4. Close the details and tap **List** to return to your place.
 
-The list keeps its place as the distances change. To list a different area,
-move the map.
+The initial order is **Tallest first (AGL)**. To find the entry whose top
+is highest above sea level, choose **Highest elevation (MSL)**. A shorter
+tower on higher ground can come first in that order.
+
+Changing the sort starts the list at the top. It leaves map labels and
+highlights unchanged.
 
 ## Filters
 
-![The Height filter's choices](images/obstacles-filter.webp#only-light){ .screenshot }
-![The Height filter's choices](images/obstacles-filter-dark.webp#only-dark){ .screenshot }
+![The Height menu showing minimum heights and matching counts](images/obstacles-filter.webp#only-light){ .screenshot }
+![The Height menu showing minimum heights and matching counts](images/obstacles-filter-dark.webp#only-dark){ .screenshot }
 
-The chips above the tabs filter the obstacles on both tabs. Tap one for its
-choices, each with how many obstacles in view it would show:
+The three filters above the tabs apply to both **Map** and **List**.
+FlightIntel remembers them for your next visit.
 
-- **Height:** only obstacles at least 50, 200 or 500 ft AGL. 50 ft drops the
-  fences, signs and short poles that crowd the map; 500 ft leaves the ones
-  that matter at pattern and cruise altitudes.
-- **Lighting:** only lighted or only unlit obstacles. An obstacle whose
-  lighting isn't known counts as unlit, since it can't be relied on to be lit.
-- **Type:** only one type, such as towers or wind turbines
+- **Height** sets a minimum of 50, 200 or 500 ft AGL.
+- **Lighting** offers **Lighted** and **Unlit**. **Unlit** includes entries
+  with missing lighting information. Their cards say *Unknown lighting*.
+- **Type** limits the results to one type, such as **Tower**.
 
-A chip with a choice is filled in and shows the choice. Tap its × to clear it.
-FlightIntel remembers your filters for next time.
+For example, select **200 ft+ AGL** and **Lighted**, then open **Type**.
+The count beside each type includes only lighted obstacles at least 200 ft
+AGL in the current map area. A title such as *39 of 682 in view* means
+39 entries match out of 682 in that area.
 
-When the filters hide everything, the map says *No obstacles match the
-filters*. With no obstacles at all, it says *No obstacles in view*.
+Open a filter and choose **All** to clear just that filter. If you see
+*No obstacles match the filters*, tap **Clear filters** on either tab to
+remove all three. Changing a filter returns the list to the top.
 
-!!! note
-    The Digital Obstacle File doesn't list every obstacle. New ones, and those
-    the FAA hasn't been told about, may be missing. Keep a lookout.
+## <span id="without-a-connection"></span>Missing obstacles or map detail
+
+- *No obstacles in view* means the downloaded file has no entries in this
+  area. Zoom out or move the map. The file may omit new or unreported
+  obstacles.
+- If FlightIntel can't load the data, tap **Retry** or open **Downloads**
+  from the message. Check the highlighted **Obstacles** download, then
+  return to the map or list.
+- The downloaded obstacles work offline. With *Offline · Map detail may be
+  limited*, previously loaded OpenStreetMap areas can still appear. Missing
+  background detail loads when the connection returns.

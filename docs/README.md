@@ -28,26 +28,28 @@ In the repository's Pages settings, the source must be **GitHub Actions**.
 Each page is a Markdown file listed under `nav` in `mkdocs.yml`. Add new pages
 there too, or they won't appear in the navigation.
 
-When a change to the app alters a screen, update its page in the same pull
-request.
+Prepare guide updates on a documentation branch from `master`. Check
+instructions and screenshots against the build intended for production.
+Keep the guide PR open until the release is available to the public.
+Merging it into `master` publishes the guide.
 
 ## Screenshots
 
-Screenshots go in `docs/images/` as WebP files at the device's full resolution,
-named after the screen. Each screen has two: one in the light theme, such as
-`airports-nearby.webp`, and one in the dark theme, such as
-`airports-nearby-dark.webp`. The page shows the one that matches the reader's
-theme, using Material's `#only-light` and `#only-dark` image links:
+Save screenshots in `docs/images/` as WebP files at the device's full resolution.
+Use a pair for each screen, such as `airports-nearby.webp` for the light theme
+and `airports-nearby-dark.webp` for the dark theme. Material's `#only-light`
+and `#only-dark` image links show the one that matches the reader's theme.
 
 ```markdown
 ![The Nearby tab](images/airports-nearby.webp#only-light){ .screenshot }
 ![The Nearby tab](images/airports-nearby-dark.webp#only-dark){ .screenshot }
 ```
 
-`.screenshot` shows the image 360 px wide with a frame. On a wide screen it
-floats right, with the text flowing around it, and each `##` section starts
-below it. Put the images right after a heading, or before the paragraph they
-illustrate. Clicking a screenshot opens it full size.
+`.screenshot` shows the image with a frame, up to 320 px wide on phones.
+On a wide screen it floats right, with the text flowing around it. Each
+`##` section starts below the previous screenshot. Put the images right
+after a heading or before the paragraph they illustrate. Clicking a
+screenshot opens it full size.
 
 ### Taking them
 
