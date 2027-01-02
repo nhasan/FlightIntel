@@ -43,10 +43,10 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 
 /** Leave room for the list beside its index, even in portrait. */
-internal fun ScreenLayout.sectionIndexWidth(width: Dp): Dp {
+internal fun ScreenLayout.sectionIndexWidth(width: Dp, minWidth: Dp = 320.dp): Dp {
     if (!isTablet || !fitsTwoColumns(width, minWidth = 720.dp)) return 0.dp
     val scale = fontScale.coerceAtLeast(1f)
-    return (width * 0.3f).coerceIn(320.dp * scale, 380.dp * scale)
+    return (width * 0.3f).coerceIn(minWidth * scale, 380.dp * scale)
 }
 
 @Composable

@@ -158,6 +158,31 @@ class NotamFiltersTest {
         assertNull(matches.jumpTo(notices[4].key, setOf(taxiways)))
     }
 
+    @Test fun subjectIndexOpensOnlyTheChosenGroupAndLandsAboveItsFirstNotice() {
+        val all = results()
+        val runways = NotamSubject.RUNWAYS
+        val taxiways = NotamSubject.TAXIWAYS
+        val folded = setOf(runways.name, taxiways.name, NotamSubject.NAVAIDS.name)
+        assertEquals(NotamJump(1, folded - runways.name), all.jumpTo(runways, folded))
+        assertEquals(NotamJump(2, folded - taxiways.name), all.jumpTo(taxiways, folded))
+        assertEquals(NotamJump(4, emptySet()), all.jumpTo(taxiways, emptySet()))
+        assertEquals(NotamJump(5, emptySet()), all.jumpTo(notices[2].key, emptySet()))
+        assertEquals(NotamFilters(), all.filters)
+    }
+
+    @Test fun subjectIndexFollowsSearchAndPreviewWithoutOfferingFilteredOutGroups() {
+        val taxiways = NotamSubject.TAXIWAYS
+        val closures = results(query = "CLSD")
+        assertEquals(NotamJump(3, emptySet()), closures.jumpTo(taxiways, emptySet()))
+        assertNull(closures.jumpTo(NotamSubject.NAVAIDS, emptySet()))
+        val runwaysOnly = results(NotamFilters(subject = NotamSubject.RUNWAYS))
+        // The Subject menu can switch to Taxiways even though the index has no such heading.
+        assertEquals(2, runwaysOnly.subjectCounts[taxiways])
+        assertNull(runwaysOnly.jumpTo(taxiways, emptySet()))
+        val expired = results(index = NotamIndex(notices, now.plusSeconds(5 * 3600), changes))
+        assertNull(expired.jumpTo(taxiways, emptySet()))
+    }
+
     @Test fun jumpOpensJustTheRequestedGroupAndUsesCurrentSortOrderAndFolds() {
         val all = results()
         val folded = setOf(NotamSubject.RUNWAYS.name, NotamSubject.TAXIWAYS.name, NotamSubject.NAVAIDS.name)

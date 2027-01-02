@@ -143,6 +143,18 @@ class TfrNavigationTest {
         assertEquals(TfrStatus.ACTIVE, notice.statusAt(-50))
     }
 
+    @Test fun detailSectionsRestoreIndependentlyWhenTextMovesBetweenAPaneAndATab() {
+        val initial = TfrDetailSections()
+        assertTrue(initial.information && initial.operating)
+        assertFalse(initial.originalOpen)
+        assertTrue(initial.boundaries.isEmpty())
+        val expanded = initial.copy(operating = false, originalOpen = true).toggleBoundary(1).toggleBoundary(3)
+        val restored = Json.decodeFromString<TfrDetailSections>(Json.encodeToString(expanded))
+        assertEquals(expanded, restored)
+        assertEquals(setOf(3), restored.toggleBoundary(1).boundaries)
+        assertEquals(expanded.copy(boundaries = emptySet()), restored.toggleBoundary(3).toggleBoundary(1))
+    }
+
     @Test fun targetsFollowSectionsWhenRestrictionsInformationOrGeometryAreAbsent() {
         val minimal = TfrDetailContent(Tfr())
         assertEquals(1, minimal.originalIndex(false))

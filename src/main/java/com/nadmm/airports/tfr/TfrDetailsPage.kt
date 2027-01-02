@@ -20,6 +20,7 @@ package com.nadmm.airports.tfr
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +57,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ActivityBase
 import com.nadmm.airports.R
@@ -77,11 +80,13 @@ import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.LoadingPlaceholder
 import com.nadmm.airports.ui.MenuAction
+import com.nadmm.airports.ui.NoticeMapPanes
 import com.nadmm.airports.ui.RefreshProgressBar
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.copy
 import com.nadmm.airports.ui.map.rememberDetailMapState
+import com.nadmm.airports.ui.noticeTextWidth
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.screenInsets
@@ -135,13 +140,14 @@ internal fun TfrDetailsPage(
         }
         openedVersion = details.version
     }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val textWidth = if (details.tfr.shapes.isEmpty()) 0.dp else noticeTextWidth()
         // A revised notice can have different areas. Discard coordinates, indices and scroll from the old one.
         key(details.version) {
             DetailPages(
                 activity, details, feed, remember(feed, pick, pick?.page, details, airport) {
                     feed.detailContext(details.tfr, airport, pick)
-                }, retry,
+                }, textWidth, retry,
                 onBack, { feedback.copy("TFR", it) }, { feedback.share("TFR", it) },
             )
         }
@@ -152,18 +158,21 @@ internal fun TfrDetailsPage(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DetailPages(
-    activity: ActivityBase, content: TfrDetailContent, feed: TfrListState, context: TfrDetailContext, retry: () -> Unit,
-    onBack: () -> Unit, onCopy: (String) -> Unit, onShare: (String) -> Unit,
+    activity: ActivityBase, content: TfrDetailContent, feed: TfrListState, context: TfrDetailContext,
+    textWidth: Dp, retry: () -> Unit, onBack: () -> Unit, onCopy: (String) -> Unit, onShare: (String) -> Unit,
 ) {
     val tfr = content.tfr
     val now = feed.now
     val hasMap = tfr.shapes.isNotEmpty()
+    val split = textWidth > 0.dp
+    // The text moves between a pager page and a pane. Its sections belong to this notice revision.
+    var sections by rememberSerializable { mutableStateOf(TfrDetailSections()) }
     val map = rememberDetailMapState()
     val pager = rememberPagerState { if (hasMap) 2 else 1 }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val showId by remember { derivedStateOf { pager.currentPage == 1 || scroll.firstVisibleItemIndex > 0 } }
-    val behavior = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { pager.settledPage == 0 })
+    val pastSummary by remember { derivedStateOf { scroll.firstVisibleItemIndex > 0 } }
+    val behavior = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { !split && pager.settledPage == 0 })
     var selected by rememberSaveable { mutableIntStateOf(-1) }
     var choices by rememberSaveable { mutableStateOf<IntArray?>(null) }
     fun showText(area: TfrArea) {
@@ -171,7 +180,7 @@ private fun DetailPages(
         if (selected < 0) return
         scroll.requestScrollToItem(content.firstArea + selected)
         behavior.state.heightOffset = 0f
-        scope.launch { pager.animateScrollToPage(0) }
+        if (!split) scope.launch { pager.animateScrollToPage(0) }
     }
     fun fit(area: TfrArea?) {
         selected = if (area == null) -1 else tfr.areas.indexOf(area)
@@ -179,45 +188,53 @@ private fun DetailPages(
     }
 
     val focused = tfr.areas.getOrNull(selected)
-    val subtitle = if (showId) listOfNotNull(tfr.notamId, focused?.label?.takeIf { pager.currentPage == 1 })
+    val showMap = split || pager.currentPage == 1
+    val subtitle = if (showMap || pastSummary) listOfNotNull(tfr.notamId, focused?.label?.takeIf { showMap })
         .joinToString(" · ") else null
+    val text = @Composable {
+        TfrDetailScreen(
+            activity, content, now, scroll, context, onCopy, onShare,
+            sections, onSectionsChange = { sections = it }, focused = focused.takeIf { split },
+        ) { area ->
+            fit(area)
+            if (!split) scope.launch { pager.animateScrollToPage(1) }
+        }
+    }
+    val detailMap = @Composable {
+        TfrDetailMap(
+            activity, remember(tfr) { TfrRow(tfr) }, now, map, focused,
+            recenter = { fit(null) },
+            onAreas = { areas ->
+                when (areas.size) {
+                    0 -> Unit
+                    1 -> showText(areas.single())
+                    else -> choices = areas.map(tfr.areas::indexOf).toIntArray()
+                }
+            },
+        )
+    }
     Column(Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection)) {
-        DetailsBar(subtitle, onBack, behavior.takeIf { pager.currentPage == 0 }) {
+        DetailsBar(subtitle, onBack, behavior.takeUnless { showMap }) {
             content.text.original?.let { original ->
                 OriginalMenu({ onCopy(original) }, { onShare(original) })
             }
         }
-        if (hasMap) {
+        if (hasMap && !split) {
             FlightIntelPagerTabs(pager, listOf("Text", "Map"), Modifier.windowInsetsPadding(screenSideInsets))
         }
         if (feed.preview != null) TfrPreviewBanner(activity, now)
         feed.cachedAt?.let { TfrCacheWarning(activity, it, feed.loading, retry) }
         Box(Modifier.fillMaxSize()) {
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = pager.settledPage == 0,
-            ) { page ->
-                if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) {
-                    TfrDetailScreen(
-                        activity, content, now, scroll, context, onCopy, onShare,
-                        onMap = { area ->
-                            fit(area)
-                            scope.launch { pager.animateScrollToPage(1) }
-                        },
-                    )
-                } else {
-                    TfrDetailMap(
-                        activity, remember(tfr) { TfrRow(tfr) }, now, map, focused,
-                        recenter = { fit(null) },
-                        onAreas = { areas ->
-                            when (areas.size) {
-                                0 -> Unit
-                                1 -> showText(areas.single())
-                                else -> choices = areas.map(tfr.areas::indexOf).toIntArray()
-                            }
-                        },
-                    )
+            if (split) {
+                NoticeMapPanes(textWidth, text, detailMap)
+            } else {
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = pager.settledPage == 0,
+                ) { page ->
+                    if (page == 0) Box(Modifier.fillMaxSize().windowInsetsPadding(screenInsets)) { text() }
+                    else detailMap()
                 }
             }
             if (feed.loading) RefreshProgressBar()

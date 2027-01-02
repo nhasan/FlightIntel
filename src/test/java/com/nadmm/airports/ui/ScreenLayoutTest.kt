@@ -62,10 +62,28 @@ class ScreenLayoutTest {
         val portrait = ScreenLayout(720, ORIENTATION_PORTRAIT, 1f)
         assertEquals(0.dp, portrait.sectionIndexWidth(719.dp))
         assertEquals(320.dp, portrait.sectionIndexWidth(720.dp))
+        assertEquals(360.dp, portrait.sectionIndexWidth(720.dp, minWidth = 360.dp))
         val largeText = ScreenLayout(800, ORIENTATION_LANDSCAPE, 1.5f)
         assertEquals(0.dp, largeText.sectionIndexWidth(1079.dp))
         assertEquals(480.dp, largeText.sectionIndexWidth(1080.dp))
+        assertEquals(540.dp, largeText.sectionIndexWidth(1080.dp, minWidth = 360.dp))
         assertEquals(570.dp, largeText.sectionIndexWidth(2100.dp))
+    }
+
+    @Test fun noticeMapReservesRoomForBothPanesAndCapsReadingWidth() {
+        assertEquals(0.dp, ScreenLayout(599, ORIENTATION_LANDSCAPE, 1f).noticeTextWidth(1200.dp))
+        val tablet = ScreenLayout(720, ORIENTATION_PORTRAIT, 1f)
+        assertEquals(0.dp, tablet.noticeTextWidth(719.dp))
+        assertEquals(360.dp, tablet.noticeTextWidth(720.dp))
+        assertEquals(450.dp, tablet.noticeTextWidth(1000.dp))
+        assertEquals(560.dp, tablet.noticeTextWidth(1600.dp))
+    }
+
+    @Test fun enlargedNoticeTextRequiresMoreUsableWidthAfterInsets() {
+        val tablet = ScreenLayout(800, ORIENTATION_LANDSCAPE, 1.5f)
+        assertEquals(0.dp, tablet.noticeTextWidth(1079.dp))
+        assertEquals(540.dp, tablet.noticeTextWidth(1080.dp))
+        assertEquals(840.dp, tablet.noticeTextWidth(2100.dp))
     }
 
     @Test fun columnsRequireAWideLayoutAndEnoughSpaceInsideThePane() {
