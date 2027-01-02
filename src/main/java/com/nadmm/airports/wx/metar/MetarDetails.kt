@@ -73,6 +73,26 @@ private class Temperatures(metar: Metar) {
     )
 }
 
+internal fun Metar.windReading(details: StationDetails?) = windField(
+    windDirDegrees, windSpeedKnots, windGustKnots, details?.station?.declination ?: 0f,
+    variable = hasVariableWind,
+)
+
+internal val Metar.visibilityAboveTen: Boolean
+    get() = visibilitySM == 10.1f || (visibilitySM == 10f && MetarFlag.AUTOMATED_STATION in flags)
+
+private fun MutableList<ReportField>.addTemperatures(readings: Temperatures) {
+    readings.temperature?.let { add(ReportField("Temperature", it)) }
+    readings.dewPoint?.let { add(ReportField("Dew point", it)) }
+}
+
+internal fun Metar.historyMeasurements(details: StationDetails?) = buildList {
+    add(ReportField("Ceiling", historyCeiling))
+    add(ReportField("Visibility", historyVisibility))
+    windReading(details)?.let(::add)
+    addTemperatures(Temperatures(this@historyMeasurements))
+}
+
 private fun preciseDegrees(value: Float) =
     "%.1f°C (%.1f°F)".format(Locale.US, value, WxUtils.celsiusToFahrenheit(value))
 
@@ -99,18 +119,13 @@ internal class MetarDetails(metar: Metar, details: StationDetails?, zone: ZoneId
 
     val overview = with(metar) {
         buildList {
-            windField(
-                windDirDegrees, windSpeedKnots, windGustKnots, details?.station?.declination ?: 0f,
-                variable = rawText?.contains(" VRB") == true,
-            )?.let(::add)
+            windReading(details)?.let(::add)
             if (visibilitySM.reported && visibilitySM >= 0) {
-                val aboveTen = visibilitySM == 10.1f || (visibilitySM == 10f && MetarFlag.AUTOMATED_STATION in flags)
-                add(ReportField("Visibility", if (aboveTen) "10+ SM" else FormatUtils.formatStatuteMiles(visibilitySM)))
+                add(ReportField("Visibility", if (visibilityAboveTen) "10+ SM" else FormatUtils.formatStatuteMiles(visibilitySM)))
             }
             layers.ceilingField()?.let(::add)
             addAll(wxList.weatherFields())
-            temperatures.temperature?.let { add(ReportField("Temperature", it)) }
-            temperatures.dewPoint?.let { add(ReportField("Dew point", it)) }
+            addTemperatures(temperatures)
             if (altimeterHg.reported && altimeterHg > 0) add(ReportField("Altimeter", FormatUtils.formatAltimeter(altimeterHg)))
         }
     }
@@ -120,6 +135,12 @@ internal class MetarDetails(metar: Metar, details: StationDetails?, zone: ZoneId
             fun section(title: String, rows: MutableList<ReportField>.() -> Unit) {
                 val fields = buildList(rows)
                 if (fields.isNotEmpty()) add(MetarSection(title, fields))
+            }
+
+            // The station header may be offscreen by the time these values come into view.
+            fun altitude(label: String, feet: Int): ReportField {
+                val id = stationId?.takeIf(String::isNotBlank)
+                return ReportField(if (id == null) label else "$label at $id", FormatUtils.formatFeet(feet.toFloat()))
             }
 
             section("Wind details") {
@@ -151,10 +172,7 @@ internal class MetarDetails(metar: Metar, details: StationDetails?, zone: ZoneId
                 if (readings.tempCelsius.reported && readings.dewpointCelsius.reported) {
                     val humidity = WxUtils.getRelativeHumidity(readings)
                     add(ReportField("Relative humidity", "%.0f%%".format(Locale.US, humidity)))
-                    if (hasAltitudeInputs) {
-                        val altitude = WxUtils.getDensityAltitude(readings)
-                        add(ReportField("Density altitude", FormatUtils.formatFeet(altitude.toFloat())))
-                    }
+                    if (hasAltitudeInputs) add(altitude("Density altitude", WxUtils.getDensityAltitude(readings)))
                 }
                 fun temperature(label: String, value: Float) {
                     if (value.reported) add(ReportField(label, FormatUtils.formatTemperature(value)))
@@ -168,9 +186,7 @@ internal class MetarDetails(metar: Metar, details: StationDetails?, zone: ZoneId
                 if (seaLevelPressureMb.reported && seaLevelPressureMb > 0) {
                     add(ReportField("Sea level pressure", "${FormatUtils.formatNumber(seaLevelPressureMb)} mb"))
                 }
-                if (hasAltitudeInputs) {
-                    add(ReportField("Pressure altitude", FormatUtils.formatFeet(WxUtils.getPressureAltitude(metar).toFloat())))
-                }
+                if (hasAltitudeInputs) add(altitude("Pressure altitude", WxUtils.getPressureAltitude(metar)))
                 if (pressureTend3HrMb.reported) {
                     add(ReportField("3-hour tendency", "%+.2f mb".format(Locale.US, pressureTend3HrMb)))
                 }

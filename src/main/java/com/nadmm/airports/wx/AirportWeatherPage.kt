@@ -40,6 +40,7 @@ import com.nadmm.airports.wx.chart.WeatherCharts
 /** The overview has already queried these stations. Only reuse them for the same search radius. */
 internal class AirportWeatherList(
     val initial: AirportRoute.NearbyWeather,
+    val reference: WeatherAirport,
     val stations: List<WeatherStation>?,
     private val switch: (AirportRoute.NearbyWeather) -> Unit,
 ) {
@@ -60,13 +61,13 @@ internal fun ActivityBase.AirportWeatherPage(
     val current = data?.overview?.airport
     AirportRecordPage(Unit, { current ?: airport.catalog.identity() }) { result, retry ->
         val field = current ?: result.data
-        val origin = field?.fixedOrigin()
+        val reference = remember(field) { field?.weatherAirport() }
         if (page is AirportRoute.WeatherStation) {
             // A missing airport position need not make a station's own reports unavailable.
             val station = page.station
             if (station.id.isBlank()) MissingWeatherOrigin(back, missingStation = true)
             else WeatherDetailsScreen(
-                station, airport.weatherSession, checkNotNull(charts), localTime, back, airport = origin,
+                station, airport.weatherSession, checkNotNull(charts), localTime, back, airport = reference,
                 switch = { tab -> open(AirportRoute.SwitchStation(WeatherRoute.SwitchStation(station.id, tab))) },
             )
             return@AirportRecordPage
@@ -75,14 +76,14 @@ internal fun ActivityBase.AirportWeatherPage(
         fun switch(target: AirportRoute.NearbyWeather) = open(AirportRoute.SwitchAirport(airport.catalog.site, target))
         var radius by remember { mutableIntStateOf(prefNearbyRadius) }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { radius = prefNearbyRadius }
-        val nearby = origin?.weatherOrigin(radius)
-        if (nearby == null) {
+        val nearby = reference?.origin?.weatherOrigin(radius)
+        if (reference == null || nearby == null) {
             if (field == null && result.loading) return@AirportRecordPage AirportProgress()
             Column {
                 NoticeToolbar("Nearby Weather", null, back, switchAirport = { switch(page) }) {}
                 val message = when {
                     field == null -> "Airport details unavailable."
-                    origin == null -> "Can’t check nearby weather without coordinates for ${field.code}."
+                    reference == null -> "Can’t check nearby weather without coordinates for ${field.code}."
                     else -> "The nearby search radius is unavailable."
                 }
                 AirportStatus(false, message, retry.takeIf { field == null })
@@ -92,7 +93,7 @@ internal fun ActivityBase.AirportWeatherPage(
         WeatherScreen(
             nearby, airport.weatherSession, back,
             open = { id -> open(AirportRoute.WeatherStation(WeatherRoute.Station(id))) },
-            airport = AirportWeatherList(page, data?.takeIf { it.radius == radius }?.weather?.stations, ::switch),
+            airport = AirportWeatherList(page, reference, data?.takeIf { it.radius == radius }?.weather?.stations, ::switch),
         )
     }
 }

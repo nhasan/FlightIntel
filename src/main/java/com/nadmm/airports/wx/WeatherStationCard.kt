@@ -72,17 +72,20 @@ internal fun WeatherStationCard(
     open: () -> Unit,
     dial: (String) -> Unit,
     originId: String? = null,
+    airport: WeatherAirport? = null,
     highlighted: Boolean = false,
     setFavorite: (Boolean) -> Unit,
 ) {
     val station = row.station
-    val position = station.positionFrom(originId)
+    val relative = remember(station, airport) { airport?.let { station.airportPosition(it) } }
+    val position = if (airport == null) station.positionFrom(originId) else relative?.course
     WeatherStationCard(station.id, favorite, open, setFavorite, highlighted, heading = {
         if (wide) {
             Column(Modifier.weight(2f).padding(top = 8.dp)) {
                 StationHeading(station.id, station.name, station.subtitle)
                 position?.let { StationText(it) }
                 station.elevation?.let { StationText(it) }
+                if (relative?.airportTitle != null) OffSiteStation(relative)
             }
             StationWeather(row, now, dial, Modifier.weight(3f).padding(start = 12.dp, top = 8.dp))
         } else {
@@ -97,8 +100,21 @@ internal fun WeatherStationCard(
                 position?.let { StationText(it, Modifier.weight(1f)) }
                 station.elevation?.let { StationText(it) }
             }
+            if (relative?.airportTitle != null) OffSiteStation(relative)
             StationWeather(row, now, dial, Modifier.padding(top = 4.dp, end = 8.dp))
         }
+    }
+}
+
+@Composable
+internal fun OffSiteStation(position: StationPosition) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        WeatherBadge("Off-site")
+        position.elevationDifference?.let { StationText(it) }
     }
 }
 

@@ -17,11 +17,12 @@ Keep credentials and machine-specific settings outside Git.
 
 Always use idiomatic Kotlin 2.5.0 for new and modified Kotlin code, including tests.
 Use Kotlin 2.5.0 language and standard library features wherever applicable.
-Use square brackets for position-based destructuring in declarations, loops
-and lambdas, for example `val [id, center] = match.destructured`. Use parentheses with
-individual `val` declarations for name-based destructuring, as in
-`(val restrictions, val original) = details`.
-See `NotamViewModel.kt` and `NotamSeenStore.kt` for destructuring examples.
+Always use full name-based destructuring in declarations, loops and lambdas.
+Put `val` or `var` on each binding, as in `(val restrictions, val original) = details`.
+Name the source property when renaming a binding, as in
+`for ((val i = index, val row = value) in rows.withIndex())`.
+Use direct access for values without named properties. Avoid positional
+destructuring and shorthand in both production code and tests.
 
 Always build new screens with Jetpack Compose and Material 3 components and
 theming. Use Material 3 dialogs, including for retry and error flows.
@@ -984,7 +985,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   available column width for the wide layout. Request only their METARs
   through the shared Weather cache and honor the mobile data setting.
   Measure from the airport. Show **On-site** for its own station or zero
-  distance. Keep alternate frequencies and the Weather favorite action.
+  distance. Mark other stations with known positions **Off-site** and
+  compare their published elevations with the airport in feet when both
+  are available. Use the same labels on airport-relative Weather lists
+  and map cards. Keep alternate frequencies and the Weather favorite action.
   Tap the phone for the dialer or the card for station details. Offer
   **Nearby weather** beside the heading whenever the airport has a valid
   position, even with three or fewer stations. Explain missing coordinates
@@ -1523,7 +1527,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Record a new plot when its observation or detail level changes.
 - Share the Compose wind barb renderer in `wx/utils/WindBarbRenderer.kt`
   across station plots, station cards, decoded METAR, TAF and PIREP
-  measurements and Winds Aloft. Use true directions on the map and in
+  measurements, METAR history and Winds Aloft. Let `WindBarbRenderer`
+  position, scale and rotate both icons and station plot barbs. Use
+  `drawSymbol` for chart barbs, calm rings and wind labels, and
+  `WindBarbIcon` for standalone icons. Keep the shared time guide and
+  selection ring in the history chart.
+  Use true directions on the map and in
   Winds Aloft. Keep the declination adjustment on card and report icons.
   Preserve exact speeds in text. Round only the symbol to the nearest
   5 kt using `wx/utils/WindBarb.kt`, including multiple 50 kt pennants.
@@ -1569,9 +1578,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Put the observed flight category at the left of the contact row. Group
   the available frequencies next to the tappable phone on the right.
   Keep the phone right-aligned even without a frequency.
-- On **METAR** opened from Airports, show **On-site** or the distance,
-  direction and magnetic initial course from the selected airport in
-  neutral text. Keep that reference after switching to any station,
+- On **METAR** opened from Airports, show **On-site** or **Off-site** with
+  the airport ID and name, distance, direction, magnetic initial course
+  and known elevation difference. Treat zero elevation as a real value.
+  Keep that reference in both modes and after switching to any station,
   even outside the nearby radius. Omit it without a valid position.
   Measure a different **TAF** issuer from the METAR station as usual.
 - Include the selected station ID in the **PIREP** search radius.
@@ -1581,11 +1591,15 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Show **Weather** once in the METAR overview, per TAF forecast group
   and per PIREP. Keep additional conditions and their icons right-aligned
   below the first reading in report order.
+- Start raw Weather reports expanded on tablets and collapsed on phones,
+  including current and historical METAR and SPECI, TAF and each pilot
+  report. Use `rememberRawReportExpansion` in `wx/WxReport.kt`. Follow
+  `screenLayout.isTablet` until the user toggles a report. Keep that choice
+  across rotation, resizing and tab switches. Keep **Copy** and **Share**
+  available for the original text in either state.
 - In **METAR**, show the decoded overview first, with the observation date,
   time and live age. Honor the local or UTC display preference for both
-  the observation and the separate fetch time. Start **Raw METAR**
-  collapsed, preserve expansion across rotation and tab switches and let
-  **Copy** and **Share** use the original text even when collapsed.
+  the observation and the separate fetch time.
   Omit missing readings and calculations without all their inputs. Keep
   the overview and raw text together on wide screens.
 - Show **Ceiling** in the METAR overview only when reported. Omit the
@@ -1595,10 +1609,31 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the overview. Show the hourly T group's tenths separately in **Temperature
   & humidity** when reported. Use the most precise available readings for
   relative humidity and density altitude. Keep the original METAR intact.
+  Label density and pressure altitudes with the actual reporting station ID.
 - Use the lists' METAR repository, interval and saved and stale labels.
   Individual stations can fetch on mobile data. Pull to refresh just this
   station. Keep the last valid report on failure with a warning and retry.
   Never pass a saved fallback to Airport Details for runway winds.
+- Keep **Current** and **History** inside the METAR tab. Default to Current.
+  History must remain reachable without a current report. Only request
+  history for a visible History view. Fetch 24 hours once and filter the
+  6, 12 and 24-hour ranges locally, ending at the download time. Default
+  to six hours and the latest observation. Preserve selection across
+  rotation and tab changes. Show the actual observation span and fetch
+  time in the preferred zone.
+- Keep a separate 30-minute history cache for up to 20 stations. Retain
+  its last successful snapshot on failure with a saved warning and Retry.
+  Never publish history to the live METAR cache, plots or runway winds.
+  Match the station and observation time, preserve distinct SPECI reports
+  and prefer corrections. Draw discrete observations on a common time
+  axis for category, ceiling, visibility and wind. Preserve gaps, unknowns,
+  no ceiling and visibility bounds. Share the selected report between
+  the chart and accessible list. Copy and share its original text.
+  Use sustained winds for barbs and show the true direction, exact speed
+  and gusts in the selected reading. Draw a ring for calm, **VRB** for
+  variable wind and **?** for unknown direction. Leave missing winds blank.
+  Keep the selected wind symbol at its actual observation time. Omit
+  overlapping symbols on the chart only and keep every report in the list.
 - In **TAF**, use the issuing station's details, observed category, contacts
   and favorite. If the METAR station does not issue a TAF, use the nearest
   issuer within 25 NM. Only then show its distance in NM and compact
@@ -1623,7 +1658,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 - Keep the entire TAF in the 30-minute cache. Preserve the last valid
   forecast and fetch time on a failed refresh. Label saved and expired
   forecasts separately. Share the METAR card and raw report controls.
-  Start **Raw TAF** collapsed and format change groups only for display.
+  Format **Raw TAF** change groups only for display.
   **Copy** and **Share** always use the original report.
 - In **PIREP**, search within 50 statute miles of the selected station.
   Show distance in NM and compact magnetic direction from the station.
@@ -1639,7 +1674,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   groups and remarks. Keep wind shear distinct from turbulence. Leave
   negative, smooth-only and uncertain readings in the details without
   adding chips. Never infer urgency.
-- Keep **Raw PIREP** collapsed initially. Preserve per-report expansion
+- Preserve independent **Raw PIREP** expansion
   across tab switches and rotation. **Copy** and **Share** use the original
   text in either state. Cache results for one hour. A successful empty
   response replaces the list. A failed refresh keeps the last readable

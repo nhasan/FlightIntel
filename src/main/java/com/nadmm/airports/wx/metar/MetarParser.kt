@@ -1,7 +1,7 @@
 /*
  * FlightIntel for Pilots
  *
- * Copyright 2011-2025 Nadeem Hasan <nhasan@nadmm.com>
+ * Copyright 2011-2027 Nadeem Hasan <nhasan@nadmm.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -26,36 +26,72 @@ import com.nadmm.airports.wx.utils.floatMeasurement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xml.sax.Attributes
+import org.xml.sax.SAXException
 import org.xml.sax.helpers.DefaultHandler
 import java.io.File
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import javax.xml.parsers.SAXParserFactory
+import kotlin.time.Duration.Companion.hours
 
 class MetarParser {
 
     suspend fun parse(xmlFile: File, stationIds: List<String>): List<Metar> {
         val parsedMetars = mutableMapOf<String, Metar>()
-        val handler = MetarHandler(xmlFile, parsedMetars)
-
-        withContext(Dispatchers.Default) {
-            val factory = SAXParserFactory.newInstance()
-            factory.newSAXParser().parse(xmlFile, handler)
-            // Now put the missing ones
-            for (id in stationIds) {
-                if (id !in parsedMetars) parsedMetars[id] = Metar(stationId = id)
-            }
+        decode(xmlFile) { report ->
+            val id = report.stationId ?: return@decode
+            if (report.observationTime >= (parsedMetars[id]?.observationTime ?: 0L)) parsedMetars[id] = report
         }
-
+        for (id in stationIds) {
+            if (id !in parsedMetars) parsedMetars[id] = Metar(stationId = id)
+        }
         return parsedMetars.values.toList()
     }
 
+    /** Keep irregular observations (including SPECI) and prefer a correction in either feed order. */
+    internal suspend fun parseHistory(xmlFile: File, id: String, fetched: Long): List<Metar> {
+        val observations = mutableMapOf<Pair<Long, String>, Metar>()
+        val window = (fetched - 24.hours.inWholeMilliseconds).coerceAtLeast(1L)..fetched
+        val count = decode(xmlFile, fetched) { report ->
+            if (report.stationId != id || report.observationTime !in window) return@decode
+            val header = report.rawText.orEmpty().substringBefore(" RMK ")
+            val type = if (report.metarType == "SPECI" || header.startsWith("SPECI ")) "SPECI" else "METAR"
+            report.metarType = type
+            if (CORRECTION.containsMatchIn(header)) report.flags.add(MetarFlag.CORRECTED)
+            val key = report.observationTime to type
+            val previous = observations[key]
+            if (previous == null || MetarFlag.CORRECTED !in previous.flags || MetarFlag.CORRECTED in report.flags) {
+                observations[key] = report
+            }
+        }
+        // A valid empty response can replace a saved history. A response with no usable rows cannot.
+        require(count == 0 || observations.isNotEmpty())
+        return observations.values.sortedWith(observationOrder)
+    }
+
+    private suspend fun decode(
+        file: File, historyFetch: Long? = null, onReport: (Metar) -> Unit,
+    ): Int = withContext(Dispatchers.Default) {
+        val handler = MetarHandler(historyFetch ?: file.lastModified(), historyFetch != null, onReport)
+        SAXParserFactory.newInstance().newSAXParser().parse(file, handler)
+        if (historyFetch != null) require(handler.expected == handler.count)
+        handler.count
+    }
+
     private inner class MetarHandler(
-        private val xmlFile: File,
-        private val parsedMetars: MutableMap<String, Metar>
+        private val fetched: Long,
+        private val checkResponse: Boolean,
+        private val onReport: (Metar) -> Unit,
     ) : DefaultHandler() {
-        private lateinit var metar: Metar
+        var expected: Int? = null
+        var count = 0
+        private var depth = 0
+        private var inData = false
+        private var current: Metar? = null
         private val sb = StringBuilder()
+
+        override fun resolveEntity(publicId: String?, systemId: String?): Nothing =
+            throw SAXException("Unexpected external entity")
 
         override fun characters(ch: CharArray, start: Int, length: Int) {
             sb.append(ch, start, length)
@@ -66,32 +102,48 @@ class MetarParser {
             attributes: Attributes
         ) {
             sb.clear()
+            depth++
+            if (checkResponse) {
+                if (depth == 1) require(qName.equals("response", ignoreCase = true))
+                if (depth == 3 && inData) require(qName.equals("metar", ignoreCase = true))
+                when (qName.lowercase()) {
+                    "error" -> throw SAXException("METAR request failed")
+                    "data_source" -> require(attributes.getValue("name").equals("metar", ignoreCase = true))
+                    "data" -> {
+                        require(depth == 2 && expected == null)
+                        inData = true
+                        expected = attributes.getValue("num_results").orEmpty().toInt()
+                    }
+                    "metar" -> require(inData && depth == 3)
+                }
+            }
             if (qName.equals("metar", ignoreCase = true)) {
-                metar = Metar(fetchTime = xmlFile.lastModified())
+                current = Metar(fetchTime = fetched)
             } else if (qName.equals("sky_condition", ignoreCase = true)) {
                 val skyCover = attributes.getValue("sky_cover") ?: return
                 val cloudBaseAGL = attributes.getValue("cloud_base_ft_agl")?.toIntOrNull() ?: 0
                 val skyCondition = SkyCondition.of(skyCover, cloudBaseAGL)
-                metar.skyConditions.add(skyCondition)
+                current?.skyConditions?.add(skyCondition)
             }
         }
 
-        // In endElement function
         override fun endElement(uri: String, localName: String, qName: String) {
+            depth--
+            if (qName.equals("data", ignoreCase = true)) inData = false
+            if (checkResponse && qName.equals("errors", ignoreCase = true)) require(sb.isBlank())
+            val metar = current ?: return
             val text = sb.trim().toString()
 
             when (qName.lowercase()) {
                 "metar" -> {
+                    count++
                     metar.isValid = !metar.stationId.isNullOrBlank() && !metar.rawText.isNullOrBlank()
                     if (metar.isValid) {
                         parseRemarks(metar)
                         setMissingFields(metar)
+                        onReport(metar)
                     }
-                    metar.stationId?.let { id ->
-                        if (metar.isValid && metar.observationTime >= (parsedMetars[id]?.observationTime ?: 0L)) {
-                            parsedMetars[id] = metar
-                        }
-                    }
+                    current = null
                 }
                 "raw_text" -> metar.rawText = text
                 "observation_time" -> {
@@ -172,37 +224,41 @@ class MetarParser {
     }
 
     companion object {
+        private val CORRECTION = Regex("""(?:^|\s)COR(?:\s|$)""")
+
         // dddff(f)/(hh)mm: direction, speed in knots, and the time, as hours
         // and minutes or minutes past the hour
-        private val PEAK_WIND = Regex("""(\d{3})(\d{2,3})/(\d{2})?(\d{2})""")
+        private val PEAK_WIND = Regex("""(?<dir>\d{3})(?<speed>\d{2,3})/(?<hour>\d{2})?(?<minute>\d{2})""")
 
         /**
          * Reads a peak wind remark's group, such as 25026/1620, into [metar];
          * one it can't read is left out rather than misread.
          */
         fun parsePeakWind(group: String, metar: Metar) {
-            val match = PEAK_WIND.matchEntire(group) ?: return
-            val [dir, speed, hour, minute] = match.destructured
-            metar.windPeakDirDegrees = dir.toInt()
-            metar.windPeakKnots = speed.toInt()
-            metar.windPeakHour = hour.toIntOrNull() ?: -1
-            metar.windPeakMinute = minute.toInt()
+            val groups = PEAK_WIND.matchEntire(group)?.groups ?: return
+            metar.windPeakDirDegrees = groups["dir"]?.value?.toInt() ?: return
+            metar.windPeakKnots = groups["speed"]?.value?.toInt() ?: return
+            metar.windPeakHour = groups["hour"]?.value?.toInt() ?: -1
+            metar.windPeakMinute = groups["minute"]?.value?.toInt() ?: return
         }
     }
 
     private fun setMissingFields(metar: Metar) {
-        // Without visibility and sky data the default sentinel values would produce VFR.
-        if (metar.flightCategory == WxUtils.FLIGHT_CATEGORY_UNKN &&
-            metar.visibilitySM in 0f..<Float.MAX_VALUE && metar.skyConditions.isNotEmpty()) {
-            metar.flightCategory = computeFlightCategory(metar.skyConditions, metar.visibilitySM)
-        }
-        if (metar.vertVisibilityFeet < Int.MAX_VALUE && metar.skyConditions.none { it.skyCover == "OVX" }) {
+        if (metar.vertVisibilityFeet in 0 until Int.MAX_VALUE && metar.skyConditions.none { it.skyCover == "OVX" }) {
             metar.skyConditions.add(SkyCondition.of("OVX", 0))
         }
         if (metar.skyConditions.isEmpty()) {
             // Sky condition is not available in the METAR
             metar.skyConditions.add(SkyCondition.of("SKM", 0))
         }
+        if (metar.flightCategory != WxUtils.FLIGHT_CATEGORY_UNKN || metar.visibilitySM !in 0f..<Float.MAX_VALUE) return
+        val feet = when (val ceiling = metar.ceiling) {
+            MetarCeiling.Clear -> Int.MAX_VALUE
+            is MetarCeiling.CloudBase -> ceiling.feet
+            is MetarCeiling.VerticalVisibility -> ceiling.feet ?: return
+            null -> return
+        }
+        metar.flightCategory = computeFlightCategory(feet, metar.visibilitySM)
     }
 
     private fun CharSequence.isTrue(): Boolean {

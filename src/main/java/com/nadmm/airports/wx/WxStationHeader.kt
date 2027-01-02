@@ -43,9 +43,10 @@ import com.nadmm.airports.wx.utils.isStaleObservation
 @Composable
 internal fun WxStationHeader(
     id: String, state: StationDetailState, favorite: Boolean?, setFavorite: (Boolean) -> Unit, dial: (String) -> Unit,
-    issuer: TafStation? = null, airportPosition: String? = null,
+    issuer: TafStation? = null, airportPosition: StationPosition? = null, showCurrent: Boolean = true,
 ) {
     val station = state.details?.station
+    val report = state.report.takeIf { showCurrent }
     val wide = screenLayout.isWide
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -58,17 +59,21 @@ internal fun WxStationHeader(
                         .filter(String::isNotBlank).joinToString("\u00a0· ")
                     StationHeading(station.id, station.name, subtitle)
                 }
-                (issuer?.position ?: airportPosition)?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (issuer != null) {
+                    issuer.position?.let { StationText(it) }
+                } else if (airportPosition != null) {
+                    airportPosition.airportTitle?.let { StationText("From $it") }
+                    StationText(airportPosition.course)
+                    if (airportPosition.airportTitle != null) OffSiteStation(airportPosition)
                 }
             }
             if (wide) {
-                StationReportRow(station, state.report, dial, Modifier.weight(1f).padding(horizontal = 12.dp))
+                StationReportRow(station, report, dial, Modifier.weight(1f).padding(horizontal = 12.dp))
             }
             StationFavoriteButton(id, favorite, setFavorite)
         }
         if (!wide) {
-            StationReportRow(station, state.report, dial, Modifier.fillMaxWidth().padding(top = 4.dp))
+            StationReportRow(station, report, dial, Modifier.fillMaxWidth().padding(top = 4.dp))
         }
     }
 }

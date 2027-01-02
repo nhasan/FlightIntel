@@ -36,6 +36,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.ReportActions
+import com.nadmm.airports.ui.ScreenLayout
+import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.WindBarbIcon
 
@@ -110,6 +116,22 @@ internal fun Measurement(field: ReportField, tint: Color) {
             Text(field.value, style = MaterialTheme.typography.bodyMedium)
         }
     }
+}
+
+/** Follow the window size until the user chooses to expand or collapse this report. */
+internal class RawReportExpansion(private val layout: ScreenLayout, private val choice: MutableState<Boolean?>) {
+    val expanded get() = choice.value ?: layout.isTablet
+
+    fun toggle() {
+        choice.value = !expanded
+    }
+}
+
+@Composable
+internal fun rememberRawReportExpansion(key: String?): RawReportExpansion {
+    val choice = rememberSaveable(key) { mutableStateOf<Boolean?>(null) }
+    val layout = screenLayout
+    return remember(choice, layout.isTablet) { RawReportExpansion(layout, choice) }
 }
 
 @Composable

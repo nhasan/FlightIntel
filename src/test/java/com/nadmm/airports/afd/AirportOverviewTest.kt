@@ -24,6 +24,7 @@ import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.WeatherStation
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.StationReport
+import com.nadmm.airports.wx.weatherAirport
 import java.time.Instant
 import kotlin.time.Duration.Companion.hours
 import org.junit.Assert.assertEquals
@@ -151,7 +152,9 @@ class AirportOverviewTest {
             add("GND/P", "121.35 ;WEST")
             add("GND METERING", "121.675")
         }.channels()
-        val [tower, ground] = overview(field.copy(channels = channels)).frequencies
+        val frequencies = overview(field.copy(channels = channels)).frequencies
+        val tower = frequencies[0]
+        val ground = frequencies[1]
         // The grid saves the service code even when the full name fits or the counts match.
         assertEquals("TWR", tower.service)
         assertEquals("GND", ground.service)
@@ -288,6 +291,16 @@ class AirportOverviewTest {
         assertEquals("119.275 · 124.025", preview.last().frequency)
         assertEquals("On-site", nearby.copy(distance = 0f).positionFrom(origin))
         assertNull(nearby.copy(bearing = null).positionFrom(origin))
+    }
+
+    @Test fun weatherReferenceKeepsMissingAndSeaLevelElevationsDistinct() {
+        val missing = requireNotNull(field.copy(elevation = null).weatherAirport())
+        val seaLevel = requireNotNull(field.copy(elevation = 0f).weatherAirport())
+        assertEquals(missing.origin, seaLevel.origin)
+        assertNull(missing.elevationDifference(150))
+        assertEquals("150 ft higher than KPAO", seaLevel.elevationDifference(150))
+        assertNull(field.copy(latitude = null).weatherAirport())
+        assertEquals("PAO · Palo Alto", field.copy(icao = null).weatherAirport()?.title)
     }
 
     @Test fun savedMissingStaleAndFutureReportsCannotSupplyCrosswinds() {

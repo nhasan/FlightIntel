@@ -65,6 +65,7 @@ import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.WeatherBadge
 import com.nadmm.airports.wx.WeatherLoading
 import com.nadmm.airports.wx.contentColor
+import com.nadmm.airports.wx.rememberRawReportExpansion
 import com.nadmm.airports.wx.staleColor
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.observationAge
@@ -132,7 +133,7 @@ private fun ForecastBody(
     val taf = details.taf
     val now = liveTimeMillis()
     val wide = screenLayout.isWide
-    var raw by rememberSaveable(taf.stationId) { mutableStateOf(false) }
+    val raw = rememberRawReportExpansion(taf.stationId)
     var earlier by rememberSaveable(taf.stationId, taf.issueTime) { mutableStateOf(false) }
     var selected by remember(details) { mutableStateOf<String?>(null) }
 
@@ -163,10 +164,10 @@ private fun ForecastBody(
     val summary: @Composable () -> Unit = {
         ForecastSummary(details, now)
         if (!wide) timeline()
-        RawReport("TAF", taf.rawText.orEmpty(), raw, { raw = !raw }, copy, share, details.text.formatted)
+        RawReport("TAF", taf.rawText.orEmpty(), raw.expanded, raw::toggle, copy, share, details.text.formatted)
     }
     val periods: @Composable () -> Unit = {
-        val [past, remaining] = details.periods.partition { it.to <= now }
+        (val past = first, val remaining = second) = details.periods.partition { it.to <= now }
         if (past.isNotEmpty()) EarlierPeriods(past.size, earlier) { earlier = !earlier }
         for (period in if (earlier) past + remaining else remaining) {
             key(period.id) {
@@ -252,7 +253,7 @@ private fun ForecastCard(
         else -> Modifier
     }
     ReportCard(modifier.padding(start = if (period.conditional) 14.dp else 0.dp).then(outline)) {
-        for ([i, group] in period.groups.withIndex()) {
+        for ((val i = index, val group = value) in period.groups.withIndex()) {
             val groupTint = group.category.contentColor()
             if (i > 0) HorizontalDivider(color = colors.outlineVariant)
             FlowRow(

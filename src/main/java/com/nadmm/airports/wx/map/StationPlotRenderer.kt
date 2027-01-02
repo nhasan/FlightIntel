@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
@@ -52,7 +51,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.nadmm.airports.R
-import com.nadmm.airports.wx.utils.WindBarbGeometry
 import com.nadmm.airports.wx.utils.WindBarbRenderer
 
 /** Resolve only the distinct vectors used in this set of reports, outside the map draw loop. */
@@ -74,7 +72,7 @@ internal class StationPlotRenderer(
     private val pixelsPerUnit: Float,
     private val painter: (Int) -> Painter?,
 ) {
-    private val wind = WindBarbRenderer(WindBarbGeometry.PLOT)
+    private val wind = WindBarbRenderer()
     private val filters = mutableMapOf<Color, ColorFilter>()
     private val textDensity = Density(pixelsPerUnit)
     private val halo = Stroke(3.6f * pixelsPerUnit)
@@ -110,7 +108,7 @@ internal class StationPlotRenderer(
             if (marker.detail != PlotDetail.SYMBOL) {
                 plot.barb?.let { barb ->
                     val scale = if (marker.detail == PlotDetail.FULL) 1f else PlotMarker.COMPACT_SCALE
-                    scale(scale, Offset.Zero) { wind.draw(this, barb, tint) }
+                    wind.drawPlot(this, barb, tint, scale)
                 }
                 if (plot.calm || plot.variable) {
                     drawCircle(Color.White, 12f, Offset.Zero, style = CalmHalo)

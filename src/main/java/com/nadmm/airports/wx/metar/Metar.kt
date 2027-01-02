@@ -90,3 +90,26 @@ data class Metar(
     var flags: MutableSet<MetarFlag> = mutableSetOf(),
     var weatherPhenomena: MutableSet<WeatherPhenomenon> = mutableSetOf()
 ) : Parcelable
+
+internal val Metar.hasVariableWind: Boolean
+    get() = windSpeedKnots in 1 until Int.MAX_VALUE && (windDirDegrees == 0 || rawText?.contains(" VRB") == true)
+
+/** Null means no usable sky observation. Clear skies have no limiting ceiling. */
+internal sealed interface MetarCeiling {
+    data object Clear : MetarCeiling
+    data class CloudBase(val feet: Int) : MetarCeiling
+    data class VerticalVisibility(val feet: Int?) : MetarCeiling
+}
+
+internal val Metar.ceiling: MetarCeiling?
+    get() {
+        val layer = WxUtils.getCeiling(skyConditions)
+        return when (layer.skyCover) {
+            "BKN", "OVC" -> layer.cloudBaseAGL.takeIf { it in 1 until Int.MAX_VALUE }?.let(MetarCeiling::CloudBase)
+            "OVX" -> MetarCeiling.VerticalVisibility(vertVisibilityFeet.takeIf { it in 0 until Int.MAX_VALUE })
+            // getCeiling returns NSC even for a missing observation.
+            else -> if (skyConditions.any { it.skyCover in noCeilingCodes }) MetarCeiling.Clear else null
+        }
+    }
+
+private val noCeilingCodes = setOf("CLR", "SKC", "FEW", "SCT", "NSC")

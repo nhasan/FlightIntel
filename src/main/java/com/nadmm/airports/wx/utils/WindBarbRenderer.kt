@@ -31,34 +31,55 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
+
+private val IconSize = 24.dp
+
+@Composable
+internal fun rememberWindBarbRenderer() = remember { WindBarbRenderer() }
 
 /** The adjacent text gives the exact direction and speed. Only the drawing is rounded. */
 @Composable
 internal fun WindBarbIcon(barb: WindBarb, tint: Color, modifier: Modifier = Modifier) {
-    val renderer = remember { WindBarbRenderer(WindBarbGeometry.ICON) }
-    Canvas(modifier.size(24.dp)) {
-        val scale = size.minDimension / 100f
-        withTransform({
-            translate(center.x, center.y)
-            scale(scale, scale, Offset.Zero)
-        }) {
-            renderer.draw(this, barb, tint)
-        }
+    val renderer = rememberWindBarbRenderer()
+    Canvas(modifier.size(IconSize)) {
+        renderer.drawIcon(this, barb, tint, diameter = size.minDimension)
     }
 }
 
-/** Reuse both paths across stations and frames. The caller positions the rotation center. */
-internal class WindBarbRenderer(private val geometry: WindBarbGeometry) {
+/** Reuse both paths across stations and frames. Icon coordinates span 100 units, plot coordinates use dp. */
+internal class WindBarbRenderer {
     private val staff = Path()
     private val flags = Path()
     private var stroke = Stroke()
     private val halo = roundStroke(WindBarbGeometry.PLOT_HALO_WIDTH)
     private val outline = roundStroke(1f)
 
-    fun draw(scope: DrawScope, barb: WindBarb, tint: Color) {
+    /** Draw a reported wind. A calm wind has neither a directional barb nor a label. */
+    fun drawSymbol(
+        scope: DrawScope, barb: WindBarb?, label: TextLayoutResult?, tint: Color, center: Offset,
+    ) = with(scope) {
+        when {
+            barb != null -> drawIcon(this, barb, tint, center)
+            label != null -> drawText(label, tint, center - Offset(label.size.width / 2f, label.size.height / 2f))
+            else -> drawCircle(tint, 5.dp.toPx(), center, style = Stroke(1.5.dp.toPx()))
+        }
+    }
+
+    fun drawIcon(
+        scope: DrawScope, barb: WindBarb, tint: Color, center: Offset = scope.center,
+        diameter: Float = with(scope) { IconSize.toPx() },
+    ) = draw(scope, barb, tint, WindBarbGeometry.ICON, center, diameter / 100f)
+
+    fun drawPlot(scope: DrawScope, barb: WindBarb, tint: Color, scale: Float) =
+        draw(scope, barb, tint, WindBarbGeometry.PLOT, Offset.Zero, scale)
+
+    private fun draw(
+        scope: DrawScope, barb: WindBarb, tint: Color, geometry: WindBarbGeometry, center: Offset, factor: Float,
+    ) {
         staff.rewind()
         flags.rewind()
         geometry.trace(barb, line = { start, end ->
@@ -75,7 +96,11 @@ internal class WindBarbRenderer(private val geometry: WindBarbGeometry) {
         if (width != stroke.width) {
             stroke = if (geometry == WindBarbGeometry.PLOT) roundStroke(width) else Stroke(width)
         }
-        scope.rotate(barb.degrees.toFloat(), Offset.Zero) {
+        scope.withTransform({
+            translate(center.x, center.y)
+            scale(factor, factor, Offset.Zero)
+            rotate(barb.degrees.toFloat(), Offset.Zero)
+        }) {
             if (geometry == WindBarbGeometry.PLOT) {
                 drawPath(staff, Color.White, style = halo)
                 if (!flags.isEmpty) drawPath(flags, Color.White, style = halo)
