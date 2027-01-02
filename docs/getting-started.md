@@ -4,200 +4,188 @@
 
 FlightIntel runs on Android 11 and later. Install it from
 [Google Play](https://play.google.com/store/apps/details?id=com.nadmm.airports).
-
-[![Get it on Google Play](images/google-play-badge.png){ .play-badge .off-glb }](https://play.google.com/store/apps/details?id=com.nadmm.airports)
+Have an internet connection available for setup. You can look up airports
+and stations from the downloaded data even when you're offline.
 
 ## First launch
 
-The first time you open FlightIntel, it takes you through three steps.
-
 ### 1. Accept the disclaimer
 
-FlightIntel shows a disclaimer explaining that its data is for reference only.
-Tap **I Agree** to continue. If you tap **I Disagree**, the app closes, and it
-shows the disclaimer again the next time you open it.
+Read the disclaimer. You can expand **Privacy** and **License** before
+you decide. **I Agree** continues to setup. **I Disagree** or Back closes
+the app. If you leave without accepting, the disclaimer appears next time.
+You can read it again under **About**.
 
 ### 2. Download the data
 
-FlightIntel keeps the FAA's data on your device, so the airport details,
-procedures and obstacles work without a connection. Until the data is
-installed, opening the app takes you straight to the **Downloads** screen with
-the message *Please download the required database*.
+FlightIntel opens **Downloads** when it needs the initial databases.
+If you see **Database storage unavailable** first, check that your device
+storage is accessible, then tap **Try again**. Cancel or Back exits the app.
 
-![The Downloads screen](images/downloads.webp#only-light){ .screenshot }
-![The Downloads screen](images/downloads-dark.webp#only-dark){ .screenshot }
+1. Check **Available data** and the transfer size. Connect to Wi-Fi if
+   you'd prefer to avoid a metered download.
+2. Tap **Download all**. If Android marks your connection as metered,
+   confirm the amount before starting. The app shows progress for the
+   current file and the whole transfer.
+3. Check **Installed data** and tap **Continue** when it appears. **Continue**
+   needs at least four readable database types that have taken effect,
+   including the National Airspace System. Two editions of one database
+   count as one type.
 
-The screen has two lists:
+If **Continue** is missing, look for a failed download, a future effective
+date or an item marked for repair. Use the download or retry action for
+the affected file. Completed downloads are kept.
 
-- **Currently installed:** the data on your device, each with the dates it's
-  effective. Data past its end date is marked **(Expired)**.
-- **Available for download:** newer data you don't have yet, each with its
-  dates and size.
-
-Tap **Download All** to download and install everything available, one file
-after another. Each file's row shows how much of it has downloaded. When
-they're all in, FlightIntel says *Data installation completed successfully*
-and deletes any data that has expired. The data comes in five parts:
-
-| Part | What it's for |
-|---|---|
-| National Airspace System (FAA) | Airports, runways, frequencies, navaids, weather stations and the rest of the airport details |
-| AeroNav d-TPP (FAA) | The list of each airport's terminal procedures. The charts themselves download when you open them. |
-| AeroNav d-CS (FAA) | The index of the Chart Supplement's pages |
-| Obstacle Data (DOF) | The obstacles on the [Obstacles](obstacles.md) screen |
-| Documents Library | The list of books in the [Library](charts-library.md#library) |
-
-The downloads are large, so use Wi-Fi if you can. On mobile data, FlightIntel
-asks before it starts.
+!!! tip "Plan to read charts or books offline?"
+    **Index only** means the database lists what's available. Save the
+    [procedure, Chart Supplement page or book](charts-library.md)
+    separately. Opening the index doesn't save the PDF.
 
 ### Keeping the data current
 
-The FAA publishes new data every 28 days. When a new cycle is out, open
-**Downloads** from the menu: the new data shows under **Available for
-download**. FlightIntel checks for new data when you open the screen, unless
-it checked in the last 10 minutes.
-
-While your data is out of date, each airport's details show an expired
-warning under the airport's name.
-
-To free up space, tap **Delete All** and confirm. FlightIntel deletes all the
-installed data, and asks you to download it again the next time you open the
-app.
+Open **Downloads** from the menu to check the effective dates and sizes of
+your files. Pull down to check for newer editions. An upcoming cycle can
+be installed ahead of time. The app continues using the current edition
+until the new one takes effect. See [Downloads and offline use](downloads.md)
+for individual updates, repairs and storage.
 
 ### 3. Allow location and notifications
 
-The first time a screen needs your location, such as the Nearby list of
-airports, Android asks whether FlightIntel may use it. Allowing either precise
-or approximate location is enough. Your location stays on your device; see
-[Data and privacy](data-privacy.md#privacy).
+On your first visit to **Nearby**, tap **Use location**. Android
+lets you grant approximate or precise access. Either works. FlightIntel
+can also show results around a specific airport without using your
+device's position.
 
-If you don't allow it, the Nearby lists say why they're empty, and a bar at
-the bottom offers a way to fix it:
+| What you see | What to do |
+|---|---|
+| **Allow location** | Tap to request access again after declining it. Choose the level of precision in Android. |
+| **Open settings** | Open FlightIntel's app permissions in Android and allow location. Return to FlightIntel. |
+| **Turn on location** | Enable the device's location service. App permission alone can't turn it on. |
+| **Review settings** | Check the additional location settings Android requests. |
+| **Retry** | A position isn't available. Retry the lookup or use Search on Airports or Weather. |
 
-- **Allow** asks again, while Android still lets the app ask.
-- **Settings** opens FlightIntel's page in Android's settings, once Android
-  stops asking. Turn on the location permission there.
-- **Turn on** appears when location is turned off on your device, and opens
-  the setting to turn it on.
+Prefer not to share your location with the app? **Search** and **Favorites**
+still work. Try finding an airport, then opening **Nearby facilities** in
+its details. That search uses the airport as its center.
 
-Without your location you can still search for airports, use favorites, and
-use everything else in the app.
-
-On Android 13 and later, the first time you open the Airports or Weather
-screen, FlightIntel also asks once whether it may send you messages about the app and its data, such as when
-new data is available. Tap **Continue** to see Android's permission request,
-or **Not now** to skip it. You can turn the messages off at any time in
-[Settings](settings.md#miscellaneous).
+On Android 13 and later, FlightIntel can ask once about notifications
+on the Airports or Weather home screen. **Continue** opens Android's
+permission prompt. **Not now** skips it. If you've just handled location
+access, the message can appear on a later visit. You can change notification
+access in [Android settings](data-privacy.md#notifications).
 
 ## Finding your way around
 
-Tap the menu button at the top left, or swipe in from the left edge, to open
-the navigation drawer. It lists every part of the app, followed by
-**Settings**, **Downloads** and **About**. The screen you're on is
-highlighted.
+![The navigation drawer with Airports selected and the two groups of screens](images/navigation-drawer.webp#only-light){ .screenshot }
+![The navigation drawer with Airports selected and the two groups of screens](images/navigation-drawer-dark.webp#only-dark){ .screenshot }
 
-![The drawer open over the Airports screen](images/navigation-drawer.webp#only-light){ .screenshot }
-![The drawer open over the Airports screen](images/navigation-drawer-dark.webp#only-dark){ .screenshot }
+Tap the menu button at the top left of a main screen. The drawer
+highlights your current screen. Choose a destination under **Flight
+information** or **Pilot tools**. Below those groups are **Settings**,
+**Downloads** and **About**.
 
-FlightIntel opens on the Airports screen. To open on the Weather screen
-instead, change **Home screen** in [Settings](settings.md#startup-settings).
+- A new main destination replaces the one you were on. Back from a
+  detail page returns to the list or map that opened it.
+- From **Settings**, **Downloads** or **About**, Back returns to the
+  screen where you opened the drawer.
+- When you see a back arrow in place of the menu, you're in a detail
+  view or a search from a particular airport or station. Return to
+  the main screen to open the drawer.
+- Press and hold an action icon to see its label.
 
-The Airports and Weather screens each have two tabs. Swipe between them or tap
-their names:
-
-- **Nearby** lists what's around your current location, closest first. It
-  follows you as you move; see
-  [How the Nearby lists update](#how-the-nearby-lists-update).
-- **Favorites** lists the airports or weather stations you've marked as
-  favorites.
-
-When you have favorites, these screens open on the Favorites tab, and
-otherwise on Nearby. To always open on Nearby, turn on **Always show nearby**
-in [Settings](settings.md#startup-settings).
-
-Screens that open from another, such as an airport's details, have a back
-arrow at the top left instead of the menu button.
+On **Airports** and **Weather**, two choices work together. **Nearby**
+or **Favorites** chooses the places. **List** or **Map** chooses how to
+view them. For example, choose **Favorites**, then tap **Map** to see
+your saved locations together. Tap a symbol for its card. Swipe the card
+down or tap outside it to return to the same map view.
 
 ### Pull to refresh
 
-On screens that show live data, such as weather, NOTAMs, D-ATIS and TFRs, pull
-down from the top of the screen to fetch the latest. A spinner shows while it
-loads.
+Start at the top of a list or report. Pull down in one long gesture
+and release. If you scrolled up from farther down the
+list, lift your finger and pull again. A moving bar shows that a refresh
+is in progress.
+
+Use this on Weather, Airport Details, Downloads, NOTAMs and the TFR list.
+The airport list uses installed data. To update it, open **Downloads**.
+On maps and reports with a separate **Refresh** button, use that button.
 
 ### Phone numbers
 
-A phone number with a phone icon next to it can be tapped. FlightIntel opens
-your device's dialer with the number filled in; it never places a call by
-itself. Phone numbers can't be tapped on a tablet without phone service.
+Tap a callable number to open the dialer with the number filled in. You
+choose whether to call. If Android can't open the dialer, FlightIntel
+offers to copy the number. On a device without phone service, some
+numbers are displayed for reference only.
 
 ## How the Nearby lists update
 
-While a Nearby list is on screen, FlightIntel follows your location, checking
-it every few seconds. Each time you've moved more than about 500 meters, it
-finds what's nearby again: the list is rebuilt in order of the new distances,
-and it goes back to the top. So in flight, the list keeps up with you, and
-the distance and course to each airport or station stay current.
+A Nearby list can start with Android's last known position while waiting
+for a new one. FlightIntel updates the airport and weather station search
+after about 500 meters of movement. It stops requesting updates when you
+leave the screen and checks again when you return. If access is lost,
+Favorites remain available without distances or courses.
 
-FlightIntel stops following your location when you leave the screen or switch
-to another app, to save battery. It starts again when you come back.
-
-How far around you the lists look is the **Nearby radius**, 10, 30 or 50 NM,
-in [Settings](settings.md#location-settings). How precise the location is
-depends on **Use GPS for location**.
+Change **Nearby radius** in [Settings](settings.md#location-settings) to
+search within 10, 30 or 50 nautical miles (NM). Look at the title when
+you open a nearby list from an airport. The airport identifier tells you
+which field the distances are measured from.
 
 ## Searching for an airport
 
-![Search results for San Jose](images/search-results.webp#only-light){ .screenshot }
-![Search results for San Jose](images/search-results-dark.webp#only-dark){ .screenshot }
+![Full search results for San Jose, with filters and a sort menu](images/search-results.webp#only-light){ .screenshot }
+![Full search results for San Jose, with filters and a sort menu](images/search-results-dark.webp#only-dark){ .screenshot }
 
-Tap the search icon at the top of the Airports screen, or of an airport's
-details, and type one of these, then tap the search key on the keyboard:
-
-- An FAA or ICAO code, such as `SJC` or `KSJC`. The code has to match in full.
-- Part of the airport's name, such as `Mineta`
-- Part of the city's name, such as `San Jose`
-
-The results list every airport that matches, private ones included, in
-alphabetical order. Tap one to open its details. Tap the back arrow at the
-left of the search box to close it.
+1. On **Airports**, tap the magnifying glass. Enter at least three
+   characters of an airport identifier, name or city.
+2. Select a suggestion to open it immediately, or tap **View full results**
+   or the keyboard search key to compare airport cards.
+3. Try `San Jose`. The full results include runway and radio information.
+   Use **Public**, **Towered** or **Fuel** to narrow the list. Open the
+   sort menu to change the order.
+4. Tap a card to open its details. Back returns to the results. To look
+   for another airport from the details page, use **Switch airport**.
 
 ### Suggestions as you type
 
-![Airports suggested for KSJ](images/search-suggestions.webp#only-light){ .screenshot }
-![Airports suggested for KSJ](images/search-suggestions-dark.webp#only-dark){ .screenshot }
+![Airport code suggestions for KSJ](images/search-suggestions.webp#only-light){ .screenshot }
+![Airport code suggestions for KSJ](images/search-suggestions-dark.webp#only-dark){ .screenshot }
 
-After you type three characters, a card below the search box lists matching
-airports with their codes and cities. A code only has to start with what
-you've typed, so `KSJ` finds KSJC. Codes that match in full come first, then
-codes that start with what you've typed, then airports whose name has it or
-whose city starts with it. Tap one to open its details straight away, or
-carry on typing and tap the search key for the full results.
+Try `KSJ` to see codes beginning with those letters, including `KSJC`.
+Exact FAA or ICAO codes rank first, then code prefixes, airport names
+and cities. The compact list shows up to 50 suggestions. Add another
+letter to narrow it or use **View full results** for the complete list.
+
+You can tap the heart beside a suggestion without opening it. When the
+keyboard takes up most of the screen, hide it to see more matches.
+On a wide screen, results may appear beside the search field.
 
 ### Recent searches
 
-![Recent searches](images/search-recent.webp#only-light){ .screenshot }
-![Recent searches](images/search-recent-dark.webp#only-dark){ .screenshot }
+![Recent airports and typed searches, with individual remove buttons and Clear all](images/search-recent.webp#only-light){ .screenshot }
+![Recent airports and typed searches, with individual remove buttons and Clear all](images/search-recent-dark.webp#only-dark){ .screenshot }
 
-With nothing typed, the search box lists your last 5 searches, newest first.
-A search you typed runs again when you tap it, and an airport you picked from
-the suggestions opens. Searching again for one moves it back to the top.
-**Clear recent searches**, at the end of the list, clears them.
+Clear the search field to see the five most recent searches or selections,
+newest first. Tap a city or other query to run it again. Tap an airport
+entry to open its details. Repeating an item moves it to the top.
+
+Tap **×** beside an entry to remove just that one, or **Clear all** to
+empty this history. Weather stations have a [separate search history](weather.md#find-a-station).
+Removing a search leaves your favorites in place.
 
 ## Favorites
 
-To make an airport a favorite, tap the heart at the right of its name at the
-top of its details. Weather stations have the same heart at the top of their
-weather. A filled heart means it's a favorite; tap it again to remove it.
+Tap an empty heart on an airport or station to save it. Switch to
+**Favorites** on that screen to find it again. Tap a filled heart to remove
+it. If you remove it from the list or map by mistake, tap **Undo**.
 
-Favorite airports are listed in alphabetical order. Favorite weather stations
-are listed with their latest weather, like the Nearby list.
+Airports and Weather each start on Favorites when they have saved places.
+To start with nearby results instead, turn on **Always show nearby** in
+[Startup settings](settings.md#startup-settings).
 
 ## Set your home airport
 
-Set your home airport's FAA or ICAO code in
-[Settings](settings.md#home-airport). Then:
-
-- Each airport's details show the distance and bearing to it from home.
-- Your home airport's own details say *This is your home airport*.
-- [Clocks](tools.md#clocks) shows the time at your home airport, with its time
-  zone.
+Open **Settings** and tap **Choose home airport**. Search for the airport,
+check its name and city, then tap it. This adds a reference for distance
+and bearing in [Airport Details](airports.md#home-airport) and a home time
+in [Clocks](tools.md#current-time). See [Home airport](settings.md#home-airport)
+to change or clear the selection.
