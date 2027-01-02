@@ -25,12 +25,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -49,13 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.ui.EmptyResultActions
 import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.FeedbackHost
 import com.nadmm.airports.ui.FlightIntelEmptyState
-import com.nadmm.airports.ui.FlightIntelPullToRefreshBox
 import com.nadmm.airports.ui.FlightPreview
 import com.nadmm.airports.ui.FlightTimeChips
 import com.nadmm.airports.ui.NoticeActions
@@ -65,12 +62,10 @@ import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.liveTimeMillis
 import com.nadmm.airports.ui.rememberFeedback
-import com.nadmm.airports.ui.rememberFilterBarScroll
 import com.nadmm.airports.ui.rememberInitialLoad
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
 import com.nadmm.airports.ui.rememberSearchField
 import com.nadmm.airports.ui.screenInsets
-import com.nadmm.airports.ui.scrollingFilterBar
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.delay
@@ -106,12 +101,13 @@ internal fun NotamScreen(
         when (state) {
             is NotamState.Loading -> NotamLoading(initial)
             is NotamState.Failed -> NotamUnavailable("Couldn’t load NOTAMs. ${state.error}", retry = onRefresh)
-            is NotamState.Loaded -> FlightIntelPullToRefreshBox(list, refreshing, onRefresh) {
+            is NotamState.Loaded -> FlightTimeChips(preview, zone, layout = { timeChips ->
                 NotamList(
                     state, list, cards, initialKey, search.query.orEmpty(), search::close,
                     zone, live, preview, ::selectTime, onShowMap, interactive, takeHighlight,
+                    timeChips, refreshing, onRefresh,
                 )
-            }
+            }, select = ::selectTime)
         }
     }
 }
@@ -146,6 +142,7 @@ private fun NotamList(
     query: String, clearSearch: () -> Unit, zone: ZoneId?, live: Instant,
     preview: FlightPreview?, onPreview: (FlightPreview?) -> Unit, onShowMap: (String) -> Unit,
     interactive: Boolean, takeHighlight: () -> String?,
+    timeChips: @Composable () -> Unit, refreshing: Boolean, refresh: () -> Unit,
 ) {
     val now = preview?.instant ?: live
     var filters by rememberSerializable { mutableStateOf(NotamFilters()) }
@@ -190,19 +187,19 @@ private fun NotamList(
         }
     }
 
-    val filterScroll = rememberFilterBarScroll(list)
+    val focus = LocalFocusManager.current
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize().nestedScroll(filterScroll),
-            state = list, contentPadding = screenInsets.asPaddingValues(),
-        ) {
-            if (results.showFilters(preview != null)) {
-                scrollingFilterBar(list, filterScroll) {
-                    FlightTimeChips(preview, zone, layout = { chips ->
-                        NotamFilterBar(results, ::select, ::resetAll, chips)
-                    }, select = onPreview)
+        NotamListPanes(
+            results, list, results.showFilters(preview != null), refreshing, refresh,
+            controls = { inPane -> NotamFilterBar(results, ::select, ::resetAll, timeChips, inPane) },
+            jump = { subject ->
+                results.jumpTo(subject, folded)?.let { (val heading = index, val openGroups = folded) ->
+                    focus.clearFocus()
+                    folded = openGroups
+                    list.requestScrollToItem(heading)
                 }
-            }
+            },
+        ) {
             if (results.groups.isEmpty()) {
                 item(key = "none") {
                     val searching = query.isNotBlank()
@@ -218,7 +215,7 @@ private fun NotamList(
                     }
                 }
             }
-            results.groups.forEach { [subject, items] ->
+            for ((val subject = key, val items = value) in results.groups) {
                 val open = subject.name !in folded
                 item(key = subject.name, contentType = "subject") {
                     GroupHeader(subject.title, items.size, open) {

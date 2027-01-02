@@ -19,15 +19,26 @@
 
 package com.nadmm.airports.notams
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.ChoiceChipHorizontalPadding
 import com.nadmm.airports.ui.FilterChipRow
 import com.nadmm.airports.ui.FilterChoice
 import com.nadmm.airports.ui.FilterMenuChip
@@ -89,14 +100,24 @@ internal class NotamResults(private val index: NotamIndex, query: String, val fi
     /** A truly empty feed has nothing to narrow. Always leave a way to undo the current choices. */
     fun showFilters(preview: Boolean) = index.current.isNotEmpty() || preview || term.isNotBlank() || filters.applied
 
-    /** Account for the filter bar, each section header and only the rows in expanded groups. */
-    fun jumpTo(key: String, folded: Set<String>): NotamJump? {
-        var position = 1
-        for ([subject, items] in groups) {
-            position++
-            val index = items.indexOfFirst { it.identified && it.key == key }
-            if (index >= 0) return NotamJump(position + index, folded - subject.name)
-            if (subject.name !in folded) position += items.size
+    fun jumpTo(key: String, folded: Set<String>): NotamJump? = jump(folded) { _, items ->
+        val row = items.indexOfFirst { it.identified && it.key == key }
+        if (row >= 0) row + 1 else null
+    }
+
+    fun jumpTo(subject: NotamSubject, folded: Set<String>): NotamJump? = jump(folded) { candidate, _ ->
+        if (candidate == subject) 0 else null
+    }
+
+    /** Both layouts reserve item zero for controls. Only expanded groups contribute card rows. */
+    private inline fun jump(
+        folded: Set<String>, offset: (NotamSubject, List<NotamItem>) -> Int?,
+    ): NotamJump? {
+        var heading = 1
+        for ((val subject = key, val items = value) in groups) {
+            offset(subject, items)?.let { return NotamJump(heading + it, folded - subject.name) }
+            heading++
+            if (subject.name !in folded) heading += items.size
         }
         return null
     }
@@ -107,7 +128,7 @@ internal data class NotamJump(val index: Int, val folded: Set<String>)
 @Composable
 internal fun NotamFilterBar(
     results: NotamResults, select: (NotamFilters) -> Unit, resetAll: () -> Unit,
-    timeChips: @Composable () -> Unit,
+    timeChips: @Composable () -> Unit, inPane: Boolean,
 ) {
     val filters = results.filters
     val statusChips = @Composable {
@@ -117,6 +138,7 @@ internal fun NotamFilterBar(
                 val reset = selected && status == NotamFilter.ALL
                 FlightIntelChoiceChip(
                     "${status.label} ${results.statusCounts.getValue(status)}", selected,
+                    horizontalPadding = if (inPane) 10.dp else ChoiceChipHorizontalPadding,
                     reselectLabel = if (reset) "Reset search, filters, preview and groups" else null,
                 ) {
                     if (reset) resetAll() else select(filters.copy(status = status))
@@ -127,11 +149,36 @@ internal fun NotamFilterBar(
     val changes = @Composable {
         NoticeChangeChips(results.changeCounts, filters.changes) { select(filters.copy(changes = it)) }
     }
+    val choices = @Composable {
+        FlightIntelToggleChip("Closures & outages ${results.seriousCount}", filters.serious) {
+            select(filters.copy(serious = !filters.serious))
+        }
+        if (results.subjects.size > 1 || filters.subject != null) {
+            FilterMenuChip(
+                title = "Subject", value = filters.subject, label = NotamSubject::title,
+                onSelect = { select(filters.copy(subject = it)) },
+                revealSelection = false, choices = results::subjectChoices,
+            )
+        }
+    }
+    val clear: (() -> Unit)? = if (filters.applied && results.groups.isNotEmpty()) {
+        { select(NotamFilters()) }
+    } else null
+    if (inPane) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Filters", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            if (clear != null) TextButton(onClick = clear) { Text("Clear filters") }
+        }
+        FilterChipRow(horizontalPadding = 0.dp) { timeChips() }
+        FilterChipRow(horizontalPadding = 0.dp) { statusChips() }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (results.showChanges) changes()
+            choices()
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val clear: (() -> Unit)? = if (filters.applied && results.groups.isNotEmpty()) {
-            { select(NotamFilters()) }
-        } else null
         Column {
             FilterChipRow(clear = clear.takeUnless { wide || results.showChanges }) {
                 timeChips()
@@ -141,22 +188,13 @@ internal fun NotamFilterBar(
             if (!wide && results.showChanges) FilterChipRow(clear = clear) { changes() }
             // Scroll only the horizontal row. A request to move the whole sticky header
             // into view can pull on the refresh container above the list.
-            val choices = rememberScrollState()
-            LaunchedEffect(filters.subject, choices.maxValue) {
-                if (filters.subject != null) choices.scrollTo(choices.maxValue)
+            val scroll = rememberScrollState()
+            LaunchedEffect(filters.subject, scroll.maxValue) {
+                if (filters.subject != null) scroll.scrollTo(scroll.maxValue)
             }
-            FilterChipRow(clear = clear.takeIf { wide }, scroll = choices) {
+            FilterChipRow(clear = clear.takeIf { wide }, scroll = scroll) {
                 if (wide && results.showChanges) changes()
-                FlightIntelToggleChip("Closures & outages ${results.seriousCount}", filters.serious) {
-                    select(filters.copy(serious = !filters.serious))
-                }
-                if (results.subjects.size > 1 || filters.subject != null) {
-                    FilterMenuChip(
-                        title = "Subject", value = filters.subject, label = NotamSubject::title,
-                        onSelect = { select(filters.copy(subject = it)) },
-                        revealSelection = false, choices = results::subjectChoices,
-                    )
-                }
+                choices()
             }
         }
     }

@@ -154,8 +154,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Keep Material 3 typography in `FlightIntelTheme` with a `bodyMedium`
   size of 14 sp on phones and 17 sp on tablets in both orientations.
 - Share `sectionIndexWidth`, `SectionIndexHeading` and `SectionIndexRow`
-  in `ui/SectionIndex.kt` across Chart Downloads, Instrument Procedures
-  and the Checklist viewer. Use the width inside the insets. Keep the
+  in `ui/SectionIndex.kt` across Chart Downloads, Instrument Procedures,
+  the Checklist viewer and NOTAMs. Use the width inside the insets. Keep the
   index and content independently scrollable on tablets with room for
   both. Fall back to the single list on phones and narrower panes.
 - Use `ui/FlightIntelPagerTabs.kt` for fixed two-page tabs in the facility
@@ -195,6 +195,11 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Airports, Weather, Navaids, Obstacles, NOTAMs, the TFR lists and TFR Details. Let the
   tiles extend behind the navigation bar and side cutouts. Apply insets to
   list content, tabs, filters and popups separately.
+- Share `ui/NoticeMapPanes.kt` between TFR Details and the single NOTAM
+  map. On tablets with at least 720 dp available after side insets,
+  scaled up for enlarged text, put independently scrolling text beside
+  the map. Keep the map's outer edge full bleed. Consume the inner side
+  inset once and measure controls and camera fits inside the map pane.
 - Use `ui/map/MapControls.kt` and `MapContainer` for osmdroid maps.
   Clip the Android view to the map bounds to keep tiles clear of status
   messages and neighboring pager pages.
@@ -1919,7 +1924,7 @@ its Details entry. Never fall back to an airport for a missing radio.
 - Prepare decoded wording and searchable text off the main thread when
   reading the feed. **Raw** toggles the original text on one card. Keep
   **ICAO** and **Q-line** independent when available. Share each notice's
-  selections between the list and the map sheet. Copy and share use
+  selections between the list, map pane and map sheet. Copy and share use
   the original text. Keep timing visible directly on each card.
   Leave out the old Details button and global decoding preference.
 - Share contractions across NOTAMs, TFRs and D-ATIS through
@@ -1947,6 +1952,14 @@ its Details entry. Never fall back to an airport for a missing radio.
   code for requests, history and published map references. Shorten the
   name first. Keep counts in the filter chips.
   Pull to refresh only on a gesture started at the top.
+- On tablets with room, put the preview choices, filters and
+  **Jump to subject** beside the airport or navaid NOTAM list. Use
+  the visible groups in list order, including folded groups. Count
+  matching notices per group. Jumping opens only the requested group
+  and leaves the other folds and all filters alone. The Subject menu
+  still filters the list. Keep direct notice links and return positions
+  stable across layout changes. Let the touched pane govern refresh
+  eligibility and show one progress bar across both panes.
 - Share the Material 3 toolbar and preview indicator with TFRs through
   `ui/NoticeToolbar.kt`. Share Search in `ui/NoticeSearch.kt`. Focus the search
   field on opening. Keep it above the filters when they scroll away.
@@ -1967,10 +1980,12 @@ its Details entry. Never fall back to an airport for a missing radio.
   shaded area to open the notice. Keep the blue reference markers and
   dashed lines passive. Use confirmed single taps to preserve map gestures.
   Keep obstacle heights, reference names and distance labels clear of each
-  other and the controls. Keep a visible **View notice** text button in
-  the toolbar. Both actions open the same scrollable Material 3 bottom
-  sheet with decoded content
-  and original-text actions. Omit the Map action there.
+  other and the controls. In compact layouts, keep **View notice** in
+  the toolbar. It and a map tap open the same scrollable Material 3
+  bottom sheet. With both panes visible, show the notice beside the
+  map and let a map tap return the text to the top. Omit the redundant
+  toolbar action and sheet. Share the same decoded content and original
+  text actions. Omit the Map action within the notice on the map screen.
   Opening the map or sheet must not fetch notices or advance visit history.
 - Draw the NOTAM in one Compose Canvas overlay in osmdroid's projected
   pixels. Draw the dashed connector first, then shaded circles and areas,
@@ -1995,7 +2010,8 @@ its Details entry. Never fall back to an airport for a missing radio.
   phones). Preserve system font scaling and the size of field labels and
   validation messages. Preserve edits across rotation. Keep **Cancel** and
   **Preview** accessible when the keyboard is open.
-- Let the filter bar scroll away with the list. No collapse button. Away from
+- In the single-column layout let the filter bar scroll away with the
+  list. No collapse button. Away from
   the top, reveal after 24 dp of net downward travel and hide again after 36 dp
   upward. Observe consumed vertical movement without consuming it. Cancel
   small reversals, ignore overscroll and horizontal motion, and reset at the top.
@@ -2113,7 +2129,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   with Details, including after process recreation. Keep nationwide TFRs
   in `TfrHost` with a model scoped to the nationwide root entry. Use
   `TfrDestination` for both hosts. Keep **List** and **Map** on the overview
-  and **Text** and **Map** in Details. Keep each toolbar with its page.
+  and use **Text** and **Map** tabs in compact Details when shapes exist.
+  Keep each toolbar with its page.
   Put the drawer on the nationwide overview only.
   Pass just the NOTAM ID to Details. Resolve it from the full shared feed,
   including on restoration. Keep navigation independent of list order,
@@ -2290,7 +2307,15 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   Use schedule links before filtering geometry. Without links,
   use feed order only for matching area and outline counts. Leave area
   names off the nationwide and nearby overview maps.
-- In `TfrDetailsPage`, use Material 3 `enterAlwaysScrollBehavior` on
+- In `TfrDetailsPage`, show mapped notices in two panes on tablets with
+  enough room. Pin the toolbar and keep preview and saved-data warnings
+  above both panes. Outline the selected area card and highlight the
+  linked shapes. **Show on map** fits the area. A map selection brings
+  its card into view while preserving the camera. Recenter clears the
+  focus in both panes. Save open sections and individual boundary
+  details with the notice revision across switches between panes and
+  tabs. Keep unmapped notices text-only.
+- In compact Details use Material 3 `enterAlwaysScrollBehavior` on
   Text. Keep the tabs pinned as the title bar hides and returns. On Map,
   keep the title bar visible and let the map handle horizontal drags.
   Preserve scroll position and expanded sections across tab switches.

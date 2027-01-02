@@ -60,7 +60,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class NotamOptions(val raw: Boolean = false, val icao: Boolean = false, val qLine: Boolean = false)
 
-/** The list and sheet edit the same selections. Save only the cards the user changed. */
+/** The list and map edit the same selections. Save only the cards the user changed. */
 @Stable
 internal class NotamCards(state: MutableState<Map<String, NotamOptions>>) {
     private var selected by state
@@ -73,7 +73,7 @@ internal class NotamCards(state: MutableState<Map<String, NotamOptions>>) {
     }
 }
 
-/** Shared by list cards and the map sheet. Only a list card can open the map. */
+/** Shared by list cards, the map pane and the map sheet. Only a list card can open the map. */
 @Composable
 internal fun NotamContent(
     item: NotamItem,

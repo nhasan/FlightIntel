@@ -18,6 +18,7 @@
  */
 package com.nadmm.airports.tfr
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -39,17 +40,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -63,7 +61,19 @@ import com.nadmm.airports.tfr.TfrList.TfrVertexType
 import com.nadmm.airports.ui.ExpandableHeader
 import com.nadmm.airports.ui.ReportActions
 import com.nadmm.airports.utils.TimeUtils
+import kotlinx.serialization.Serializable
 import java.time.ZoneId
+
+@Serializable
+internal data class TfrDetailSections(
+    val information: Boolean = true,
+    val operating: Boolean = true,
+    val originalOpen: Boolean = false,
+    val boundaries: Set<Int> = emptySet(),
+) {
+    fun toggleBoundary(index: Int) =
+        copy(boundaries = if (index in boundaries) boundaries - index else boundaries + index)
+}
 
 @Composable
 internal fun TfrDetailScreen(
@@ -74,17 +84,20 @@ internal fun TfrDetailScreen(
     context: TfrDetailContext,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    sections: TfrDetailSections,
+    onSectionsChange: (TfrDetailSections) -> Unit,
+    focused: TfrArea?,
     onMap: (TfrArea) -> Unit,
 ) {
     (val tfr, val text, val paragraphs, val mappedAreas) = content
     (val restrictions, val original) = text
     val metadata = remember(tfr, activity.prefShowLocalTime) { metadata(activity, tfr) }
-    var information by rememberSaveable { mutableStateOf(true) }
-    var operating by rememberSaveable { mutableStateOf(true) }
-    var originalOpen by rememberSaveable { mutableStateOf(false) }
+    (val information, val operating, val originalOpen, val boundaries) = sections
     val info = @Composable {
-        Section("Additional information", information, { information = !information }) {
-            for ([label, value] in metadata) Field(label, value)
+        Section("Additional information", information, toggle = {
+            onSectionsChange(sections.copy(information = !information))
+        }) {
+            for ((val label = first, val value = second) in metadata) Field(label, value)
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -92,7 +105,7 @@ internal fun TfrDetailScreen(
         val separateInfo = !wide && metadata.isNotEmpty()
         val summary = @Composable {
             Summary(activity, content, now, context, jump = scroll::requestScrollToItem, original = {
-                originalOpen = true
+                onSectionsChange(sections.copy(originalOpen = true))
                 scroll.requestScrollToItem(content.originalIndex(separateInfo))
             })
         }
@@ -109,7 +122,9 @@ internal fun TfrDetailScreen(
                 } else summary()
             }
             if (content.hasRestrictions) item("restrictions") {
-                Section("Operating restrictions", operating, { operating = !operating }) {
+                Section("Operating restrictions", operating, toggle = {
+                    onSectionsChange(sections.copy(operating = !operating))
+                }) {
                     restrictions.forEachIndexed { index, paragraph ->
                         if (index > 0) Divider()
                         Text(paragraph, style = MaterialTheme.typography.bodyMedium)
@@ -125,14 +140,20 @@ internal fun TfrDetailScreen(
                     Text("Affected areas", Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
                         style = MaterialTheme.typography.titleMedium)
                 }
-                itemsIndexed(tfr.areas, key = { index, _ -> "area-$index" }) { _, area ->
+                itemsIndexed(tfr.areas, key = { index, _ -> "area-$index" }) { index, area ->
                     val areaSchedules = remember(tfr, area) { tfr.schedules(area) }
-                    AreaCard(activity, area, areaSchedules, now, if (area in mappedAreas) ({ onMap(area) }) else null)
+                    AreaCard(
+                        activity, area, areaSchedules, now, selected = area === focused,
+                        expanded = index in boundaries, toggle = { onSectionsChange(sections.toggleBoundary(index)) },
+                        onMap = if (area in mappedAreas) ({ onMap(area) }) else null,
+                    )
                 }
             }
             if (separateInfo) item("information") { info() }
             if (original != null) item("original") {
-                Section("Original TFR text", originalOpen, { originalOpen = !originalOpen }, actions = {
+                Section("Original TFR text", originalOpen, toggle = {
+                    onSectionsChange(sections.copy(originalOpen = !originalOpen))
+                }, actions = {
                     ReportActions(
                         "Copy original TFR text", "Share original TFR text",
                         onCopy = { onCopy(original) }, onShare = { onShare(original) },
@@ -198,7 +219,7 @@ private fun Summary(
             if (tfr.minAltitudeFeet != Int.MAX_VALUE || tfr.maxAltitudeFeet != Int.MAX_VALUE) {
                 Field("Altitude", tfr.formatAltitudeRange())
             }
-            for ([title, scoped] in context.scopes) {
+            for ((val title = label, val scoped = hit) in context.scopes) {
                 Divider()
                 val timing = scoped.timingAt(now)
                 val zone = if (activity.prefShowLocalTime) ZoneId.systemDefault() else ZoneId.of("UTC")
@@ -260,8 +281,12 @@ private fun TfrSectionHeader(title: String, expanded: Boolean, modifier: Modifie
 }
 
 @Composable
-private fun CardSurface(body: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+private fun CardSurface(selected: Boolean = false, body: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = if (selected) Modifier.semantics { this.selected = true } else Modifier,
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), content = body)
     }
 }
@@ -294,12 +319,12 @@ private fun ScheduleFields(activity: ActivityBase, schedules: List<TfrSchedule>,
 
 @Composable
 private fun AreaCard(
-    activity: ActivityBase, area: TfrArea, schedules: List<TfrSchedule>, now: Long, onMap: (() -> Unit)?,
+    activity: ActivityBase, area: TfrArea, schedules: List<TfrSchedule>, now: Long,
+    selected: Boolean, expanded: Boolean, toggle: () -> Unit, onMap: (() -> Unit)?,
 ) {
     val timing = schedules.timingAt(now)
     val hasDetails = area.parts.any { it.circle == null || it.circle?.fix != null }
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    CardSurface {
+    CardSurface(selected) {
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -328,7 +353,7 @@ private fun AreaCard(
         }
         if (hasDetails) {
             Divider()
-            TfrSectionHeader("Boundary details", expanded) { expanded = !expanded }
+            TfrSectionHeader("Boundary details", expanded, toggle = toggle)
         }
         // Keep circle centers and exclusions visible even with the technical details folded.
         for (part in area.parts) {
