@@ -19,10 +19,18 @@
 package com.nadmm.airports.utils
 
 import android.content.Context
+import android.icu.text.DateIntervalFormat
+import android.icu.util.DateInterval
+import android.icu.util.TimeZone as IcuTimeZone
+import android.icu.util.ULocale
 import android.text.format.DateUtils
 import com.nadmm.airports.ActivityBase
 import java.text.ParseException
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.Year
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -39,118 +47,83 @@ object TimeUtils {
         FAA_FORMAT.timeZone = TimeZone.getTimeZone("UTC")
     }
 
-    fun formatDateTime(activity: ActivityBase, millis: Long): String {
-        return if (activity.prefShowLocalTime) {
-            formatDateTimeLocal(activity, millis)
-        } else {
-            formatDateTimeUTC(activity, millis)
-        }
-    }
+    private val utc = ZoneId.of("UTC")
 
-    fun formatDateTimeYear(activity: ActivityBase, millis: Long): String {
-        return if (activity.prefShowLocalTime) {
-            formatDateTimeYearLocal(activity, millis)
-        } else {
-            formatDateTimeYearUTC(activity, millis)
-        }
-    }
+    fun formatDateTime(activity: ActivityBase, millis: Long): String =
+        if (activity.prefShowLocalTime) formatDateTimeLocal(activity, millis)
+        else formatDateTimeUTC(activity, millis)
 
-    fun formatDateRange(activity: ActivityBase, start: Calendar, end: Calendar): String {
-        return formatDateRange(activity, start.timeInMillis, end.timeInMillis)
-    }
+    fun formatDateTimeYear(activity: ActivityBase, millis: Long): String =
+        if (activity.prefShowLocalTime) formatDateTimeYearLocal(activity, millis)
+        else formatDateTimeYearUTC(activity, millis)
 
-    fun formatDateRange(activity: ActivityBase, startMillis: Long, endMillis: Long): String {
-        return if (activity.prefShowLocalTime) {
-            formatDateRangeLocal(activity, startMillis, endMillis)
-        } else {
-            formatDateRangeUTC(activity, startMillis, endMillis)
-        }
-    }
+    fun formatDateRange(activity: ActivityBase, start: Calendar, end: Calendar): String =
+        formatDateRange(activity, start.timeInMillis, end.timeInMillis)
 
-    fun formatDateTimeUTC(context: Context?, millis: Long): String {
-        val s = DateUtils.formatDateRange(
-            context, millis, millis,
-            (DateUtils.FORMAT_24HOUR
-                    or DateUtils.FORMAT_SHOW_DATE
-                    or DateUtils.FORMAT_SHOW_TIME
-                    or DateUtils.FORMAT_NO_YEAR
-                    or DateUtils.FORMAT_ABBREV_ALL
-                    or DateUtils.FORMAT_UTC)
-        )
-        return "$s UTC"
-    }
+    fun formatDateRange(activity: ActivityBase, startMillis: Long, endMillis: Long): String =
+        if (activity.prefShowLocalTime) formatDateRangeLocal(activity, startMillis, endMillis)
+        else formatDateRangeUTC(activity, startMillis, endMillis)
 
-    fun formatDateTimeYearUTC(context: Context?, millis: Long): String {
-        val s = DateUtils.formatDateRange(
-            context, millis, millis,
-            (DateUtils.FORMAT_24HOUR
-                    or DateUtils.FORMAT_SHOW_DATE
-                    or DateUtils.FORMAT_SHOW_TIME
-                    or DateUtils.FORMAT_ABBREV_ALL
-                    or DateUtils.FORMAT_UTC)
-        )
-        return String.format("%s UTC", s)
-    }
+    fun formatDateTimeUTC(context: Context?, millis: Long): String =
+        formatDates(context, utc, millis)
 
-    fun formatDateTimeLocal(context: Context?, millis: Long): String {
-        val s = DateUtils.formatDateRange(
-            context, millis, millis,
-            (DateUtils.FORMAT_24HOUR
-                    or DateUtils.FORMAT_SHOW_DATE
-                    or DateUtils.FORMAT_SHOW_TIME
-                    or DateUtils.FORMAT_NO_YEAR
-                    or DateUtils.FORMAT_ABBREV_ALL)
-        )
-        return String.format("%s %s", s, localTimeZoneName)
-    }
+    fun formatDateTimeYearUTC(context: Context?, millis: Long): String =
+        formatDates(context, utc, millis, showOtherYears = true)
 
-    fun formatDateTimeYearLocal(context: Context?, millis: Long): String {
-        val s = DateUtils.formatDateRange(
-            context, millis, millis,
-            (DateUtils.FORMAT_24HOUR
-                    or DateUtils.FORMAT_SHOW_DATE
-                    or DateUtils.FORMAT_SHOW_TIME
-                    or DateUtils.FORMAT_ABBREV_ALL)
-        )
-        return String.format("%s %s", s, localTimeZoneName)
-    }
+    fun formatDateTimeLocal(context: Context?, millis: Long): String =
+        formatDates(context, ZoneId.systemDefault(), millis)
 
-    fun formatDateRangeUTC(
+    fun formatDateTimeYearLocal(context: Context?, millis: Long): String =
+        formatDates(context, ZoneId.systemDefault(), millis, showOtherYears = true)
+
+    fun formatDateRangeUTC(context: Context?, startMillis: Long, endMillis: Long): String =
+        formatDates(context, utc, startMillis, endMillis)
+
+    fun formatDateRangeLocal(context: Context?, startMillis: Long, endMillis: Long): String =
+        formatDates(context, ZoneId.systemDefault(), startMillis, endMillis)
+
+    private fun formatDates(
         context: Context?,
-        startMillis: Long, endMillis: Long
+        zone: ZoneId,
+        startMillis: Long,
+        endMillis: Long = startMillis,
+        showOtherYears: Boolean = false,
     ): String {
-        val s = DateUtils.formatDateRange(
-            context, startMillis, endMillis,
-            (DateUtils.FORMAT_24HOUR
-                    or DateUtils.FORMAT_SHOW_DATE
-                    or DateUtils.FORMAT_SHOW_TIME
-                    or DateUtils.FORMAT_NO_YEAR
-                    or DateUtils.FORMAT_ABBREV_ALL
-                    or DateUtils.FORMAT_UTC)
-        )
-        return String.format("%s UTC", s)
-    }
-
-    fun formatDateRangeLocal(
-        context: Context?,
-        startMillis: Long, endMillis: Long
-    ): String {
-        val s = DateUtils.formatDateRange(
-            context, startMillis, endMillis,
-            (DateUtils.FORMAT_24HOUR
-                    or DateUtils.FORMAT_SHOW_DATE
-                    or DateUtils.FORMAT_SHOW_TIME
-                    or DateUtils.FORMAT_NO_YEAR
-                    or DateUtils.FORMAT_ABBREV_ALL)
-        )
-        return String.format("%s %s", s, localTimeZoneName)
-    }
-
-    val localTimeZoneName: String
-        get() {
-            val tz = TimeZone.getDefault()
-            return tz.getDisplayName(tz.inDaylightTime(Date()), TimeZone.SHORT)
+        val locale = context?.resources?.configuration?.locales?.get(0) ?: Locale.getDefault(Locale.Category.FORMAT)
+        val currentYear = if (showOtherYears) Year.now(zone).value else null
+        // Keep Android's localized date order, digits and compact 24-hour intervals.
+        val calendar = ULocale.forLocale(locale).setKeywordValue("calendar", "gregorian")
+        val timeZone = IcuTimeZone.getTimeZone(zone.id)
+        return formatInterval(startMillis, endMillis, zone, locale, currentYear) { skeleton, from, to ->
+            val formatter = DateIntervalFormat.getInstance(skeleton, calendar)
+            formatter.timeZone = timeZone
+            formatter.format(DateInterval(from, to))
         }
+    }
+
+    internal fun formatInterval(
+        startMillis: Long,
+        endMillis: Long,
+        zone: ZoneId,
+        locale: Locale,
+        currentYear: Int?,
+        format: (skeleton: String, from: Long, to: Long) -> String,
+    ): String {
+        val start = Instant.ofEpochMilli(startMillis).atZone(zone)
+        val end = Instant.ofEpochMilli(endMillis).atZone(zone)
+        val showYear = start.year != end.year || (currentYear != null && start.year != currentYear)
+        val dateTime = if (showYear) "yMMMdHm" else "MMMdHm"
+        val shortZone = DateTimeFormatter.ofPattern("z", locale)
+        val endName = if (zone == utc) "UTC" else end.format(shortZone)
+        if (start.offset == end.offset) return "${format(dateTime, startMillis, endMillis)} $endName"
+
+        // A repeated clock time can represent two different instants. Never collapse them into one.
+        val startName = start.format(shortZone)
+        val first = format(dateTime, startMillis, startMillis)
+        val last = format(if (start.toLocalDate() == end.toLocalDate()) "Hm" else dateTime, endMillis, endMillis)
+        return if (startName == endName) "$first ${start.offset} – $last ${end.offset}"
+        else "$first $startName – $last $endName"
+    }
 
     fun formatElapsedTime(time: Long): CharSequence? {
         val now = Date()

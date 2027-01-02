@@ -19,6 +19,7 @@
 
 package com.nadmm.airports.datis
 
+import com.nadmm.airports.utils.SystemUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -43,8 +44,8 @@ class DatisTest {
          {"icaolocation":"KSFO","atistype":"A","atiscode":"a","atisbody":"19L IN USE"}]
     """.trimIndent()
 
-    private fun load(force: Boolean = false, download: (File) -> Boolean) =
-        DatisRepository.load(file, "KSFO", force, download)
+    private fun load(directory: File = folder.root, force: Boolean = false, download: (File) -> Boolean) =
+        DatisRepository.load(directory, "KSFO", force, download)
 
     @Test fun combinedReportKeepsPublishedLinesAndConvertsOffset() {
         val report = DatisParser.parse("KSFO", combined).single()
@@ -90,6 +91,21 @@ class DatisTest {
         assertEquals(2, updated.reports.size)
         val refreshed = checkNotNull(load(force = true) { it.writeText(combined); true })
         assertEquals(cached.reports, refreshed.reports)
+    }
+
+    @Test fun privateCacheSupportsRefreshAndOfflineReadsUntilExternalStorageReturns() {
+        file.writeText(combined)
+        val original = checkNotNull(load { error("Expected external report") })
+        val fallback = SystemUtils.cacheDirectory("datis", null) { folder.newFolder("cache") }
+        val fresh = checkNotNull(load(fallback, force = true) { it.writeText(separate); true })
+        assertEquals(2, fresh.reports.size)
+        val offline = load(fallback) { error("Expected private reports") }
+        assertEquals(fresh, offline)
+
+        val restored = SystemUtils.cacheDirectory("datis", folder.root) { error("Unexpected fallback") }
+        val saved = load(restored) { error("Expected external report") }
+        assertEquals(original, saved)
+        assertEquals(combined, file.readText())
     }
 
     @Test fun badRefreshDoesNotReplaceGoodDataOrChangeItsAge() {

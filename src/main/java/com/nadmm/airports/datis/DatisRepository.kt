@@ -21,6 +21,7 @@ package com.nadmm.airports.datis
 
 import android.content.Context
 import com.nadmm.airports.utils.NetworkUtils
+import com.nadmm.airports.utils.SystemUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -55,16 +56,17 @@ internal object DatisRepository {
 
     suspend fun load(context: Context, location: String, force: Boolean): DatisFeed? =
         withContext(Dispatchers.IO) {
-            val dir = context.getExternalFilesDir("datis") ?: return@withContext null
             lock.withLock {
-                load(File(dir, "datis_$location.json"), location, force) { file ->
+                val directory = SystemUtils.getCacheDir(context, "datis")
+                load(directory, location, force) { file ->
                     NetworkUtils.doHttpsGet(context, "api.flightintel.com", "/datis/$location", file)
                 }
             }
         }
 
     /** A successful response replaces the entire set, including when the airport has no reports. */
-    internal fun load(file: File, location: String, force: Boolean, download: (File) -> Boolean): DatisFeed? {
+    internal fun load(directory: File, location: String, force: Boolean, download: (File) -> Boolean): DatisFeed? {
+        val file = File(directory, "datis_$location.json")
         fun read(source: File) = DatisFeed(DatisParser.parse(location, source.readText()), source.lastModified())
 
         if (!force && isFresh(file.lastModified(), System.currentTimeMillis())) {
@@ -75,7 +77,7 @@ internal object DatisRepository {
             }
         }
 
-        val temporary = File(file.parentFile, "${file.name}.part")
+        val temporary = File(directory, "${file.name}.part")
         return try {
             if (!download(temporary)) return null
             val feed = read(temporary)
