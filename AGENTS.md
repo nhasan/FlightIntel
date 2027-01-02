@@ -599,6 +599,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   (device time zone) when no time choice is saved. Honor saved UTC.
   Default to Airports, Favorites when available, GPS on, 30 NM and mobile
   data off. Reread location accuracy on return from Settings.
+- Format shared local timestamps with the device zone at the reported
+  instant. When offsets change within a range, show both zone labels
+  and both times, even if the clocks read the same. Keep UTC explicit
+  and preserve localized 24-hour date and interval formatting.
 - Choose a home airport with the shared offline airport search field and
   ranked suggestions after three trimmed characters. Keep recent searches
   and favorites out of the picker. Save ICAO with FAA fallback. Resolve

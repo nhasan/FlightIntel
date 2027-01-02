@@ -66,6 +66,7 @@ import com.nadmm.airports.ui.screenInsets
 import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.utils.TimeUtils
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 // Stable sections keep the chart target and scroll position independent of feed updates and column count.
 private enum class Section { HEADER, COMMUNICATIONS, OVERVIEW, CHARTS }
@@ -183,7 +184,8 @@ internal fun AirportDataFooter(overview: AirportOverview, localTime: Boolean) {
     val start = overview.cycleStart ?: return
     val end = overview.cycleEnd ?: return
     val context = LocalContext.current
-    val dates = remember(context, start, end, localTime) {
+    val zone = if (localTime) ZoneId.systemDefault() else null
+    val dates = remember(context, start, end, zone) {
         if (localTime) TimeUtils.formatDateRangeLocal(context, start, end)
         else TimeUtils.formatDateRangeUTC(context, start, end)
     }
