@@ -77,8 +77,22 @@ class MetarDetailsTest {
         assertTrue(details.overview("Altimeter")!!.startsWith("29.98"))
         assertEquals("8 kt", details.value("Gust factor"))
         assertTrue(details.sections.first().fields.last().value.contains("4 kt"))
-        assertTrue(details.value("Density altitude")!!.endsWith(" ft"))
-        assertTrue(details.value("Pressure altitude")!!.endsWith(" ft"))
+        assertTrue(details.value("Density altitude at KAAA")!!.endsWith(" ft"))
+        assertTrue(details.value("Pressure altitude at KAAA")!!.endsWith(" ft"))
+    }
+
+    @Test fun derivedAltitudesIdentifyTheReportingStationAndUseOnlyItsObservation() {
+        val report = sample.copy(stationId = "KMCE")
+        val fromReport = MetarDetails(report, null)
+        val withCatalog = MetarDetails(report, station)
+        val missingElevation = MetarDetails(report.copy(stationElevationMeters = Float.MAX_VALUE), station)
+        val missingId = MetarDetails(report.copy(stationId = null), null)
+        for (label in listOf("Density altitude", "Pressure altitude")) {
+            val value = requireNotNull(fromReport.value("$label at KMCE"))
+            assertEquals(value, withCatalog.value("$label at KMCE"))
+            assertNull(missingElevation.value("$label at KMCE"))
+            assertEquals(value, missingId.value(label))
+        }
     }
 
     @Test fun weatherLabelAppearsOnlyOnTheFirstVisibleEntry() {
@@ -102,7 +116,7 @@ class MetarDetailsTest {
         assertEquals(raw, report.rawText)
         val whole = MetarDetails(report.copy(tempCelsius = 8f, dewpointCelsius = -11f), null)
         assertEquals(details.value("Relative humidity"), whole.value("Relative humidity"))
-        assertEquals(details.value("Density altitude"), whole.value("Density altitude"))
+        assertEquals(details.value("Density altitude at KAAA"), whole.value("Density altitude at KAAA"))
     }
 
     @Test fun signedZeroPartialGroupsAndUnrelatedRemarksStayDistinct() {

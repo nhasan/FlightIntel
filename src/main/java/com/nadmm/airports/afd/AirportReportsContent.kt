@@ -50,6 +50,7 @@ import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.screenLayout
 import com.nadmm.airports.wx.ReportStatus
 import com.nadmm.airports.wx.StationText
+import com.nadmm.airports.wx.WeatherAirport
 import com.nadmm.airports.wx.WeatherRow
 import com.nadmm.airports.wx.WeatherStationCard
 import com.nadmm.airports.wx.staleColor
@@ -103,7 +104,7 @@ internal fun KeyNotamCard(notams: KeyNotams, refreshing: Boolean, actions: Airpo
 
 @Composable
 internal fun AirportWeatherCards(
-    weather: AirportWeather, airportStation: String, observations: AirportObservations, now: Long,
+    weather: AirportWeather, airport: WeatherAirport?, observations: AirportObservations, now: Long,
     refreshing: Boolean, actions: AirportOverviewActions,
 ) {
     val rows = remember(weather, observations) {
@@ -134,7 +135,7 @@ internal fun AirportWeatherCards(
                 val id = row.station.id
                 WeatherStationCard(
                     row, wide, now, favorite = favorites?.contains(id),
-                    open = { actions.station(id) }, dial = actions.dial, originId = airportStation,
+                    open = { actions.station(id) }, dial = actions.dial, airport = airport,
                 ) { actions.stationActions.setFavorite(id, it) }
             }
         }

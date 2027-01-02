@@ -984,7 +984,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   available column width for the wide layout. Request only their METARs
   through the shared Weather cache and honor the mobile data setting.
   Measure from the airport. Show **On-site** for its own station or zero
-  distance. Keep alternate frequencies and the Weather favorite action.
+  distance. Mark other stations with known positions **Off-site** and
+  compare their published elevations with the airport in feet when both
+  are available. Use the same labels on airport-relative Weather lists
+  and map cards. Keep alternate frequencies and the Weather favorite action.
   Tap the phone for the dialer or the card for station details. Offer
   **Nearby weather** beside the heading whenever the airport has a valid
   position, even with three or fewer stations. Explain missing coordinates
@@ -1569,9 +1572,10 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   Put the observed flight category at the left of the contact row. Group
   the available frequencies next to the tappable phone on the right.
   Keep the phone right-aligned even without a frequency.
-- On **METAR** opened from Airports, show **On-site** or the distance,
-  direction and magnetic initial course from the selected airport in
-  neutral text. Keep that reference after switching to any station,
+- On **METAR** opened from Airports, show **On-site** or **Off-site** with
+  the airport ID and name, distance, direction, magnetic initial course
+  and known elevation difference. Treat zero elevation as a real value.
+  Keep that reference in both modes and after switching to any station,
   even outside the nearby radius. Omit it without a valid position.
   Measure a different **TAF** issuer from the METAR station as usual.
 - Include the selected station ID in the **PIREP** search radius.
@@ -1595,10 +1599,26 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   the overview. Show the hourly T group's tenths separately in **Temperature
   & humidity** when reported. Use the most precise available readings for
   relative humidity and density altitude. Keep the original METAR intact.
+  Label density and pressure altitudes with the actual reporting station ID.
 - Use the lists' METAR repository, interval and saved and stale labels.
   Individual stations can fetch on mobile data. Pull to refresh just this
   station. Keep the last valid report on failure with a warning and retry.
   Never pass a saved fallback to Airport Details for runway winds.
+- Keep **Current** and **History** inside the METAR tab. Default to Current.
+  History must remain reachable without a current report. Only request
+  history for a visible History view. Fetch 24 hours once and filter the
+  6, 12 and 24-hour ranges locally, ending at the download time. Default
+  to six hours and the latest observation. Preserve selection across
+  rotation and tab changes. Show the actual observation span and fetch
+  time in the preferred zone.
+- Keep a separate 30-minute history cache for up to 20 stations. Retain
+  its last successful snapshot on failure with a saved warning and Retry.
+  Never publish history to the live METAR cache, plots or runway winds.
+  Match the station and observation time, preserve distinct SPECI reports
+  and prefer corrections. Draw discrete observations on a common time
+  axis for category, ceiling and visibility. Preserve gaps, unknowns,
+  no ceiling and visibility bounds. Share the selected report between
+  the chart and accessible list. Copy and share its original text.
 - In **TAF**, use the issuing station's details, observed category, contacts
   and favorite. If the METAR station does not issue a TAF, use the nearest
   issuer within 25 NM. Only then show its distance in NM and compact

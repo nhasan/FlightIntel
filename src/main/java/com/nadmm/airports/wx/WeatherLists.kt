@@ -160,7 +160,8 @@ internal fun WeatherLists(
                     open(id)
                 }
             },
-            dial = feedback::dial, originId = originId, highlighted = !onMap && id == highlighted,
+            dial = feedback::dial, originId = originId, airport = airport?.reference,
+            highlighted = !onMap && id == highlighted,
         ) { model.actions.setFavorite(id, it) }
     }
 

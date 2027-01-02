@@ -20,7 +20,6 @@
 package com.nadmm.airports.wx
 
 import com.nadmm.airports.afd.AirportListOrigin
-import com.nadmm.airports.afd.AirportPosition
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.StationReport
 import org.junit.Assert.assertEquals
@@ -84,15 +83,36 @@ class WeatherResultsTest {
     }
 
     @Test fun stationHeaderDistinguishesAnOnSiteStationFromOneWithoutCoordinates() {
-        val airport = AirportListOrigin.Fixed("123A", "KAAA", 40.0, -74.0, 150.0)
-        assertEquals("On-site", first.fromAirport(airport))
-        assertEquals("On-site", first.fromAirport(airport.copy(code = "AAA")))
-        assertEquals("On-site", airportPosition("39N", AirportPosition(0f, 103f)))
-        assertEquals("From 39N · 8.2 NM ESE · 103° M",
-            airportPosition("39N", AirportPosition(8.2f, 103f)).replace('\u00a0', ' '))
+        val origin = AirportListOrigin.Fixed("123A", "KAAA", 40.0, -74.0, 150.0)
+        val airport = WeatherAirport(origin, "Example", 492f)
+        val onSite = StationPosition("On-site")
+        assertEquals(onSite, first.fromAirport(airport))
+        assertEquals(onSite, first.fromAirport(airport.copy(origin = origin.copy(code = "AAA"))))
+        assertEquals(onSite, first.airportPosition(airport))
+        assertEquals(onSite, second.copy(distance = 0f).airportPosition(airport))
         assertNull(second.fromAirport(airport))
         assertNull(second.copy(latitude = 40.0, longitude = Double.NaN).fromAirport(airport))
         assertNull(second.copy(latitude = 150.0, longitude = 0.0).fromAirport(airport))
+        assertNull(second.copy(distance = Float.NaN).airportPosition(airport))
+        assertNull(second.copy(bearing = null).airportPosition(airport))
+    }
+
+    @Test fun airportRelativeCardsAndReportsIdentifyTheReferenceAndCompareStationElevations() {
+        val origin = AirportListOrigin.Fixed("123A", "KMPI", 37.5, -120.0, 609.6)
+        val airport = WeatherAirport(origin, "Mariposa", 2000f)
+        val station = first.copy(id = "KMCE")
+        val nearby = requireNotNull(station.airportPosition(airport))
+        assertEquals("KMPI · Mariposa", nearby.airportTitle)
+        assertEquals("8.2 NM ESE · 103° M", nearby.course.replace('\u00a0', ' '))
+        assertEquals("1,900 ft lower than KMPI", nearby.elevationDifference)
+        assertEquals(nearby, station.copy(distance = null, bearing = null).airportPosition(airport, 8.2f, 103f))
+        assertEquals("100 ft higher than KMPI", airport.copy(elevationFeet = 0f).elevationDifference(100))
+        assertEquals("Same elevation as KMPI", airport.elevationDifference(2000))
+        assertEquals("2,010 ft lower than KMPI", airport.elevationDifference(-10))
+        assertNull(station.copy(elevationFeet = null).airportPosition(airport)?.elevationDifference)
+        assertNull(airport.copy(elevationFeet = Float.NaN).elevationDifference(100))
+        assertEquals("KMPI", airport.copy(name = "").title)
+        assertEquals("8.2 NM ESE · 103° M", station.positionFrom(null)?.replace('\u00a0', ' '))
     }
 
     @Test fun stationSearchSubtitleKeepsTheOriginAndRadiusWhileStationsLoad() {

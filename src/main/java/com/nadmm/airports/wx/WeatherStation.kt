@@ -19,10 +19,34 @@
 
 package com.nadmm.airports.wx
 
+import com.nadmm.airports.afd.AirportListDataModel
 import com.nadmm.airports.afd.AirportListOrigin
 import com.nadmm.airports.afd.AirportOrigin
-import com.nadmm.airports.afd.AirportPosition
 import com.nadmm.airports.utils.FormatUtils
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Keep published elevation separate from the zero altitude used for navigation when it is missing. */
+internal data class WeatherAirport(val origin: AirportListOrigin.Fixed, val name: String, val elevationFeet: Float?) {
+    val title = listOf(origin.code, name).filter(String::isNotBlank).joinToString(" · ")
+
+    fun elevationDifference(stationFeet: Int?): String? {
+        if (stationFeet == null || elevationFeet == null || !elevationFeet.isFinite()) return null
+        val difference = stationFeet - elevationFeet.roundToInt()
+        if (difference == 0) return "Same elevation as ${origin.code}"
+        val direction = if (difference > 0) "higher" else "lower"
+        return "${FormatUtils.formatFeet(abs(difference).toFloat())} $direction than ${origin.code}"
+    }
+}
+
+internal fun AirportListDataModel.weatherAirport(): WeatherAirport? =
+    fixedOrigin()?.let { WeatherAirport(it, name, elevation) }
+
+internal data class StationPosition(
+    val course: String,
+    val airportTitle: String? = null,
+    val elevationDifference: String? = null,
+)
 
 /** Position is relative to the device, airport or searched station. Wind uses the station's declination. */
 internal data class WeatherStation(
@@ -54,20 +78,27 @@ internal data class WeatherStation(
 
     private fun isAt(code: String?) = code != null && (id == code || id == "K$code")
 
+    /** Airport preview, List and Map already have the distance and magnetic course. */
+    fun airportPosition(
+        airport: WeatherAirport, distance: Float? = this.distance, bearing: Float? = this.bearing,
+    ): StationPosition? {
+        if (isAt(airport.origin.code) || distance == 0f) return StationPosition("On-site")
+        if (distance == null || !distance.isFinite() || distance < 0 || bearing == null || !bearing.isFinite()) return null
+        return StationPosition(
+            FormatUtils.formatDistanceAndCourse(distance, bearing), airport.title, airport.elevationDifference(elevationFeet),
+        )
+    }
+
     /** The station picker can select a station well outside the nearby list. */
-    fun fromAirport(airport: AirportListOrigin.Fixed): String? {
-        if (isAt(airport.code)) return "On-site"
+    fun fromAirport(airport: WeatherAirport): StationPosition? {
+        if (isAt(airport.origin.code)) return StationPosition("On-site")
         if (latitude == null || latitude !in -90.0..90.0 || longitude == null || longitude !in -180.0..180.0) return null
-        val offset = AirportOrigin(airport.location()).measure(latitude, longitude)
-        return airportPosition(airport.code, offset)
+        val offset = AirportOrigin(airport.origin.location()).measure(latitude, longitude)
+        return airportPosition(airport, offset.distance, offset.bearing)
     }
 
     val elevation: String?
         get() = elevationFeet?.let { FormatUtils.formatFeetMsl(it.toFloat()).replace(' ', '\u00a0') }
 }
-
-internal fun airportPosition(code: String, offset: AirportPosition): String =
-    if (offset.distance == 0f) "On-site"
-    else "From $code · ${FormatUtils.formatDistanceAndCourse(offset.distance, offset.bearing)}"
 
 internal data class StationDetails(val station: WeatherStation, val remarks: List<String>)
