@@ -35,11 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -55,6 +51,7 @@ import com.nadmm.airports.wx.RawReportContent
 import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.WeatherBadge
 import com.nadmm.airports.wx.WeatherLoading
+import com.nadmm.airports.wx.rememberRawReportExpansion
 import com.nadmm.airports.wx.utils.ReportField
 import com.nadmm.airports.wx.utils.observationAge
 import com.nadmm.airports.wx.utils.reportTime
@@ -124,7 +121,7 @@ private fun PirepCard(
     report: PirepDetails, now: Long, zone: ZoneId, wide: Boolean,
     copy: (String, String) -> Unit, share: (String, String) -> Unit,
 ) {
-    var expanded by rememberSaveable(report.key) { mutableStateOf(false) }
+    val raw = rememberRawReportExpansion(report.key)
     val divider = MaterialTheme.colorScheme.outlineVariant
     Card(Modifier.fillMaxWidth(), colors = weatherCardColors()) {
         val time = report.observed?.let { reportTime.format(Instant.ofEpochMilli(it).atZone(zone)) } ?: "Time unavailable"
@@ -165,7 +162,7 @@ private fun PirepCard(
         }
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = divider)
         RawReportContent(
-            report.rawType, report.raw, expanded, toggle = { expanded = !expanded },
+            report.rawType, report.raw, raw.expanded, toggle = raw::toggle,
             copy = { copy(report.rawType, it) }, share = { share(report.rawType, it) },
         )
     }

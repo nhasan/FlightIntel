@@ -77,7 +77,7 @@ internal object MetarHistoryRepository {
                 history.observations.all {
                     it.stationId == id && it.isValid && !it.rawText.isNullOrBlank() &&
                         it.observationTime in 1..history.fetched && (it.metarType == "METAR" || it.metarType == "SPECI")
-                } && history.observations.zipWithNext().all { [first, second] ->
+                } && history.observations.zipWithNext().all { (val first, val second) ->
                     observationOrder.compare(first, second) < 0
                 }
         }

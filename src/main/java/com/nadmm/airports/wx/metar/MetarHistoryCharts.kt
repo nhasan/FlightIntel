@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.nadmm.airports.utils.FormatUtils
 import com.nadmm.airports.wx.FlightCategory
 import com.nadmm.airports.wx.ReportCard
+import com.nadmm.airports.wx.StationDetails
 import com.nadmm.airports.wx.contentColor
 import com.nadmm.airports.wx.utils.reported
 import java.time.Instant
@@ -107,7 +109,7 @@ private fun List<Reading>.track(openLabel: String, increment: Float): HistoryTra
     return HistoryTrack(labels, rows, numeric = maximum != null)
 }
 
-internal class HistoryPlot(observations: List<Metar>, start: Long, end: Long) {
+internal class HistoryPlot(observations: List<Metar>, start: Long, end: Long, details: StationDetails? = null) {
     val positions = observations.map {
         ((it.observationTime - start).toFloat() / (end - start).coerceAtLeast(1)).coerceIn(0f, 1f)
     }
@@ -121,6 +123,7 @@ internal class HistoryPlot(observations: List<Metar>, start: Long, end: Long) {
     }
     val ceiling = observations.map { it.ceilingReading() }.track("None", 1000f)
     val visibility = observations.map { it.visibilityReading() }.track("10+", 10f)
+    val wind = HistoryWindTrack(observations, details, positions)
 
     /** A SPECI can share a time with a routine report. Break ties by the tapped track's height. */
     fun nearest(fraction: Float, track: HistoryTrack, row: Float): Int? =
@@ -140,11 +143,20 @@ internal fun historyTicks(start: Long, end: Long, zone: ZoneId): List<String> {
 }
 
 @Composable
+private fun HistoryHeading(title: String, reading: String, color: Color) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(title, Modifier.alignByBaseline().padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
+        Text(reading, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = color)
+    }
+}
+
+@Composable
 internal fun MetarHistoryCharts(
-    observations: List<Metar>, start: Long, end: Long, selected: Metar, zone: ZoneId, onSelect: (Metar) -> Unit,
+    observations: List<Metar>, start: Long, end: Long, selected: Metar, details: StationDetails?,
+    zone: ZoneId, onSelect: (Metar) -> Unit,
 ) {
     if (observations.isEmpty()) return
-    val plot = remember(observations, start, end) { HistoryPlot(observations, start, end) }
+    val plot = remember(observations, start, end, details) { HistoryPlot(observations, start, end, details) }
     val index = observations.indexOfFirst { it.historyKey == selected.historyKey }
     if (index < 0) return
     val dark = isSystemInDarkTheme()
@@ -161,6 +173,10 @@ internal fun MetarHistoryCharts(
     val lineHeight = labels.values.maxOf { it.size.height }
     val rowHeight = with(LocalDensity.current) { (lineHeight.toDp() + 2.dp).coerceAtLeast(18.dp) }
     val left = labels.values.maxOf { it.size.width } + with(LocalDensity.current) { 12.dp.toPx() }
+    val windLabels = plot.wind.symbols.mapNotNull { it?.label }.distinct().associateWith { measurer.measure(it, labelStyle) }
+    val right = with(LocalDensity.current) {
+        maxOf(16.dp.toPx(), (windLabels.values.maxOfOrNull { it.size.width } ?: 0) / 2f + 5.dp.toPx())
+    }
 
     ReportCard(Modifier.semantics(mergeDescendants = true) {
         customActions = buildList {
@@ -185,19 +201,13 @@ internal fun MetarHistoryCharts(
                 plot.ceiling -> selected.historyCeiling
                 else -> selected.historyVisibility
             }
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(title, Modifier.alignByBaseline().padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    reading, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium,
-                    color = if (track == plot.category) colors[index] else ink,
-                )
-            }
+            HistoryHeading(title, reading, if (track == plot.category) colors[index] else ink)
             if (track.labels.isEmpty()) continue
             val height = (rowHeight * track.labels.size).coerceAtLeast(48.dp)
             Canvas(
-                Modifier.fillMaxWidth().height(height).pointerInput(plot, left, onSelect) {
+                Modifier.fillMaxWidth().height(height).pointerInput(track, left, right, onSelect) {
                     detectTapGestures { tap ->
-                        val width = size.width - left - 8.dp.toPx()
+                        val width = size.width - left - right
                         if (width > 0 && tap.x >= left - 8.dp.toPx()) {
                             val row = tap.y * track.labels.size / size.height - 0.5f
                             plot.nearest((tap.x - left) / width, track, row)?.let { onSelect(observations[it]) }
@@ -205,12 +215,12 @@ internal fun MetarHistoryCharts(
                     }
                 },
             ) {
-                val width = size.width - left - 8.dp.toPx()
+                val width = size.width - left - right
                 if (width <= 0f) return@Canvas
                 val step = size.height / track.labels.size
                 fun x(i: Int) = left + width * plot.positions[i]
                 fun y(row: Float) = step * (row + 0.5f)
-                for ([i, text] in track.labels.withIndex()) {
+                for ((val i = index, val text = value) in track.labels.withIndex()) {
                     val label = labels.getValue(text)
                     val center = y(i.toFloat())
                     drawText(label, ink, Offset(left - label.size.width - 12.dp.toPx(), center - label.size.height / 2f))
@@ -219,7 +229,7 @@ internal fun MetarHistoryCharts(
                 drawLine(guide, Offset(x(index), 0f), Offset(x(index), size.height), 1.dp.toPx())
 
                 // Use discrete observations, never interpolate across a reporting gap.
-                for ([i, row] in track.rows.withIndex()) {
+                for ((val i = index, val row = value) in track.rows.withIndex()) {
                     if (row == null) continue
                     val center = Offset(x(i), y(row))
                     val color = colors[i]
@@ -236,8 +246,12 @@ internal fun MetarHistoryCharts(
                 }
             }
         }
+        HistoryHeading("Wind", plot.wind.symbols[index]?.reading ?: unavailable.text, ink)
+        if (plot.wind.symbols.any { it != null }) {
+            HistoryWindBarbs(plot.wind, index, left, right, windLabels, colors) { onSelect(observations[it]) }
+        }
         Canvas(Modifier.fillMaxWidth().height(rowHeight)) {
-            val width = size.width - left - 8.dp.toPx()
+            val width = size.width - left - right
             val minimum = ticks.maxOf { it.size.width } + 8.dp.toPx()
             val stride = when {
                 width >= minimum * 5 -> 1

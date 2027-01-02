@@ -20,6 +20,9 @@
 package com.nadmm.airports.wx.metar
 
 import com.nadmm.airports.wx.SkyCondition
+import com.nadmm.airports.wx.StationDetails
+import com.nadmm.airports.wx.WeatherStation
+import com.nadmm.airports.wx.utils.WindBarb
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -54,6 +57,50 @@ class MetarHistoryChartsTest {
         assertEquals(0, plot.nearest(0.5f, plot.category, 0f))
         assertEquals(1, plot.nearest(0.5f, plot.category, 2f))
         assertEquals(1, plot.nearest(0.51f, plot.visibility, 1.5f))
+    }
+
+    @Test fun windUsesSustainedSpeedAndStationDeclinationButReportsTrueDirectionAndGusts() {
+        val station = WeatherStation("KAAA", "Example", "City, CA", "ASOS", 16, "", "", -11f)
+        val gusting = clear.copy(windDirDegrees = 280, windSpeedKnots = 12, windGustKnots = 20)
+        val plot = HistoryPlot(listOf(gusting), 0, 200, StationDetails(station, emptyList()))
+        val symbol = checkNotNull(plot.wind.symbols.single())
+        assertEquals("W 280° true at 12 kt G20", symbol.reading)
+        assertEquals(WindBarb(269, 12), symbol.barb)
+        assertEquals(null, symbol.label)
+        assertEquals(0, plot.wind.hit(0, 0.2f, 0.5f))
+    }
+
+    @Test fun calmVariableUnknownAndMissingWindsNeverGetDirectionalBarbs() {
+        val reports = listOf(
+            clear.copy(windSpeedKnots = 0),
+            clear.copy(windSpeedKnots = 7, windDirDegrees = 0),
+            clear.copy(windSpeedKnots = 5, rawText = "METAR KAAA 020100Z VRB05KT"),
+            clear.copy(windSpeedKnots = 6),
+            clear,
+        ).mapIndexed { i, report -> report.copy(observationTime = i * 100L) }
+        val wind = HistoryPlot(reports, 0, 400).wind
+        assertEquals(
+            listOf("Calm", "Variable at 7 kt", "Variable at 5 kt", "6 kt", null),
+            wind.symbols.map { it?.reading },
+        )
+        assertTrue(wind.symbols.all { it?.barb == null })
+        assertEquals(listOf(null, "VRB", "VRB", "?", null), wind.symbols.map { it?.label })
+        assertEquals(listOf(3, 2, 1, 0), wind.visible(4, 0.1f))
+        assertEquals(null, wind.hit(4, 0.1f, 1f))
+    }
+
+    @Test fun denseWindSymbolsKeepTheSelectedReportAtItsTimeAndOnlyVisibleSymbolsAcceptTaps() {
+        val reports = listOf(5L, 20L, 21L, 21L, 27L, 82L, 93L).map {
+            clear.copy(observationTime = it, windDirDegrees = 360, windSpeedKnots = 8)
+        }
+        val plot = HistoryPlot(reports, 0, 100)
+        val wind = plot.wind
+        assertEquals(listOf(6, 2, 0), wind.visible(2, 0.14f))
+        assertEquals(2, wind.hit(2, 0.14f, 0.21f))
+        assertEquals(3, wind.hit(3, 0.14f, 0.21f))
+        assertEquals(null, wind.hit(2, 0.14f, 0.5f))
+        assertEquals(listOf(6, 5, 4, 2, 0), wind.visible(2, 0.04f))
+        assertEquals(7, wind.symbols.size)
     }
 
     @Test fun noCeilingIsDistinctFromAnUnknownSkyAndIndefiniteOrNumericCeilings() {

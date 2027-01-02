@@ -152,7 +152,9 @@ class AirportOverviewTest {
             add("GND/P", "121.35 ;WEST")
             add("GND METERING", "121.675")
         }.channels()
-        val [tower, ground] = overview(field.copy(channels = channels)).frequencies
+        val frequencies = overview(field.copy(channels = channels)).frequencies
+        val tower = frequencies[0]
+        val ground = frequencies[1]
         // The grid saves the service code even when the full name fits or the counts match.
         assertEquals("TWR", tower.service)
         assertEquals("GND", ground.service)

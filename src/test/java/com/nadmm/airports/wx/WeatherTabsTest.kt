@@ -19,6 +19,10 @@
 
 package com.nadmm.airports.wx
 
+import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.content.res.Configuration.ORIENTATION_PORTRAIT
+import androidx.compose.runtime.mutableStateOf
+import com.nadmm.airports.ui.ScreenLayout
 import com.nadmm.airports.wx.metar.Metar
 import com.nadmm.airports.wx.metar.MetarRepository
 import com.nadmm.airports.wx.metar.StationReport
@@ -28,6 +32,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeatherTabsTest {
+    @Test fun untouchedRawReportsFollowTabletSizeEvenAfterRotationOrResize() {
+        val choice = mutableStateOf<Boolean?>(null)
+        for (orientation in listOf(ORIENTATION_PORTRAIT, ORIENTATION_LANDSCAPE)) {
+            assertFalse(RawReportExpansion(ScreenLayout(599, orientation, 1f), choice).expanded)
+            assertTrue(RawReportExpansion(ScreenLayout(600, orientation, 1.5f), choice).expanded)
+        }
+    }
+
+    @Test fun rawReportChoicesSurviveRestorationAndStayIndependent() {
+        val tablet = ScreenLayout(720, ORIENTATION_PORTRAIT, 1f)
+        val phone = ScreenLayout(400, ORIENTATION_LANDSCAPE, 1f)
+        val choice = mutableStateOf<Boolean?>(null)
+        RawReportExpansion(tablet, choice).toggle()
+        val restored = mutableStateOf(choice.value)
+        assertFalse(RawReportExpansion(tablet, restored).expanded)
+        assertTrue(RawReportExpansion(tablet, mutableStateOf(null)).expanded)
+        RawReportExpansion(phone, restored).toggle()
+        assertTrue(RawReportExpansion(phone, restored).expanded)
+        assertFalse(RawReportExpansion(tablet, choice).expanded)
+    }
+
     @Test fun reportsAndChartsKeepTheirSwipeOrder() {
         assertEquals(
             listOf("METAR", "TAF", "PIREP", "Winds Aloft", "GFA", "SIGMETs", "Prog Charts", "Icing"),

@@ -228,19 +228,18 @@ class MetarParser {
 
         // dddff(f)/(hh)mm: direction, speed in knots, and the time, as hours
         // and minutes or minutes past the hour
-        private val PEAK_WIND = Regex("""(\d{3})(\d{2,3})/(\d{2})?(\d{2})""")
+        private val PEAK_WIND = Regex("""(?<dir>\d{3})(?<speed>\d{2,3})/(?<hour>\d{2})?(?<minute>\d{2})""")
 
         /**
          * Reads a peak wind remark's group, such as 25026/1620, into [metar];
          * one it can't read is left out rather than misread.
          */
         fun parsePeakWind(group: String, metar: Metar) {
-            val match = PEAK_WIND.matchEntire(group) ?: return
-            val [dir, speed, hour, minute] = match.destructured
-            metar.windPeakDirDegrees = dir.toInt()
-            metar.windPeakKnots = speed.toInt()
-            metar.windPeakHour = hour.toIntOrNull() ?: -1
-            metar.windPeakMinute = minute.toInt()
+            val groups = PEAK_WIND.matchEntire(group)?.groups ?: return
+            metar.windPeakDirDegrees = groups["dir"]?.value?.toInt() ?: return
+            metar.windPeakKnots = groups["speed"]?.value?.toInt() ?: return
+            metar.windPeakHour = groups["hour"]?.value?.toInt() ?: -1
+            metar.windPeakMinute = groups["minute"]?.value?.toInt() ?: return
         }
     }
 

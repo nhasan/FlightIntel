@@ -30,12 +30,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
@@ -53,6 +49,7 @@ import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.StationDetailState
 import com.nadmm.airports.wx.WeatherLoading
 import com.nadmm.airports.wx.contentColor
+import com.nadmm.airports.wx.rememberRawReportExpansion
 import com.nadmm.airports.wx.staleColor
 import com.nadmm.airports.wx.utils.isStaleObservation
 import com.nadmm.airports.wx.utils.observationAge
@@ -65,7 +62,7 @@ internal fun MetarScreen(
 ) {
     val report = state.report
     val metar = report?.metar
-    var expanded by rememberSaveable(id) { mutableStateOf(false) }
+    val raw = rememberRawReportExpansion(id)
     // A short loading placeholder must not clamp the restored scroll position to zero.
     val scroll = key(metar != null) { rememberScrollState() }
     FlightIntelPullToRefreshBox(scroll, state.refreshing, refresh, hasContent = report != null) {
@@ -90,7 +87,7 @@ internal fun MetarScreen(
             val tint = FlightCategory.of(metar.flightCategory).contentColor()
             val overview: @Composable () -> Unit = {
                 ObservationCard(metar, details, tint)
-                metar.rawText?.let { RawReport("METAR", it, expanded, { expanded = !expanded }, copy, share) }
+                metar.rawText?.let { RawReport("METAR", it, raw.expanded, raw::toggle, copy, share) }
             }
             val sections = details.sections
             if (screenLayout.isWide && sections.isNotEmpty()) {

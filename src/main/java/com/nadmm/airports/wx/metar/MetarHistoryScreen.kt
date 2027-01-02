@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,6 +77,8 @@ import com.nadmm.airports.wx.RetryMessage
 import com.nadmm.airports.wx.StationDetails
 import com.nadmm.airports.wx.WeatherLoading
 import com.nadmm.airports.wx.contentColor
+import com.nadmm.airports.wx.rememberRawReportExpansion
+import com.nadmm.airports.wx.utils.WindBarbIcon
 import com.nadmm.airports.wx.utils.reportTime
 import com.nadmm.airports.wx.utils.windSummary
 import java.time.Instant
@@ -101,7 +104,7 @@ internal fun MetarHistoryScreen(
 ) {
     var hours by rememberSaveable(id) { mutableIntStateOf(6) }
     var selection by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    var expanded by rememberSaveable(id) { mutableStateOf(false) }
+    val raw = rememberRawReportExpansion(id)
     val zone = if (localTime) ZoneId.systemDefault() else ZoneId.of("UTC")
     val history = state.history
     val window = remember(history, hours) { history?.let { HistoryWindow(it, hours) } }
@@ -157,7 +160,7 @@ internal fun MetarHistoryScreen(
                 if (window == null || observation == null) return@LazyColumn
                 item("trends") {
                     val chart: @Composable () -> Unit = {
-                        MetarHistoryCharts(window.observations, window.start, window.end, observation, zone) {
+                        MetarHistoryCharts(window.observations, window.start, window.end, observation, details, zone) {
                             selection = it.historyKey
                         }
                     }
@@ -165,7 +168,7 @@ internal fun MetarHistoryScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ScreenPadding)) {
                             Column(Modifier.weight(1f)) { chart() }
                             Column(Modifier.weight(1f)) {
-                                HistoricalReport(observation, details, zone, expanded, { expanded = !expanded }, copy, share)
+                                HistoricalReport(observation, details, zone, raw.expanded, raw::toggle, copy, share)
                             }
                         }
                     } else chart()
@@ -173,7 +176,7 @@ internal fun MetarHistoryScreen(
                 if (!wide) {
                     item("report") {
                         Column(Modifier.padding(top = ScreenPadding)) {
-                            HistoricalReport(observation, details, zone, expanded, { expanded = !expanded }, copy, share)
+                            HistoricalReport(observation, details, zone, raw.expanded, raw::toggle, copy, share)
                         }
                     }
                 }
@@ -184,7 +187,7 @@ internal fun MetarHistoryScreen(
                     )
                 }
                 items(window.observations.asReversed(), key = { it.historyKey }) { row ->
-                    HistoryRow(row, zone, row == observation) {
+                    HistoryRow(row, details, zone, row == observation) {
                         selection = row.historyKey
                         // Bring the selected report into view, beside the plot on a wide screen.
                         scope.launch { list.animateScrollToItem(if (wide) 2 else 3) }
@@ -221,9 +224,11 @@ private fun HistoricalReport(
 }
 
 @Composable
-private fun HistoryRow(metar: Metar, zone: ZoneId, active: Boolean, open: () -> Unit) {
+private fun HistoryRow(metar: Metar, details: StationDetails?, zone: ZoneId, active: Boolean, open: () -> Unit) {
     val time = reportTime.withZone(zone).format(Instant.ofEpochMilli(metar.observationTime))
     val scheme = MaterialTheme.colorScheme
+    val category = FlightCategory.of(metar.flightCategory)
+    val wind = remember(metar, details) { metar.windReading(details) }
     ListItem(
         onClick = open,
         modifier = Modifier.semantics {
@@ -235,15 +240,19 @@ private fun HistoryRow(metar: Metar, zone: ZoneId, active: Boolean, open: () -> 
         supportingContent = {
             val ceiling = metar.historyCeiling
             val visibility = metar.historyVisibility
-            val wind = metar.windSummary()
             Text(
-                listOfNotNull(ceiling, visibility, wind).joinToString(" · "),
+                listOfNotNull(ceiling, visibility, metar.windSummary()).joinToString(" · "),
                 Modifier.clearAndSetSemantics {
-                    contentDescription = "Ceiling $ceiling, visibility $visibility, wind ${wind ?: "not reported"}"
+                    contentDescription = "Ceiling $ceiling, visibility $visibility, wind ${wind?.value ?: "not reported"}"
                 },
             )
         },
-        trailingContent = { FlightCategoryBadge(FlightCategory.of(metar.flightCategory)) },
+        trailingContent = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlightCategoryBadge(category)
+                wind?.barb?.let { WindBarbIcon(it, category.contentColor(), Modifier.size(22.dp)) }
+            }
+        },
     ) {
         Text(if (metar.historyType == "METAR") time else "$time · ${metar.historyType}")
     }

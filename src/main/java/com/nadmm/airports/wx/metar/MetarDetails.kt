@@ -73,7 +73,7 @@ private class Temperatures(metar: Metar) {
     )
 }
 
-private fun Metar.windReading(details: StationDetails?) = windField(
+internal fun Metar.windReading(details: StationDetails?) = windField(
     windDirDegrees, windSpeedKnots, windGustKnots, details?.station?.declination ?: 0f,
     variable = rawText?.contains(" VRB") == true,
 )

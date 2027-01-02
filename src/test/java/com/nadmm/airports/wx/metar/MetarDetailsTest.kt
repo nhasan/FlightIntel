@@ -180,7 +180,7 @@ class MetarDetailsTest {
     }
 
     @Test fun clearAndScatteredSkiesAppearOnlyInTheSkyCard() {
-        for ([code, description] in listOf(
+        for ((val code = first, val description = second) in listOf(
             "SKC" to "Sky clear", "CLR" to "Clear below 12,000 ft AGL", "NSC" to "No significant clouds",
         )) {
             val details = MetarDetails(Metar(skyConditions = mutableListOf(SkyCondition.of(code))), null)
