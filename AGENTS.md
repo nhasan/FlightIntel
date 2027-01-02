@@ -2352,7 +2352,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
   the list, map and detail screen.
 - Update the affected user guide page with screen changes when the behavior
   has shipped. For unreleased features, draft the changes and include them
-  in the production release's guide review. Merging guide changes publishes them.
+  in the production release's guide review. Merging guide changes into
+  `master` publishes them.
   Follow `docs/README.md` for full-resolution light and dark WebP screenshots.
   Restore the device theme and demo settings after capture.
 - For screenshot reviews, show previews inline. The Codex sidebar and
@@ -2436,7 +2437,8 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - For crash and ANR reviews, use the designated read-only reporting account.
   Check affected version codes, stack traces and the current source before
   deciding whether a report still applies. Distinguish the published version
-  from changes on `master`. Keep credentials and signing files out of Git and logs.
+  from changes on `master` and `next`. Keep credentials and signing files out
+  of Git and logs.
 - Mounted storage can still have an unavailable app database directory.
   Treat this separately from an empty catalog. Resolve the directory again
   on retry so the existing databases can be used. See `data/DatabaseManager.kt`
@@ -2481,7 +2483,11 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - Run routine read-only `grep` and `rg` searches without asking first.
 - Check branch, status and diffs before editing or staging. Preserve manual
   edits, include requested changes and keep unrelated work out of the commit.
-- Target `master` for FlightIntel PRs and `main` in the separate
+- Keep `master` as FlightIntel's GitHub default and `next` as the long-running
+  development branch. Start work from a freshly fetched `origin/next`. Open every
+  development PR against `next` with `gh pr create --base next`. Check the
+  base before merging. Use `master` for the release PR and subsequent
+  release steps described below. Keep targeting `main` in the separate
   `tfr-client` and `FlightIntel-api` repositories. Keep changes focused.
   The user has given standing approval for routine Git commands, including
   pushes, within the requested work. Respect environment permissions and
@@ -2489,12 +2495,13 @@ Set `NMS_BASE_URL` to the host only. The client appends the paths.
 - When asked to merge, check the staged diff with `git diff --cached --check`,
   commit and push outstanding changes, and create or reuse the PR. Wait for
   GitHub checks on the reviewed commit, merge it with a merge commit, then
-  verify the result. Fast-forward local `master` when safe. Report the PR,
-  merge commit, verification results and any remaining local changes.
-- After every merge, fetch and prune, then delete all local and remote
-  branches fully merged into the repository's default branch. Keep the
-  default branch. Check each local and remote tip independently against
-  the fetched default branch and guard remote deletions against new pushes.
+  verify the result. Fast-forward the local PR base when safe. Report the
+  PR, merge commit, verification results and any remaining local changes.
+- After every merge, fetch and prune. Never delete `next`, `master` or the
+  repository's default branch, even when their tips coincide.
+  Delete local and remote topic branches
+  fully merged into the fetched PR base. Check each local and remote tip
+  independently and guard remote deletions against new pushes.
   Verify the remaining branches and report any cleanup still pending.
 - A merge does not authorize publishing an app release.
 
@@ -2507,18 +2514,24 @@ does not include a version bump, Play changes, tagging or release creation.
 
 ### Scope and version
 
-1. Fetch remote refs and tags. For a new candidate, start from current
-   `origin/master` in a clean checkout. Identify the previous confirmed
-   production tag and exact target commit. For an existing release, verify
-   its tag against the release record and exclude later changes.
+1. Fetch remote refs and tags. Review work in progress at `origin/next`.
+   Identify the previous confirmed production tag and exact target commit.
+   For an existing release, verify its tag against the release record and
+   exclude later changes.
 2. Run `python3 .agents/skills/flightintel-release/scripts/release_scope.py <previous-tag> <target-ref>`.
-   Inspect the first-parent history, PRs and diffs. Summarize user-visible
-   changes, fixes, readiness and affected guide pages.
-3. In root `build.gradle.kts`, `versionName` uses `YY.MM.xx`. Use the calendar
+   Inspect the first-parent history, PRs merged into `next` and diffs.
+   Summarize user-visible changes, fixes, readiness and affected guide pages.
+3. When ready to release, open a PR from `next` to `master`. Verify the
+   reviewed `next` tip and checks, then merge with a merge commit when
+   authorized. Verify that `origin/master` contains that tip. Continue
+   the regular release steps from `master` in a clean checkout. Keep
+   subsequent development on `next` out of this release.
+4. In root `build.gradle.kts`, `versionName` uses `YY.MM.xx`. Use the calendar
    year and month. Start `xx` at `01` each month and increment it for each
    subsequent release that month. Remove the dots for `versionCode`, so
    `27.01.01` gives `270101`. Check for conflicts across Play tracks.
-   Use a separate version bump branch and PR.
+   Use a separate version bump branch from `origin/master` and target
+   `master` explicitly. Recheck the scope at the merged version commit.
 
 ### Build and verify
 
@@ -2564,12 +2577,16 @@ does not include a version bump, Play changes, tagging or release creation.
    an authorized release, push the tag and create the matching GitHub release
    marked Latest. Reuse matching records. Stop on conflicts and never move a
    published tag silently.
-2. Review the guide for every production release. Use a separate docs branch
-   from current `master` and describe only the shipped revision. Update affected
-   pages, settings, navigation and paired screenshots from the matching app.
+2. Review the guide for every production release. Branch from current
+   `master` and target `master` in the docs PR. Describe only the shipped
+   revision. Update affected pages, settings, navigation and paired
+   screenshots from the matching app.
    If nothing changed for users, report that and skip an empty PR.
 3. Run the strict guide build above and inspect pages, links and both themes.
    After the docs PR merges, verify `.github/workflows/docs.yml` for the merge
    commit and check the affected pages and images on the live guide.
-4. Report version, build commit, track, rollout, test results, release links,
-   docs PR, live verification and outstanding steps as applicable.
+4. After the release, including any guide merge, fetch and rebase `next`
+   onto the latest `origin/master`. Follow the release skill to preserve
+   any newer work. Verify that `origin/next` contains `origin/master`.
+5. Report version, build commit, track, rollout, test results, release links,
+   docs PR, live verification, branch sync and outstanding steps as applicable.

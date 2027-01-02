@@ -93,6 +93,17 @@ on the device. Winds aloft sends the selected station's coordinates to
 Open-Meteo. See the user guide's
 [data and privacy](https://nhasan.github.io/FlightIntel/data-privacy/) page.
 
+## Development and releases
+
+`master` is the default branch on GitHub. Start development branches from
+`origin/next` and open pull requests against `next`. For example, with
+the GitHub CLI, run `gh pr create --base next`.
+
+When a release is ready, merge `next` into `master` through a pull request
+and keep both branches. Prepare the version and signed build on `master`.
+After the production release and guide updates, rebase `next` onto the
+latest `master` to pick up the release changes.
+
 ## Building
 
 The app module is the repository root. It uses Kotlin, Jetpack Compose and

@@ -1,9 +1,9 @@
-# Runs the unit tests on pull requests and on changes to master.
+# Run the unit tests on pull requests and both long-running branches.
 name: Tests
 
 on:
   push:
-    branches: [master]
+    branches: [next, master]
   pull_request:
   workflow_dispatch:
 
