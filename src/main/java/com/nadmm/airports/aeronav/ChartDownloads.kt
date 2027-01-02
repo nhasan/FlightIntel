@@ -80,6 +80,7 @@ internal fun ChartDownloads(
     val catalog = state.catalog
     val feedback = rememberFeedback()
     val list = rememberLazyListState()
+    val regionIndex = rememberLazyListState()
     var reveal by remember(catalog?.cycle?.code) { mutableStateOf<String?>(null) }
     val toolbar = TopAppBarDefaults.pinnedScrollBehavior()
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -131,8 +132,8 @@ internal fun ChartDownloads(
             } else {
                 selection = choices.select(airport.faa, airport.code, volume)
                 searching = false
-                // The cycle summary precedes the regions. A tall region may need a second scroll to the row.
-                list.requestScrollToItem(1 + catalog.regions.indexOfFirst { it.code == volume.regionCode })
+                // Reveal the region first so the exact row can request its place in a tall group.
+                list.requestScrollToItem(catalog.regionListIndex(volume.regionCode))
                 reveal = volume.code
             }
         }
@@ -171,9 +172,9 @@ internal fun ChartDownloads(
                 )
                 catalog == null || choices == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 else -> VolumeList(
-                    catalog, state, dates, model.network, list, choices, downloads, settings, retry = model::refresh,
+                    catalog, state, dates, model.network, list, regionIndex, choices, downloads, settings, retry = model::refresh,
                     reveal = reveal, revealed = { reveal = null },
-                    toggle = { region -> selection = choices.toggle(region) },
+                    setExpanded = { region, expanded -> selection = choices.setExpanded(region, expanded) },
                     choose = { code, delete ->
                         if (active) selection = selection.copy(pending = ChartSelection.Action(code, delete))
                     },

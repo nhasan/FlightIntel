@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,12 +49,24 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.DropdownField
 import com.nadmm.airports.ui.FlightIntelSegmentedButtons
 import com.nadmm.airports.ui.NumberField
+import com.nadmm.airports.ui.ScreenLayout
+import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.screenLayout
+
+/** Measure the remaining tool pane, after allocating the catalog and system insets. */
+internal fun ScreenLayout.e6bSideBySide(width: Dp) =
+    fitsTwoColumns(width, minWidth = if (isTablet) 720.dp else 600.dp)
+
+internal fun ScreenLayout.e6bPairFields(width: Dp, count: Int): Boolean {
+    if (!e6bSideBySide(width)) return isTablet && fitsTwoColumns(width, minWidth = 560.dp)
+    return count > 2 && fitsTwoColumns(width, minWidth = if (isTablet) 960.dp else 820.dp)
+}
 
 @Composable
 internal fun CalculatorScreen(
@@ -69,35 +82,40 @@ internal fun CalculatorScreen(
     val scale = layout.fontScale.coerceAtLeast(1f)
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val paired = maxWidth >= 600.dp * scale
-        val across = layout.isLandscape && !layout.isTablet && paired
-        if (across) {
-            val compact = calculator.inputs.size > 2 && maxWidth >= 820.dp * scale
+        val paired = layout.e6bPairFields(maxWidth, calculator.inputs.size)
+        if (layout.e6bSideBySide(maxWidth)) {
             Row(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.widthIn(max = 1120.dp * scale).fillMaxSize().padding(horizontal = ScreenPadding),
+                horizontalArrangement = Arrangement.spacedBy(ScreenPadding),
             ) {
                 Inputs(
-                    calculator, texts, state, numberField, onChoice, onGradientUnit, paired = compact,
-                    modifier = Modifier.weight(if (compact) 1.35f else 1f)
+                    calculator, texts, state, numberField, onChoice, onGradientUnit, paired,
+                    modifier = Modifier.weight(if (paired) 1.35f else 1f)
                         .verticalScroll(scroll).padding(vertical = 8.dp),
                 )
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                    Results(readings, state.message)
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (layout.isTablet) {
+                        Text("Results", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Results(readings, state.message, vertical = layout.isTablet)
                 }
             }
         } else {
             // In a short window scroll the whole page, so the card cannot crowd out a field.
-            val pin = maxHeight >= 340.dp * scale && maxWidth >= 340.dp * scale
-            val page = Modifier.widthIn(max = 840.dp).fillMaxSize()
+            val minHeight = if (layout.isTablet) 420.dp else 340.dp
+            val pin = maxHeight >= minHeight * scale && maxWidth >= 340.dp * scale
+            val page = Modifier.widthIn(max = 840.dp * scale).fillMaxSize()
             Column(
-                (if (pin) page else page.verticalScroll(scroll)).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                (if (pin) page else page.verticalScroll(scroll)).padding(horizontal = ScreenPadding),
+                verticalArrangement = Arrangement.spacedBy(ScreenPadding),
             ) {
                 Results(readings, state.message)
                 Inputs(
                     calculator, texts, state, numberField, onChoice, onGradientUnit, paired = paired,
-                    modifier = (if (pin) Modifier.weight(1f).verticalScroll(scroll) else Modifier).padding(bottom = 16.dp),
+                    modifier = (if (pin) Modifier.weight(1f).verticalScroll(scroll) else Modifier).padding(bottom = ScreenPadding),
                 )
             }
         }
@@ -161,7 +179,7 @@ private fun Inputs(
 }
 
 @Composable
-private fun Results(readings: List<Reading>, warning: String?) {
+private fun Results(readings: List<Reading>, warning: String?, vertical: Boolean = false) {
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -171,11 +189,12 @@ private fun Results(readings: List<Reading>, warning: String?) {
         BoxWithConstraints(Modifier.padding(16.dp)) {
             // Wind angles fit more compact columns than a gradient with a ft/NM suffix.
             val cellWidth = if (readings.size == 3) 96.dp else 132.dp
-            val stack = readings.size > 1 && maxWidth < cellWidth * readings.size * scale
+            val stack = vertical || (readings.size > 1 && maxWidth < cellWidth * readings.size * scale)
             val twoLines = readings.size == 3 && maxWidth < 368.dp * scale
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (stack) {
-                    for (reading in readings) {
+                    for ((val index, val reading = value) in readings.withIndex()) {
+                        if (vertical && index > 0) HorizontalDivider()
                         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
                             Text(
                                 stringResource(reading.label), style = MaterialTheme.typography.bodyMedium,

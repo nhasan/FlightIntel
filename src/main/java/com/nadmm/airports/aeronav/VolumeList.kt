@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -45,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,70 +79,93 @@ import com.nadmm.airports.ui.screenLayout
 @Composable
 internal fun VolumeList(
     catalog: ChartCatalog, state: ChartsState, dates: DownloadDates, network: DownloadNetwork,
-    list: LazyListState, selection: ChartSelection, downloads: () -> Unit, settings: () -> Unit, retry: () -> Unit,
-    reveal: String?, revealed: () -> Unit, toggle: (ChartRegion) -> Unit, choose: (code: String, delete: Boolean) -> Unit,
+    list: LazyListState, regionIndex: LazyListState, selection: ChartSelection,
+    downloads: () -> Unit, settings: () -> Unit, retry: () -> Unit,
+    reveal: String?, revealed: () -> Unit, setExpanded: (ChartRegion, Boolean) -> Unit,
+    choose: (code: String, delete: Boolean) -> Unit,
 ) {
     val validity = catalog.cycle.validity(dates.now)
     val expired = validity == ProcedureValidity.EXPIRED
     val density = LocalDensity.current
     val inlineWidth = with(density) { MaterialTheme.typography.bodyMedium.fontSize.toDp() * 22 }
+    val summary = @Composable {
+        Column {
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                CycleDetails(catalog.cycle, dates, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+            if (validity != ProcedureValidity.CURRENT) CycleWarning(catalog.cycle, dates, downloads)
+            if (!expired) DownloadNetworkNote(
+                network, offline = "Offline. Saved charts are available in Instrument Procedures.",
+                metered = "Turn on “Use mobile data” to download volumes on this network.",
+                onSettings = settings, modifier = Modifier.padding(top = 8.dp),
+            )
+            if (state.unreadable.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Chart storage is unavailable.", Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = retry, enabled = !state.busy) { Text("Retry") }
+                }
+            }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = screenLayout.fitsTwoColumns(maxWidth)
+        val layout = screenLayout
+        val indexWidth = layout.chartIndexWidth(maxWidth)
+        val showIndex = indexWidth > 0.dp
+        val paneWidth = if (showIndex) maxWidth - indexWidth - 1.dp else maxWidth
+        val wide = layout.fitsTwoColumns(paneWidth)
         val columns = if (wide) 2 else 1
-        val cardWidth = if (wide) (maxWidth - 44.dp) / 2 else maxWidth - 32.dp
+        val cardWidth = if (wide) (paneWidth - 44.dp) / 2 else paneWidth - 32.dp
         val stacked = cardWidth < inlineWidth
-        LazyColumn(
-            state = list, contentPadding = screenContentPadding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item(key = "summary") {
-                Column {
-                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-                        CycleDetails(catalog.cycle, dates, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
-                    }
-                    if (validity != ProcedureValidity.CURRENT) CycleWarning(catalog.cycle, dates, downloads)
-                    if (!expired) DownloadNetworkNote(
-                        network, offline = "Offline. Saved charts are available in Instrument Procedures.",
-                        metered = "Turn on “Use mobile data” to download volumes on this network.",
-                        onSettings = settings, modifier = Modifier.padding(top = 8.dp),
-                    )
-                    if (state.unreadable.isNotEmpty()) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Chart storage is unavailable.", Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = retry, enabled = !state.busy) { Text("Retry") }
-                        }
-                    }
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween,
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val count = catalog.regions.size
-                        Text(
-                            if (count == 1) "1 region" else "$count regions",
-                            Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium,
+        Row(Modifier.fillMaxSize()) {
+            if (showIndex) {
+                ChartRegionIndex(catalog, state, regionIndex, summary, Modifier.width(indexWidth)) { region ->
+                    setExpanded(region, true)
+                    list.requestScrollToItem(catalog.regionListIndex(region.code))
+                }
+                VerticalDivider()
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f), state = list, contentPadding = screenContentPadding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "summary") {
+                    if (!showIndex) summary()
+                    VolumeSummary(catalog, state, showIndex)
+                }
+                items(catalog.regions, key = { "region:${it.code}" }) { region ->
+                    val expanded = selection.expanded(region, showIndex)
+                    RegionCard(region, expanded, state, columns, toggle = { setExpanded(region, !expanded) }) { volume ->
+                        val airport = selection.airport?.takeIf { it.volume == volume.code }
+                        VolumeRow(
+                            volume, state, volume.code == catalog.home, airport?.identifier, stacked,
+                            network == DownloadNetwork.OK && !expired, choose,
+                            onRevealed = revealed.takeIf { reveal == volume.code },
                         )
-                        if (state.saved.size == catalog.volumes.size) {
-                            val complete = catalog.volumes.count { state.saved[it.code]?.count == it.total }
-                            Text(
-                                "$complete of ${catalog.volumes.size} volumes complete",
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             }
-            items(catalog.regions, key = { "region:${it.code}" }) { region ->
-                RegionCard(region, selection.expanded(region), state, columns, toggle = { toggle(region) }) { volume ->
-                    val airport = selection.airport?.takeIf { it.volume == volume.code }
-                    VolumeRow(
-                        volume, state, volume.code == catalog.home, airport?.identifier, stacked,
-                        network == DownloadNetwork.OK && !expired, choose,
-                        onRevealed = revealed.takeIf { reveal == volume.code },
-                    )
-                }
-            }
+        }
+    }
+}
+
+@Composable
+private fun VolumeSummary(catalog: ChartCatalog, state: ChartsState, showIndex: Boolean) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = if (showIndex) 0.dp else 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        val count = catalog.regions.size
+        Text(
+            if (count == 1) "1 region" else "$count regions",
+            Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium,
+        )
+        catalog.volumes.completedCount(state.saved)?.let { complete ->
+            Text(
+                volumeCompletion(complete, catalog.volumes.size),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

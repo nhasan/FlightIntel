@@ -19,6 +19,10 @@
 
 package com.nadmm.airports.aeronav
 
+import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.content.res.Configuration.ORIENTATION_PORTRAIT
+import androidx.compose.ui.unit.dp
+import com.nadmm.airports.ui.ScreenLayout
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,8 +64,9 @@ class ChartSelectionTest {
     }
 
     @Test fun lookupOpensTheMatchingRegionAndKeepsIndependentChoicesForThisCycle() {
-        val [northeast, southwest] = catalog.regions
-        val folded = selection.toggle(northeast).toggle(southwest).toggle(southwest)
+        val northeast = catalog.regions.first()
+        val southwest = catalog.regions.last()
+        val folded = selection.setExpanded(northeast, false).setExpanded(southwest, false)
         assertFalse(folded.expanded(northeast))
         assertFalse(folded.expanded(southwest))
         val picked = folded.select("SJC", "KSJC", southwest.volumes.single())
@@ -71,11 +76,53 @@ class ChartSelectionTest {
         assertTrue(picked.expanded(southwest))
         val restored = Json.decodeFromString<ChartSelection>(Json.encodeToString(picked))
         assertEquals(picked, restored.inCatalog(catalog))
-        assertEquals(lookup, restored.toggle(southwest).airport)
+        assertEquals(lookup, restored.setExpanded(southwest, false).airport)
         val reduced = VolumeIndex().apply { add("NE-2", "TTN", "a.pdf", "") }
         assertEquals(mapOf("NE" to false), restored.inCatalog(requireNotNull(reduced.catalog(cycle, null))).regionExpansion)
         val next = requireNotNull(index.catalog(cycle.copy(code = "2701"), "TTN"))
         assertEquals(ChartSelection("2701"), restored.inCatalog(next))
+    }
+
+    @Test fun regionIndexUsesTabletPaneWidthAndReservesRoomForEnlargedText() {
+        assertEquals(0.dp, ScreenLayout(411, ORIENTATION_LANDSCAPE, 1f).chartIndexWidth(900.dp))
+        val portrait = ScreenLayout(720, ORIENTATION_PORTRAIT, 1f)
+        assertEquals(0.dp, portrait.chartIndexWidth(719.dp))
+        assertEquals(320.dp, portrait.chartIndexWidth(720.dp))
+        val largeText = ScreenLayout(800, ORIENTATION_LANDSCAPE, 1.5f)
+        assertEquals(0.dp, largeText.chartIndexWidth(1079.dp))
+        assertEquals(480.dp, largeText.chartIndexWidth(1080.dp))
+        assertEquals(570.dp, largeText.chartIndexWidth(2100.dp))
+    }
+
+    @Test fun indexOpensAllByDefaultAndPreservesExplicitChoicesAcrossResizes() {
+        val northeast = catalog.regions.first()
+        val southwest = catalog.regions.last()
+        assertTrue(selection.expanded(northeast))
+        assertFalse(selection.expanded(southwest))
+        assertTrue(catalog.regions.all { selection.expanded(it, showIndex = true) })
+        val folded = selection.setExpanded(northeast, false).setExpanded(southwest, false)
+        val jumped = folded.setExpanded(southwest, true)
+        for (showIndex in listOf(false, true)) {
+            assertFalse(jumped.expanded(northeast, showIndex))
+            assertTrue(jumped.expanded(southwest, showIndex))
+        }
+        assertEquals(lookup, jumped.airport)
+        assertEquals(2, catalog.regionListIndex(southwest.code))
+        assertEquals(1, catalog.withHome("SJC").regionListIndex(southwest.code))
+    }
+
+    @Test fun completionCountsRequireEveryVolumeInTheRequestedGroup() {
+        val saved = mapOf("NE-2" to VolumeUsage(1, 234), "other" to VolumeUsage())
+        assertEquals(1, catalog.regions.first().volumes.completedCount(saved))
+        assertNull(catalog.volumes.completedCount(saved))
+        assertEquals(1, catalog.volumes.completedCount(saved + ("SW-2" to VolumeUsage())))
+        assertEquals(2, catalog.volumes.completedCount(saved + ("SW-2" to VolumeUsage(1, 123))))
+    }
+
+    @Test fun regionProgressNamesTheVolumeCountForAccessibility() {
+        assertEquals("1 volume incomplete", volumeCompletion(0, 1))
+        assertEquals("1 volume complete", volumeCompletion(1, 1))
+        assertEquals("1 of 3 volumes complete", volumeCompletion(1, 3))
     }
 
     @Test fun aSettingsReturnReordersTheSameVolumesAndKeepsTheSelection() {

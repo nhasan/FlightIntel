@@ -33,9 +33,11 @@ internal data class ChartSelection(
     @Serializable
     data class Action(val volume: String, val delete: Boolean)
 
-    fun expanded(region: ChartRegion) = regionExpansion[region.code] ?: region.isHome
+    fun expanded(region: ChartRegion, showIndex: Boolean = false) =
+        regionExpansion[region.code] ?: (showIndex || region.isHome)
 
-    fun toggle(region: ChartRegion) = copy(regionExpansion = regionExpansion + (region.code to !expanded(region)))
+    fun setExpanded(region: ChartRegion, expanded: Boolean) =
+        copy(regionExpansion = regionExpansion + (region.code to expanded))
 
     fun select(faa: String, identifier: String, volume: ChartVolume) = copy(
         airport = Airport(faa, identifier, volume.code), pending = null,
