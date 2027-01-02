@@ -2514,10 +2514,10 @@ does not include a version bump, Play changes, tagging or release creation.
 2. Run `python3 .agents/skills/flightintel-release/scripts/release_scope.py <previous-tag> <target-ref>`.
    Inspect the first-parent history, PRs and diffs. Summarize user-visible
    changes, fixes, readiness and affected guide pages.
-3. In root `build.gradle.kts`, `versionName` uses `YY.MM.xx`. The first two
-   parts follow the FAA data cycle and the last is the running release number.
-   Confirm unclear cycle transitions. Remove dots for `versionCode`, e.g.
-   `26.12.07` gives `261207`. Check for conflicts across Play tracks.
+3. In root `build.gradle.kts`, `versionName` uses `YY.MM.xx`. Use the calendar
+   year and month. Start `xx` at `01` each month and increment it for each
+   subsequent release that month. Remove the dots for `versionCode`, so
+   `27.01.01` gives `270101`. Check for conflicts across Play tracks.
    Use a separate version bump branch and PR.
 
 ### Build and verify
