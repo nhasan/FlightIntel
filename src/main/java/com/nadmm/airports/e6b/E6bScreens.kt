@@ -24,11 +24,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -51,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -59,11 +58,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.nadmm.airports.R
 import com.nadmm.airports.ui.FeedbackHost
+import com.nadmm.airports.ui.ScreenLayout
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.navigation.LocalDrawerOpen
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenLayout
+import com.nadmm.airports.ui.screenSideInsets
+
+/** Leave room for all three wind readings even on a small portrait tablet. */
+internal fun ScreenLayout.e6bCatalogWidth(width: Dp): Dp? {
+    if (!isTablet || !fitsTwoColumns(width)) return null
+    val scale = fontScale.coerceAtLeast(1f)
+    return (width / 3).coerceIn(280.dp * scale, 360.dp * scale).coerceAtMost(width - 360.dp * scale)
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -78,7 +86,6 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
     val feedback = rememberFeedback()
     val focus = LocalFocusManager.current
     val layout = screenLayout
-    val scale = layout.fontScale.coerceAtLeast(1f)
     val titleStyle = MaterialTheme.typography.titleLarge
     val titleSize = remember(titleStyle) { TextAutoSize.StepBased(16.sp, titleStyle.fontSize, 1.sp) }
 
@@ -88,14 +95,14 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val split = layout.isTablet && layout.isLandscape && maxWidth >= 840.dp * scale
-        val catalogWidth = (maxWidth * 0.36f).coerceIn(320.dp, 440.dp)
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(screenSideInsets)) {
+        val catalogWidth = layout.e6bCatalogWidth(maxWidth)
+        val split = catalogWidth != null
         val tool = E6bMenus.find(selected) ?: if (split) {
             model.defaultCalculator
         } else null
         val showCatalog = split || tool == null
-        val menuModifier = if (split) Modifier.width(catalogWidth) else Modifier
+        val menuModifier = if (catalogWidth != null) Modifier.width(catalogWidth) else Modifier
         val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
         val active = lifecycle == Lifecycle.State.RESUMED && !LocalDrawerOpen.current
         val action = e6bBackAction(split, tool, query)
@@ -112,7 +119,7 @@ internal fun E6bScreen(model: E6bViewModel, openDrawer: () -> Unit) {
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                Row(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+                Row {
                     if (showCatalog) {
                         TopAppBar(
                             modifier = menuModifier,

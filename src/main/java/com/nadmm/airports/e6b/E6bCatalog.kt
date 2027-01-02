@@ -21,7 +21,6 @@ package com.nadmm.airports.e6b
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,6 +56,7 @@ import com.nadmm.airports.ui.NoticeSearchField
 import com.nadmm.airports.ui.ScreenPadding
 import com.nadmm.airports.ui.SearchFieldState
 import com.nadmm.airports.ui.rememberNoticeSearchFocus
+import com.nadmm.airports.ui.screenContentPadding
 
 @Composable
 internal fun E6bCatalog(
@@ -91,29 +91,35 @@ internal fun E6bCatalog(
         LazyColumn(
             modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
             state = if (query.isBlank()) catalog else matches,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = screenContentPadding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         ) {
             if (converter != null) item("converter") {
                 val colors = MaterialTheme.colorScheme
+                val active = converter == selected
+                val tint = if (active) colors.onPrimaryContainer else colors.onSecondaryContainer
                 ListItem(
                     onClick = { onOpen(converter) },
                     modifier = Modifier.catalogRow(converter, selected),
                     shapes = ListItemDefaults.shapes(shape = MaterialTheme.shapes.medium),
                     colors = ListItemDefaults.colors(
-                        containerColor = if (converter == selected) colors.surfaceContainerHighest else colors.secondaryContainer,
-                        contentColor = colors.onSecondaryContainer,
-                        leadingContentColor = colors.onSecondaryContainer,
+                        containerColor = when {
+                            active -> colors.primaryContainer
+                            selected != null -> colors.surfaceContainer
+                            else -> colors.secondaryContainer
+                        },
+                        contentColor = tint,
+                        leadingContentColor = tint,
                     ),
                     verticalAlignment = Alignment.CenterVertically,
                     leadingContent = converter.icon?.let { { Icon(painterResource(it), null, Modifier.size(24.dp)) } },
-                    trailingContent = { CatalogChevron() },
+                    trailingContent = if (selected == null) { { CatalogChevron() } } else null,
                 ) { Text(converter.title, style = MaterialTheme.typography.titleMedium) }
             }
             if (recents.isNotEmpty() && query.isBlank()) item("recent") {
-                CatalogGroup("Recently used", R.drawable.ic_outline_history_24, recents, null, onOpen)
+                CatalogGroup("Recently used", R.drawable.ic_outline_history_24, recents, selected, onOpen)
             }
-            for ([group, entries] in groups) {
+            for ((val group = first, val entries = second) in groups) {
                 item(group.key) { CatalogGroup(group.title, group.icon, entries, selected, onOpen) }
             }
             if (groups.isEmpty() && converter == null) item("empty") {
@@ -143,7 +149,7 @@ private fun CatalogGroup(
             Text(title, style = MaterialTheme.typography.titleMedium)
         }
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            for ([index, entry] in entries.withIndex()) {
+            for ((val index, val entry = value) in entries.withIndex()) {
                 key(entry.key) {
                     val active = entry == selected
                     val colors = MaterialTheme.colorScheme
@@ -152,11 +158,12 @@ private fun CatalogGroup(
                         modifier = Modifier.catalogRow(entry, selected),
                         shapes = ListItemDefaults.segmentedShapes(index, entries.size),
                         colors = ListItemDefaults.segmentedColors(
-                            containerColor = if (active) colors.surfaceContainerHighest else colors.surfaceContainer,
+                            containerColor = if (active) colors.primaryContainer else colors.surfaceContainer,
+                            contentColor = if (active) colors.onPrimaryContainer else colors.onSurface,
                         ),
                         verticalAlignment = Alignment.CenterVertically,
                         leadingContent = entry.icon?.let { { Icon(painterResource(it), null, Modifier.size(24.dp)) } },
-                        trailingContent = { CatalogChevron() },
+                        trailingContent = if (selected == null) { { CatalogChevron() } } else null,
                     ) {
                         val style = if (active) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
                         Text(entry.title, style = style)

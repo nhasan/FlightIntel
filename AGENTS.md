@@ -164,7 +164,8 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   layers. Pass the selected value and options in display order. Keep
   selection, spacing, checkmarks and compact alternatives with each screen.
 - Share `ui/FlightIntelChoiceChip.kt` across Weather, NOTAM status,
-  NOTAM and TFR time previews and countdown presets. Use one
+  NOTAM and TFR time previews, countdown presets and E6B conversion
+  categories on tablets. Use one
   `selectableGroup()` per selector, even when rows wrap or share a
   scroller. Use `primaryContainer` and `onPrimaryContainer` for the
   selection. Give choices a radio button role. Use a labeled button
@@ -563,10 +564,14 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   them and the current inputs across temporary visits. On compact screens,
   Back from a tool restores the query and catalog position. Back in the
   catalog closes search first. On a split screen this keeps the tool open.
-- On wide landscape tablets keep the catalog and tool side by side.
-  On landscape phones place inputs beside results when space permits.
-  Pair fields on wide portrait screens. Give the keyboard room and allow
-  the whole form to scroll when the result card would crowd out the inputs.
+- On tablets keep the catalog and active tool side by side in either
+  orientation when the available width and text size allow. Highlight
+  the active tool in the catalog and recent list. Size the form to the
+  remaining pane. Pair fields when they fit and put inputs beside live
+  results on wider panes and landscape phones. Give the keyboard room
+  and scroll the whole form when the result card would crowd out inputs.
+  Show conversion categories as wrapping choices on tablets and keep the
+  phone dropdown. Place From and To on either side of Swap on wide tablets.
 - Keep independent input text and choices in the Android task. A fresh
   visit retains recent tool keys and unit choices only. **Reset** affects
   the active tool, restores its defaults and offers **Undo** until another
@@ -1225,7 +1230,7 @@ theming. Use Material 3 dialogs, including for retry and error flows.
 
 - Open **Chart Downloads** from **Charts** in the shared drawer. Keep
   one scrolling list of terminal procedure volumes in `aeronav/`, with
-  two columns when width and font size allow. Reuse the Instrument
+  two columns when pane width and font size allow. Reuse the Instrument
   Procedures cycle dates, warnings, time preference and PDF storage.
   Link to Downloads for expired or unavailable data.
 - Group volumes by the region prefix of the FAA volume code. Put the
@@ -1233,6 +1238,12 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   within it with a neutral **Home** badge. Otherwise order by code.
   Keep each region independently expandable with its volume count.
   Preserve the open regions across rotation and temporary visits.
+  When a tablet has room, place cycle details, notices and a scrollable
+  region index beside the volumes. Show the completed volume count for
+  each region after its scan. A region shortcut opens that group and
+  scrolls to it without closing others or starting a transfer. Start
+  regions open with the index and only the home region open on compact
+  layouts. Explicit choices persist across layout changes.
   Resolve saved FAA and ICAO identifiers.
   Use the shared offline airport picker with a three-character minimum.
   Show the volume beside each suggestion using its FAA code. Selecting
