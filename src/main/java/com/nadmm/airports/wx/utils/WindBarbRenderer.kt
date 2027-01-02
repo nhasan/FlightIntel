@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 
 private val IconSize = 24.dp
@@ -55,6 +57,17 @@ internal class WindBarbRenderer {
     private var stroke = Stroke()
     private val halo = roundStroke(WindBarbGeometry.PLOT_HALO_WIDTH)
     private val outline = roundStroke(1f)
+
+    /** Draw a reported wind. A calm wind has neither a directional barb nor a label. */
+    fun drawSymbol(
+        scope: DrawScope, barb: WindBarb?, label: TextLayoutResult?, tint: Color, center: Offset,
+    ) = with(scope) {
+        when {
+            barb != null -> drawIcon(this, barb, tint, center)
+            label != null -> drawText(label, tint, center - Offset(label.size.width / 2f, label.size.height / 2f))
+            else -> drawCircle(tint, 5.dp.toPx(), center, style = Stroke(1.5.dp.toPx()))
+        }
+    }
 
     fun drawIcon(
         scope: DrawScope, barb: WindBarb, tint: Color, center: Offset = scope.center,

@@ -28,10 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import com.nadmm.airports.wx.StationDetails
 import com.nadmm.airports.wx.utils.WindBarb
@@ -84,28 +82,12 @@ internal fun HistoryWindBarbs(
     ) {
         val width = size.width - left - right
         if (width <= 0f) return@Canvas
-        val radius = minOf(right - 2.dp.toPx(), center.y - 2.dp.toPx())
         fun x(index: Int) = left + width * wind.positions[index]
-        val selectedX = x(selected)
-        if (wind.symbols[selected] == null) {
-            drawLine(guide, Offset(selectedX, 0f), Offset(selectedX, size.height), 1.dp.toPx())
-        } else {
-            drawLine(guide, Offset(selectedX, 0f), Offset(selectedX, center.y - radius), 1.dp.toPx())
-            drawLine(guide, Offset(selectedX, center.y + radius), Offset(selectedX, size.height), 1.dp.toPx())
-            drawCircle(guide, radius, Offset(selectedX, center.y), style = Stroke(1.5.dp.toPx()))
-        }
+        val ringRadius = if (wind.symbols[selected] == null) 0f else minOf(right, center.y) - 2.dp.toPx()
+        drawHistoryGuide(x(selected), guide, ringRadius)
         for (i in wind.visible(selected, 2 * right / width)) {
             (val barb, val label) = checkNotNull(wind.symbols[i])
-            val point = Offset(x(i), center.y)
-            val color = colors[i]
-            when {
-                barb != null -> renderer.drawIcon(this, barb, color, point)
-                label != null -> {
-                    val text = labels.getValue(label)
-                    drawText(text, color, point - Offset(text.size.width / 2f, text.size.height / 2f))
-                }
-                else -> drawCircle(color, 5.dp.toPx(), point, style = Stroke(1.5.dp.toPx()))
-            }
+            renderer.drawSymbol(this, barb, label?.let { labels.getValue(it) }, colors[i], Offset(x(i), center.y))
         }
     }
 }

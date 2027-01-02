@@ -1529,7 +1529,9 @@ theming. Use Material 3 dialogs, including for retry and error flows.
   across station plots, station cards, decoded METAR, TAF and PIREP
   measurements, METAR history and Winds Aloft. Let `WindBarbRenderer`
   position, scale and rotate both icons and station plot barbs. Use
-  `drawIcon` inside a chart and `WindBarbIcon` for standalone icons.
+  `drawSymbol` for chart barbs, calm rings and wind labels, and
+  `WindBarbIcon` for standalone icons. Keep the shared time guide and
+  selection ring in the history chart.
   Use true directions on the map and in
   Winds Aloft. Keep the declination adjustment on card and report icons.
   Preserve exact speeds in text. Round only the symbol to the nearest

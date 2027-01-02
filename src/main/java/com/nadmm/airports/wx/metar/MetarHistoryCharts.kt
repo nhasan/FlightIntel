@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -150,6 +151,20 @@ private fun HistoryHeading(title: String, reading: String, color: Color) {
     }
 }
 
+/** Mark the selected time on every track, leaving room for a centered symbol when present. */
+internal fun DrawScope.drawHistoryGuide(x: Float, color: Color, ringRadius: Float = 0f) {
+    val top = Offset(x, 0f)
+    val bottom = Offset(x, size.height)
+    val width = 1.dp.toPx()
+    if (ringRadius <= 0f) {
+        drawLine(color, top, bottom, width)
+        return
+    }
+    drawLine(color, top, Offset(x, center.y - ringRadius), width)
+    drawLine(color, Offset(x, center.y + ringRadius), bottom, width)
+    drawCircle(color, ringRadius, Offset(x, center.y), style = Stroke(1.5.dp.toPx()))
+}
+
 @Composable
 internal fun MetarHistoryCharts(
     observations: List<Metar>, start: Long, end: Long, selected: Metar, details: StationDetails?,
@@ -226,7 +241,7 @@ internal fun MetarHistoryCharts(
                     drawText(label, ink, Offset(left - label.size.width - 12.dp.toPx(), center - label.size.height / 2f))
                     drawLine(grid, Offset(left, center), Offset(left + width, center), 1.dp.toPx())
                 }
-                drawLine(guide, Offset(x(index), 0f), Offset(x(index), size.height), 1.dp.toPx())
+                drawHistoryGuide(x(index), guide)
 
                 // Use discrete observations, never interpolate across a reporting gap.
                 for ((val i = index, val row = value) in track.rows.withIndex()) {
