@@ -98,15 +98,21 @@ internal fun InstrumentProcedures(
     var highlighted by rememberSaveable { mutableStateOf<Long?>(null) }
     val list = rememberLazyListState()
     val results = rememberLazyListState()
+    val index = rememberLazyListState()
+    val resultIndex = rememberLazyListState()
     val finding = search.open && catalog != null
     val canDelete = !state.busy && !state.storageUnavailable && state.downloads.removable.isNotEmpty()
     val navigate: () -> Unit = { if (finding) search.close() else back() }
+    val resetResults = {
+        results.requestScrollToItem(0)
+        resultIndex.requestScrollToItem(0)
+    }
     val find: () -> Unit = {
         focusSearch = true
         search.open()
-        results.requestScrollToItem(0)
+        resetResults()
     }
-    search.OnQueryChange { if (finding) results.requestScrollToItem(0) }
+    search.OnQueryChange { if (finding) resetResults() }
     BackHandler(finding && resumed) { search.close() }
     // A cancelled predictive Back can compose this page without ever returning to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -136,7 +142,6 @@ internal fun InstrumentProcedures(
     BoxWithConstraints(Modifier.fillMaxSize().imePadding().keepScreenOnIf(resumed && state.downloads.bulk)) {
         val layout = screenLayout
         val compact = maxWidth < 164.dp + 234.dp * layout.fontScale
-        val wide = layout.fitsTwoColumns(maxWidth)
         // Some landscape keyboards leave barely enough room for the field and airport on the left.
         val short = finding && maxHeight < 260.dp
         Scaffold(
@@ -189,7 +194,8 @@ internal fun InstrumentProcedures(
                         val batch = state.downloads
                         if (batch.bulk) DownloadProgress(batch.done, batch.total, batch.stopping, model::stop)
                         ProcedureList(
-                            page.catalog, state, groups, if (finding) results else list, dates, wide,
+                            page.catalog, state, groups, if (finding) results else list,
+                            if (finding) resultIndex else index, dates,
                             offline = model.network == DownloadNetwork.OFFLINE, finding = finding, find = find,
                             folded = folded, toggle = { folded = if (it in folded) folded - it else folded + it },
                             downloads = openDownloads, downloadAll = { model.downloadAll() }, retry = model::resume,

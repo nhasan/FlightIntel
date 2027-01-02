@@ -75,6 +75,7 @@ import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.facilityCardColors
 import com.nadmm.airports.ui.screenContentPadding
 import com.nadmm.airports.ui.screenLayout
+import com.nadmm.airports.ui.sectionIndexWidth
 
 @Composable
 internal fun VolumeList(
@@ -111,7 +112,7 @@ internal fun VolumeList(
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = screenLayout
-        val indexWidth = layout.chartIndexWidth(maxWidth)
+        val indexWidth = layout.sectionIndexWidth(maxWidth)
         val showIndex = indexWidth > 0.dp
         val paneWidth = if (showIndex) maxWidth - indexWidth - 1.dp else maxWidth
         val wide = layout.fitsTwoColumns(paneWidth)

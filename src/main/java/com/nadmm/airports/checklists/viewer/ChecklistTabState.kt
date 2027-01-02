@@ -66,6 +66,7 @@ internal class ChecklistTabState(
     private val kind: SectionKind,
     sections: List<StoredSection>,
     restored: TabPosition? = null,
+    val sectionList: LazyListState = LazyListState(),
 ) {
     var expanded by mutableStateOf(restored?.expanded ?: initiallyOpen(kind, sections))
     private val first = restored?.indexIn(lines(sections, expanded)) ?: 0
@@ -77,10 +78,20 @@ internal class ChecklistTabState(
         list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key as? Long,
     )
 
+    fun jumpTo(sectionId: Long, rows: List<Line>) {
+        // Expanding a section only adds rows after its header.
+        val header = rows.indexOfFirst { it is Line.Header && it.section.id == sectionId }
+        if (header < 0) return
+        followNext = false
+        expanded += sectionId
+        list.requestScrollToItem(header)
+    }
+
     fun reset(sections: List<StoredSection>) {
         expanded = initiallyOpen(kind, sections)
         followNext = kind == SectionKind.NORMAL
         list.requestScrollToItem(0)
+        sectionList.requestScrollToItem(0)
     }
 
     fun restore(position: TabPosition, sections: List<StoredSection>) {
@@ -102,12 +113,18 @@ internal class ChecklistTabState(
         fun saver(kind: SectionKind, sections: List<StoredSection>) = listSaver<ChecklistTabState, Any>(
             save = {
                 val position = it.position()
-                listOf(position.expanded.toLongArray(), position.index, position.offset, position.anchor ?: 0L)
+                listOf(
+                    position.expanded.toLongArray(), position.index, position.offset, position.anchor ?: 0L,
+                    it.sectionList.firstVisibleItemIndex, it.sectionList.firstVisibleItemScrollOffset,
+                )
             },
             restore = { values ->
-                ChecklistTabState(kind, sections, TabPosition(
-                    (values[0] as LongArray).toSet(), values[1] as Int, values[2] as Int, values[3] as Long,
-                ))
+                ChecklistTabState(
+                    kind, sections,
+                    TabPosition((values[0] as LongArray).toSet(), values[1] as Int, values[2] as Int, values[3] as Long),
+                    // Earlier viewer states contained only the checklist rows.
+                    LazyListState(values.getOrNull(4) as? Int ?: 0, values.getOrNull(5) as? Int ?: 0),
+                )
             },
         )
     }

@@ -19,10 +19,6 @@
 
 package com.nadmm.airports.aeronav
 
-import android.content.res.Configuration.ORIENTATION_LANDSCAPE
-import android.content.res.Configuration.ORIENTATION_PORTRAIT
-import androidx.compose.ui.unit.dp
-import com.nadmm.airports.ui.ScreenLayout
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,17 +77,6 @@ class ChartSelectionTest {
         assertEquals(mapOf("NE" to false), restored.inCatalog(requireNotNull(reduced.catalog(cycle, null))).regionExpansion)
         val next = requireNotNull(index.catalog(cycle.copy(code = "2701"), "TTN"))
         assertEquals(ChartSelection("2701"), restored.inCatalog(next))
-    }
-
-    @Test fun regionIndexUsesTabletPaneWidthAndReservesRoomForEnlargedText() {
-        assertEquals(0.dp, ScreenLayout(411, ORIENTATION_LANDSCAPE, 1f).chartIndexWidth(900.dp))
-        val portrait = ScreenLayout(720, ORIENTATION_PORTRAIT, 1f)
-        assertEquals(0.dp, portrait.chartIndexWidth(719.dp))
-        assertEquals(320.dp, portrait.chartIndexWidth(720.dp))
-        val largeText = ScreenLayout(800, ORIENTATION_LANDSCAPE, 1.5f)
-        assertEquals(0.dp, largeText.chartIndexWidth(1079.dp))
-        assertEquals(480.dp, largeText.chartIndexWidth(1080.dp))
-        assertEquals(570.dp, largeText.chartIndexWidth(2100.dp))
     }
 
     @Test fun indexOpensAllByDefaultAndPreservesExplicitChoicesAcrossResizes() {

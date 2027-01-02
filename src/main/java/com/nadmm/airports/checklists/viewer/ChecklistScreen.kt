@@ -22,12 +22,16 @@ package com.nadmm.airports.checklists.viewer
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -43,6 +47,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -72,10 +78,15 @@ import com.nadmm.airports.ui.FlightIntelConfirmationDialog
 import com.nadmm.airports.ui.FlightIntelPagerTabs
 import com.nadmm.airports.ui.InlineFeedback
 import com.nadmm.airports.ui.MenuAction
+import com.nadmm.airports.ui.ScreenPadding
+import com.nadmm.airports.ui.SectionIndexHeading
+import com.nadmm.airports.ui.SectionIndexRow
 import com.nadmm.airports.ui.ToolbarNavigationIcon
 import com.nadmm.airports.ui.TooltipIconButton
 import com.nadmm.airports.ui.rememberFeedback
 import com.nadmm.airports.ui.screenInsets
+import com.nadmm.airports.ui.screenLayout
+import com.nadmm.airports.ui.sectionIndexWidth
 
 @Composable
 internal fun ChecklistScreen(
@@ -151,7 +162,7 @@ internal fun ChecklistReader(
             onReset = if (!canReset) null else {
                 {
                     val cleared = model.resetAll()
-                    states.forEach { [kind, state] -> state.reset(cleared.getValue(kind)) }
+                    states.forEach { (val kind = key, val state = value) -> state.reset(cleared.getValue(kind)) }
                 }
             },
         )
@@ -182,12 +193,16 @@ internal fun ChecklistReader(
     if (total > 0 && model != null) {
         LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth())
     }
-    if (kinds.size == 1) {
-        ChecklistTab(visible, current, states.getValue(current), model.takeIf { editable })
-    } else {
-        HorizontalPager(pager, Modifier.fillMaxSize(), key = { kinds[it] }) { page ->
-            val kind = kinds[page]
-            ChecklistTab(groups.getValue(kind), kind, states.getValue(kind), model.takeIf { editable })
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val indexWidth = if (model != null) screenLayout.sectionIndexWidth(maxWidth) else 0.dp
+        val actions = model.takeIf { editable }
+        if (kinds.size == 1) {
+            ChecklistTab(visible, current, states.getValue(current), actions, indexWidth)
+        } else {
+            HorizontalPager(pager, Modifier.fillMaxSize(), key = { kinds[it] }) { page ->
+                val kind = kinds[page]
+                ChecklistTab(groups.getValue(kind), kind, states.getValue(kind), actions, indexWidth)
+            }
         }
     }
 }
@@ -267,9 +282,58 @@ private fun ChecklistTab(
     kind: SectionKind,
     state: ChecklistTabState,
     model: ChecklistViewModel?,
+    indexWidth: Dp,
 ) {
     val rows = remember(sections, state.expanded) { lines(sections, state.expanded) }
-    val next = if (kind == SectionKind.NORMAL) sections.nextSection()?.items?.firstOrNull { !it.checked }?.id else null
+    val nextSection = if (kind == SectionKind.NORMAL) sections.nextSection() else null
+    val next = nextSection?.items?.firstOrNull { !it.checked }?.id
+    Row(Modifier.fillMaxSize()) {
+        if (indexWidth > 0.dp) {
+            ChecklistSectionIndex(sections, nextSection?.id, state.sectionList, Modifier.width(indexWidth)) {
+                state.jumpTo(it, rows)
+            }
+            VerticalDivider()
+        }
+        ChecklistRows(rows, kind, state, model, next)
+    }
+}
+
+@Composable
+private fun ChecklistSectionIndex(
+    sections: List<StoredSection>,
+    nextSectionId: Long?,
+    list: LazyListState,
+    modifier: Modifier,
+    onJump: (Long) -> Unit,
+) {
+    Column(modifier.padding(horizontal = ScreenPadding)) {
+        SectionIndexHeading("Jump to section", "Checked")
+        LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(sections, key = { it.id }) { section ->
+                val next = section.id == nextSectionId
+                val done = section.checkedCount
+                val total = section.items.size
+                SectionIndexRow(
+                    title = if (next) "Next · ${section.name}" else section.name,
+                    count = "$done / $total",
+                    countDescription = "$done of $total checked",
+                    onClickLabel = "Jump to ${section.name}",
+                    selected = next,
+                    onClick = { onJump(section.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChecklistRows(
+    rows: List<Line>,
+    kind: SectionKind,
+    state: ChecklistTabState,
+    model: ChecklistViewModel?,
+    next: Long?,
+) {
     val list = state.list
     LaunchedEffect(state.followNext, rows, next) {
         if (!state.followNext) return@LaunchedEffect
