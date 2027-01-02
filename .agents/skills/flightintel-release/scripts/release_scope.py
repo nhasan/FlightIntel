@@ -43,8 +43,18 @@ def main():
         print("Candidate still needs a version bump before upload.")
     print("Local history only. Confirm Play status and code availability separately.")
     span = base + ".." + target
+    history = ("log", "--reverse", "--format=%h %s")
+    first_parent = git(*history, "--first-parent", span)
     print("\nFirst-parent changes")
-    print(git("log", "--first-parent", "--reverse", "--format=%h %s", span))
+    print(first_parent)
+
+    # A release merge puts the development PRs on its second parent's history.
+    listed = set(first_parent.splitlines())
+    merges = git(*history, "--topo-order", "--merges", span)
+    nested = [line for line in merges.splitlines() if line not in listed]
+    if nested:
+        print("\nAdditional merges, including development PRs")
+        print("\n".join(nested))
     print("\nChanged files")
     print(git("diff", "--name-status", base, target))
 
